@@ -1,0 +1,151 @@
+from datetime import date
+from decimal import Decimal
+from unittest.mock import patch
+from uuid import uuid4
+
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+
+from .avisos import enfileirar_prazos, tarefas_com_prazo
+from .documentos import quadro_vazio
+from .ia import responder
+from .models import Equipe, Membro, Notificacao, Pessoa, Quadro
+from .tests import HASHERS, SENHA, gravar, tarefa
+
+
+@override_settings(PASSWORD_HASHERS=HASHERS)
+class OperacaoTestes(TestCase):
+    def setUp(self):
+        self.dono = Pessoa.objects.create_user("dono@example.com", SENHA, first_name="Dono")
+        self.pessoa = Pessoa.objects.create_user("membro@example.com", SENHA, first_name="Rui")
+        self.planejador = Pessoa.objects.create_user("planejador@example.com", SENHA, first_name="Cris")
+        self.equipe = Equipe.objects.create(dono=self.dono, nome="Engenharia")
+        Membro.objects.create(equipe=self.equipe, pessoa=self.dono)
+        Membro.objects.create(equipe=self.equipe, pessoa=self.planejador, papel=Membro.Papel.PLANEJADOR)
+        self.vinculo = Membro.objects.create(equipe=self.equipe, pessoa=self.pessoa)
+        self.quadro = Quadro.objects.create(equipe=self.equipe, documento=quadro_vazio("Estrutura"))
+        self.client.force_login(self.dono)
+        self.membro = Client()
+        self.membro.force_login(self.pessoa)
+        self.planejamento = Client()
+        self.planejamento.force_login(self.planejador)
+
+    def rota(self, nome, *args, query=None):
+        return reverse(nome, args=[self.equipe.id, *args], query=query)
+
+    def test_capacidade_distribui_esforco_e_desconta_folgas_sem_dupla_contagem(self):
+        url = self.rota("configurar_capacidade", query={"membro": self.vinculo.id})
+        perfil = {"acao": "perfil", "disciplina": "mecanica", "horas_semanais": "30"}
+        self.assertEqual(self.membro.post(url, perfil).status_code, 404)
+        self.assertEqual(self.planejamento.post(url, perfil).status_code, 302)
+        feriado = {"acao": "ausencia", "nome": "Feriado", "inicio": "2026-11-24", "fim": "2026-11-24"}
+        folga = feriado | {"membro": self.vinculo.id, "nome": "Folga", "fim": "2026-11-25"}
+        for dados in (feriado, folga, folga):
+            self.assertEqual(self.planejamento.post(url, dados).status_code, 302)
+        self.assertEqual(self.equipe.indisponibilidades.count(), 2)
+        documento = quadro_vazio("Estrutura") | {"tarefas": [
+            tarefa(str(self.pessoa.id)) | {"inicio": "2026-11-20", "fim": "2026-11-25", "dias": 4},
+            tarefa(str(self.pessoa.id)) | {"id": "t2", "inicio": "", "fim": "", "dias": 2},
+            tarefa(str(self.pessoa.id)) | {"id": "t3", "status": "feito", "inicio": "2026-11-23", "fim": "2026-11-27"},
+        ]}
+        self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
+        resposta = self.planejamento.get(self.rota("capacidade"), {"semana": "2026-11-26", "disciplina": "mecanica"})
+        self.assertContains(resposta, "Capacidade por pessoa")
+        pessoa, = resposta.context["pessoas"]
+        self.assertEqual((pessoa["capacidade"], pessoa["planejadas"], pessoa["excesso"]), (Decimal(18), Decimal(24), Decimal(6)))
+        self.assertEqual((pessoa["sem_cronograma"], pessoa["conflitos"]), (1, 1))
+        self.assertEqual(resposta.context["disciplinas"][0]["planejadas"], Decimal(24))
+
+    def test_notificacoes_sao_individuais_e_automacoes_respeitam_configuracao(self):
+        documento = quadro_vazio("Estrutura") | {"tarefas": [
+            tarefa(str(self.pessoa.id)) | {"prazo": "2026-11-24"},
+        ]}
+        operacao = uuid4()
+        self.assertEqual(gravar(self.client, self.quadro, documento, operacao=operacao).status_code, 200)
+        self.assertEqual(gravar(self.client, self.quadro, documento, operacao=operacao).status_code, 200)
+        aviso = Notificacao.objects.get(tipo=Notificacao.Tipo.ATRIBUICAO)
+        self.assertEqual(aviso.destinatario, self.vinculo)
+        self.assertContains(self.membro.get(self.rota("notificacoes")), "Nova atribuição")
+        self.assertEqual(self.planejamento.post(self.rota("marcar_notificacao", aviso.id)).status_code, 404)
+        self.assertEqual(self.membro.post(self.rota("marcar_notificacao", aviso.id)).status_code, 302)
+        self.assertEqual(self.membro.get(self.rota("contar_notificacoes")).json()["pendentes"], 0)
+
+        documento["tarefas"][0]["status"] = "parado"
+        self.assertEqual(gravar(self.client, self.quadro, documento, revisao=2).status_code, 200)
+        self.assertEqual(Notificacao.objects.filter(tipo=Notificacao.Tipo.BLOQUEIO).count(), 2)
+        self.assertEqual(enfileirar_prazos(date(2026, 11, 23)), 1)
+        self.assertEqual(enfileirar_prazos(date(2026, 11, 23)), 0)
+        self.assertEqual(enfileirar_prazos(date(2026, 11, 25)), 1)
+        self.assertEqual(enfileirar_prazos(date(2026, 11, 26)), 0)
+
+        self.assertEqual(self.planejamento.post(self.rota("automacoes"), {"antecedencia_prazo": 2}).status_code, 404)
+        self.assertEqual(self.client.post(self.rota("automacoes"), {"antecedencia_prazo": 2}).status_code, 302)
+        documento["tarefas"].append(tarefa(str(self.pessoa.id)) | {"id": "t2", "prazo": "2026-11-24", "status": "parado"})
+        self.assertEqual(gravar(self.client, self.quadro, documento, revisao=3).status_code, 200)
+        self.assertEqual(enfileirar_prazos(date(2026, 11, 25)), 0)
+        self.assertEqual(Notificacao.objects.count(), 5)
+
+    def test_prazos_validam_a_revisao_e_deduplicam_avisos_em_lotes(self):
+        documento = quadro_vazio("Estrutura") | {"tarefas": [
+            tarefa(str(self.pessoa.id)) | {"id": f"t{i}", "prazo": "2026-11-24"} for i in range(5)
+        ]}
+        self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
+        terminal = documento | {"tarefas": [item | {"status": "feito"} for item in documento["tarefas"]]}
+        verificadas = 0
+
+        def antes_do_bloqueio(*args):
+            nonlocal verificadas
+            verificadas += 1
+            if verificadas == 1:
+                Quadro.objects.filter(pk=self.quadro.id).update(documento=terminal, revisao=3)
+            return tarefas_com_prazo(*args)
+
+        hoje = date(2026, 11, 23)
+        with patch("orbita.avisos.tarefas_com_prazo", side_effect=antes_do_bloqueio):
+            self.assertEqual(enfileirar_prazos(hoje), 0)
+        self.assertEqual(gravar(self.client, self.quadro, documento, revisao=3).status_code, 200)
+        with patch("orbita.avisos.LOTE_AVISOS", 2):
+            self.assertEqual(enfileirar_prazos(hoje), 5)
+            self.assertEqual(enfileirar_prazos(hoje), 0)
+        self.assertEqual(Notificacao.objects.filter(tipo=Notificacao.Tipo.PRAZO).count(), 5)
+
+    @patch("orbita.assistente.responder", return_value="Confira <script> a aba Planejamento.")
+    def test_assistente_respeita_equipe_e_envio_opcional_de_contexto(self, provedor):
+        orientacao = {"orientacoes_ia": "Use o código MET no projeto mecânico."}
+        self.assertEqual(self.membro.post(self.rota("orientar_assistente"), orientacao).status_code, 404)
+        self.assertEqual(self.client.post(self.rota("orientar_assistente"), orientacao).status_code, 302)
+        url = self.rota("assistente")
+        pergunta = "Como criar um projeto?"
+        dados = {"modo": "online", "pergunta": pergunta}
+        resposta = self.membro.post(url, dados)
+        self.assertContains(resposta, "&lt;script&gt;")
+        provedor.assert_called_once_with(pergunta, "online", "")
+
+        provedor.reset_mock()
+        sem_consentimento = self.membro.post(url, dados | {"quadro": self.quadro.id})
+        self.assertContains(sem_consentimento, "Autorize o envio")
+        provedor.assert_not_called()
+        self.membro.post(url, dados | {"quadro": self.quadro.id, "enviar_contexto": "on"})
+        self.assertIn("Use o código MET", provedor.call_args.args[2])
+        self.assertIn("Estrutura", provedor.call_args.args[2])
+
+        provedor.reset_mock()
+        outra = Equipe.objects.create(dono=self.dono, nome="Outra equipe")
+        quadro = Quadro.objects.create(equipe=outra, documento=quadro_vazio("Outro projeto"))
+        self.membro.post(url, dados | {"modo": "local", "quadro": quadro.id})
+        provedor.assert_not_called()
+        self.assertEqual(self.membro.get(reverse("assistente", args=[outra.id])).status_code, 404)
+
+    @override_settings(OPENAI_API_KEY="chave-de-teste", ORB_OPENAI_MODEL="modelo-online",
+                       ORB_OLLAMA_URL="http://127.0.0.1:11434", ORB_OLLAMA_MODEL="modelo-local")
+    @patch("orbita.ia.solicitar_json")
+    def test_contratos_independentes_dos_provedores(self, solicitar):
+        solicitar.return_value = {"output": [{"type": "message", "content": [{"type": "output_text", "text": "Resposta online"}]}]}
+        self.assertEqual(responder("Pergunta", "online"), "Resposta online")
+        self.assertEqual(solicitar.call_args.args[0], "https://api.openai.com/v1/responses")
+        self.assertIs(solicitar.call_args.args[1]["store"], False)
+        self.assertEqual(solicitar.call_args.kwargs["cabecalhos"]["Authorization"], "Bearer chave-de-teste")
+        solicitar.return_value = {"message": {"content": "Resposta local"}}
+        self.assertEqual(responder("Pergunta", "local", "Contexto"), "Resposta local")
+        self.assertEqual(solicitar.call_args.args[0], "http://127.0.0.1:11434/api/chat")
+        self.assertEqual(solicitar.call_args.kwargs, {"local": True})

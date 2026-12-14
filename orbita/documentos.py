@@ -1,0 +1,357 @@
+import re
+from datetime import date
+
+from django.core.exceptions import ValidationError
+
+from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
+
+STATUS = {"nao", "andamento", "parado", "feito"}
+CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
+IDENTIFICADOR = re.compile(r"[a-zA-Z0-9_-]{1,40}")
+CARACTERE_INVALIDO = re.compile(r"[\x00\ud800-\udfff]")
+CARGOS = {
+    "projetista_mecanico": "Projetista mecânico",
+    "projetista_eletrico": "Projetista elétrico",
+    "projetista_civil": "Projetista civil",
+    "engenheiro_mecanico": "Engenheiro mecânico",
+    "engenheiro_eletrico": "Engenheiro elétrico",
+    "engenheiro_civil": "Engenheiro civil",
+}
+MAX_DIAS = 366
+MAX_RESPONSAVEIS = 10
+LARGURA_COLUNA = (60, 800)
+LARGURA_TAREFA = (160, 900)
+
+
+def responsaveis_da_tarefa(tarefa):
+    """Lista de responsáveis; o primeiro também fica em "pessoa" para os demais módulos."""
+    pessoas = tarefa.get("pessoas")
+    if isinstance(pessoas, list) and pessoas:
+        return list(pessoas)
+    return [tarefa["pessoa"]] if tarefa.get("pessoa") else []
+
+
+def quadro_vazio(titulo):
+    return {
+        "titulo": titulo,
+        "grupos": [{"id": "g1", "nome": "Planejamento", "cor": "azul"}],
+        "tarefas": [],
+    }
+
+
+def texto(valor, limite, campo):
+    if not isinstance(valor, str) or CARACTERE_INVALIDO.search(valor):
+        raise ValidationError(f"{campo} inválido.")
+    valor = valor.strip()
+    if not valor or len(valor) > limite:
+        raise ValidationError(f"{campo} deve ter entre 1 e {limite} caracteres.")
+    return valor
+
+
+def ident(valor, vistos):
+    if not isinstance(valor, str) or not IDENTIFICADOR.fullmatch(valor) or valor in vistos:
+        raise ValidationError("Há um identificador ausente, inválido ou repetido no quadro.")
+    vistos.add(valor)
+    return valor
+
+
+def data_opcional(valor):
+    if valor == "":
+        return valor
+    try:
+        data = date.fromisoformat(valor)
+        if data.year >= 100 and data.isoformat() == valor:
+            return valor
+    except (TypeError, ValueError):
+        pass
+    raise ValidationError("Use uma data válida no formato AAAA-MM-DD.")
+
+
+TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",
+                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga"}
+COLUNAS_UNICAS = {"avanco", "peso", "folga"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
+TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude"}
+TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero"}
+
+
+def validar_modulos(layout):
+    if not isinstance(layout, dict):
+        raise ValidationError("Configuração do quadro inválida.")
+
+    def itens(lista, tipos):
+        if not isinstance(lista, list) or len(lista) > 80:
+            raise ValidationError("Use até 80 itens por lista do quadro.")
+        vistos = set()
+        for item in lista:
+            if not isinstance(item, dict) or not isinstance(item.get("tipo"), str) or item["tipo"] not in tipos:
+                raise ValidationError("Tipo de módulo inválido.")
+            yield item, {"id": ident(item.get("id"), vistos), "tipo": item["tipo"],
+                         "nome": texto(item.get("nome"), 80, "Nome")}
+
+    colunas = []
+    for original, coluna in itens(layout.get("colunas"), TIPOS_COLUNA):
+        if coluna["id"] in {"status", "pessoa", "crono", "prazo", "arquivos"} and coluna["tipo"] != coluna["id"]:
+            raise ValidationError("Tipo de coluna original inválido.")
+        if (coluna["tipo"] in COLUNAS_UNICAS or coluna["id"] in COLUNAS_UNICAS) and coluna["tipo"] != coluna["id"]:
+            raise ValidationError("As colunas de avanço, peso e caminho crítico usam o próprio tipo como identificador.")
+        if original.get("oculta") is True:
+            coluna["oculta"] = True
+        if coluna["tipo"] == "lista" or (coluna["tipo"] in ("status", "prioridade") and "opcoes" in original):
+            opcoes = original.get("opcoes", [])
+            if not isinstance(opcoes, list) or len(opcoes) > 80:
+                raise ValidationError("Lista de opções inválida.")
+            coluna["opcoes"] = [texto(opcao, 80, "Opção") for opcao in opcoes]
+        if original.get("formula"):
+            coluna["formula"] = texto(original["formula"], 160, "Fórmula")
+        largura = original.get("largura")
+        if type(largura) is int and LARGURA_COLUNA[0] <= largura <= LARGURA_COLUNA[1]:
+            coluna["largura"] = largura
+        colunas.append(coluna)
+    abas = []
+    for original, aba in itens(layout.get("abas"), TIPOS_ABA):
+        if aba["tipo"] == "tabela":
+            largura = original.get("largura_tarefa")
+            if type(largura) is int and LARGURA_TAREFA[0] <= largura <= LARGURA_TAREFA[1]:
+                aba["largura_tarefa"] = largura
+            # cargo e dias: colunas derivadas do planejamento, que a tabela pode ocultar
+            chaves = ["nome", "pessoa", "status", "prazo", "cargo", "dias", *(c["id"] for c in colunas)]
+            if original.get("agrupar") in chaves:
+                aba["agrupar"] = original["agrupar"]
+                aba["vazios"] = original.get("vazios") is True
+                aba["grupo_desc"] = original.get("grupo_desc") is True
+            if original.get("ordenar") in chaves:
+                aba["ordenar"] = original["ordenar"]
+                aba["desc"] = original.get("desc") is True
+            regras = original.get("ordens", [])
+            if not isinstance(regras, list) or len(regras) > 10:
+                raise ValidationError("Classificação inválida.")
+            if regras:
+                aba["ordens"] = [{"coluna": r["coluna"], "desc": r.get("desc") is True}
+                                 for r in regras if isinstance(r, dict) and r.get("coluna") in chaves]
+            filtros = original.get("filtros", {})
+            if not isinstance(filtros, dict):
+                raise ValidationError("Filtros inválidos.")
+            if filtros:
+                aba["filtros"] = {k: texto(v, 4000, "Filtro") for k, v in filtros.items() if k in chaves}
+            ocultas = original.get("ocultas")
+            if ocultas is not None:
+                if not isinstance(ocultas, list) or len(ocultas) > 80:
+                    raise ValidationError("Visibilidade de colunas inválida.")
+                aba["ocultas"] = [k for k in ocultas if k in chaves]
+        if aba["tipo"] == "painel":
+            widgets = []
+            for config, widget in itens(original.get("widgets", []), TIPOS_WIDGET):
+                if isinstance(config.get("status"), str) and config["status"] in STATUS:
+                    widget["status"] = config["status"]
+                if widget["tipo"] == "numero" and config.get("coluna") in [c["id"] for c in colunas if c["tipo"] == "numero"]:
+                    widget["coluna"] = config["coluna"]
+                widgets.append(widget)
+            aba["widgets"] = widgets
+        if aba["tipo"] == "doc" and original.get("conteudo"):
+            aba["conteudo"] = texto(original["conteudo"], 20000, "Documento")
+        abas.append(aba)
+    if not any(aba["id"] == "tabela" and aba["tipo"] == "tabela" for aba in abas):
+        raise ValidationError("Mantenha a aba do quadro principal.")
+    return {"colunas": colunas, "abas": abas}
+
+
+def validar_tipos_vinculo(tipos, predecessoras):
+    """{predecessora: {"tipo": TI|II|TT|IT, "defasagem": dias úteis}}; só guarda o que foge do padrão TI/0."""
+    if not isinstance(tipos, dict):
+        raise ValidationError("Os tipos de vínculo são inválidos.")
+    validos = {}
+    for chave, dados in tipos.items():
+        if chave not in predecessoras or not isinstance(dados, dict):
+            raise ValidationError("O tipo de vínculo precisa se referir a uma predecessora da tarefa.")
+        tipo, defasagem = dados.get("tipo", "TI"), dados.get("defasagem", 0)
+        if tipo not in TIPOS_VINCULO or type(defasagem) is not int or abs(defasagem) > MAX_DEFASAGEM:
+            raise ValidationError("Tipo de vínculo ou defasagem inválidos.")
+        if (tipo, defasagem) != ("TI", 0):
+            validos[chave] = {"tipo": tipo, "defasagem": defasagem}
+    return validos
+
+
+def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None):
+    if not isinstance(documento, dict):
+        raise ValidationError("O quadro precisa conter título, grupos e tarefas.")
+    titulo = texto(documento.get("titulo"), 80, "Título")
+    # Clientes anteriores não enviam a configuração no PUT de uma tarefa.
+    anterior = preservar_vinculos_de or {}
+    layout = documento.get("layout", anterior.get("layout"))
+    if layout is not None:
+        layout = validar_modulos(layout)
+    colunas = {col["id"] for col in layout["colunas"]} if layout else set()
+    antigas = {t["id"]: t for t in anterior.get("tarefas", [])}
+    grupos = documento.get("grupos")
+    tarefas = documento.get("tarefas")
+    if not isinstance(grupos, list) or not grupos or not isinstance(tarefas, list):
+        raise ValidationError("O quadro precisa ter pelo menos um grupo e uma lista de tarefas.")
+
+    grupos_validos = []
+    ids_grupos = set()
+    for grupo in grupos:
+        if not isinstance(grupo, dict) or not isinstance(grupo.get("cor"), str) or grupo["cor"] not in CORES:
+            raise ValidationError("Há um grupo inválido no quadro.")
+        grupos_validos.append({
+            "id": ident(grupo.get("id"), ids_grupos),
+            "nome": texto(grupo.get("nome"), 120, "Nome do grupo"),
+            "cor": grupo["cor"],
+        })
+
+    vinculos_existentes = None if preservar_vinculos_de is None else {
+        tarefa["id"]: tarefa.get("predecessoras", ()) for tarefa in preservar_vinculos_de["tarefas"]
+    }
+    tipos_existentes = {} if preservar_vinculos_de is None else {
+        tarefa["id"]: tarefa.get("tipos_vinculo", {}) for tarefa in preservar_vinculos_de["tarefas"]
+    }
+    tarefas_validas = []
+    ids_tarefas = set()
+    for tarefa in tarefas:
+        if not isinstance(tarefa, dict):
+            raise ValidationError("Há uma tarefa inválida no quadro.")
+        grupo = tarefa.get("grupo")
+        responsavel = "" if importacao else tarefa.get("pessoa")
+        status = tarefa.get("status")
+        if not isinstance(grupo, str) or grupo not in ids_grupos:
+            raise ValidationError("Toda tarefa precisa pertencer a um grupo do quadro.")
+        if not isinstance(responsavel, str) or (responsavel and responsavel not in membros):
+            raise ValidationError("O responsável precisa fazer parte da equipe.")
+        # "pessoas" traz todos os responsáveis; clientes antigos só enviam "pessoa"
+        # e mantêm os demais enquanto o primeiro continuar o mesmo.
+        pessoas = None if importacao else tarefa.get("pessoas")
+        if pessoas is None and not importacao:
+            chave = tarefa.get("id")
+            anteriores = antigas.get(chave, {}).get("pessoas", []) if isinstance(chave, str) else []
+            if anteriores and anteriores[0] == responsavel:
+                pessoas = [pessoa for pessoa in anteriores if pessoa in membros]
+        if pessoas is not None:
+            if (not isinstance(pessoas, list) or len(pessoas) > MAX_RESPONSAVEIS
+                    or any(not isinstance(pessoa, str) or pessoa not in membros for pessoa in pessoas)
+                    or len(set(pessoas)) != len(pessoas)):
+                raise ValidationError("Os responsáveis precisam fazer parte da equipe.")
+            responsavel = pessoas[0] if pessoas else ""
+        if not isinstance(status, str) or status not in STATUS:
+            raise ValidationError("Há um status inválido no quadro.")
+        inicio = data_opcional(tarefa.get("inicio", ""))
+        fim = data_opcional(tarefa.get("fim", ""))
+        if bool(inicio) != bool(fim) or fim < inicio:
+            raise ValidationError("O cronograma precisa ter início e fim em ordem.")
+        registro = {
+            "id": ident(tarefa.get("id"), ids_tarefas),
+            "grupo": grupo,
+            "nome": texto(tarefa.get("nome"), 120, "Nome da tarefa"),
+            "pessoa": responsavel,
+            "status": status,
+            "inicio": inicio,
+            "fim": fim,
+            "prazo": data_opcional(tarefa.get("prazo", "")),
+        }
+        if pessoas and len(pessoas) > 1:
+            registro["pessoas"] = pessoas
+        pai = tarefa.get("pai", antigas.get(registro["id"], {}).get("pai", ""))
+        if pai:
+            registro["pai"] = ident(pai, set())
+        cargo = tarefa.get("cargo", "")
+        antiga = antigas.get(registro["id"], {})
+        conversa = tarefa.get("conversa", antiga.get("conversa", []))
+        if not isinstance(conversa, list) or len(conversa) > 500:
+            raise ValidationError("Histórico de tarefa inválido.")
+        if conversa:
+            registro["conversa"] = []
+            for mensagem in conversa:
+                if not isinstance(mensagem, dict) or mensagem.get("tipo") not in ("nota", "atividade"):
+                    raise ValidationError("Mensagem inválida.")
+                evento = {
+                    campo: texto(mensagem.get(campo), limite, campo)
+                    for campo, limite in (("tipo", 10), ("texto", 4000), ("autor", 80), ("data", 40))
+                }
+                chave_email = mensagem.get("chave_email")
+                if isinstance(chave_email, str) and re.fullmatch(r"[0-9a-f]{64}", chave_email):
+                    evento["chave_email"] = chave_email
+                registro["conversa"].append(evento)
+        if autor_atual is not None:
+            anteriores = [m for m in antiga.get("conversa", []) if m["tipo"] == "nota"]
+            notas = [m for m in registro.get("conversa", []) if m["tipo"] == "nota"]
+            if notas[:len(anteriores)] != anteriores:
+                raise ValidationError("As atualizações publicadas devem ser preservadas.")
+            for nota in notas[len(anteriores):]:
+                nota["autor"] = autor_atual
+                nota.pop("chave_email", None)
+        campos = tarefa.get("campos", antiga.get("campos", {}))
+        if not isinstance(campos, dict):
+            raise ValidationError("Valores de coluna inválidos.")
+        valores = {chave: texto(valor, 4000, "Valor da coluna") for chave, valor in campos.items()
+                   if chave in colunas and valor != ""}
+        if valores:
+            registro["campos"] = valores
+        anexos = tarefa.get("referencias", antiga.get("referencias", []))
+        if not isinstance(anexos, list) or len(anexos) > 80:
+            raise ValidationError("Lista de anexos inválida.")
+        referencias = []
+        for anexo in anexos:
+            if not isinstance(anexo, dict) or anexo.get("tipo") not in ("link", "doc", "local"):
+                raise ValidationError("Referência de arquivo inválida.")
+            if anexo["tipo"] == "local" and importacao:
+                continue
+            valor = texto(anexo.get("valor"), 4000, "Conteúdo do anexo")
+            if anexo["tipo"] == "link" and not valor.lower().startswith(("https://", "http://")):
+                raise ValidationError("Use um link HTTP ou HTTPS.")
+            if anexo["tipo"] == "local":
+                raise ValidationError("Envie arquivos locais pela biblioteca do quadro.")
+            referencias.append({"tipo": anexo["tipo"], "nome": texto(anexo.get("nome"), 120, "Anexo"), "valor": valor})
+        if referencias:
+            registro["referencias"] = referencias
+        if not isinstance(cargo, str) or (cargo and cargo not in CARGOS):
+            raise ValidationError("Escolha um cargo válido para a tarefa.")
+        if cargo:
+            registro["cargo"] = cargo
+        for campo, limite in (("dias", MAX_DIAS), ("ordem_planejada", 2_147_483_647)):
+            valor = tarefa.get(campo)
+            if valor is not None:
+                if type(valor) is not int or not 1 <= valor <= limite:
+                    raise ValidationError("A duração ou a posição planejada da tarefa é inválida.")
+                registro[campo] = valor
+        peso = tarefa.get("peso", antiga.get("peso"))
+        if peso is not None:
+            if type(peso) not in (int, float) or not 0 < peso <= 100000:
+                raise ValidationError("O peso da tarefa deve ser maior que zero.")
+            registro["peso"] = peso
+        avanco = tarefa.get("avanco", antiga.get("avanco"))
+        if avanco is not None:
+            if type(avanco) is not int or not 0 <= avanco <= 100:
+                raise ValidationError("O avanço da tarefa deve estar entre 0% e 100%.")
+            registro["avanco"] = avanco
+        if vinculos_existentes is None:
+            predecessoras = tarefa.get("predecessoras", [])
+            if not isinstance(predecessoras, list):
+                raise ValidationError("A lista de tarefas predecessoras é inválida.")
+            if predecessoras:
+                vistos = set()
+                registro["predecessoras"] = sorted(ident(valor, vistos) for valor in predecessoras)
+                tipos = validar_tipos_vinculo(tarefa.get("tipos_vinculo", {}), registro["predecessoras"])
+                if tipos:
+                    registro["tipos_vinculo"] = tipos
+        tarefas_validas.append(registro)
+    if vinculos_existentes is not None:
+        for registro in tarefas_validas:
+            mantidas = [chave for chave in vinculos_existentes.get(registro["id"], ()) if chave in ids_tarefas]
+            if mantidas:
+                registro["predecessoras"] = mantidas
+                tipos = {k: v for k, v in tipos_existentes.get(registro["id"], {}).items() if k in mantidas}
+                if tipos:
+                    registro["tipos_vinculo"] = tipos
+    por_id = {tarefa["id"]: tarefa for tarefa in tarefas_validas}
+    for tarefa in tarefas_validas:
+        if pai_id := tarefa.get("pai"):
+            pai = por_id.get(pai_id)
+            if not pai or pai.get("pai") or pai["grupo"] != tarefa["grupo"]:
+                raise ValidationError("O subitem precisa pertencer a uma tarefa principal do mesmo grupo.")
+    ordenar_dependencias(tarefas_validas)
+    resultado = {"titulo": titulo, "grupos": grupos_validos, "tarefas": tarefas_validas}
+    if layout is not None:
+        resultado["layout"] = layout
+    if inicio_planejado := data_opcional(documento.get("inicio_planejado", "")):
+        resultado["inicio_planejado"] = inicio_planejado
+    if molde := documento.get("molde"):
+        resultado["molde"] = texto(molde, 80, "Molde")
+    return resultado

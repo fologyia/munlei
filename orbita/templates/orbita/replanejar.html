@@ -1,0 +1,47 @@
+{% extends "orbita/base_operacao.html" %}
+{% block titulo %}Planejar etapas · {{ quadro.documento.titulo }}{% endblock %}
+{% block largura %}container--m{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'quadro' quadro.id %}">{{ quadro.documento.titulo }}</a>
+  <h1>Planejar etapas</h1>
+  <p>Recalcule as datas e os prazos das tarefas abertas em sequência. As tarefas concluídas mantêm suas datas.{% if tem_dependencias %} Confira a prévia dos ajustes de dependência antes de aplicar.{% else %} As linhas com duração em branco mantêm suas datas.{% endif %}</p>
+</div>
+{% if passos.forms %}
+  <form method="post" class="orb-editor"{% if tem_dependencias %} action="#impacto-replanejamento"{% endif %}>
+    {% csrf_token %}
+    <div class="orb-card orb-form orb-editor__cab">
+      {{ form.as_div }}
+      {% if form.non_field_errors %}<a class="orb-link" href="{% url 'replanejar' quadro.id %}">Carregar versão atual</a>{% endif %}
+    </div>
+    {{ passos.management_form }}
+    {{ passos.non_form_errors }}
+    <div class="orb-editor__lista">
+      {% for tarefa, passo in linhas %}
+        <fieldset class="orb-card orb-passo">
+          <legend>{{ tarefa.nome }}</legend>
+          {{ passo.non_field_errors }}
+          {% for campo in passo.hidden_fields %}{{ campo }}{{ campo.errors }}{% endfor %}
+          {% if tarefa.inicio %}<p class="orb-nota">Cronograma atual · {{ tarefa.inicio }} a {{ tarefa.fim }}</p>{% endif %}
+          <div class="orb-passo__campos orb-form">
+            {% for campo in passo.visible_fields %}
+              <div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+    </div>
+    {% if previa %}
+      <section class="orb-card orb-vinculos__previa" id="impacto-replanejamento" tabindex="-1" aria-labelledby="titulo-impacto-replanejamento">
+        <h2 id="titulo-impacto-replanejamento">Impacto no cronograma do quadro</h2>
+        {% include "orbita/impacto_dependencias.html" %}
+        <input type="hidden" name="assinatura" value="{{ previa.assinatura }}">
+        <button class="orb-botao" type="submit" name="acao" value="aplicar">Aplicar cronograma</button>
+      </section>
+    {% endif %}
+    <button class="orb-botao{% if previa %} orb-botao--secundario{% endif %}" type="submit" name="acao" value="prever">{% if tem_dependencias %}Prévia do cronograma{% else %}Recalcular cronograma{% endif %}</button>
+  </form>
+{% else %}
+  <p class="orb-card">Adicione uma tarefa aberta ao quadro para montar o cronograma.</p>
+{% endif %}
+{% endblock %}

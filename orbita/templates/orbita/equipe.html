@@ -1,0 +1,134 @@
+{% extends "orbita/base.html" %}
+{% block titulo %}{{ equipe.nome }} · Órbita{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'app' %}">Todas as equipes</a>
+  <h1>{{ equipe.nome }}</h1>
+</div>
+<div class="orb-paineis orb-paineis--principal">
+  <section class="orb-card">
+    <h2>Quadros</h2>
+    <ul class="orb-recursos">
+      {% for quadro in quadros %}
+        <li><a href="{% url 'quadro' quadro.id %}">
+          <span class="orb-recurso__icone">{% include "orbita/icone.html" with nome="quadro" only %}</span>
+          <span class="orb-recurso__texto">
+            <strong>{{ quadro.documento.titulo }}</strong>
+            {% with total=quadro.documento.tarefas|length %}<small>{{ total }} {{ total|pluralize:"tarefa,tarefas" }}</small>{% endwith %}
+          </span>
+          {% include "orbita/icone.html" with nome="avancar" only %}
+        </a></li>
+      {% empty %}
+        <li class="orb-nota">Os quadros da equipe vão aparecer aqui.</li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% if planejador %}
+    <section class="orb-card orb-card--acao" id="criar-quadro">
+      <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="mais" only %}</span>Criar quadro</h2>
+      <a class="orb-botao orb-botao--secundario" href="{% url 'moldes' equipe.id %}">Criar projeto com um molde</a>
+      <form action="{% url 'criar_quadro' equipe.id %}" method="post" class="orb-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit" class="orb-botao">Criar quadro</button>
+      </form>
+      <details class="orb-importar" data-importar="{% url 'importar_quadro' equipe.id %}">
+        <summary>Importar quadro deste navegador</summary>
+        <p class="orb-nota" data-previa></p>
+        <p class="orb-nota" data-feedback role="status"></p>
+        <button type="button" class="orb-botao orb-botao--secundario" hidden>Importar quadro</button>
+      </details>
+    </section>
+  {% else %}
+    <section class="orb-card orb-card--acao">
+      <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="planejamento" only %}</span>Minhas tarefas</h2>
+      <p class="orb-nota">Veja no calendário as tarefas atribuídas a você.</p>
+      <a class="orb-botao orb-botao--secundario" href="{% url 'calendario' equipe.id %}?pessoa={{ request.user.id }}">Abrir minha agenda</a>
+    </section>
+  {% endif %}
+  {% if planejador %}
+    <section class="orb-card" id="responsaveis">
+      <h2>Adicionar responsável sem e-mail</h2>
+      <p class="orb-nota">Use só o nome para atribuir tarefas a uma pessoa sem acesso ao Órbita.</p>
+      <form action="{% url 'criar_responsavel' equipe.id %}" method="post" class="orb-form">
+        {% csrf_token %}
+        {{ responsavel_form.as_p }}
+        <button type="submit" class="orb-botao">Adicionar pessoa</button>
+      </form>
+    </section>
+  {% endif %}
+  {% if dono %}
+    <section class="orb-card">
+      <h2><span class="orb-icone-caixa orb-icone-caixa--menta">{% include "orbita/icone.html" with nome="equipes" only %}</span>Membros</h2>
+      <ul class="orb-lista">
+        {% for membro in membros %}
+          <li>
+            <div class="orb-identidade">
+              <strong>{{ membro.pessoa.first_name }}</strong>
+              {% if membro.pessoa.email %}
+                <span class="orb-nota">{{ membro.pessoa.email }}</span>
+                <span class="orb-papel{% if membro.pessoa_id == equipe.dono_id or membro.papel == 'admin' %} orb-papel--destaque{% elif membro.papel == 'planejador' %} orb-papel--planejador{% endif %}">{% if membro.pessoa_id == equipe.dono_id %}Dono{% else %}{{ membro.get_papel_display }}{% endif %}</span>
+              {% else %}
+                <span class="orb-papel">Sem acesso</span>
+              {% endif %}
+            </div>
+            {% if membro.pessoa_id != equipe.dono_id %}
+              <div class="orb-membro-acoes">
+                {% if membro.pessoa.email %}<form class="orb-papel-form orb-form" action="{% url 'alterar_papel' equipe.id membro.pessoa_id %}" method="post">
+                  {% csrf_token %}
+                  <select name="papel" aria-label="Perfil de {{ membro.pessoa.first_name }}">
+                    {% for valor, rotulo in papeis %}
+                      <option value="{{ valor }}"{% if membro.papel == valor %} selected{% endif %}>{{ rotulo }}</option>
+                    {% endfor %}
+                  </select>
+                  <button class="orb-botao orb-botao--secundario" type="submit"
+                          aria-label="Salvar perfil de {{ membro.pessoa.first_name }}">Salvar</button>
+                </form>{% endif %}
+                <form action="{% url 'remover_membro' equipe.id membro.pessoa_id %}" method="post"
+                      data-confirmar="Remover este membro? As tarefas dele ficarão sem responsável.">
+                  {% csrf_token %}
+                  <button class="orb-link orb-link--perigo" type="submit" aria-label="Remover {{ membro.pessoa.first_name }}">Remover</button>
+                </form>
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+    <section class="orb-card">
+      <h2><span class="orb-icone-caixa orb-icone-caixa--lilas">{% include "orbita/icone.html" with nome="convite" only %}</span>Convites</h2>
+      <form action="{% url 'criar_convite' equipe.id %}" method="post" class="orb-form">
+        {% csrf_token %}
+        {{ convite_form.as_p }}
+        <button type="submit" class="orb-botao">Gerar convite</button>
+      </form>
+      {% if link %}
+        <div class="orb-convite" data-copiar>
+          <label for="link-convite">Link do convite</label>
+          <div class="orb-copiar">
+            <input id="link-convite" type="url" readonly value="{{ link }}">
+            <button type="button" class="orb-botao orb-botao--secundario">Copiar</button>
+          </div>
+          <p class="orb-nota" role="status">Envie o link para a pessoa convidada. Ele expira em sete dias.</p>
+        </div>
+      {% endif %}
+      {% if convites %}
+        <ul class="orb-lista orb-lista--convites" aria-label="Convites pendentes">
+          {% for convite in convites %}
+            <li>
+              <div class="orb-identidade">
+                <strong>{{ convite.email }}</strong>
+                <span class="orb-nota">Expira em {{ convite.expira_em|date:"d/m/Y H:i" }}</span>
+              </div>
+              <form action="{% url 'revogar_convite' equipe.id convite.id %}" method="post">
+                {% csrf_token %}
+                <button class="orb-link orb-link--perigo" type="submit" aria-label="Revogar convite de {{ convite.email }}">Revogar</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

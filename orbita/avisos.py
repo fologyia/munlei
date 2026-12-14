@@ -1,0 +1,143 @@
+import re
+from datetime import date, timedelta
+from hashlib import sha256
+from itertools import batched
+
+from django.db import transaction
+from django.utils import timezone
+
+from .models import Equipe, EventoAuditoria, Membro, Notificacao, Quadro
+
+Tipo = Notificacao.Tipo
+LOTE_AVISOS = 200
+
+
+def aviso(destinatario, quadro_id, tipo, chave, mensagem):
+    assinatura = sha256(f"{quadro_id}:{tipo}:{chave}".encode()).hexdigest()
+    return Notificacao(destinatario_id=destinatario, quadro_id=quadro_id, tipo=tipo, chave=assinatura, mensagem=mensagem)
+
+
+def avisar_mudancas(quadro, eventos):
+    tarefas = [
+        evento for evento in eventos
+        if evento.objeto == EventoAuditoria.Objeto.TAREFA
+        and evento.acao in (EventoAuditoria.Acao.ALTERACAO, EventoAuditoria.Acao.CRIACAO)
+        and ("pessoa" in evento.mudancas or "pessoas" in evento.mudancas
+             or evento.mudancas.get("status", {}).get("depois") == "parado")
+    ]
+    if not tarefas:
+        return
+    equipe = quadro.equipe
+    if not (equipe.avisar_atribuicao or equipe.avisar_bloqueio):
+        return
+    membros = {
+        str(m.pessoa_id): m
+        for m in equipe.membros.filter(pessoa__is_active=True).only("id", "pessoa_id", "papel")
+    }
+    planejadores = [
+        m.id for m in membros.values()
+        if m.pessoa_id == equipe.dono_id or m.papel in (Membro.Papel.PLANEJADOR, Membro.Papel.ADMIN)
+    ]
+    avisos = []
+    for evento in tarefas:
+        responsavel = (evento.contexto.get("responsavel") or {}).get("id")
+        membro = membros.get(responsavel)
+        chave = f"{quadro.revisao}:{evento.alvo_id}"
+        nome = evento.alvo_nome
+        if equipe.avisar_atribuicao and membro and "pessoa" in evento.mudancas:
+            avisos.append(aviso(membro.id, quadro.id, Tipo.ATRIBUICAO, chave, f"Você recebeu a tarefa «{nome}»."))
+        if equipe.avisar_atribuicao:
+            for pessoa in evento.contexto.get("novos_responsaveis", []):
+                if (extra := membros.get(pessoa)) and extra is not membro:
+                    avisos.append(aviso(extra.id, quadro.id, Tipo.ATRIBUICAO, f"{chave}:{pessoa}",
+                                        f"Você agora também é responsável por «{nome}»."))
+        if equipe.avisar_bloqueio and evento.mudancas.get("status", {}).get("depois") == "parado":
+            avisos.extend(aviso(pessoa, quadro.id, Tipo.BLOQUEIO, chave, f"A tarefa «{nome}» está parada.")
+                          for pessoa in planejadores)
+    Notificacao.objects.bulk_create(avisos, ignore_conflicts=True)
+
+
+def avisar_mencoes(quadro, anterior, autor):
+    antigas = {item["id"]: item.get("conversa", []) for item in anterior["tarefas"]}
+    avisos = []
+    membros = None
+    for tarefa in quadro.documento["tarefas"]:
+        notas_anteriores = [m for m in antigas.get(tarefa["id"], []) if m["tipo"] == "nota"]
+        notas = [m for m in tarefa.get("conversa", []) if m["tipo"] == "nota"]
+        for posicao, nota in enumerate(notas[len(notas_anteriores):], len(notas_anteriores)):
+            mencionados = set(re.findall(r"@\[[^\]\n]+\]\{([a-zA-Z0-9_-]+)\}", nota["texto"]))
+            if not mencionados:
+                continue
+            if membros is None:
+                membros = {
+                    str(pessoa): membro
+                    for pessoa, membro in quadro.equipe.membros.filter(pessoa__is_active=True)
+                    .exclude(pessoa_id=autor.pk).values_list("pessoa_id", "pk")
+                }
+            for pessoa in mencionados & membros.keys():
+                chave = f"{quadro.revisao}:{tarefa['id']}:{posicao}"
+                avisos.append(aviso(membros[pessoa], quadro.pk, Tipo.MENCAO, chave,
+                                    f"{autor.first_name} mencionou você na tarefa «{tarefa['nome']}»."))
+    if avisos:
+        Notificacao.objects.bulk_create(avisos, ignore_conflicts=True)
+
+
+def tarefas_com_prazo(documento, hoje, antecedencia):
+    ate = (hoje + timedelta(days=antecedencia)).isoformat()
+    for tarefa in documento["tarefas"]:
+        if tarefa["status"] != "feito" and tarefa["pessoa"] and tarefa["prazo"] and tarefa["prazo"] <= ate:
+            yield tarefa
+
+
+def avisos_de_prazo(quadro, tarefas, membros, hoje):
+    for tarefa in tarefas:
+        destinatario = membros.get(tarefa["pessoa"])
+        if not destinatario:
+            continue
+        prazo = date.fromisoformat(tarefa["prazo"])
+        tipo = Tipo.ATRASO if prazo < hoje else Tipo.PRAZO
+        texto = "venceu em" if tipo == Tipo.ATRASO else "vence em"
+        yield aviso(destinatario, quadro.id, tipo, f"{tarefa['id']}:{prazo}",
+                    f"«{tarefa['nome']}» {texto} {prazo:%d/%m/%Y}.")
+
+
+def gravar_avisos_de_prazo(avisos):
+    total = 0
+    for lote in batched(avisos, LOTE_AVISOS):
+        existentes = set(Notificacao.objects.filter(
+            destinatario_id__in={item.destinatario_id for item in lote},
+            chave__in={item.chave for item in lote},
+        ).values_list("destinatario_id", "chave"))
+        novos = [item for item in lote if (item.destinatario_id, item.chave) not in existentes]
+        Notificacao.objects.bulk_create(novos, ignore_conflicts=True)
+        total += len(novos)
+    return total
+
+
+def enfileirar_prazos(hoje=None):
+    hoje = hoje or timezone.localdate()
+    total = 0
+    quadros = Quadro.objects.filter(equipe__avisar_prazo=True).values_list(
+        "id", "equipe_id", "revisao", "documento", "equipe__antecedencia_prazo",
+    )
+    for quadro_id, equipe_id, revisao, documento, antecedencia in quadros.iterator(chunk_size=16):
+        if next(tarefas_com_prazo(documento, hoje, antecedencia), None) is None:
+            continue
+
+        with transaction.atomic():
+            # Confere a revisão com o mesmo bloqueio usado pelas escritas dos quadros.
+            equipe = Equipe.objects.select_for_update().filter(id=equipe_id, avisar_prazo=True).first()
+            if equipe is None:
+                continue
+            quadro = equipe.quadros.only("id", "revisao").filter(id=quadro_id).first()
+            if quadro is None:
+                continue
+            if quadro.revisao != revisao:
+                documento = quadro.documento
+            membros = {
+                str(pessoa_id): membro_id
+                for pessoa_id, membro_id in equipe.membros.filter(pessoa__is_active=True).values_list("pessoa_id", "id")
+            }
+            tarefas = tarefas_com_prazo(documento, hoje, equipe.antecedencia_prazo)
+            total += gravar_avisos_de_prazo(avisos_de_prazo(quadro, tarefas, membros, hoje))
+    return total

@@ -1,0 +1,69 @@
+{{ resumo_arquivos|json_script:"qd-arquivos-estado" }}
+<dialog class="orb-anexos-tarefa" id="qd-arquivos-tarefa" aria-labelledby="qd-arquivos-titulo"
+        data-resumo="{% url 'arquivos_resumo' quadro.id %}"
+        data-tarefa-url="{% url 'arquivos_tarefa' quadro.id '__tarefa__' %}"
+        data-limite="{{ limite_arquivo_mb }}">
+  <header class="orb-anexos-tarefa__cabecalho">
+    <span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="arquivo" only %}</span>
+    <div>
+      <h2 id="qd-arquivos-titulo">Arquivos da tarefa</h2>
+      <p class="orb-nota" data-nome-tarefa></p>
+    </div>
+    <form method="dialog">
+      <button class="orb-anexos-tarefa__fechar" aria-label="Fechar arquivos da tarefa" autofocus>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+      </button>
+    </form>
+  </header>
+  <div class="orb-anexos-tarefa__corpo">
+    <form class="orb-arquivos__envio orb-anexos-tarefa__envio" enctype="multipart/form-data" data-envio>
+      <input class="sr-only" id="qd-arquivos-conteudo" name="conteudo" type="file" required
+             accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx"
+             aria-describedby="qd-arquivos-tipos">
+      <label class="orb-botao orb-botao--secundario" for="qd-arquivos-conteudo">Selecionar arquivo</label>
+      <p class="orb-nota" id="qd-arquivos-tipos">Ou arraste uma imagem, um PDF ou um documento do Office para cá. Até {{ limite_arquivo_mb }} MB por arquivo.</p>
+      <p class="orb-anexos-tarefa__selecionado" data-selecionado hidden></p>
+      <button class="orb-botao" type="submit" data-enviar hidden>Enviar arquivo</button>
+    </form>
+    <div class="orb-anexos-tarefa__mensagens">
+      <p class="orb-nota" role="status" data-mensagem></p>
+      <p class="orb-erro" role="alert" data-erro></p>
+    </div>
+    <section class="orb-anexos-tarefa__salvos" aria-labelledby="qd-arquivos-salvos">
+      <div class="orb-arquivos__cabecalho">
+        <h3 id="qd-arquivos-salvos">Anexos</h3>
+        <span class="orb-nota" data-total></span>
+      </div>
+      <p class="orb-arquivos__vazio orb-nota" data-vazio hidden>Nenhum arquivo anexado.</p>
+      <ul class="orb-arquivos__lista" data-lista></ul>
+      <nav class="orb-paginacao" aria-label="Páginas de anexos" data-pagination hidden>
+        <button type="button" class="orb-link" data-passo="-1">Anterior</button>
+        <span class="orb-nota" data-pagina></span>
+        <button type="button" class="orb-link" data-passo="1">Próxima</button>
+      </nav>
+    </section>
+  </div>
+  <footer class="orb-anexos-tarefa__rodape">
+    <a href="{% url 'arquivos_quadro' quadro.id %}" class="orb-link" data-biblioteca>Ver biblioteca do quadro</a>
+  </footer>
+</dialog>
+<template id="qd-anexo-item">
+  <li class="orb-arquivos__item">
+    <span class="orb-icone-caixa" data-tipo>
+      <span data-icone-foto hidden>{% include "orbita/icone.html" with nome="foto" only %}</span>
+      <span data-icone-documento>{% include "orbita/icone.html" with nome="molde" only %}</span>
+    </span>
+    <div>
+      <h4 data-nome></h4>
+      <p class="orb-arquivos__dados">
+        <span class="orb-arquivos__extensao" data-extensao></span>
+        <span data-dados></span>
+      </p>
+      <div class="orb-arquivos__acoes">
+        <a class="orb-link" target="_blank" rel="noopener" data-visualizar>Visualizar</a>
+        <a class="orb-link" data-baixar>Baixar</a>
+        <button class="orb-link orb-link--perigo" type="button" data-remover>Remover</button>
+      </div>
+    </div>
+  </li>
+</template>

@@ -1,0 +1,13 @@
+<form method="get" class="orb-card orb-filtros" aria-label="Filtros">
+  {{ form.non_field_errors }}
+  <div class="orb-filtros__campos">
+    {% for campo in form %}
+      <div class="orb-filtros__campo">
+        {{ campo.label_tag }}
+        {{ campo }}
+        {{ campo.errors }}
+      </div>
+    {% endfor %}
+    <button type="submit" class="orb-botao">Aplicar filtros</button>
+  </div>
+</form>

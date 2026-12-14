@@ -1,0 +1,46 @@
+{% extends "orbita/base_operacao.html" %}
+{% load estaticos %}
+{% block titulo %}Minhas atividades{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'css/carteira.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="cx" data-atividades>
+  {% csrf_token %}
+  <header class="cx-topo">
+    <div>
+      <h1>Minhas atividades</h1>
+      <p class="cx-sub">Tudo o que está com você, de todos os quadros e equipes. São as mesmas tarefas dos quadros: mudar o status aqui muda no quadro.</p>
+    </div>
+  </header>
+  <div class="cx-barra" role="toolbar" aria-label="Filtros">
+    <label class="cx-busca"><span class="sr-only">Pesquisar</span><input type="search" placeholder="Pesquisar tarefa ou quadro" data-busca></label>
+    <div class="cx-chips" role="group" aria-label="Filtro">
+      {% for chave, nome in filtros %}<button type="button" class="cx-chip" data-chip="filtro" data-valor="{{ chave }}" aria-pressed="{% if chave == filtro %}true{% else %}false{% endif %}">{{ nome }} <span class="cx-chip__n" data-n="{{ chave }}"></span></button>{% endfor %}
+    </div>
+  </div>
+  {% for g in grupos %}
+  <section class="cx-grupo" style="--grupo:{{ g.cor }}" data-grupo>
+    <h2 class="cx-grupo__titulo"><button type="button" data-recolher aria-expanded="true">{{ g.nome }}</button> <span class="cx-contador" data-contador></span></h2>
+    <div class="cx-rolagem" tabindex="0" role="region" aria-label="{{ g.nome }}">
+    <table class="cx-tabela">
+      <thead><tr><th scope="col" data-ordem="texto">Tarefa</th><th scope="col" data-ordem="texto">Quadro</th><th scope="col" data-ordem="num">Status</th><th scope="col" data-ordem="num">Avanço</th><th scope="col" data-ordem="texto">Prazo</th></tr></thead>
+      <tbody>
+      {% for l in g.linhas %}
+        <tr data-linha data-filtros="{{ l.filtros }}" data-texto="{{ l.tarefa.nome }} {{ l.quadro.documento.titulo }}"{% if not l.visivel %} hidden{% endif %}>
+          <th scope="row"><a class="cx-nome" href="{% url 'quadro' l.quadro.id %}?tarefa={{ l.tarefa.id|urlencode }}">{{ l.tarefa.nome }}</a></th>
+          <td><a class="cx-tag" href="{% url 'quadro' l.quadro.id %}">{{ l.quadro.documento.titulo }}</a> <small class="cx-mudo">{{ l.quadro.equipe.nome }}</small></td>
+          <td class="cx-cor cx-cor--botao" data-status="{{ l.tarefa.status }}" data-v="{% if l.tarefa.status == 'parado' %}0{% elif l.tarefa.status == 'andamento' %}1{% else %}2{% endif %}">
+            <button type="button" data-mudar-status data-api="{% url 'api_operacoes' l.quadro.id %}" data-quadro="{{ l.quadro.id }}" data-revisao="{{ l.quadro.revisao }}" data-tarefa="{{ l.tarefa.id }}" data-atual="{{ l.tarefa.status }}" aria-haspopup="menu" aria-label="Status de {{ l.tarefa.nome }}: {% if l.tarefa.status == 'parado' %}Parado{% elif l.tarefa.status == 'andamento' %}Em andamento{% else %}Não iniciado{% endif %}. Alterar">{% if l.tarefa.status == 'parado' %}Parado{% elif l.tarefa.status == 'andamento' %}Em andamento{% else %}Não iniciado{% endif %}</button>
+          </td>
+          <td data-v="{{ l.avanco|default_if_none:'-1' }}">{% if l.avanco is not None %}<span class="cx-progresso"><i style="width:{{ l.avanco|floatformat:0 }}%"></i></span><b>{{ l.avanco|floatformat:0 }}%</b>{% else %}<span class="cx-nd">N/D</span>{% endif %}</td>
+          <td data-v="{{ l.prazo|date:'Y-m-d' }}">{% if l.prazo %}<span class="cx-data{% if l.atrasada %} is-atraso{% endif %}">{{ l.prazo|date:"d/m/Y" }}</span>{% else %}<span class="cx-mudo">Sem prazo</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endfor %}
+  <p class="cx-vazio" data-vazio{% if visiveis %} hidden{% endif %}>{% if linhas %}Nada neste filtro. Escolha outro acima.{% else %}Nenhuma tarefa aberta com você. Quando alguém atribuir uma tarefa a você, ela aparece aqui.{% endif %}</p>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% estatico 'js/carteira.js' %}" defer></script>{% endblock %}

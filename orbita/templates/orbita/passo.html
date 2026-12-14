@@ -1,0 +1,15 @@
+<fieldset class="orb-card orb-passo" data-passo>
+  <legend>Tarefa <span data-posicao>{{ forloop.counter }}</span></legend>
+  {{ passo.non_field_errors }}
+  {% for campo in passo.hidden_fields %}{{ campo }}{{ campo.errors }}{% endfor %}
+  <div class="orb-passo__campos orb-form">
+    {% for campo in passo.visible_fields %}
+      <div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
+    {% endfor %}
+  </div>
+  <div class="orb-projeto__acoes" data-acoes-passo>
+    <button type="button" class="orb-link" data-mover="-1">Subir</button>
+    <button type="button" class="orb-link" data-mover="1">Descer</button>
+    <button type="button" class="orb-link orb-link--perigo" data-remover-passo>Retirar</button>
+  </div>
+</fieldset>

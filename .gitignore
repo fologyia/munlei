@@ -1,3 +1,10 @@
 # Capturas brutas do REA (contêm conteúdo do site analisado; ficam só na sua máquina)
 analise/
 node_modules/
+.venv/
+__pycache__/
+*.sqlite3
+.env
+/arquivos/
+.claude/
+/Orbita.exe

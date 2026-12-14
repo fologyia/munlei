@@ -1,0 +1,66 @@
+{% extends "orbita/base_operacao.html" %}
+{% block titulo %}Capacidade · {{ equipe.nome }} · Órbita{% endblock %}
+{% block conteudo %}
+<div class="orb-operacao__cabecalho">
+  <div class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Capacidade da equipe</h1>
+    <p>Compare a carga planejada com as horas disponíveis na semana.</p>
+  </div>
+  <a class="orb-botao orb-botao--secundario" href="{% url 'configurar_capacidade' equipe.id %}">Configurar disponibilidade</a>
+</div>
+{% include "orbita/filtros_relatorio.html" %}
+{% if semana %}
+  <div class="orb-operacao__cabecalho orb-capacidade__periodo">
+    <h2>Semana de {{ semana|date:"d/m/Y" }} a {{ fim_semana|date:"d/m/Y" }}</h2>
+    <nav class="orb-relatorio-nav" aria-label="Navegação por semana">
+      {% if semana_anterior %}<a class="orb-botao orb-botao--secundario" href="{{ semana_anterior }}" aria-label="Semana anterior">Anterior</a>{% endif %}
+      <a class="orb-link" href="{% url 'capacidade' equipe.id %}">Semana atual</a>
+      {% if semana_seguinte %}<a class="orb-botao orb-botao--secundario" href="{{ semana_seguinte }}" aria-label="Semana seguinte">Seguinte</a>{% endif %}
+    </nav>
+  </div>
+  {% if disciplinas %}
+    <section class="orb-capacidade__grid" aria-label="Carga por disciplina">
+      {% for disciplina in disciplinas %}
+        <article class="orb-card orb-capacidade__cartao{% if disciplina.excesso %} is-excesso{% endif %}">
+          <h3>{{ disciplina.nome }}</h3>
+          <p><strong>{{ disciplina.planejadas|floatformat:"-1" }} h</strong> <span class="orb-nota">de {{ disciplina.capacidade|floatformat:"-1" }} h disponíveis</span></p>
+          <div class="orb-capacidade__barra" aria-hidden="true"><span style="--carga:{{ disciplina.barra }}%"></span></div>
+          {% if disciplina.excesso %}<p class="orb-capacidade__alerta">{{ disciplina.excesso|floatformat:"-1" }} h acima da capacidade</p>{% endif %}
+        </article>
+      {% endfor %}
+    </section>
+  {% endif %}
+  <section class="orb-card orb-operacao__secao">
+    <h2>Capacidade por pessoa</h2>
+    {% if pessoas %}
+      <ul class="orb-capacidade__pessoas">
+        {% for pessoa in pessoas %}
+          <li class="orb-capacidade__pessoa{% if pessoa.excesso %} is-excesso{% endif %}">
+            <div>
+              <strong>{{ pessoa.nome }}</strong>
+              <p class="orb-nota">{{ pessoa.nome_disciplina }} · {{ pessoa.tarefas }} {{ pessoa.tarefas|pluralize:"tarefa na semana,tarefas na semana" }}</p>
+            </div>
+            <div class="orb-capacidade__volume">
+              <span><strong>{{ pessoa.planejadas|floatformat:"-1" }} h</strong> de {{ pessoa.capacidade|floatformat:"-1" }} h</span>
+              <div class="orb-capacidade__barra" aria-hidden="true"><span style="--carga:{{ pessoa.barra }}%"></span></div>
+              {% if pessoa.excesso %}<span class="orb-capacidade__alerta">{{ pessoa.excesso|floatformat:"-1" }} h acima da capacidade</span>{% endif %}
+              {% if pessoa.conflitos %}<span class="orb-capacidade__alerta">{{ pessoa.conflitos }} {{ pessoa.conflitos|pluralize:"tarefa coincide,tarefas coincidem" }} com dias indisponíveis</span>{% endif %}
+              {% if pessoa.sem_cronograma %}<span class="orb-nota">{{ pessoa.sem_cronograma }} {{ pessoa.sem_cronograma|pluralize:"tarefa sem cronograma,tarefas sem cronograma" }}</span>{% endif %}
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="orb-nota">Nenhuma pessoa nesta disciplina.</p>
+    {% endif %}
+    {% if not filtrando_disciplina and sem_responsavel %}
+      <p class="orb-nota">{{ sem_responsavel }} {{ sem_responsavel|pluralize:"tarefa aberta sem responsável,tarefas abertas sem responsável" }} nesta equipe.</p>
+    {% endif %}
+    <details class="orb-metodologia">
+      <summary>Como a carga é calculada</summary>
+      <p>São 8 horas por dia útil estimado da tarefa, distribuídas pelos dias úteis do cronograma. Sem estimativa, o período do cronograma é usado como referência. Tarefas abertas sem cronograma aparecem à parte. Ausências e feriados cadastrados reduzem as horas disponíveis.</p>
+    </details>
+  </section>
+{% endif %}
+{% endblock %}

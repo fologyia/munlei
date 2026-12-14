@@ -1,0 +1,14 @@
+{% extends "orbita/base.html" %}
+{% block titulo %}Criar conta no Órbita{% endblock %}
+{% block corpo %}orb-app--acesso{% endblock %}
+{% block conteudo %}
+<section class="orb-card orb-card--form">
+  <h1>Criar primeira conta</h1>
+  <form method="post" class="orb-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="orb-botao" type="submit">Criar conta</button>
+  </form>
+  <a class="orb-link" href="{% url 'entrar' %}">Voltar para o login</a>
+</section>
+{% endblock %}

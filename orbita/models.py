@@ -1,0 +1,315 @@
+import uuid
+from functools import partial
+
+from django.contrib.auth.base_user import BaseUserManager
+from django.contrib.auth.models import AbstractUser
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models, transaction
+from django.db.models.functions import Lower
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
+from django.utils import timezone
+
+from .uploads import remover_do_armazenamento
+
+
+def email_normalizado(email):
+    return email.strip().lower()
+
+
+class GerenciadorPessoas(BaseUserManager):
+    use_in_migrations = True
+
+    def create_user(self, email, password=None, **campos):
+        if not email:
+            raise ValueError("O e-mail é obrigatório.")
+        pessoa = self.model(email=email_normalizado(email), **campos)
+        pessoa.set_password(password)
+        pessoa.save(using=self._db)
+        return pessoa
+
+    def create_superuser(self, email, password=None, **campos):
+        campos["is_staff"] = True
+        campos["is_superuser"] = True
+        return self.create_user(email, password, **campos)
+
+
+class Pessoa(AbstractUser):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    username = None
+    email = models.EmailField("e-mail", unique=True, null=True)
+    first_name = models.CharField("nome", max_length=60)
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["first_name"]
+    objects = GerenciadorPessoas()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(Lower("email"), name="orbita_email_unico")]
+
+
+class Equipe(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    nome = models.CharField(max_length=80)
+    dono = models.ForeignKey(Pessoa, on_delete=models.PROTECT, related_name="equipes_criadas")
+    avisar_atribuicao = models.BooleanField(default=True)
+    avisar_bloqueio = models.BooleanField(default=True)
+    avisar_prazo = models.BooleanField(default=True)
+    antecedencia_prazo = models.PositiveSmallIntegerField(default=2, validators=[MinValueValidator(0), MaxValueValidator(30)])
+    orientacoes_ia = models.TextField(blank=True, max_length=4000, default="")
+
+
+class Membro(models.Model):
+    class Papel(models.TextChoices):
+        MEMBRO = "membro", "Membro"
+        PLANEJADOR = "planejador", "Planejador"
+        ADMIN = "admin", "Administrador"
+
+    class Disciplina(models.TextChoices):
+        CIVIL = "civil", "Civil"
+        ELETRICA = "eletrica", "Elétrica"
+        MECANICA = "mecanica", "Mecânica"
+        OUTRA = "outra", "Outra"
+
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="membros")
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="participacoes")
+    papel = models.CharField(max_length=10, choices=Papel, default=Papel.MEMBRO)
+    graficos = models.JSONField(null=True, blank=True)
+    disciplina = models.CharField(max_length=8, choices=Disciplina, blank=True, default="")
+    horas_semanais = models.DecimalField(max_digits=4, decimal_places=1, default=40,
+                                       validators=[MinValueValidator(0), MaxValueValidator(80)])
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("equipe", "pessoa"), name="orbita_membro_unico"),
+        ]
+
+
+class Convite(models.Model):
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="convites")
+    email = models.EmailField()
+    assinatura = models.CharField(max_length=64, unique=True)
+    expira_em = models.DateTimeField()
+    encerrado_em = models.DateTimeField(null=True)
+
+    @property
+    def ativo(self):
+        return self.encerrado_em is None and self.expira_em > timezone.now()
+
+
+class Projeto(models.Model):
+    """Agrupador opcional de quadros: escopo, responsável, prioridade e estado. Arquivar preserva o histórico."""
+
+    class Estado(models.TextChoices):
+        ATIVO = "ativo", "Ativo"
+        PAUSADO = "pausado", "Pausado"
+        CONCLUIDO = "concluido", "Concluído"
+        ARQUIVADO = "arquivado", "Arquivado"
+
+    class Prioridade(models.TextChoices):
+        BAIXA = "baixa", "Baixa"
+        MEDIA = "media", "Média"
+        ALTA = "alta", "Alta"
+        CRITICA = "critica", "Crítica"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="projetos")
+    codigo = models.CharField("código", max_length=30, blank=True)
+    titulo = models.CharField("título", max_length=80)
+    descricao = models.TextField("descrição", max_length=2000, blank=True)
+    responsavel = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.SET_NULL, related_name="projetos_responsavel")
+    prioridade = models.CharField(max_length=8, choices=Prioridade, default=Prioridade.MEDIA)
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.ATIVO)
+    criado_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=("equipe", "codigo"), condition=~models.Q(codigo=""), name="orbita_projeto_codigo_unico",
+        )]
+        indexes = [models.Index(fields=("equipe", "estado"), name="orb_projeto_equipe_estado")]
+
+
+class Quadro(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="quadros")
+    projeto = models.ForeignKey(Projeto, null=True, blank=True, on_delete=models.SET_NULL, related_name="quadros")
+    documento = models.JSONField()
+    revisao = models.PositiveBigIntegerField(default=1)
+    arquivos_revisao = models.PositiveBigIntegerField(default=0, editable=False)
+    ultima_operacao = models.UUIDField(null=True, editable=False)
+    modificado_em = models.DateTimeField(auto_now=True)
+
+
+class PresencaQuadro(models.Model):
+    """Quem está com o quadro aberto agora; atualizado a cada poucos segundos pela página."""
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="presencas")
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="presencas")
+    foco = models.CharField(max_length=120, blank=True)
+    visto_em = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("quadro", "pessoa"), name="orbita_presenca_unica")]
+        indexes = [models.Index(fields=("quadro", "visto_em"), name="orb_presenca_recente")]
+
+
+class CaixaEmail(models.Model):
+    chave = models.CharField(max_length=64, primary_key=True)
+    validade_uid = models.PositiveBigIntegerField()
+    ultimo_uid = models.PositiveBigIntegerField(default=0)
+
+
+class ArquivoQuadro(models.Model):
+    class Categoria(models.TextChoices):
+        IMAGEM = "imagem", "Imagem"
+        PDF = "pdf", "PDF"
+        OFFICE = "office", "Microsoft Office"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="arquivos")
+    tarefa_id = models.CharField(max_length=40, blank=True)
+    tarefa_nome = models.CharField(max_length=120, blank=True)
+    enviado_por = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="arquivos_enviados")
+    autor_nome = models.CharField(max_length=60)
+    nome = models.CharField(max_length=240)
+    categoria = models.CharField(max_length=8, choices=Categoria)
+    extensao = models.CharField(max_length=4)
+    tamanho = models.PositiveBigIntegerField()
+    conteudo = models.FileField(upload_to="anexos", max_length=160, editable=False)
+    enviado_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=("quadro", "-enviado_em", "-id"), name="orb_arquivo_quadro_data"),
+            models.Index(fields=("quadro", "tarefa_id", "-enviado_em"), name="orb_arquivo_tarefa_data"),
+        ]
+
+
+@receiver(post_delete, sender=ArquivoQuadro)
+def limpar_conteudo_do_arquivo(sender, instance, using, **kwargs):
+    conteudo = instance.conteudo
+    if conteudo.name:
+        transaction.on_commit(partial(remover_do_armazenamento, conteudo.storage, conteudo.name), using=using, robust=True)
+
+
+class MoldeProjeto(models.Model):
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="moldes")
+    nome = models.CharField(max_length=80)
+    passos = models.JSONField()
+    revisao = models.PositiveBigIntegerField(default=1)
+
+
+class Indisponibilidade(models.Model):
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="indisponibilidades")
+    membro = models.ForeignKey(Membro, null=True, blank=True, on_delete=models.CASCADE)
+    nome = models.CharField(max_length=80)
+    inicio = models.DateField()
+    fim = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(fim__gte=models.F("inicio")), name="orbita_ausencia_datas"),
+        ]
+
+
+class Notificacao(models.Model):
+    class Tipo(models.TextChoices):
+        MENCAO = "mencao", "Menção em tarefa"
+        ATRIBUICAO = "atribuicao", "Nova atribuição"
+        BLOQUEIO = "bloqueio", "Tarefa parada"
+        PRAZO = "prazo", "Prazo próximo"
+        ATRASO = "atraso", "Prazo vencido"
+
+    destinatario = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="notificacoes")
+    quadro = models.ForeignKey(Quadro, on_delete=models.SET_NULL, null=True, blank=True)
+    tipo = models.CharField(max_length=10, choices=Tipo)
+    chave = models.CharField(max_length=64)
+    mensagem = models.CharField(max_length=254)
+    criada_em = models.DateTimeField(default=timezone.now)
+    lida_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("destinatario", "chave"), name="orbita_notificacao_unica"),
+        ]
+        indexes = [
+            models.Index(fields=("destinatario", "-criada_em", "-id"), name="orb_notificacao_tempo"),
+            models.Index(fields=("destinatario",), condition=models.Q(lida_em__isnull=True), name="orb_notificacao_pendente"),
+        ]
+
+
+class EventoAuditoria(models.Model):
+    class Objeto(models.TextChoices):
+        EQUIPE = "equipe", "Equipe"
+        QUADRO = "quadro", "Quadro"
+        GRUPO = "grupo", "Grupo"
+        TAREFA = "tarefa", "Tarefa"
+        CONVITE = "convite", "Convite"
+        MEMBRO = "membro", "Membro"
+        MOLDE = "molde", "Molde"
+        CONFIG = "config", "Configuração"
+        AUSENCIA = "ausencia", "Indisponibilidade"
+        ARQUIVO = "arquivo", "Arquivo"
+        PROJETO = "projeto", "Projeto"
+
+    class Acao(models.TextChoices):
+        CRIACAO = "criacao", "Criação"
+        IMPORTACAO = "importacao", "Importação"
+        ALTERACAO = "alteracao", "Alteração"
+        EXCLUSAO = "exclusao", "Exclusão"
+        ACEITACAO = "aceitacao", "Aceitação"
+        REVOGACAO = "revogacao", "Revogação"
+
+    equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="eventos")
+    quadro_id = models.UUIDField(null=True)
+    quadro_nome = models.CharField(max_length=80, blank=True)
+    autor_id = models.UUIDField()
+    autor_nome = models.CharField(max_length=60)
+    autor_email = models.EmailField()
+    ocorrido_em = models.DateTimeField(default=timezone.now, editable=False)
+    objeto = models.CharField(max_length=8, choices=Objeto)
+    acao = models.CharField(max_length=10, choices=Acao)
+    alvo_id = models.CharField(max_length=40)
+    alvo_nome = models.CharField(max_length=254)
+    mudancas = models.JSONField(default=dict)
+    contexto = models.JSONField(default=dict)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=("equipe", "-ocorrido_em", "-id"), name="orb_audit_equipe_tempo"),
+            models.Index(fields=("equipe", "quadro_id", "-ocorrido_em", "-id"), name="orb_audit_quadro_tempo"),
+            models.Index(fields=("equipe", "quadro_id", "alvo_id", "ocorrido_em", "id"),
+                         condition=models.Q(objeto="tarefa"), name="orb_audit_tarefa_tempo"),
+        ]
+
+
+class LinhaBase(models.Model):
+    """Versão imutável do cronograma de um quadro (baseline); o replanejamento não a altera."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="linhas_base")
+    versao = models.PositiveIntegerField()
+    motivo = models.CharField(max_length=240)
+    autor = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
+    autor_nome = models.CharField(max_length=60)
+    criada_em = models.DateTimeField(default=timezone.now, editable=False)
+    itens = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("quadro", "versao"), name="orbita_linha_base_versao")]
+        ordering = ("-versao",)
+
+
+class MedicaoAvanco(models.Model):
+    """Fotografia do avanço real em uma data de status; o replanejamento não reescreve o histórico."""
+
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="medicoes")
+    data = models.DateField()
+    real = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    base = models.CharField(max_length=8, blank=True)
+    versao_base = models.PositiveIntegerField(null=True)
+    autor_nome = models.CharField(max_length=60)
+    registrada_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("quadro", "data"), name="orbita_medicao_por_data")]
+        ordering = ("data",)

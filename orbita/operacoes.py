@@ -1,0 +1,132 @@
+"""Gravação do quadro por operações.
+
+O cliente envia só o que mudou (campos de tarefas, tarefas criadas, excluídas
+ou movidas, novas atualizações). O servidor aplica as operações sobre a versão
+atual do quadro, dentro da transação que bloqueia a equipe. Assim, duas pessoas
+que editam células diferentes ao mesmo tempo não entram em conflito: só há
+conflito quando a mesma célula mudou dos dois lados.
+"""
+from copy import deepcopy
+
+from django.core.exceptions import ValidationError
+
+from .documentos import IDENTIFICADOR, responsaveis_da_tarefa
+
+CAMPOS = {"nome", "status", "inicio", "fim", "prazo", "pessoas", "referencias", "avanco", "peso"}
+OPCIONAIS = {"avanco", "peso"}  # vazio remove o campo
+MAX_OPERACOES = 2000
+AUSENTE = object()
+
+
+class ConflitoOperacao(Exception):
+    """A mesma informação mudou no servidor desde a versão que o cliente editou."""
+
+
+def _ident(valor):
+    if not isinstance(valor, str) or not IDENTIFICADOR.fullmatch(valor):
+        raise ValidationError("Operação com identificador inválido.")
+    return valor
+
+
+def _ler(tarefa, campo):
+    if campo == "pessoas":
+        return responsaveis_da_tarefa(tarefa)
+    if campo.startswith("campos."):
+        return tarefa.get("campos", {}).get(campo[7:], "")
+    if campo == "referencias":
+        return tarefa.get("referencias", [])
+    return tarefa.get(campo, "")
+
+
+def _gravar(tarefa, campo, valor):
+    if campo == "pessoas":
+        if not isinstance(valor, list):
+            raise ValidationError("Lista de responsáveis inválida.")
+        tarefa["pessoas"] = valor
+        tarefa["pessoa"] = valor[0] if valor and isinstance(valor[0], str) else ""
+    elif campo.startswith("campos."):
+        campos = tarefa.setdefault("campos", {})
+        if valor in ("", None):
+            campos.pop(campo[7:], None)
+        else:
+            campos[campo[7:]] = valor
+    elif campo in OPCIONAIS and valor in ("", None):
+        tarefa[campo] = None  # nulo explícito: a validação remove (ausente manteria o valor anterior)
+    else:
+        tarefa[campo] = valor
+
+
+def _posicionar(tarefas, tarefa, depois):
+    """Insere logo após `depois`; sem ele, no fim do próprio grupo (ou no início)."""
+    if depois is None:
+        tarefas.insert(0, tarefa)
+        return
+    for indice, atual in enumerate(tarefas):
+        if atual["id"] == depois:
+            tarefas.insert(indice + 1, tarefa)
+            return
+    ultimo = max((i for i, atual in enumerate(tarefas) if atual["grupo"] == tarefa["grupo"]), default=None)
+    tarefas.insert(len(tarefas) if ultimo is None else ultimo + 1, tarefa)
+
+
+def aplicar_operacoes(documento, operacoes):
+    """Devolve um novo documento com as operações aplicadas (sem validar o resultado)."""
+    if not isinstance(operacoes, list) or not operacoes or len(operacoes) > MAX_OPERACOES:
+        raise ValidationError("Envie entre 1 e 2000 operações.")
+    novo = deepcopy(documento)
+    tarefas = novo["tarefas"]
+
+    def achar(chave):
+        return next((t for t in tarefas if t["id"] == chave), None)
+
+    for op in operacoes:
+        if not isinstance(op, dict):
+            raise ValidationError("Operação inválida.")
+        tipo = op.get("tipo")
+        if tipo == "campo":
+            campo = op.get("campo")
+            if not isinstance(campo, str) or not (campo in CAMPOS or (campo.startswith("campos.") and IDENTIFICADOR.fullmatch(campo[7:]))):
+                raise ValidationError("Campo de tarefa inválido.")
+            tarefa = achar(_ident(op.get("tarefa")))
+            if tarefa is None:
+                raise ConflitoOperacao  # a tarefa foi excluída por outra pessoa
+            atual, valor = _ler(tarefa, campo), op.get("valor")
+            if atual == valor:
+                continue
+            if atual != op.get("antes"):
+                raise ConflitoOperacao
+            _gravar(tarefa, campo, valor)
+        elif tipo == "criar":
+            tarefa = op.get("tarefa")
+            if not isinstance(tarefa, dict):
+                raise ValidationError("Tarefa inválida.")
+            chave = _ident(tarefa.get("id"))
+            if achar(chave) is not None:
+                continue  # reenvio de uma criação já aplicada
+            depois = op.get("depois")
+            _posicionar(tarefas, deepcopy(tarefa), None if depois is None else _ident(depois))
+        elif tipo == "excluir":
+            chave = _ident(op.get("tarefa"))
+            tarefas[:] = [t for t in tarefas if t["id"] != chave and t.get("pai") != chave]
+        elif tipo == "mover":
+            tarefa = achar(_ident(op.get("tarefa")))
+            if tarefa is None:
+                raise ConflitoOperacao
+            grupo = _ident(op.get("grupo"))
+            if tarefa["grupo"] != grupo and tarefa["grupo"] != op.get("grupo_antes", tarefa["grupo"]):
+                raise ConflitoOperacao
+            tarefas.remove(tarefa)
+            tarefa["grupo"] = grupo
+            depois = op.get("depois")
+            _posicionar(tarefas, tarefa, None if depois is None else _ident(depois))
+        elif tipo == "nota":
+            tarefa = achar(_ident(op.get("tarefa")))
+            nota = op.get("nota")
+            if tarefa is None:
+                raise ConflitoOperacao
+            if not isinstance(nota, dict):
+                raise ValidationError("Atualização inválida.")
+            tarefa.setdefault("conversa", []).append(deepcopy(nota))
+        else:
+            raise ValidationError("Tipo de operação desconhecido.")
+    return novo

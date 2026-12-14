@@ -1,0 +1,44 @@
+{# Conteúdo do painel lateral do projeto (carregado na Carteira; também usado na página sem JavaScript). #}
+<div class="cx-projeto" data-painel-titulo="{% if projeto %}{% if projeto.codigo %}{{ projeto.codigo }} · {% endif %}{{ projeto.titulo }}{% else %}Novo projeto{% endif %}">
+  {% for erro in erros %}<p class="cx-erro" role="alert">{{ erro }}</p>{% endfor %}
+  {% if projeto %}
+  <div class="cx-projeto__etiquetas">
+    <span class="cx-pilula" data-estado="{{ projeto.estado }}">{{ projeto.get_estado_display }}</span>
+    <span class="cx-pilula" data-prioridade="{{ projeto.prioridade }}">Prioridade {{ projeto.get_prioridade_display|lower }}</span>
+    {% if resumo %}<span class="cx-pilula" data-saude="{{ resumo.saude.0 }}" title="{{ resumo.saude.1 }}">{{ resumo.saude.0 }}</span>{% endif %}
+  </div>
+  {% if projeto.descricao %}<p class="cx-projeto__desc">{{ projeto.descricao|linebreaksbr }}</p>{% endif %}
+  <div class="cx-kpis">
+    <div><span>Real</span><b>{% if resumo.real.valor is not None %}{{ resumo.real.valor|floatformat:1 }}%{% else %}N/D{% endif %}</b></div>
+    <div><span>Previsto</span><b>{% if resumo.previsto.valor is not None %}{{ resumo.previsto.valor|floatformat:1 }}%{% else %}N/D{% endif %}</b></div>
+    <div><span>Desvio físico</span><b class="{% if resumo.desvio is not None and resumo.desvio < 0 %}is-neg{% endif %}">{% if resumo.desvio is not None %}{{ resumo.desvio|floatformat:1 }} p.p.{% else %}N/D{% endif %}</b></div>
+    <div><span>Desvio de prazo</span><b>{% if resumo.prazo and resumo.prazo.dias is not None %}{{ resumo.prazo.dias }} d{% else %}N/D{% endif %}</b></div>
+  </div>
+  <p class="cx-mudo cx-pequeno">{% if resumo %}{{ resumo.saude.1 }} Soma as tarefas sem subitens de todos os quadros do projeto pela mesma regra de pesos do quadro.{% else %}Vincule quadros ao projeto para ver os indicadores.{% endif %}</p>
+
+  <h3>Quadros do projeto</h3>
+  <ul class="cx-lista">
+    {% for q in quadros %}
+      <li><a class="cx-nome" href="{% url 'quadro' q.id %}">{{ q.documento.titulo }}</a>
+        {% if planejador %}<form method="post" action="{% url 'projeto' projeto.id %}" data-painel-form>{% csrf_token %}<input type="hidden" name="quadro" value="{{ q.id }}"><button class="cx-link" type="submit" name="acao" value="desvincular">Desvincular</button></form>{% endif %}</li>
+    {% empty %}<li class="cx-mudo">Nenhum quadro vinculado.</li>{% endfor %}
+  </ul>
+  {% if planejador and livres %}
+  <form method="post" action="{% url 'projeto' projeto.id %}" class="cx-linha-form" data-painel-form>{% csrf_token %}
+    <label class="sr-only" for="quadro-livre">Quadro sem projeto</label>
+    <select id="quadro-livre" name="quadro">{% for q in livres %}<option value="{{ q.id }}">{{ q.documento.titulo }}</option>{% endfor %}</select>
+    <button class="cx-btn" type="submit" name="acao" value="vincular">Vincular</button>
+  </form>
+  {% endif %}
+  {% endif %}
+
+  {% if planejador and form %}
+  <form method="post" action="{% if projeto %}{% url 'projeto' projeto.id %}{% else %}{% url 'novo_projeto' equipe.id %}{% endif %}" class="cx-form" data-painel-form>
+    <h3>{% if projeto %}Dados do projeto{% else %}Dados{% endif %}</h3>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button class="cx-btn cx-btn--primario" type="submit" name="acao" value="dados">{% if projeto %}Salvar alterações{% else %}Criar projeto{% endif %}</button>
+    {% if projeto %}<p class="cx-mudo cx-pequeno">Para encerrar sem perder o histórico, escolha o estado Arquivado.</p>{% endif %}
+  </form>
+  {% elif not planejador %}<p class="cx-mudo cx-pequeno">Somente o planejamento edita projetos.</p>{% endif %}
+</div>

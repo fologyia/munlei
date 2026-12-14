@@ -1,0 +1,67 @@
+{% extends "orbita/base.html" %}
+{% load static estaticos %}
+{% block titulo %}{{ quadro.documento.titulo }} · Órbita{% endblock %}
+{% block largura %}container--xl orb-quadro{% endblock %}
+{% block busca_global %}
+<div class="orb-busca-quadro">
+  <input type="search" aria-label="Pesquisar quadros e tarefas" placeholder="Pesquisar quadros e tarefas…" data-busca-global autocomplete="off">
+  <kbd>Ctrl K</kbd><div data-resultados hidden></div>
+</div>
+{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/sections/10-quadro.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/operacao.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/modulos-quadro.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/quadro-tema.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/planejamento-quadro.css' %}">
+{% endblock %}
+{% block conteudo %}
+<div class="orb-quadro__barra">
+  <details class="orb-acoes-quadro"><summary title="Opções do quadro">Opções do quadro</summary><div class="orb-relatorio-nav">
+    <a href="{% url 'equipe' quadro.equipe_id %}" class="orb-voltar orb-quadro__voltar">Quadros de {{ quadro.equipe.nome }}</a>
+    {% if planejador %}
+      <a href="{% url 'planejar_tarefas' equipe.id %}?quadro={{ quadro.id }}" class="orb-link">Cadastrar e atribuir tarefa</a>
+      <a href="{% url 'replanejar' quadro.id %}" class="orb-link">Planejar etapas</a>
+    {% endif %}
+    <a href="{% url 'calendario' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Calendário do quadro</a>
+    <a href="{% url 'calendario' quadro.equipe_id %}?quadro={{ quadro.id }}&amp;visao=gantt" class="orb-link">Gantt do quadro</a>
+    {% if quadro.projeto_id %}<a href="{% url 'projeto' quadro.projeto_id %}" class="orb-link">Projeto: {{ quadro.projeto.titulo }}</a>{% endif %}
+    <a href="{% url 'arquivos_quadro' quadro.id %}" class="orb-link">Arquivos</a>
+    <a href="{% url 'assistente' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Consultar assistente</a>
+    {% if administrador %}
+      <a href="{% url 'auditoria' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Histórico do quadro</a>
+    {% endif %}
+  </div></details>
+  <div id="qd-compartilhado" data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}"
+       {% if eventos_ativos %}data-eventos="{% url 'eventos_quadro' quadro.id %}"{% endif %}
+       data-quadro="{{ quadro.id }}" data-pessoa="{{ request.user.id }}" data-autor="{{ request.user.first_name|default:'Membro' }}" data-etag="{{ etag }}"
+       {% if email_atualizacoes %}data-email-url="{% url 'link_email_tarefa' quadro.id '__tarefa__' %}"{% endif %}
+       data-planejador="{{ planejador|yesno:'sim,nao' }}"{% if planejador %} data-criar-responsavel="{% url 'criar_responsavel' equipe.id %}"{% endif %}>
+    {% csrf_token %}
+    <p class="orb-sincronia" role="status">Quadro compartilhado</p>
+    <button type="button" class="orb-link" data-recarregar hidden>Carregar versão atual</button>
+    <button type="button" class="orb-link" data-repetir hidden>Tentar novamente</button>
+    <button type="button" class="orb-link" data-rascunho hidden>Baixar alterações</button>
+  </div>
+</div>
+<h1 class="sr-only" id="qd-page-title">{{ quadro.documento.titulo }}</h1>
+<noscript><p class="orb-erro">Ative o JavaScript para abrir o quadro compartilhado.</p></noscript>
+{{ estado|json_script:"qd-estado" }}
+{{ cargos|json_script:"qd-cargos" }}
+{{ quadros_equipe|json_script:"qd-quadros" }}
+{% include "10-quadro.html" %}
+{% include "orbita/arquivos_tarefa.html" %}
+<dialog id="qd-registro" class="qm-registro" data-url="{% url 'atividade' equipe.id %}?quadro={{ quadro.id }}" aria-labelledby="qd-registro-titulo">
+  <header><h2 id="qd-registro-titulo">Registro do quadro</h2><form method="dialog"><button aria-label="Fechar registro">×</button></form></header>
+  <div data-eventos></div><a class="orb-link" href="{% url 'atividade' equipe.id %}?quadro={{ quadro.id }}">Consultar histórico completo</a>
+</dialog>
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/quadro-remoto.js' %}" defer></script>
+<script src="{% estatico 'js/arquivos-tarefa.js' %}" defer></script>
+<script src="{% estatico 'js/planejamento-quadro.js' %}" defer></script>
+<script src="{% estatico 'js/vistas-quadro.js' %}" defer></script>
+<script src="{% estatico 'js/modulos-quadro.js' %}" defer></script>
+<script src="{% estatico 'js/painel-item.js' %}" defer></script>
+<script src="{% estatico 'js/sections/10-quadro.js' %}" defer></script>
+{% endblock %}

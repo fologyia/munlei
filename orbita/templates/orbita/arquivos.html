@@ -1,0 +1,83 @@
+{% extends "orbita/base_operacao.html" %}
+{% block titulo %}Arquivos · {{ quadro.documento.titulo }} · Órbita{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'quadro' quadro.id %}">{{ quadro.documento.titulo }}</a>
+  <h1>Arquivos do quadro</h1>
+</div>
+{% if confirmado %}
+  <p class="orb-confirmacao orb-arquivos__confirmacao" role="status"><strong>{{ confirmado.nome }}</strong> foi adicionado ao quadro.</p>
+{% endif %}
+<div class="orb-paineis orb-arquivos">
+  <section class="orb-card orb-card--acao">
+    <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="mais" only %}</span>Enviar arquivo</h2>
+    <form method="post" enctype="multipart/form-data" class="orb-form orb-operacao__form">
+      {% csrf_token %}
+      {{ form.operacao }}{{ form.operacao.errors }}
+      {{ form.non_field_errors }}
+      {% if erro_envio %}<p class="orb-erro" role="alert">{{ erro_envio }}</p>{% endif %}
+      <div class="orb-arquivos__envio">
+        {{ form.conteudo.label_tag }}{{ form.conteudo }}
+        <p class="orb-nota" id="tipos-arquivos">Fotos JPG, PNG, GIF e WebP, PDFs e arquivos do Word, Excel e PowerPoint. Até {{ limite_mb }} MB por arquivo.</p>
+        {{ form.conteudo.errors }}
+      </div>
+      <div>{{ form.tarefa.label_tag }}{{ form.tarefa }}{{ form.tarefa.errors }}</div>
+      <button class="orb-botao" type="submit">Enviar para o quadro</button>
+    </form>
+  </section>
+
+  <section class="orb-card" aria-labelledby="biblioteca-arquivos">
+    <div class="orb-arquivos__cabecalho">
+      <h2 id="biblioteca-arquivos">Biblioteca</h2>
+      <span class="orb-nota">{{ pagina.paginator.count }} {{ pagina.paginator.count|pluralize:"arquivo,arquivos" }}</span>
+    </div>
+    <form method="get" class="orb-form orb-arquivos__filtros" aria-label="Filtrar arquivos">
+      {% for campo in filtros %}<div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>{% endfor %}
+      <button class="orb-botao orb-botao--secundario" type="submit">Filtrar</button>
+      {% if filtros_ativos %}<a class="orb-link" href="{% url 'arquivos_quadro' quadro.id %}">Limpar filtros</a>{% endif %}
+    </form>
+    <ul class="orb-arquivos__lista">
+      {% for arquivo in pagina %}
+        <li class="orb-arquivos__item">
+          <span class="orb-icone-caixa orb-arquivos__tipo--{{ arquivo.categoria }}">
+            {% if arquivo.categoria == "imagem" %}{% include "orbita/icone.html" with nome="foto" only %}
+            {% else %}{% include "orbita/icone.html" with nome="molde" only %}{% endif %}
+          </span>
+          <div>
+            <h3>{{ arquivo.nome }}</h3>
+            <p class="orb-arquivos__dados">
+              <span class="orb-arquivos__extensao">{{ arquivo.extensao|upper }}</span>
+              {{ arquivo.tamanho|filesizeformat }} · {{ arquivo.autor_nome }} · {{ arquivo.enviado_em|date:"d/m/Y H:i" }}
+            </p>
+            {% if arquivo.tarefa_exibida %}
+              <p class="orb-nota">{{ arquivo.tarefa_exibida }}{% if arquivo.tarefa_removida %} · Tarefa removida{% endif %}</p>
+            {% endif %}
+            <div class="orb-arquivos__acoes">
+              {% if arquivo.categoria == "imagem" or arquivo.categoria == "pdf" %}
+                <a class="orb-link" href="{% url 'baixar_arquivo' quadro.id arquivo.id %}?visualizar=1" target="_blank" rel="noopener"
+                   aria-label="Visualizar {{ arquivo.nome }} em outra aba">Visualizar</a>
+              {% endif %}
+              <a class="orb-link" href="{% url 'baixar_arquivo' quadro.id arquivo.id %}" aria-label="Baixar {{ arquivo.nome }}">Baixar</a>
+              {% if arquivo.pode_remover %}
+                <form method="post" action="{% url 'excluir_arquivo' quadro.id arquivo.id %}" data-confirmar="Remover este arquivo do quadro?">
+                  {% csrf_token %}
+                  <button class="orb-link orb-link--perigo" type="submit" aria-label="Remover {{ arquivo.nome }}">Remover</button>
+                </form>
+              {% endif %}
+            </div>
+          </div>
+        </li>
+      {% empty %}
+        <li class="orb-arquivos__vazio orb-nota">{% if filtros_ativos %}Nenhum arquivo encontrado para esses filtros.{% else %}Os arquivos enviados para este quadro aparecerão aqui.{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% if pagina.has_other_pages %}
+      <nav class="orb-paginacao" aria-label="Páginas de arquivos">
+        {% if pagina.has_previous %}<a class="orb-link" href="?{% if filtros_ativos %}{{ filtros_ativos }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+        <span class="orb-nota">{{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+        {% if pagina.has_next %}<a class="orb-link" href="?{% if filtros_ativos %}{{ filtros_ativos }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Seguinte</a>{% endif %}
+      </nav>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

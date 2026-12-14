@@ -1,0 +1,67 @@
+{% load static estaticos %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block titulo %}Órbita{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}">
+  <link rel="preload" href="{% estatico 'css/fonts/manrope-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% estatico 'css/base.css' %}">
+  <link rel="stylesheet" href="{% estatico 'css/app.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="orb-app {% block corpo %}{% endblock %}">
+  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+  <header class="orb-topo">
+    <div class="container container--xl orb-topo__inner">
+      <a href="{% url 'inicio' %}" aria-label="Órbita, início">
+        <img src="{% static 'img/logo.svg' %}" width="101" height="32" alt="">
+      </a>
+      {% block busca_global %}{% endblock %}
+      <nav aria-label="Conta">
+        {% if request.user.is_authenticated %}
+          <details class="orb-conta">
+            <summary aria-label="Conta de {{ request.user.first_name }}">
+              <span class="orb-conta__avatar" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}</span>
+              <span class="orb-conta__nome">{{ request.user.first_name }}</span>
+              {% include "orbita/icone.html" with nome="baixar" only %}
+            </summary>
+            <div class="orb-conta__menu">
+              <a href="{% url 'app' %}">Equipes</a>
+              <a href="{% url 'trocar_senha' %}">Minha senha</a>
+              <form action="{% url 'sair' %}" method="post">
+                {% csrf_token %}
+                <button type="submit">Sair</button>
+              </form>
+            </div>
+          </details>
+        {% else %}
+          {% if request.resolver_match.url_name != 'entrar' %}
+            <a class="orb-link" href="{% url 'entrar' %}">Entrar</a>
+          {% endif %}
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <div class="orb-shell{% if request.user.is_authenticated %} orb-shell--com-menu{% endif %}">
+    {% if request.user.is_authenticated %}<button type="button" class="orb-menu-mobile" aria-expanded="false" aria-controls="orb-menu-lateral">☰ Área de trabalho</button>{% endif %}
+    {% if request.user.is_authenticated %}{% include "orbita/navegacao.html" %}{% endif %}
+    <main id="conteudo" class="container {% block largura %}container--m{% endblock %} orb-conteudo" tabindex="-1">
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+  {% if equipe and request.user.is_authenticated %}
+    <dialog id="orb-painel-extra" class="orb-painel-extra" aria-labelledby="orb-painel-extra-titulo">
+      <header>
+        <h2 id="orb-painel-extra-titulo">Mais do Órbita</h2>
+        <button type="button" data-fechar-extra aria-label="Fechar painel">×</button>
+      </header>
+      <iframe title="Recurso do Órbita"></iframe>
+    </dialog>
+  {% endif %}
+  <script src="{% estatico 'js/app.js' %}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

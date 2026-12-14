@@ -1,0 +1,86 @@
+{% extends "orbita/base_operacao.html" %}
+{% load estaticos %}
+{% block titulo %}Carteira · {{ equipe.nome }}{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'css/carteira.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="cx" data-carteira data-total="{{ total }}"{% if abrir_projeto %} data-abrir="{% url 'projeto' abrir_projeto %}"{% elif abrir_novo and planejador %} data-abrir="{% url 'novo_projeto' equipe.id %}"{% endif %}>
+  <header class="cx-topo">
+    <div>
+      <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+      <h1>Carteira</h1>
+      <p class="cx-sub">Situação de cada projeto e quadro em {{ status|date:"d/m/Y" }}, calculada pela linha de base de cada um. Sem linha de base o percentual fica N/D. Não existe média geral: cada escopo é diferente.</p>
+    </div>
+    {% if planejador %}<button type="button" class="cx-btn cx-btn--primario" data-painel="{% url 'novo_projeto' equipe.id %}">Novo projeto</button>{% endif %}
+  </header>
+
+  <div class="cx-resumo" role="group" aria-label="Quadros por saúde">
+    {% for s, n in contagem.items %}<button type="button" class="cx-saude-card" data-saude="{{ s }}" data-chip="saude" data-valor="{{ s }}" aria-pressed="{% if s == filtro %}true{% else %}false{% endif %}"><b>{{ n }}</b><span>{{ s }}</span></button>{% endfor %}
+  </div>
+
+  <div class="cx-barra" role="toolbar" aria-label="Filtros da carteira">
+    <label class="cx-busca"><span class="sr-only">Pesquisar</span><input type="search" placeholder="Pesquisar projeto ou quadro" data-busca></label>
+    <div class="cx-chips" role="group" aria-label="Saúde">
+      <button type="button" class="cx-chip" data-chip="saude" data-valor="" aria-pressed="{% if not filtro %}true{% else %}false{% endif %}">Todas</button>
+      {% for s in saudes %}<button type="button" class="cx-chip" data-chip="saude" data-valor="{{ s }}" aria-pressed="{% if s == filtro %}true{% else %}false{% endif %}"><i data-saude="{{ s }}"></i>{{ s }}</button>{% endfor %}
+    </div>
+    {% if tem_projetos %}
+    <div class="cx-chips" role="group" aria-label="Prioridade do projeto">
+      <button type="button" class="cx-chip" data-chip="prioridade" data-valor="" aria-pressed="{% if not prioridade %}true{% else %}false{% endif %}">Qualquer prioridade</button>
+      {% for v, r in prioridades %}<button type="button" class="cx-chip" data-chip="prioridade" data-valor="{{ v }}" aria-pressed="{% if v == prioridade %}true{% else %}false{% endif %}"><i data-prioridade="{{ v }}"></i>{{ r }}</button>{% endfor %}
+    </div>
+    <label class="cx-chip cx-chip--campo">Estado
+      <select data-chip-select="estado"><option value="">Ativos, pausados e concluídos</option>{% for v, r in estados %}<option value="{{ v }}"{% if v == estado %} selected{% endif %}>{{ r }}</option>{% endfor %}</select>
+    </label>
+    {% endif %}
+  </div>
+
+  {% if linhas_projetos %}
+  <section class="cx-grupo" style="--grupo:#579bfc" data-grupo>
+    <h2 class="cx-grupo__titulo"><button type="button" data-recolher aria-expanded="true">Projetos</button> <span class="cx-contador" data-contador></span></h2>
+    <div class="cx-rolagem" tabindex="0" role="region" aria-label="Projetos">
+    <table class="cx-tabela">
+      <thead><tr><th scope="col" data-ordem="texto">Projeto</th><th scope="col" data-ordem="texto">Responsável</th><th scope="col" data-ordem="num">Prioridade</th><th scope="col" data-ordem="texto">Estado</th><th scope="col" data-ordem="num">Saúde</th><th scope="col" data-ordem="num">Real</th><th scope="col" data-ordem="num">Previsto</th><th scope="col" data-ordem="num">Desvio</th><th scope="col" data-ordem="num">Quadros</th></tr></thead>
+      <tbody>
+      {% for l in linhas_projetos %}
+        <tr data-linha data-tipo="projeto" data-saude="{{ l.saude }}" data-prioridade="{{ l.projeto.prioridade }}" data-estado="{{ l.projeto.estado }}" data-texto="{{ l.projeto.codigo }} {{ l.projeto.titulo }}"{% if not l.visivel %} hidden{% endif %}>
+          <th scope="row"><button type="button" class="cx-nome" data-painel="{% url 'projeto' l.projeto.id %}">{% if l.projeto.codigo %}<small>{{ l.projeto.codigo }}</small>{% endif %}{{ l.projeto.titulo }}</button></th>
+          <td>{% if l.projeto.responsavel %}<span class="cx-pessoa" title="{{ l.projeto.responsavel.first_name }}">{{ l.projeto.responsavel.first_name|slice:":1" }}</span> {{ l.projeto.responsavel.first_name }}{% else %}<span class="cx-mudo">—</span>{% endif %}</td>
+          <td class="cx-cor" data-prioridade="{{ l.projeto.prioridade }}" data-v="{% if l.projeto.prioridade == 'critica' %}4{% elif l.projeto.prioridade == 'alta' %}3{% elif l.projeto.prioridade == 'media' %}2{% else %}1{% endif %}">{{ l.projeto.get_prioridade_display }}</td>
+          <td class="cx-cor" data-estado="{{ l.projeto.estado }}">{{ l.projeto.get_estado_display }}</td>
+          {% include "orbita/_carteira_indicadores.html" with resumo=l.resumo saude=l.saude %}
+          <td class="cx-num" data-v="{{ l.quadros }}">{{ l.quadros }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="cx-grupo" style="--grupo:#00b77a" data-grupo>
+    <h2 class="cx-grupo__titulo"><button type="button" data-recolher aria-expanded="true">Quadros</button> <span class="cx-contador" data-contador></span></h2>
+    {% if linhas %}
+    <div class="cx-rolagem" tabindex="0" role="region" aria-label="Quadros">
+    <table class="cx-tabela">
+      <thead><tr><th scope="col" data-ordem="texto">Quadro</th><th scope="col" data-ordem="texto">Projeto</th><th scope="col" data-ordem="num">Saúde</th><th scope="col" data-ordem="num">Real</th><th scope="col" data-ordem="num">Previsto</th><th scope="col" data-ordem="num">Desvio</th><th scope="col" data-ordem="texto">Término</th><th scope="col" data-ordem="texto">Próxima entrega</th><th scope="col" data-ordem="num">Impedimentos</th></tr></thead>
+      <tbody>
+      {% for l in linhas %}
+        <tr data-linha data-tipo="quadro" data-saude="{{ l.saude }}" data-prioridade="{{ l.quadro.projeto.prioridade|default:'' }}" data-estado="{{ l.quadro.projeto.estado|default:'' }}" data-texto="{{ l.quadro.documento.titulo }} {{ l.quadro.projeto.titulo|default:'' }}"{% if not l.visivel %} hidden{% endif %}>
+          <th scope="row"><a class="cx-nome" href="{% url 'quadro' l.quadro.id %}">{{ l.quadro.documento.titulo }}</a><small class="cx-mudo">{{ l.abertas }} aberta{{ l.abertas|pluralize }} de {{ l.total }}{% if l.atrasadas %} · <b class="cx-atraso">{{ l.atrasadas }} atrasada{{ l.atrasadas|pluralize }}</b>{% endif %}</small></th>
+          <td>{% if l.quadro.projeto %}<button type="button" class="cx-tag" data-painel="{% url 'projeto' l.quadro.projeto_id %}">{{ l.quadro.projeto.titulo }}</button>{% else %}<span class="cx-mudo">—</span>{% endif %}</td>
+          {% include "orbita/_carteira_indicadores.html" with resumo=l.resumo saude=l.saude %}
+          <td data-v="{{ l.termino|date:'Y-m-d' }}">{% if l.termino %}<span class="cx-data{% if l.resumo.prazo.dias and l.resumo.prazo.dias > 0 %} is-atraso{% endif %}">{{ l.termino|date:"d/m/Y" }}{% if l.resumo.prazo.dias %} <small>{% if l.resumo.prazo.dias > 0 %}+{% endif %}{{ l.resumo.prazo.dias }} d</small>{% endif %}</span>{% else %}<span class="cx-mudo">—</span>{% endif %}</td>
+          <td data-v="{{ l.proxima.0|date:'Y-m-d' }}">{% if l.proxima %}<span class="cx-data">{{ l.proxima.0|date:"d/m" }}</span> {{ l.proxima.1 }}{% else %}<span class="cx-mudo">—</span>{% endif %}</td>
+          <td data-v="{{ l.bloqueadas|length }}">{% for b in l.bloqueadas %}<span class="cx-pilula" data-status="parado">{{ b }}</span>{% empty %}<span class="cx-mudo">Nenhum</span>{% endfor %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    <p class="cx-vazio" data-vazio{% if linhas %} hidden{% endif %}>{% if total %}Nenhum quadro neste filtro.{% else %}A equipe ainda não tem quadros. Crie um quadro ou um projeto a partir de um molde.{% endif %}</p>
+  </section>
+</div>
+{% include "orbita/_painel_lateral.html" %}
+{% endblock %}
+{% block scripts %}<script src="{% estatico 'js/carteira.js' %}" defer></script>{% endblock %}

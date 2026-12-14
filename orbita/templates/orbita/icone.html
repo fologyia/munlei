@@ -1,0 +1,56 @@
+<svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  {% if nome == "equipes" %}
+    <path d="M8.5 16H5a2 2 0 0 0-2 2v2m13-4h3a2 2 0 0 1 2 2v2M7 20v-1a3 3 0 0 1 3-3h4a3 3 0 0 1 3 3v1"/>
+    <circle cx="12" cy="9" r="3"/><path d="M5.4 12a2.5 2.5 0 0 1 0-5m13.2 5a2.5 2.5 0 0 0 0-5"/>
+  {% elif nome == "quadro" %}
+    <rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 10h18m-11 0v9.5"/>
+  {% elif nome == "arquivo" %}
+    <path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>
+  {% elif nome == "foto" %}
+    <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="15.5" cy="8.5" r="1.5"/><path d="m4 17 5-6 4 4 2-2 5 4"/>
+  {% elif nome == "metricas" %}
+    <path d="M4 3.5v16.8h16.5M8 15v-3m5 3V9m5 6V5"/>
+  {% elif nome == "linha" %}
+    <path d="M4 4v16h16M7 15l4-5 4 3 5-7"/>
+  {% elif nome == "colunas" %}
+    <path d="M4 20h16m-14-2v-6h3v6m2 0V8h3v10m2 0V4h3v14"/>
+  {% elif nome == "barras" %}
+    <path d="M4 4v16m2-14h11v3H6m0 2h7v3H6m0 2h12v3H6"/>
+  {% elif nome == "rosca" %}
+    <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v4.5m3.3 4.6 4.4 1.5"/>
+  {% elif nome == "pizza" %}
+    <circle cx="12" cy="12" r="8"/><path d="M12 4v8h8"/>
+  {% elif nome == "opcoes" %}
+    <circle cx="5" cy="12" r=".8"/><circle cx="12" cy="12" r=".8"/><circle cx="19" cy="12" r=".8"/>
+  {% elif nome == "capacidade" %}
+    <path d="M4 18V6m0 12h16m-12-4v-2m4 2V8m4 6V6m4 8v-4"/>
+  {% elif nome == "notificacoes" %}
+    <path d="M7 9a5 5 0 0 1 10 0c0 4 1 5 2 7H5c1-2 2-3 2-7m3 10a2 2 0 0 0 4 0"/>
+  {% elif nome == "automacoes" %}
+    <path d="m13 3-8 11h6l-1 7 9-11h-6l1-7Z"/>
+  {% elif nome == "assistente" %}
+    <path d="M11 4a8.3 8.3 0 1 0 8.7 10M6 20l-2 1 1-4m12-2V5m-5 5h10m-7-3 4 6m0-6-4 6"/>
+  {% elif nome == "historico" %}
+    <path d="M4.3 9A8.4 8.4 0 1 1 4 14m0-9v4.8h4.8M12 7.5v4.8l3 1.8"/>
+  {% elif nome == "mais" %}
+    <path d="M12 5v14M5 12h14"/>
+  {% elif nome == "convite" %}
+    <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.7 6 8.3 6.5L20.3 6"/>
+  {% elif nome == "calendario" %}
+    <rect x="4" y="5.5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3.5v4m8-4v4m-8 6h2m4 0h2m-8 3h2"/>
+  {% elif nome == "gantt" %}
+    <path d="M4 4v16m0-13h8m-4 5h12m-8 5h6"/>
+  {% elif nome == "planejamento" %}
+    <rect x="5" y="4" width="14" height="16" rx="2"/><path d="m8 9 1 1 2-2m2 1h3m-8 5 1 1 2-2m2 1h3"/>
+  {% elif nome == "filtro" %}
+    <path d="M4 6h16l-6.5 7.2V19l-3-1.6v-4.2Z"/>
+  {% elif nome == "anterior" %}
+    <path d="M19 12H5m5-5-5 5 5 5"/>
+  {% elif nome == "molde" %}
+    <path d="M8 4h7l4 4v11a1 1 0 0 1-1 1H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 0v4h4M9 12h6m-6 4h5"/>
+  {% elif nome == "baixar" %}
+    <path d="m6 9 6 6 6-6"/>
+  {% else %}
+    <path d="M5 12h14m-5-5 5 5-5 5"/>
+  {% endif %}
+</svg>

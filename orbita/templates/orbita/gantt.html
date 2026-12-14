@@ -1,0 +1,102 @@
+{% if gantt_grupos %}
+  <div class="orb-gantt__controles">
+    <div class="orb-agenda__legenda">
+      {% for codigo, rotulo in gantt_status %}
+        <span><i class="orb-gantt__cor orb-gantt--{{ codigo }}" aria-hidden="true"></i>{{ rotulo }}</span>
+      {% endfor %}
+      <span><i class="orb-gantt__diamante" aria-hidden="true"></i>Prazo</span>
+      {% if gantt_tem_criticas %}<span><i class="orb-gantt__cor orb-gantt__legenda-critica" aria-hidden="true"></i>Caminho crítico</span>{% endif %}
+      {% if gantt_tem_base %}<span><i class="orb-gantt__cor orb-gantt__legenda-base" aria-hidden="true"></i>Linha de base v{{ versao_base }}</span>{% endif %}
+      {% if gantt_tem_vinculos %}
+        <span><i class="orb-gantt__seta" aria-hidden="true"></i>Dependência</span>
+        <span><i class="orb-gantt__seta is-conflito" aria-hidden="true"></i>Conflito de datas</span>
+      {% endif %}
+    </div>
+    <button type="button" class="orb-link" data-ver-hoje hidden>Ver hoje no gráfico</button>
+  </div>
+  <div class="orb-gantt__rolagem" tabindex="0" role="region" aria-label="Gráfico de Gantt de {{ nome_mes }}" data-gantt>
+    <table class="orb-gantt" style="--gantt-dias: {{ gantt_dias|length }}">
+      <caption class="sr-only">Cronograma de {{ nome_mes }}, agrupado por quadro e etapa</caption>
+      <colgroup><col class="orb-gantt__coluna-tarefa"><col></colgroup>
+      <thead>
+        <tr>
+          <th scope="col" class="orb-gantt__tarefa">Tarefa</th>
+          <th scope="col">
+            <span class="sr-only">Linha do tempo</span>
+            <div class="orb-gantt__eixo" aria-hidden="true">
+              {% for item in gantt_dias %}
+                <span{% if item.fim_de_semana %} class="is-fim-de-semana"{% endif %}{% if item.hoje %} data-gantt-hoje{% endif %}>
+                  <small>{{ item.dia|date:"D" }}</small><strong>{{ item.dia.day }}</strong>
+                </span>
+              {% endfor %}
+            </div>
+          </th>
+        </tr>
+      </thead>
+      {% for grupo in gantt_grupos %}
+        <tbody>
+          <tr class="orb-gantt__grupo">
+            <th scope="rowgroup" colspan="2">
+              <span>{{ grupo.projeto }}{% if grupo.fase %} <small>· {{ grupo.fase }}</small>{% endif %}</span>
+            </th>
+          </tr>
+          {% for tarefa in grupo.tarefas %}
+            <tr class="orb-gantt--{{ tarefa.codigo }}" data-gantt-tarefa="{{ tarefa.quadro }}:{{ tarefa.id }}">
+              <th scope="row" class="orb-gantt__tarefa">
+                <a href="{% url 'quadro' tarefa.quadro %}" class="orb-link" title="Abrir quadro {{ tarefa.projeto }}">{{ tarefa.nome }}</a>{% if tarefa.critica %} <strong class="orb-gantt__critica">Crítica</strong>{% endif %}
+                <span class="orb-nota">{{ tarefa.responsavel }}</span>
+                {% if tarefa.predecessoras %}
+                  <details class="orb-gantt__vinculos{% if tarefa.conflito %} is-conflito{% endif %}">
+                    <summary>{{ tarefa.predecessoras|length }} {{ tarefa.predecessoras|pluralize:"dependência,dependências" }}{% if tarefa.conflito %}<span class="sr-only"> com conflito de datas</span>{% endif %}</summary>
+                    <ul aria-label="Tarefas predecessoras">
+                      {% for origem in tarefa.predecessoras %}
+                        <li data-gantt-origem="{{ tarefa.quadro }}:{{ origem.id }}"{% if origem.conflito %} data-conflito{% endif %}>
+                          {{ origem.nome }} <span class="orb-nota">({{ origem.rotulo }})</span>{% if origem.conflito %} · Conflito de datas{% elif origem.sem_cronograma %} · Cronograma incompleto{% endif %}
+                        </li>
+                      {% endfor %}
+                    </ul>
+                  </details>
+                {% endif %}
+                {% if planejador %}
+                  <a class="orb-link orb-gantt__editar" href="{% url 'vinculos_gantt' tarefa.quadro %}?tarefa={{ tarefa.id|urlencode }}&amp;mes={{ mes|date:'Y-m' }}{% if filtros_vinculos %}&amp;{{ filtros_vinculos }}{% endif %}"
+                     aria-label="Editar dependências de {{ tarefa.nome }}">{% if tarefa.predecessoras %}Editar vínculos{% else %}Vincular tarefas{% endif %}</a>
+                {% endif %}
+              </th>
+              <td>
+                <div class="orb-gantt__faixa">
+                  {% for coluna in gantt_fins_de_semana %}
+                    <span class="orb-gantt__fim-de-semana" style="--coluna: {{ coluna }}" aria-hidden="true"></span>
+                  {% endfor %}
+                  {% if gantt_hoje %}<span class="orb-gantt__hoje" style="--coluna: {{ gantt_hoje }}" aria-hidden="true"></span>{% endif %}
+                  {% if tarefa.coluna_inicial %}
+                    <span class="orb-gantt__barra{% if tarefa.continua_antes %} is-continua-antes{% endif %}{% if tarefa.continua_depois %} is-continua-depois{% endif %}"
+                          {% if not tarefa.continua_antes %}data-gantt-inicio{% endif %}{% if not tarefa.continua_depois %} data-gantt-fim{% endif %}
+                          style="--inicio: {{ tarefa.coluna_inicial }}; --fim: {{ tarefa.coluna_final }}"
+                          title="{{ tarefa.status }} · {{ tarefa.inicio|date:'d/m/Y' }} a {{ tarefa.fim|date:'d/m/Y' }}">
+                      {% if tarefa.mostrar_status %}<span aria-hidden="true">{{ tarefa.status }}</span>{% endif %}
+                    </span>
+                    <span class="sr-only">{{ tarefa.status }}. De {{ tarefa.inicio|date:"d/m/Y" }} a {{ tarefa.fim|date:"d/m/Y" }}.</span>
+                  {% else %}
+                    <span class="sr-only">{{ tarefa.status }}.</span>
+                  {% endif %}
+                  {% if tarefa.base_inicial %}
+                    <span class="orb-gantt__base" style="--inicio: {{ tarefa.base_inicial }}; --fim: {{ tarefa.base_final }}"
+                          title="Linha de base · {{ tarefa.base_datas.0|date:'d/m/Y' }} a {{ tarefa.base_datas.1|date:'d/m/Y' }}"></span>
+                    <span class="sr-only">Linha de base de {{ tarefa.base_datas.0|date:"d/m/Y" }} a {{ tarefa.base_datas.1|date:"d/m/Y" }}.</span>
+                  {% endif %}
+                  {% if tarefa.coluna_prazo %}
+                    <span class="orb-gantt__marco" style="--coluna: {{ tarefa.coluna_prazo }}" title="Prazo em {{ tarefa.prazo|date:'d/m/Y' }}"><i class="orb-gantt__diamante" aria-hidden="true"></i></span>
+                    <span class="sr-only">Prazo em {{ tarefa.prazo|date:"d/m/Y" }}.</span>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      {% endfor %}
+    </table>
+    {% if gantt_tem_vinculos %}<canvas class="orb-gantt__setas" aria-hidden="true" hidden></canvas>{% endif %}
+  </div>
+{% else %}
+  <p class="orb-agenda__vazio">Nenhuma tarefa com cronograma ou prazo neste mês para os filtros selecionados.</p>
+{% endif %}

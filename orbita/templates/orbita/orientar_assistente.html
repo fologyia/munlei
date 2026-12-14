@@ -1,0 +1,16 @@
+{% extends "orbita/base_operacao.html" %}
+{% block titulo %}Orientações do assistente · {{ equipe.nome }} · Órbita{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'assistente' equipe.id %}">Assistente do Órbita</a>
+  <h1>Orientações da equipe</h1>
+  <p>Cadastre processos, abreviações e critérios que o assistente pode consultar.</p>
+</div>
+<section class="orb-card orb-operacao__estreita">
+  <form method="post" class="orb-form orb-operacao__form">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button class="orb-botao" type="submit">Salvar orientações</button>
+  </form>
+</section>
+{% endblock %}
