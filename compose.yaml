@@ -1,0 +1,98 @@
+x-orbita-config: &orbita-config
+  ORB_ENV: production
+  ORB_DOMAIN: ${ORB_DOMAIN:?Preencha ORB_DOMAIN no .env}
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Preencha DJANGO_SECRET_KEY no .env}
+  POSTGRES_HOST: db
+  POSTGRES_DB: ${POSTGRES_DB:-orbita}
+  POSTGRES_USER: ${POSTGRES_USER:-orbita}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Preencha POSTGRES_PASSWORD no .env}
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-orbita}
+      POSTGRES_USER: ${POSTGRES_USER:-orbita}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Preencha POSTGRES_PASSWORD no .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *orbita-config
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ORB_OPENAI_MODEL: ${ORB_OPENAI_MODEL:-gpt-4.1-mini}
+      ORB_OLLAMA_URL: ${ORB_OLLAMA_URL:-http://ollama:11434}
+      ORB_OLLAMA_MODEL: ${ORB_OLLAMA_MODEL:-qwen2.5:1.5b}
+      ORB_EMAIL_ATUALIZACOES: ${ORB_EMAIL_ATUALIZACOES:-}
+    volumes:
+      - arquivos:/app/arquivos
+  avisos:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment: *orbita-config
+    command: ["python", "manage.py", "notificar_prazos", "--intervalo", "300"]
+  email:
+    build:
+      context: .
+      target: web
+    profiles: ["email"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *orbita-config
+      ORB_EMAIL_ATUALIZACOES: ${ORB_EMAIL_ATUALIZACOES:-}
+      ORB_EMAIL_IMAP_HOST: ${ORB_EMAIL_IMAP_HOST:-}
+      ORB_EMAIL_IMAP_PORTA: ${ORB_EMAIL_IMAP_PORTA:-993}
+      ORB_EMAIL_IMAP_USUARIO: ${ORB_EMAIL_IMAP_USUARIO:-}
+      ORB_EMAIL_IMAP_SENHA: ${ORB_EMAIL_IMAP_SENHA:-}
+      ORB_EMAIL_IMAP_PASTA: ${ORB_EMAIL_IMAP_PASTA:-INBOX}
+    command: ["python", "manage.py", "receber_email_tarefa", "--intervalo", "60"]
+  ollama:
+    image: ollama/ollama
+    profiles: ["ia-local"]
+    restart: unless-stopped
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+    volumes:
+      - ollama:/root/.ollama
+  proxy:
+    build:
+      context: .
+      target: proxy
+    restart: unless-stopped
+    depends_on:
+      - web
+    environment:
+      ORB_DOMAIN: ${ORB_DOMAIN:?Preencha ORB_DOMAIN no .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  arquivos:
+  ollama:
+  postgres:
+  caddy_data:
+  caddy_config:
