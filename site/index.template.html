@@ -3,20 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Órbita — clone de estudo</title>
-  <meta name="description" content="Página de estudo de layout. Marca, textos e ilustrações fictícios.">
+  <title>Órbita · Gestão de projetos de engenharia</title>
+  <meta name="description" content="Organize projetos de engenharia em tabela e Kanban com tarefas, prazos, histórico e métricas da equipe.">
   <meta name="robots" content="noindex">
   <link rel="icon" href="img/logo.svg">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap">
+  <link rel="preload" href="css/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="css/base.css">
   <!-- @styles -->
+  <link rel="stylesheet" href="css/modulos-quadro.css">
+  <link rel="stylesheet" href="css/quadro-tema.css">
 </head>
 <body>
-  <!-- @partials -->
-  <p class="study-note">Página de estudo de layout. Órbita é uma marca fictícia; textos, nomes e ilustrações são originais.</p>
+  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+  <!-- @topo -->
+  <main id="conteudo" tabindex="-1">
+    <!-- @partials -->
+  </main>
+  <footer class="publico-rodape">
+    <div class="container container--l publico-rodape__inner">
+      <a href="#inicio" aria-label="Órbita, início"><img src="img/logo.svg" alt="" width="101" height="32"></a>
+      <nav aria-label="Rodapé">
+        <a href="#quadro">Demonstração</a>
+        <a href="#controle">Recursos</a>
+      </nav>
+    </div>
+  </footer>
   <script src="js/base.js" defer></script>
+  <script src="js/vistas-quadro.js" defer></script>
+  <script src="js/modulos-quadro.js" defer></script>
+  <script src="js/painel-item.js" defer></script>
   <!-- @scripts -->
 </body>
 </html>

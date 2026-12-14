@@ -13,9 +13,14 @@ SITE = Path(__file__).resolve().parent.parent / "site"
 def main() -> None:
     partials = sorted((SITE / "partials").glob("*.html"))
     styles, scripts, bodies = [], [], []
+    topo = ""
     for p in partials:
         name = p.stem
-        bodies.append(f"<!-- {name} -->\n" + p.read_text(encoding="utf-8").strip())
+        secao = f"<!-- {name} -->\n" + p.read_text(encoding="utf-8").strip()
+        if name == "00-topo":
+            topo = secao
+        else:
+            bodies.append(secao)
         if (SITE / "css" / "sections" / f"{name}.css").exists():
             styles.append(f'<link rel="stylesheet" href="css/sections/{name}.css">')
         if (SITE / "js" / "sections" / f"{name}.js").exists():
@@ -23,6 +28,7 @@ def main() -> None:
 
     html = (SITE / "index.template.html").read_text(encoding="utf-8")
     html = html.replace("<!-- @styles -->", "\n  ".join(styles))
+    html = html.replace("<!-- @topo -->", topo)
     html = html.replace("<!-- @partials -->", "\n\n".join(bodies))
     html = html.replace("<!-- @scripts -->", "\n  ".join(scripts))
 

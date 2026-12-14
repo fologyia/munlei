@@ -1,0 +1,1366 @@
+/* Configuração compartilhada das colunas, abas e anexos do quadro. */
+window.criarModulosQuadro = function (ctx) {
+  'use strict';
+  const {
+    raiz,
+    dados,
+    ui,
+    uid,
+    esc,
+    ico,
+    ST,
+    pessoa,
+    tarefa,
+    arquivos,
+    abrirPop,
+    fecharPop,
+    render,
+    salvar,
+    anunciar,
+    registrarDesfazer,
+    trocarVisao,
+  } = ctx;
+  const tipos = {
+    status: ['Status', '≡', '#008d67'],
+    lista: ['Lista suspensa', '▾', '#008d67'],
+    texto: ['Texto', 'T', '#be8700'],
+    prazo: ['Data', '▦', '#9552cb'],
+    pessoa: ['Pessoas', '♙', '#298bb5'],
+    numero: ['Números', '₁₂', '#bb8200'],
+    arquivos: ['Arquivos', '▤', '#e36079'],
+    doc: ['Documento', '▧', '#cb536c'],
+    formula: ['Fórmula', 'ƒ', '#138883'],
+    check: ['Confirmação', '✓', '#bf7700'],
+    crono: ['Cronograma', '☰', '#8c52ba'],
+    prioridade: ['Prioridade', '⚑', '#b78006'],
+    link: ['Link', '↗', '#3371bc'],
+    quadro: ['Conectar quadros', '⊞', '#7664ba'],
+    info: ['Resumo de anexos', 'ⓘ', '#00848f'],
+    avanco: ['Avanço físico', '◔', '#00a36c'],
+    peso: ['Peso', '⚖', '#7e5bd6'],
+    folga: ['Caminho crítico', '⚑', '#d83a52'],
+  };
+  /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
+  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga'];
+  const plano = ctx.plano || { disponivel: false, estado: {} };
+  /** Mesma regra do servidor: concluída = 100, não iniciada = 0, em andamento sem % = N/D. */
+  const avancoDe = (t) =>
+    t.status === 'feito' ? 100 : Number.isInteger(t.avanco) ? t.avanco : t.status === 'nao' ? 0 : null;
+  const noCpm = (t) => plano.estado.dados?.cpm?.tarefas?.[t.id];
+  const vistas = {
+    tabela: 'Tabela',
+    gantt: 'Gantt',
+    grafico: 'Gráfico',
+    calendario: 'Calendário',
+    kanban: 'Kanban',
+    doc: 'Documento',
+    galeria: 'Galeria de arquivos',
+    formulario: 'Formulário',
+    painel: 'Painel',
+    saude: 'Avanço e saúde',
+    curva: 'Curva S',
+  };
+  const quadros = JSON.parse(document.getElementById('qd-quadros')?.textContent || '[]');
+  const catalogo = (tipo, nome, id = uid('m')) => ({ id, tipo, nome });
+  function layout() {
+    if (!dados().layout) {
+      dados().layout = {
+        colunas: ['pessoa', 'crono', 'status', 'prazo', 'arquivos'].map((tipo) =>
+          catalogo(tipo, { pessoa: 'Responsável', prazo: 'Prazo' }[tipo] || tipos[tipo][0], tipo),
+        ),
+        abas: [catalogo('tabela', 'Quadro principal', 'tabela'), catalogo('kanban', 'Kanban', 'kanban')],
+      };
+    }
+    return dados().layout;
+  }
+  function aba() {
+    const atual = layout().abas.find((a) => a.id === ui.visao);
+    if (atual) return atual;
+    ui.visao = 'tabela';
+    return layout().abas.find((a) => a.id === ui.visao);
+  }
+  const coluna = (id) => layout().colunas.find((c) => c.id === id);
+  const valor = (c, t) => t.campos?.[c.id] || '';
+  function concluir(foco) {
+    fecharPop(false);
+    salvar();
+    render(foco ? { foco } : {});
+  }
+  const op = (id, nome, icone = 'mais') =>
+    `<button type="button" class="qd-menu-item" role="menuitem" data-op="${esc(id)}">${ico(icone)}<span>${esc(nome)}</span></button>`;
+  function menu(b, nome, itens, acao) {
+    abrirPop(b, {
+      rotulo: nome,
+      classe: 'qd-pop--menu',
+      html: itens.join(''),
+      aoAcao: acao,
+      alinhar: 'inicio',
+    });
+  }
+  function formulario(b, nome, campos, enviar) {
+    const el = abrirPop(b, {
+      tipo: 'dialog',
+      rotulo: nome,
+      classe: 'qm-editor',
+      focar: 'input,select,textarea',
+      html: `<form class="qm-form"><strong>${esc(nome)}</strong>${campos}<button class="qd-btn qd-btn--primario">Salvar</button></form>`,
+    });
+    el.querySelector('form').onsubmit = (e) => {
+      e.preventDefault();
+      enviar(new FormData(e.target));
+    };
+  }
+  const entrada = (rotulo, nome, v = '', tipo = 'text', extra = '') =>
+    `<label>${esc(rotulo)}<input name="${nome}" type="${tipo}" value="${esc(v)}" ${extra}></label>`;
+  const area = (rotulo, nome, v, limite) =>
+    `<label>${esc(rotulo)}<textarea name="${nome}" maxlength="${limite}" rows="5">${esc(v)}</textarea></label>`;
+  const escolha = (rotulo, nome, itens, v) =>
+    `<label>${esc(rotulo)}<select name="${nome}"><option value="">Selecionar…</option>${itens.map(([id, txt]) => `<option value="${esc(id)}"${v === id ? ' selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>`;
+  function inserir(lista, item, depois) {
+    lista.splice(depois ? lista.indexOf(depois) + 1 : lista.length, 0, item);
+  }
+  function cabecalho(c, gid) {
+    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}"><button class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" aria-label="Opções da coluna ${esc(c.nome)}"><span>${esc(c.nome)}</span><i aria-hidden="true">${ico('seta')}</i></button><span class="qd-redim" data-redim="${esc(c.id)}" aria-hidden="true"></span></th>`;
+  }
+  let ultimasAbas;
+  function abas() {
+    const barra = raiz.querySelector('.qd-abas');
+    const atual = aba();
+    const html =
+      layout()
+        .abas.map((a) => {
+          const painel = ['tabela', 'kanban'].includes(a.tipo) ? a.tipo : 'modular';
+          return `<div class="qm-tab" draggable="true" data-arrastar="aba" data-chave="${esc(a.id)}">
+        <button type="button" class="qd-aba" role="tab" id="qd-aba-${esc(a.id)}" data-visao="${esc(a.id)}" data-k="aba:${esc(a.id)}" aria-controls="qd-painel-${painel}">${esc(a.nome)}</button>
+        ${atual.id === a.id ? '<button class="qm-mais" data-mod="aba" aria-label="Opções da visualização">···</button>' : ''}</div>`;
+        })
+        .join('') +
+      `<button class="qd-ibtn" data-mod="vistas" data-k="vistas" aria-label="Adicionar visualização" title="Adicionar visualização">${ico('mais')}</button>`;
+    if (html !== ultimasAbas) {
+      barra.innerHTML = html;
+      ultimasAbas = html;
+    }
+  }
+  const vis = window.criarVistasQuadro({
+    ...ctx,
+    aba,
+    layout,
+    concluir,
+    menu,
+    op,
+    formulario,
+    entrada,
+    area,
+    escolha,
+    avancoDe: (t) => avancoDe(t),
+    abrirTipo: (tipo) => abrirTipo(tipo),
+  });
+  function abrirPainel() {
+    if (raiz.inert) return;
+    let painel = layout().abas.find((a) => a.tipo === 'painel');
+    if (!painel) {
+      if (layout().abas.length >= 80) {
+        anunciar('Limite de visualizações atingido.');
+        return;
+      }
+      painel = catalogo('painel', 'Painéis e relatórios');
+      painel.widgets = vis.padrao();
+      layout().abas.push(painel);
+    }
+    trocarVisao(painel.id, true);
+  }
+  /** Abre a aba do tipo pedido, criando-a se o quadro ainda não tiver. */
+  function abrirTipo(tipo) {
+    let a = layout().abas.find((x) => x.tipo === tipo);
+    if (!a) {
+      if (layout().abas.length >= 80) return anunciar('Limite de visualizações atingido.');
+      a = catalogo(tipo, vistas[tipo]);
+      layout().abas.push(a);
+    }
+    trocarVisao(a.id, true);
+  }
+  document.querySelector('[data-painel-quadro]')?.addEventListener('click', abrirPainel);
+  raiz.querySelector('[data-painel-demo]').addEventListener('click', abrirPainel);
+  const indiceDemo = 'orbita-quadros-demo';
+  function listaDemo() {
+    try {
+      const itens = JSON.parse(localStorage.getItem(indiceDemo));
+      if (Array.isArray(itens))
+        return itens.filter(
+          (i) => i && (i.id === 'principal' || /^q[a-z0-9]{1,39}$/.test(i.id)) && typeof i.nome === 'string',
+        );
+    } catch {
+      /* A demonstração principal também pode funcionar só em memória. */
+    }
+    return [{ id: 'principal', nome: 'Festival de oficinas' }];
+  }
+  function urlDemo(id) {
+    const url = new URL(location.href);
+    if (id === 'principal') url.searchParams.delete('demo');
+    else url.searchParams.set('demo', id);
+    url.hash = 'quadro';
+    return url.href;
+  }
+  function navegacaoDemo() {
+    if (ctx.compartilhado) return;
+    const lateral = raiz.querySelector('.qm-demo-nav');
+    lateral.hidden = false;
+    const itens = listaDemo(),
+      atual = itens.find((i) => i.id === ctx.demoAtual);
+    if (atual) atual.nome = dados().titulo;
+    else itens.push({ id: ctx.demoAtual, nome: dados().titulo });
+    try {
+      localStorage.setItem(indiceDemo, JSON.stringify(itens));
+      localStorage.setItem('orbita-demo-atual', ctx.demoAtual);
+    } catch {
+      /* Mantém os controles do quadro principal em memória. */
+    }
+    lateral.querySelector('nav').innerHTML = itens
+      .map(
+        (i) =>
+          `<a href="${esc(urlDemo(i.id))}" data-quadro-id="${esc(i.id)}" draggable="true" ${i.id === ctx.demoAtual ? 'aria-current="page"' : ''}>▧ &nbsp; ${esc(i.nome)}</a>`,
+      )
+      .join('');
+    aplicarOrdem(lateral.querySelector('nav'));
+  }
+  function aplicarOrdem(nav) {
+    let ordem;
+    try {
+      ordem = JSON.parse(localStorage.getItem('orbita-ordem-' + nav.dataset.ordemQuadros));
+    } catch {
+      return;
+    }
+    if (!Array.isArray(ordem)) return;
+    const itens = new Map(
+      [...nav.querySelectorAll('[data-quadro-id]')].map((el) => [el.dataset.quadroId, el]),
+    );
+    for (const id of ordem) {
+      if (itens.has(id)) {
+        nav.append(itens.get(id));
+        itens.delete(id);
+      }
+    }
+    nav.append(...itens.values());
+  }
+  for (const nav of document.querySelectorAll('[data-ordem-quadros]')) {
+    aplicarOrdem(nav);
+    let origem = null;
+    nav.addEventListener('dragstart', (e) => {
+      origem = e.target.closest('[data-quadro-id]');
+      if (origem) {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', origem.dataset.quadroId);
+      }
+    });
+    nav.addEventListener('dragend', () => {
+      origem = null;
+    });
+    nav.addEventListener('dragover', (e) => {
+      if (origem) e.preventDefault();
+    });
+    nav.addEventListener('drop', (e) => {
+      if (!origem) return;
+      e.preventDefault();
+      const alvo = e.target.closest('[data-quadro-id]');
+      if (alvo && alvo !== origem) {
+        const itens = [...nav.querySelectorAll('[data-quadro-id]')];
+        if (itens.indexOf(origem) < itens.indexOf(alvo)) alvo.after(origem);
+        else alvo.before(origem);
+        try {
+          localStorage.setItem(
+            'orbita-ordem-' + nav.dataset.ordemQuadros,
+            JSON.stringify([...nav.children].map((el) => el.dataset.quadroId)),
+          );
+        } catch {
+          anunciar('A ordem dos quadros vale apenas nesta página.');
+        }
+      }
+      origem = null;
+    });
+  }
+  function novoDemo(b) {
+    formulario(
+      b,
+      'Criar quadro',
+      entrada('Nome do quadro', 'nome', '', 'text', 'required maxlength="80"'),
+      (f) => {
+        const nome = f.get('nome').trim();
+        if (!nome) return;
+        const id = uid('q');
+        const doc = {
+          titulo: nome,
+          visao: 'tabela',
+          grupos: [
+            { id: 'g1', nome: 'Tarefas pendentes', cor: 'azul' },
+            { id: 'g2', nome: 'Concluído', cor: 'verde' },
+          ],
+          tarefas: [],
+          pessoas: dados().pessoas,
+        };
+        try {
+          localStorage.setItem('orbita-quadro-v1-' + id, JSON.stringify(doc));
+          localStorage.setItem(indiceDemo, JSON.stringify([...listaDemo(), { id, nome }]));
+        } catch {
+          anunciar('O navegador não conseguiu salvar o novo quadro.');
+          return;
+        }
+        location.assign(urlDemo(id));
+      },
+    );
+  }
+  const areas = document.querySelector('[data-busca-areas]');
+  areas?.addEventListener('input', () => {
+    const texto = areas.value.trim().toLocaleLowerCase('pt-BR');
+    for (const a of areas.closest('details').querySelectorAll('[data-area]'))
+      a.hidden = !a.textContent.toLocaleLowerCase('pt-BR').includes(texto);
+  });
+  for (const b of document.querySelectorAll('[data-favorito]')) {
+    const item = b.closest('[data-quadro-id]');
+    const chave =
+      'orbita-favorito:' +
+      item.closest('[data-ordem-quadros]').dataset.ordemQuadros +
+      ':' +
+      item.dataset.quadroId;
+    let favorito = false;
+    try {
+      favorito = localStorage.getItem(chave) === '1';
+    } catch {
+      /* Preferência fica na sessão. */
+    }
+    const atualizar = () => {
+      b.textContent = favorito ? 'Remover dos favoritos' : 'Marcar como favorito';
+      item.toggleAttribute('data-favorito-ativo', favorito);
+    };
+    b.onclick = () => {
+      favorito = !favorito;
+      try {
+        localStorage.setItem(chave, favorito ? '1' : '0');
+      } catch {
+        /* Preferência fica na sessão. */
+      }
+      atualizar();
+      b.closest('details').open = false;
+    };
+    atualizar();
+  }
+  const busca = document.querySelector('[data-busca-global]');
+  if (busca) {
+    const resultados = busca.parentElement.querySelector('[data-resultados]');
+    busca.addEventListener('input', () => {
+      const q = busca.value.trim().toLocaleLowerCase('pt-BR');
+      resultados.hidden = !q;
+      if (!q) return;
+      const links = quadros
+        .filter((item) => item.documento__titulo.toLowerCase().includes(q))
+        .slice(0, 6)
+        .map(
+          (item) =>
+            `<a href="../${encodeURIComponent(item.id)}/"><small>Quadro</small>${esc(item.documento__titulo)}</a>`,
+        );
+      const tarefas = dados()
+        .tarefas.filter((t) => t.nome.toLowerCase().includes(q))
+        .slice(0, 8);
+      resultados.innerHTML =
+        links
+          .concat(
+            tarefas.map(
+              (t) => `<button data-tarefa="${esc(t.id)}"><small>Tarefa</small>${esc(t.nome)}</button>`,
+            ),
+          )
+          .join('') || '<p>Nenhum resultado.</p>';
+    });
+    resultados.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tarefa]');
+      if (!b || raiz.inert) return;
+      ctx.abrirTarefa(b.dataset.tarefa);
+      resultados.hidden = true;
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        busca.focus();
+        busca.select();
+      }
+      if (e.key === 'Escape') resultados.hidden = true;
+    });
+    document.addEventListener('pointerdown', (e) => {
+      if (!busca.parentElement.contains(e.target)) resultados.hidden = true;
+    });
+  }
+  async function registro() {
+    const dlg = document.querySelector('#qd-registro'),
+      corpo = dlg.querySelector('[data-eventos]');
+    corpo.textContent = 'Carregando atividade…';
+    dlg.showModal();
+    try {
+      const res = await fetch(dlg.dataset.url, { cache: 'no-store' });
+      const historico = new DOMParser()
+        .parseFromString(await res.text(), 'text/html')
+        .querySelector('.orb-historico');
+      if (!res.ok || !historico) throw new Error();
+      historico.querySelector('.orb-paginacao')?.remove();
+      corpo.replaceChildren(historico);
+    } catch {
+      corpo.textContent = 'Não foi possível carregar a atividade.';
+    }
+  }
+  const chaveModelos =
+    'orbita-colunas-salvas:' + (document.querySelector('#qd-compartilhado')?.dataset.pessoa || 'demo');
+  function modelosColuna() {
+    try {
+      const lista = JSON.parse(localStorage.getItem(chaveModelos));
+      return Array.isArray(lista)
+        ? lista.filter((c) => c && Object.hasOwn(tipos, c.tipo) && typeof c.nome === 'string')
+        : [];
+    } catch {
+      return [];
+    }
+  }
+  function salvarModeloColuna(c) {
+    const modelos = modelosColuna();
+    const { nome, tipo, opcoes } = c;
+    const pronto = { nome, tipo, opcoes };
+    const outras = modelos.filter((item) => item.nome !== nome || item.tipo !== tipo);
+    try {
+      localStorage.setItem(chaveModelos, JSON.stringify([...outras.slice(-49), pronto]));
+      fecharPop(true);
+      anunciar('Coluna salva. Encontre-a em Adicionar coluna.');
+    } catch {
+      anunciar('Não foi possível salvar o modelo neste navegador.');
+    }
+  }
+  function adicionarColuna(b, depois) {
+    const itens = Object.entries(tipos).filter(([tipo]) => tipo !== 'quadro' || quadros.length);
+    const opcao = ([tipo, [nome, simbolo, cor]]) =>
+      `<button type="button" data-op="${tipo}" data-nome="${nome.toLocaleLowerCase('pt-BR')}"><i style="background:${cor}">${simbolo}</i>${nome}</button>`;
+    const ocultas = layout().colunas.filter((c) => !visivel(c));
+    const modelos = modelosColuna();
+    const html = `<input class="qm-pesquisa" type="search" aria-label="Pesquisar coluna" placeholder="Pesquise sua coluna"><p>Essenciais</p><div class="qm-opcoes">${itens.slice(0, 6).map(opcao).join('')}</div><p>Mais tipos de coluna</p><div class="qm-opcoes">${itens.slice(6).map(opcao).join('')}</div>${modelos.length ? '<p>Colunas salvas</p>' : ''}${modelos.map((c, i) => op('modelo:' + i, c.nome, 'mais')).join('')}${ocultas.length ? '<p>Colunas ocultas</p>' : ''}${ocultas.map((c) => op('mostrar:' + c.id, c.nome)).join('')}<p data-vazio hidden>Nenhuma coluna encontrada.</p>`;
+    const el = abrirPop(b, {
+      tipo: 'dialog',
+      rotulo: 'Adicionar coluna',
+      classe: 'qm-catalogo',
+      html,
+      focar: 'input',
+      aoAcao: (tipo) => {
+        if (tipo.startsWith('mostrar:')) {
+          const id = tipo.slice(8);
+          if (aba().ocultas) aba().ocultas = aba().ocultas.filter((k) => k !== id);
+          else delete coluna(id).oculta;
+          concluir();
+          return;
+        }
+        const lista = layout().colunas;
+        if (tipo.startsWith('modelo:')) {
+          const modelo = modelos[Number(tipo.slice(7))];
+          if (modelo && lista.length < 80) {
+            inserir(lista, { ...modelo, id: uid('c') }, depois);
+            concluir();
+          }
+          return;
+        }
+        // Anexos pertencem à tarefa e têm uma única biblioteca.
+        const existente = UNICAS.includes(tipo) && coluna(tipo);
+        if (existente) {
+          delete existente.oculta;
+          if (aba().ocultas) aba().ocultas = aba().ocultas.filter((k) => k !== tipo);
+          concluir();
+          anunciar(`A coluna ${existente.nome} está visível.`);
+          return;
+        }
+        if (lista.length >= 80) {
+          anunciar('Limite de 80 colunas atingido.');
+          return;
+        }
+        const original = ['pessoa', 'status', 'crono', 'prazo', ...UNICAS].includes(tipo) && !coluna(tipo);
+        const nova = catalogo(tipo, tipos[tipo][0], original ? tipo : uid('c'));
+        if (tipo === 'lista') nova.opcoes = ['Opção 1', 'Opção 2'];
+        inserir(lista, nova, depois);
+        concluir();
+        const gatilho = raiz.querySelector(`[data-mod="coluna"][data-id="${nova.id}"]`);
+        gatilho?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        if (tipo === 'formula' && gatilho) configurarFormula(gatilho, nova);
+      },
+    });
+    el.querySelector('input').oninput = (e) => {
+      const normal = (s) =>
+        s
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase();
+      const botoes = [...el.querySelectorAll('button[data-op]')];
+      botoes.forEach((x) => (x.hidden = !normal(x.textContent).includes(normal(e.target.value))));
+      el.querySelector('[data-vazio]').hidden = botoes.some((x) => !x.hidden);
+    };
+  }
+  function remover(lista, item, mensagem, depois) {
+    const indice = lista.indexOf(item);
+    lista.splice(indice, 1);
+    depois?.();
+    concluir();
+    registrarDesfazer({
+      msg: mensagem,
+      desfazer: () => {
+        lista.splice(Math.min(indice, lista.length), 0, item);
+        return { msg: mensagem.replace('excluída', 'restaurada').replace('excluído', 'restaurado') };
+      },
+    });
+  }
+  function renomear(b, item) {
+    formulario(b, 'Renomear', entrada('Nome', 'nome', item.nome, 'text', 'required maxlength="80"'), (f) => {
+      const nome = f.get('nome').trim();
+      if (nome) {
+        item.nome = nome;
+        concluir();
+      }
+    });
+  }
+  const statusIds = ['feito', 'andamento', 'parado', 'nao'];
+  const prioridades = ['Urgente', 'Alta', 'Média', 'Baixa'];
+  const statusNomes = ['Feito', 'Em andamento', 'Parado', 'Não iniciado'];
+  function etiquetas(c) {
+    const ids = c.tipo === 'status' ? statusIds : prioridades;
+    return ids.map((id, i) => [id, c.opcoes?.[i] || (c.tipo === 'status' ? statusNomes[i] : id)]);
+  }
+  function editarEtiquetas(b, c) {
+    formulario(
+      b,
+      'Editar etiquetas',
+      etiquetas(c)
+        .map(([id, n], i) => entrada(n, 'r' + i, n, 'text', 'maxlength="80" required'))
+        .join(''),
+      (f) => {
+        c.opcoes = etiquetas(c).map(([, n], i) => f.get('r' + i).trim() || n);
+        concluir();
+      },
+    );
+  }
+  function menuColuna(b, c) {
+    const itens = [
+      op('nome', 'Renomear', 'lapis'),
+      op('nova', 'Adicionar coluna à direita'),
+      op('ocultar', 'Ocultar coluna', 'seta'),
+      op('asc', 'Ordenar crescente', 'subir'),
+      op('desc', 'Ordenar decrescente', 'descer'),
+    ];
+    if (['status', 'prioridade'].includes(c.tipo))
+      itens.unshift(op('etiquetas', 'Editar etiquetas', 'lapis'));
+    if (c.tipo === 'lista') itens.push(op('opcoes', 'Editar opções', 'lapis'));
+    if (c.tipo === 'formula') itens.push(op('formula', 'Configurar fórmula', 'lapis'));
+    if (c.tipo !== 'arquivos') itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'));
+    if (!['arquivos', 'formula'].includes(c.tipo))
+      itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
+    if (c.tipo !== 'arquivos') itens.push(op('duplicar', 'Duplicar coluna', 'trocar'));
+    itens.push(
+      op('esquerda', 'Mover para a esquerda', 'subir'),
+      op('direita', 'Mover para a direita', 'descer'),
+      op('excluir', 'Excluir coluna', 'lixeira'),
+    );
+    menu(b, c.nome, itens, (acao) => {
+      if (acao === 'modelo') return salvarModeloColuna(c);
+      if (acao === 'etiquetas') return editarEtiquetas(b, c);
+      if (acao === 'nome') return renomear(b, c);
+      if (acao === 'asc' || acao === 'desc') {
+        delete aba().ordens;
+        aba().ordenar = c.id;
+        aba().desc = acao === 'desc';
+        concluir();
+        return;
+      }
+      if (acao === 'nova') return adicionarColuna(b, c);
+      if (acao === 'formula') return configurarFormula(b, c);
+      if (acao === 'tipo') {
+        const compat = Object.entries(tipos).filter(
+          ([id]) => id !== 'arquivos' && id !== c.tipo && (id !== 'quadro' || quadros.length),
+        );
+        return menu(
+          b,
+          'Alterar tipo da coluna',
+          compat.map(([id, [nome]]) => op(id, nome, 'trocar')),
+          (tipo) => {
+            // A representação de uma coluna convertida é independente dos campos de planejamento.
+            if (['pessoa', 'status', 'prazo', 'crono'].includes(c.id)) {
+              const antiga = c.id;
+              c.id = uid('c');
+              for (const t of dados().tarefas) {
+                const v = antiga === 'crono' ? [t.inicio, t.fim].filter(Boolean).join('/') : t[antiga];
+                if (v) (t.campos ||= {})[c.id] = v;
+              }
+              for (const a of layout().abas) if (a.ordenar === antiga) a.ordenar = c.id;
+            }
+            c.tipo = tipo;
+            if (tipo === 'lista')
+              c.opcoes ||= [
+                ...new Set(
+                  dados()
+                    .tarefas.map((t) => valor(c, t))
+                    .filter(Boolean),
+                ),
+              ]
+                .slice(0, 80)
+                .map((x) => x.slice(0, 80));
+            concluir();
+          },
+        );
+      }
+      if (acao === 'opcoes')
+        return formulario(
+          b,
+          'Opções da lista',
+          area('Uma opção por linha', 'opcoes', (c.opcoes || []).join('\n'), 4000),
+          (f) => {
+            c.opcoes = [
+              ...new Set(
+                f
+                  .get('opcoes')
+                  .split('\n')
+                  .map((s) => s.trim().slice(0, 80))
+                  .filter(Boolean),
+              ),
+            ].slice(0, 80);
+            concluir();
+          },
+        );
+      const lista = layout().colunas;
+      if (acao === 'excluir') {
+        for (const a of layout().abas)
+          if (a.ordenar === c.id) {
+            delete a.ordenar;
+            delete a.desc;
+          }
+        const valores = dados()
+          .tarefas.filter((t) => t.campos && Object.hasOwn(t.campos, c.id))
+          .map((t) => [t.id, t.campos[c.id]]);
+        valores.forEach(([id]) => delete tarefa(id).campos[c.id]);
+        const indice = lista.indexOf(c);
+        lista.splice(indice, 1);
+        concluir();
+        registrarDesfazer({
+          msg: `Coluna “${c.nome}” excluída.`,
+          desfazer: () => {
+            lista.splice(indice, 0, c);
+            valores.forEach(([id, v]) => {
+              const t = tarefa(id);
+              if (t) (t.campos ||= {})[c.id] = v;
+            });
+            return { msg: 'coluna restaurada' };
+          },
+        });
+        return;
+      }
+      if (acao === 'ocultar') {
+        if (aba().ocultas) aba().ocultas.push(c.id);
+        else c.oculta = true;
+      }
+      if (acao === 'duplicar' && lista.length < 80) {
+        const copia = { ...structuredClone(c), id: uid('c'), nome: (c.nome + ' (cópia)').slice(0, 80) };
+        inserir(lista, copia, c);
+        for (const t of dados().tarefas) {
+          const v = Object.hasOwn(t, c.id)
+            ? t[c.id]
+            : c.id === 'crono'
+              ? [t.inicio, t.fim].filter(Boolean).join('/')
+              : valor(c, t);
+          if (v) (t.campos ||= {})[copia.id] = v;
+        }
+      }
+      if (acao === 'esquerda' || acao === 'direita') deslocar(lista, c, acao === 'esquerda' ? -1 : 1);
+      concluir();
+    });
+  }
+  function configurarFormula(b, c) {
+    const numeros = layout()
+      .colunas.filter((col) => col.tipo === 'numero')
+      .map((col) => [col.id, col.nome]);
+    if (!numeros.length) {
+      menu(b, 'Fórmula', [op('numero', 'Adicionar coluna de números')], () => {
+        const n = catalogo('numero', 'Números');
+        inserir(layout().colunas, n, c);
+        concluir();
+        configurarFormula(raiz.querySelector(`[data-mod="coluna"][data-id="${c.id}"]`), c);
+      });
+      return;
+    }
+    const [a, oper, bid] = (c.formula || '').split(' ');
+    formulario(
+      b,
+      'Configurar fórmula',
+      escolha('Primeira coluna', 'a', numeros, a) +
+        escolha(
+          'Operação',
+          'op',
+          [
+            ['+', 'Somar'],
+            ['-', 'Subtrair'],
+            ['*', 'Multiplicar'],
+            ['/', 'Dividir'],
+          ],
+          oper,
+        ) +
+        escolha('Segunda coluna', 'b', numeros, bid),
+      (f) => {
+        if (f.get('a') && f.get('op') && f.get('b')) {
+          c.formula = [f.get('a'), f.get('op'), f.get('b')].join(' ');
+          concluir();
+        }
+      },
+    );
+  }
+  function formula(c, t) {
+    const [a, oper, b] = (c.formula || '').split(' ');
+    if (!t.campos?.[a] || !t.campos?.[b]) return '';
+    const x = Number(t.campos[a]),
+      y = Number(t.campos[b]);
+    const n = { '+': x + y, '-': x - y, '*': x * y, '/': x / y }[oper];
+    return Number.isFinite(n) ? n.toLocaleString('pt-BR') : '—';
+  }
+  function celulaPlano(c, t) {
+    const base = `data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
+    if (c.tipo === 'avanco') {
+      const pct = avancoDe(t);
+      const rotulo = pct === null ? 'sem avanço informado' : `${pct}%`;
+      const cor = pct === 100 ? 'var(--s-done)' : pct ? 'var(--s-working)' : 'transparent';
+      return `<button class="qm-cel qm-avanco${pct === null ? ' is-nd' : ''}" ${base} aria-label="Avanço de ${esc(t.nome)}: ${rotulo}" title="${pct === null ? 'Em andamento sem % informado (N/D)' : rotulo}">
+        <span class="qm-avanco__trilho" aria-hidden="true"><i style="width:${pct ?? 0}%;background:${cor}"></i></span><b>${pct === null ? 'N/D' : pct + '%'}</b></button>`;
+    }
+    if (c.tipo === 'peso') {
+      return `<button class="qm-cel qm-peso" ${base} aria-label="Peso de ${esc(t.nome)}: ${t.peso ?? 'sem peso'}">${t.peso != null ? esc(t.peso.toLocaleString('pt-BR')) : ''}</button>`;
+    }
+    // folga do caminho crítico (somente leitura, calculada no servidor)
+    if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
+    const n = noCpm(t);
+    let classe = 'is-vazia', texto = plano.estado.dados ? '—' : '…', dica = 'Sem cronograma: fora do cálculo';
+    if (n && t.status === 'feito') [classe, texto, dica] = ['is-feita', 'Concluída', 'Tarefa concluída'];
+    else if (n?.critica) [classe, texto, dica] = ['is-critica', 'Crítica', 'Sem folga: atrasar esta tarefa atrasa o quadro'];
+    else if (n) [classe, texto, dica] = ['is-folga', `${n.folga} d folga`, `Pode atrasar ${n.folga} dia(s) útil(eis) sem atrasar o quadro`];
+    if (n?.violada) dica += '. As datas atuais violam um vínculo.';
+    return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ' <span aria-hidden="true">⚠</span>' : ''}</button>`;
+  }
+  function editarAvanco(b, t) {
+    if (t.status === 'feito') return anunciar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
+    const atual = Number.isInteger(t.avanco) ? t.avanco : avancoDe(t) ?? 0;
+    const marcos = [[0, 'Não iniciado'], [10, 'Requisitos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
+      [80, 'Detalhamento concluído'], [90, 'Verificado'], [95, 'Emitido para aprovação'], [100, 'Aprovado']];
+    const html = `<div class="qm-avanco-pop"><p class="qm-avanco-pop__titulo">Avanço físico de <strong>${esc(t.nome)}</strong></p>
+      <div class="qm-avanco-pop__linha"><input type="range" min="0" max="100" step="5" value="${atual}" aria-label="Avanço em %" data-faixa>
+      <label class="qm-avanco-pop__num"><input type="number" min="0" max="100" step="1" value="${atual}" aria-label="Avanço exato em %" data-num>%</label></div>
+      <div class="qm-avanco-pop__marcos" role="group" aria-label="Marcos de medição">${marcos.map(([v, n]) => `<button type="button" data-op="m:${v}" title="${esc(n)}">${v}%</button>`).join('')}</div>
+      <div class="qm-avanco-pop__acoes"><button type="button" class="qd-btn" data-op="limpar">Sem % (N/D)</button><button type="button" class="qd-btn qd-btn--primario" data-op="salvar">Salvar</button></div>
+      <p class="qm-avanco-pop__nota">O avanço é físico: não depende das horas gastas.</p></div>`;
+    const el = abrirPop(b, { tipo: 'dialog', rotulo: `Avanço de ${t.nome}`, classe: 'qm-pop-avanco', html, focar: '[data-faixa]',
+      aoAcao: (op) => {
+        if (op.startsWith('m:')) return sincronizar(Number(op.slice(2)));
+        if (op === 'limpar') delete t.avanco;
+        else {
+          const n = Number(el.querySelector('[data-num]').value);
+          if (!Number.isInteger(n) || n < 0 || n > 100) return anunciar('Use um número inteiro de 0 a 100.');
+          t.avanco = n;
+        }
+        concluir(b.dataset.k);
+        anunciar(op === 'limpar' ? 'Avanço removido.' : `Avanço de ${t.nome}: ${t.avanco}%.`);
+      } });
+    const faixa = el.querySelector('[data-faixa]'), num = el.querySelector('[data-num]');
+    function sincronizar(v) { faixa.value = num.value = v; }
+    faixa.oninput = () => (num.value = faixa.value);
+    num.oninput = () => (faixa.value = num.value);
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); el.querySelector('[data-op="salvar"]').click(); } });
+  }
+  function celula(c, t) {
+    if (['avanco', 'peso', 'folga'].includes(c.tipo)) return celulaPlano(c, t);
+    let v = valor(c, t),
+      cor = '';
+    if (c.tipo === 'info') {
+      const nomes = (t.referencias || []).map((r) => r.nome);
+      const enviados = arquivos?.rotulo(t.id, t.nome).quantidade || 0;
+      if (enviados) nomes.unshift(`${enviados} arquivo(s) na biblioteca`);
+      return `<span title="${esc(nomes.join(', '))}" class="qm-info-arquivos">${esc(nomes.join(', ') || '—')}</span>`;
+    }
+    if (c.tipo === 'formula') v = formula(c, t);
+    if (c.tipo === 'status') {
+      cor = ST[v]?.cor;
+      v = etiquetas(c).find(([id]) => id === v)?.[1];
+    }
+    if (c.tipo === 'prioridade') v = etiquetas(c).find(([id]) => id === v)?.[1];
+    if (c.tipo === 'pessoa') v = pessoa(v)?.nome;
+    if (c.tipo === 'quadro') v = quadros.find((q) => q.id === v)?.documento__titulo;
+    if (c.tipo === 'check') v = v ? '☑' : '☐';
+    return `<button class="qm-cel" data-prioridade="${c.tipo === 'prioridade' ? esc(valor(c, t)) : ''}" data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}" aria-label="${esc(c.nome)} de ${esc(t.nome)}"${cor ? ` style="background:${cor}"` : ''}>${esc(v || '')}</button>`;
+  }
+  function editarValor(b, c, t) {
+    if (c.tipo === 'formula') return configurarFormula(b, c);
+    if (c.tipo === 'avanco') return editarAvanco(b, t);
+    if (c.tipo === 'folga') return abrirTipo('gantt');
+    if (c.tipo === 'peso') {
+      if (!ctx.podePlanejar) return anunciar('O peso é definido pelo planejamento.');
+      return window.editarCelulaItem(b, t.peso != null ? String(t.peso) : '', { nome: 'Peso', tipo: 'numero' }, (n) => {
+        const x = Number(String(n).replace(',', '.'));
+        if (n === '') delete t.peso;
+        else if (Number.isFinite(x) && x > 0 && x <= 100000) t.peso = x;
+        else return anunciar('O peso precisa ser maior que zero.');
+        salvar();
+        render();
+      });
+    }
+    const v = valor(c, t);
+    const gravar = (v) => {
+      (t.campos ||= {})[c.id] = v;
+      concluir(b.dataset.k);
+    };
+    if (c.tipo === 'check') return gravar(v ? '' : 'sim');
+    if (['numero', 'texto'].includes(c.tipo)) {
+      return window.editarCelulaItem(b, v, c, (n) => {
+        (t.campos ||= {})[c.id] = n;
+        salvar();
+      });
+    }
+    if (c.tipo === 'prazo' || c.tipo === 'crono') {
+      const [a, f] = v.split('/');
+      return window.calendarioItem(
+        b,
+        a,
+        c.tipo === 'prazo' ? null : f || '',
+        (x, y) => gravar(y ? x + '/' + y : x),
+        abrirPop,
+        fecharPop,
+      );
+    }
+    const opcoes = {
+      status: etiquetas(c),
+      pessoa: dados().pessoas.map((p) => [p.id, p.nome]),
+      prioridade: etiquetas(c),
+      lista: (c.opcoes || []).map((x) => [x, x]),
+      quadro: quadros.map((q) => [q.id, q.documento__titulo]),
+    };
+    if (opcoes[c.tipo]) {
+      const itens = opcoes[c.tipo].map(([id, n]) => op('v:' + id, n, 'check'));
+      if (['status', 'prioridade'].includes(c.tipo)) itens.push(op('etiquetas', 'Editar etiquetas', 'lapis'));
+      if (c.tipo === 'lista') itens.push(op('mais', 'Criar opção'));
+      if (c.tipo === 'quadro' && quadros.some((q) => q.id === v))
+        itens.push(op('abrir', 'Abrir quadro', 'trocar'));
+      menu(b, c.nome, [...itens, op('limpar', 'Limpar', 'lixeira')], (id) => {
+        if (id === 'etiquetas') return editarEtiquetas(b, c);
+        if (id === 'abrir') {
+          window.location.assign('../' + encodeURIComponent(v) + '/');
+          return;
+        }
+        if (id === 'mais')
+          return formulario(
+            b,
+            'Criar opção',
+            entrada('Opção', 'nome', '', 'text', 'maxlength="80" required'),
+            (f) => {
+              const n = f.get('nome').trim();
+              if (!n) return;
+              if (!c.opcoes.includes(n) && c.opcoes.length < 80) c.opcoes.push(n);
+              if (c.opcoes.includes(n)) gravar(n);
+            },
+          );
+        gravar(id === 'limpar' ? '' : id.slice(2));
+      });
+      return;
+    }
+    if (c.tipo === 'crono') {
+      const [a, bid] = v.split('/');
+      return formulario(
+        b,
+        c.nome,
+        entrada('Início', 'inicio', a, 'date') + entrada('Fim', 'fim', bid, 'date'),
+        (f) => {
+          const i = f.get('inicio'),
+            fim = f.get('fim');
+          if (!!i !== !!fim || fim < i) {
+            anunciar('Informe as duas datas em ordem.');
+            return;
+          }
+          gravar(i ? i + '/' + fim : '');
+        },
+      );
+    }
+    const tipo = { prazo: 'date', numero: 'number', link: 'url' }[c.tipo] || 'text';
+    const campo =
+      c.tipo === 'doc'
+        ? area('Conteúdo', 'v', v, 4000)
+        : entrada(c.nome, 'v', v, tipo, 'maxlength="4000" step="any"');
+    formulario(b, c.nome, campo, (f) => gravar(f.get('v').trim()));
+  }
+  function deslocar(lista, item, d) {
+    const i = lista.indexOf(item),
+      j = i + d;
+    if (j >= 0 && j < lista.length) [lista[i], lista[j]] = [lista[j], lista[i]];
+  }
+  const visivel = (c) => (aba().ocultas ? !aba().ocultas.includes(c.id) : !c.oculta);
+  function opcoesCampo(id) {
+    if (id === 'pessoa') return [['', 'Sem responsável'], ...dados().pessoas.map((p) => [p.id, p.nome])];
+    if (id === 'status') return Object.entries(ST).map(([key, item]) => [key, item.rotulo]);
+    const c = coluna(id);
+    if (c?.tipo === 'prioridade') return [['', 'Sem prioridade'], ...etiquetas(c)];
+    if (c?.tipo === 'lista') return [['', 'Em branco'], ...(c.opcoes || []).map((n) => [n, n])];
+    return [];
+  }
+  function valorCampo(t, id) {
+    if (id === 'avanco') return String(avancoDe(t) ?? '');
+    if (id === 'folga') return String(noCpm(t)?.folga ?? '');
+    return id === 'crono' ? t.inicio : String(t[id] ?? t.campos?.[id] ?? '');
+  }
+  function rotuloCampo(id, v) {
+    return opcoesCampo(id).find(([key]) => key === v)?.[1] || v || 'Em branco';
+  }
+  function filtrada(t) {
+    if (aba().tipo !== 'tabela') return true;
+    return Object.entries(aba().filtros || {}).every(([key, v]) => {
+      const atual = valorCampo(t, key);
+      if (v === 'vazio:') return !atual;
+      if (key === 'prazo' && v === 'prazo:atrasado')
+        return Boolean(atual && atual < ctx.hoje() && t.status !== 'feito');
+      if (key === 'prazo' && v === 'prazo:hoje') return atual === ctx.hoje();
+      return 'valor:' + atual === v;
+    });
+  }
+  const valorAgrupado = (t) => valorCampo(t, aba().agrupar);
+  function gruposDaVisao(tarefas) {
+    const a = aba(),
+      presentes = new Set(tarefas.map(valorAgrupado));
+    if (a.vazios) for (const [v] of opcoesCampo(a.agrupar)) presentes.add(v);
+    return [...presentes]
+      .map((v) => [v, rotuloCampo(a.agrupar, v)])
+      .sort((x, y) => x[1].localeCompare(y[1], 'pt-BR', { numeric: true }) * (a.grupo_desc ? -1 : 1));
+  }
+  function ordenar(ts) {
+    const a = aba(),
+      regras = a.ordens || (a.ordenar ? [{ coluna: a.ordenar, desc: a.desc }] : []);
+    const chave = (t, id) => {
+      const c = coluna(id);
+      if (c?.tipo === 'arquivos')
+        return (arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0);
+      if (c?.tipo === 'formula') return formula(c, t);
+      const v = valorCampo(t, id);
+      if (['numero', 'avanco', 'peso', 'folga'].includes(c?.tipo)) return v ? Number(v) : null;
+      return rotuloCampo(id, v);
+    };
+    if (!regras.length) return ts;
+    return ts.sort((x, y) => {
+      for (const r of regras) {
+        const a = chave(x, r.coluna),
+          b = chave(y, r.coluna);
+        const cmp =
+          typeof a === 'number' && typeof b === 'number'
+            ? a - b
+            : String(a ?? '').localeCompare(String(b ?? ''), 'pt-BR', { numeric: true });
+        if (cmp) return cmp * (r.desc ? -1 : 1);
+      }
+      return 0;
+    });
+  }
+  function opcoesTabela(b) {
+    const modo = b.dataset.mod,
+      atual = aba(),
+      config = structuredClone(atual),
+      cols = layout().colunas;
+    const campos = [
+      ['nome', 'Tarefa'],
+      ['pessoa', 'Responsável'],
+      ['status', 'Status'],
+      ['prazo', 'Prazo'],
+      ...cols.filter((c) => !['nome', 'pessoa', 'status', 'prazo'].includes(c.id)).map((c) => [c.id, c.nome]),
+    ];
+    const titulos = {
+      ordenar: 'Classificar tarefas',
+      visibilidade: 'Mostrar ou ocultar colunas',
+      agrupar: 'Agrupar tarefas',
+      filtros: 'Filtros rápidos',
+      'busca-opcoes': 'Opções de pesquisa',
+    };
+    const ordens = config.ordens || (config.ordenar ? [{ coluna: config.ordenar, desc: config.desc }] : []);
+    const ordemHTML = () =>
+      ordens
+        .map(
+          (r, i) =>
+            `<div class="qm-regra">${escolha('Coluna', 'coluna', campos, r.coluna)}${escolha(
+              'Direção',
+              'direcao',
+              [
+                ['asc', 'Crescente'],
+                ['desc', 'Decrescente'],
+              ],
+              r.desc ? 'desc' : 'asc',
+            )}<button type="button" data-remover-regra="${i}" aria-label="Remover classificação">×</button></div>`,
+        )
+        .join('');
+    const filtros = (config.filtros ||= {});
+    const ocultas = new Set(config.ocultas ?? cols.filter((c) => c.oculta).map((c) => c.id));
+    const selecao = (campo, opcoes) => escolha(campo[1], campo[0], opcoes, filtros[campo[0]]);
+    const corpo = {
+      ordenar: () =>
+        `<div data-regras>${ordemHTML()}</div><button type="button" data-nova-regra>＋ Nova classificação</button>`,
+      visibilidade: () =>
+        `<input type="search" data-acha-coluna aria-label="Encontrar colunas" placeholder="Encontrar colunas"><div class="qm-col-check"><label><input type="checkbox" data-todas> Todas as colunas</label>${[...cols, ...(ctx.colunasPlano?.() || [])].map((c) => `<label data-col="${esc(c.id)}"><input type="checkbox" value="${esc(c.id)}" ${ocultas.has(c.id) ? '' : 'checked'}> ${esc(c.nome)}</label>`).join('')}</div>`,
+      agrupar: () =>
+        `<div class="qm-config-row">${escolha('Agrupar por', 'agrupar', campos, config.agrupar)}${escolha(
+          'Classificar grupos',
+          'classificacao',
+          [
+            ['asc', 'Crescente'],
+            ['desc', 'Decrescente'],
+          ],
+          config.grupo_desc ? 'desc' : 'asc',
+        )}</div><label class="qm-check"><input type="checkbox" name="vazios" ${config.vazios ? 'checked' : ''}> Mostrar grupos vazios</label>`,
+      filtros: () =>
+        `<div class="qm-facet">${campos
+          .filter(([id]) => id !== 'arquivos')
+          .map((c) => {
+            const itens = new Map(opcoesCampo(c[0]));
+            for (const t of dados().tarefas) {
+              const v = valorCampo(t, c[0]);
+              if (v && itens.size < 120) itens.set(v, rotuloCampo(c[0], v));
+            }
+            const opcoes = [...itens].filter(([k]) => k).map(([k, v]) => ['valor:' + k, v]);
+            if (c[0] === 'prazo') opcoes.unshift(['prazo:atrasado', 'Atrasado'], ['prazo:hoje', 'Hoje']);
+            return selecao(c, [['vazio:', rotuloCampo(c[0], '')], ...opcoes]);
+          })
+          .join('')}</div><button type="button" data-limpar-filtros>Limpar filtros</button>`,
+      'busca-opcoes': () =>
+        escolha(
+          'Pesquisar em',
+          'escopo',
+          [
+            ['tudo', 'Tarefas, responsáveis e valores'],
+            ['nome', 'Somente nos nomes'],
+          ],
+          ui.escopoBusca || 'tudo',
+        ),
+    }[modo];
+    if (modo === 'ordenar' && !ordens.length) ordens.push({ coluna: 'nome', desc: false });
+    const el = abrirPop(b, {
+      tipo: 'dialog',
+      rotulo: titulos[modo],
+      classe: 'qm-ajustes',
+      alinhar: 'inicio',
+      html: `<form class="qm-form"><h3>${titulos[modo]}</h3>${corpo()}<footer><button class="qd-btn qd-btn--primario" type="submit">Aplicar</button>${modo !== 'busca-opcoes' ? '<button class="qd-btn qd-btn--contorno" type="submit" value="nova">Salvar como nova visualização</button>' : ''}</footer></form>`,
+    });
+    const form = el.querySelector('form');
+    const valoresOrdem = () =>
+      Array.from(form.querySelectorAll('.qm-regra'), (r) => ({
+        coluna: r.querySelector('[name=coluna]').value,
+        desc: r.querySelector('[name=direcao]').value === 'desc',
+      }));
+    const todas = form.querySelector('[data-todas]');
+    const caixas = () => Array.from(form.querySelectorAll('[data-col] input'));
+    function atualizarTodas() {
+      if (todas) {
+        todas.checked = caixas().every((x) => x.checked);
+        todas.indeterminate = !todas.checked && caixas().some((x) => x.checked);
+      }
+    }
+    atualizarTodas();
+    form.oninput = (e) => {
+      if (e.target === todas)
+        caixas().forEach((x) => {
+          x.checked = todas.checked;
+        });
+      if (e.target.matches('[data-acha-coluna]'))
+        for (const l of form.querySelectorAll('[data-col]'))
+          l.hidden = !l.textContent.toLowerCase().includes(e.target.value.toLowerCase());
+      atualizarTodas();
+    };
+    form.onclick = (e) => {
+      if (e.target.matches('[data-limpar-filtros]'))
+        form.querySelectorAll('select').forEach((s) => {
+          s.value = '';
+        });
+      if (e.target.matches('[data-nova-regra],[data-remover-regra]')) {
+        ordens.splice(0, ordens.length, ...valoresOrdem());
+        if (e.target.dataset.removerRegra !== undefined)
+          ordens.splice(Number(e.target.dataset.removerRegra), 1);
+        else if (ordens.length < 10) ordens.push({ coluna: '', desc: false });
+        form.querySelector('[data-regras]').innerHTML = ordemHTML();
+      }
+    };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      const f = new FormData(form);
+      if (modo === 'agrupar')
+        Object.assign(config, {
+          agrupar: f.get('agrupar'),
+          grupo_desc: f.get('classificacao') === 'desc',
+          vazios: f.has('vazios'),
+        });
+      if (modo === 'ordenar') {
+        delete config.ordenar;
+        delete config.desc;
+        config.ordens = valoresOrdem().filter((r) => r.coluna);
+      }
+      if (modo === 'filtros') config.filtros = Object.fromEntries([...f].filter(([, v]) => v));
+      if (modo === 'visibilidade')
+        config.ocultas = caixas()
+          .filter((x) => !x.checked)
+          .map((x) => x.value);
+      if (modo === 'busca-opcoes') {
+        ui.escopoBusca = f.get('escopo');
+        fecharPop(true);
+        render();
+        return;
+      }
+      if (e.submitter.value === 'nova') {
+        if (layout().abas.length >= 80) {
+          anunciar('Limite de visualizações atingido.');
+          return;
+        }
+        formulario(
+          b,
+          'Nova visualização',
+          entrada('Nome', 'nome', 'Tabela personalizada', 'text', 'maxlength="80" required'),
+          (fd) => {
+            const nome = fd.get('nome').trim();
+            if (!nome) return;
+            const nova = { ...config, id: uid('v'), nome };
+            layout().abas.push(nova);
+            trocarVisao(nova.id, true);
+          },
+        );
+      } else {
+        Object.assign(atual, config);
+        if (modo === 'ordenar') {
+          delete atual.ordenar;
+          delete atual.desc;
+        }
+        concluir();
+      }
+    };
+  }
+  function menuAbas(b) {
+    menu(
+      b,
+      'Visualizações de quadro',
+      Object.entries(vistas)
+        .filter(([id]) => id !== 'formulario' || ctx.podePlanejar)
+        .map(([id, n]) => op(id, n, 'mais')),
+      (tipo) => {
+        if (layout().abas.length >= 80) {
+          anunciar('Limite de visualizações atingido.');
+          return;
+        }
+        const a = catalogo(tipo, vistas[tipo]);
+        if (tipo === 'painel') a.widgets = vis.padrao();
+        layout().abas.push(a);
+        trocarVisao(a.id, true);
+      },
+    );
+  }
+  function menuAba(b) {
+    const a = aba(),
+      itens = [
+        op('nome', 'Renomear', 'lapis'),
+        op('antes', 'Mover para a esquerda', 'subir'),
+        op('depois', 'Mover para a direita', 'descer'),
+      ];
+    if (a.id !== 'tabela') itens.push(op('excluir', 'Excluir visualização', 'lixeira'));
+    menu(b, a.nome, itens, (acao) => {
+      if (acao === 'nome') return renomear(b, a);
+      if (acao === 'excluir')
+        return remover(layout().abas, a, 'Visualização excluída.', () => (ui.visao = 'tabela'));
+      deslocar(layout().abas, a, acao === 'antes' ? -1 : 1);
+      concluir();
+    });
+  }
+  let arraste = null;
+  function listaMovel(tipo) {
+    return { coluna: layout().colunas, aba: layout().abas, grupo: dados().grupos, widget: aba().widgets }[
+      tipo
+    ];
+  }
+  raiz.addEventListener('dragstart', (e) => {
+    const el = e.target.closest('[data-arrastar]');
+    if (!el) return;
+    arraste = { tipo: el.dataset.arrastar, id: el.dataset.chave };
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', arraste.id);
+  });
+  function destino(e) {
+    const el = e.target.closest('[data-arrastar]');
+    return el?.dataset.arrastar === arraste?.tipo ? el : null;
+  }
+  raiz.addEventListener('dragover', (e) => {
+    if (arraste && destino(e)) {
+      e.preventDefault();
+      destino(e).classList.add('qm-destino');
+    }
+  });
+  raiz.addEventListener('dragleave', (e) => {
+    e.target.closest('[data-arrastar]')?.classList.remove('qm-destino');
+  });
+  raiz.addEventListener('drop', (e) => {
+    if (!arraste) return;
+    const el = destino(e),
+      origem = arraste;
+    arraste = null;
+    if (!el) return;
+    e.preventDefault();
+    el.classList.remove('qm-destino');
+    const lista = listaMovel(origem.tipo),
+      i = lista.findIndex((x) => x.id === origem.id),
+      j = lista.findIndex((x) => x.id === el.dataset.chave);
+    if (i >= 0 && j >= 0 && i !== j) {
+      lista.splice(j, 0, lista.splice(i, 1)[0]);
+      concluir();
+    }
+  });
+  raiz.addEventListener('dragend', () => {
+    arraste = null;
+    raiz.querySelectorAll('.qm-destino').forEach((x) => x.classList.remove('qm-destino'));
+  });
+  raiz.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mod]');
+    if (!b) return;
+    const c = coluna(b.dataset.id);
+    switch (b.dataset.mod) {
+      case 'colunas':
+        adicionarColuna(b);
+        break;
+      case 'novo-demo':
+        novoDemo(b);
+        break;
+      case 'coluna':
+        menuColuna(b, c);
+        break;
+      case 'valor':
+        editarValor(b, c, tarefa(b.dataset.tarefa));
+        break;
+      case 'vistas':
+        menuAbas(b);
+        break;
+      case 'busca-opcoes':
+      case 'filtros':
+      case 'ordenar':
+      case 'agrupar':
+      case 'visibilidade':
+        opcoesTabela(b);
+        break;
+      case 'aba':
+        menuAba(b);
+        break;
+      case 'registro':
+        void registro();
+        break;
+      case 'referencia':
+        abrirReferencia(b, tarefa(b.dataset.tarefa), Number(b.dataset.i));
+        break;
+      default:
+        vis.acao(b);
+    }
+  });
+
+  function menuArquivos(b, t) {
+    if (ctx.abrirArquivos) ctx.abrirArquivos(t.id);
+  }
+
+  function referencia(t, r) {
+    const atual = tarefa(t.id);
+    if (!atual) {
+      fecharPop(false);
+      anunciar('A tarefa foi removida.');
+      return;
+    }
+    if ((atual.referencias?.length || 0) >= 80) {
+      anunciar('Limite de anexos por referência atingido.');
+      return;
+    }
+    (atual.referencias ||= []).push(r);
+    concluir();
+    anunciar('Arquivo anexado.');
+  }
+  async function blobLocal(acao, id, arquivo) {
+    const db = await new Promise((resolve, reject) => {
+      const pedido = indexedDB.open('orbita-anexos-demo', 1);
+      pedido.onupgradeneeded = () => pedido.result.createObjectStore('arquivos');
+      pedido.onsuccess = () => resolve(pedido.result);
+      pedido.onerror = () => reject(pedido.error);
+    });
+    try {
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction('arquivos', acao === 'get' ? 'readonly' : 'readwrite');
+        const store = tx.objectStore('arquivos');
+        const req = acao === 'get' ? store.get(id) : store.put(arquivo, id);
+        tx.oncomplete = () => resolve(req.result);
+        tx.onabort = () => reject(tx.error);
+      });
+    } finally {
+      db.close();
+    }
+  }
+  async function anexarBinario(t, file, operacao) {
+    if (arquivos) return arquivos.enviarArquivo(t, file, operacao);
+    if (!/\.(jpe?g|png|gif|webp|pdf|docx?|xlsx?|pptx?)$/i.test(file.name))
+      throw new Error('Selecione uma imagem, PDF ou documento do Office.');
+    if (file.size > 25 * 1024 * 1024) throw new Error('O arquivo excede o limite de 25 MB.');
+    if ((t.referencias?.length || 0) >= 80) throw new Error('Limite de anexos atingido.');
+    const id = uid('f');
+    await blobLocal('put', id, file);
+    referencia(t, { tipo: 'local', nome: file.name.slice(0, 120), valor: id });
+  }
+  function abrirReferencia(b, t, i) {
+    const r = t.referencias[i];
+    if (!r) return;
+    const itens = [
+      op(
+        'abrir',
+        r.tipo === 'doc' ? 'Editar documento' : r.tipo === 'link' ? 'Abrir link' : 'Baixar arquivo',
+        'arquivo',
+      ),
+      op('remover', 'Remover anexo', 'lixeira'),
+    ];
+    menu(b, r.nome, itens, async (acao) => {
+      if (acao === 'remover') {
+        t.referencias.splice(i, 1);
+        concluir();
+        return;
+      }
+      if (r.tipo === 'doc') {
+        formulario(b, r.nome, area('Conteúdo', 'doc', r.valor, 4000), (f) => {
+          const v = f.get('doc').trim();
+          if (v) {
+            r.valor = v;
+            concluir();
+          }
+        });
+        return;
+      }
+      if (r.tipo === 'link') {
+        if (/^https?:\/\//i.test(r.valor)) window.open(r.valor, '_blank', 'noopener,noreferrer');
+      } else {
+        try {
+          const file = await blobLocal('get', r.valor);
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(file);
+          link.download = r.nome;
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+        } catch {
+          anunciar('Este arquivo não está disponível neste navegador.');
+        }
+      }
+      fecharPop(true);
+    });
+  }
+  return {
+    layout,
+    aba,
+    abas,
+    ordenar,
+    visivel,
+    filtrada,
+    valorAgrupado,
+    gruposDaVisao,
+    cabecalho,
+    celula,
+    etiquetas,
+    editarEtiquetas,
+    menuArquivos,
+    abrirReferencia,
+    anexarBinario,
+    navegacaoDemo,
+    vista: vis.html,
+    abrirTipo,
+    avancoDe,
+    arrastando: () => !!arraste,
+  };
+};

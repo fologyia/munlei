@@ -1,0 +1,144 @@
+/* Carteira, Minhas atividades e painel do projeto no mesmo visual do quadro:
+   grupos coloridos, células pintadas por status/saúde, chips e painel lateral. */
+.cx { --linha:#d0d4e4; --texto:#323338; --mudo:#676879; --azul:#0073ea;
+  --s-nao:#c4c4c4; --s-andamento:#fdab3d; --s-parado:#df2f4a; --s-feito:#00c875; }
+.cx-topo { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
+.cx-topo h1 { margin:4px 0 6px; font-size:28px; font-weight:650; }
+.cx-sub { max-width:760px; margin:0; color:var(--mudo); font-size:14px; }
+.cx-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border:1px solid var(--linha); border-radius:4px; background:#fff; color:var(--texto); font:inherit; font-size:14px; cursor:pointer; }
+.cx-btn:hover { background:#f0f3fa; }
+.cx-btn--primario { border-color:var(--azul); background:var(--azul); color:#fff; }
+.cx-btn--primario:hover { background:#0060b9; }
+.cx-link { border:0; background:none; color:var(--azul); font:inherit; font-size:13px; cursor:pointer; padding:0; }
+.cx-link:hover { text-decoration:underline; }
+
+/* resumo por saúde (cartões clicáveis) */
+.cx-resumo { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:14px; }
+.cx-saude-card { display:flex; align-items:center; gap:10px; padding:12px 14px; border:1px solid var(--linha); border-left:6px solid var(--cor); border-radius:8px; background:#fff; font:inherit; text-align:left; cursor:pointer; transition:box-shadow .15s, transform .15s; }
+.cx-saude-card:hover { box-shadow:0 4px 12px rgb(0 0 0 / .08); transform:translateY(-1px); }
+.cx-saude-card[aria-pressed=true] { background:color-mix(in srgb,var(--cor) 12%,#fff); box-shadow:0 0 0 2px var(--cor); }
+.cx-saude-card b { font-size:24px; }
+.cx-saude-card span { color:var(--mudo); font-size:13px; }
+
+/* barra de filtros */
+.cx-barra { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:18px; }
+.cx-busca input { width:240px; padding:6px 10px 6px 30px; border:1px solid var(--linha); border-radius:4px; font:inherit; font-size:14px;
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23676879' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m9.5 9.5 3 3'/%3E%3C/svg%3E") 10px center no-repeat; }
+.cx-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.cx-chip { display:inline-flex; align-items:center; gap:6px; padding:5px 11px; border:1px solid var(--linha); border-radius:16px; background:#fff; color:var(--texto); font:inherit; font-size:13px; cursor:pointer; }
+.cx-chip:hover { background:#f0f3fa; }
+.cx-chip[aria-pressed=true] { border-color:var(--azul); background:#cce5ff; color:#0060b9; font-weight:600; }
+.cx-chip i { width:10px; height:10px; border-radius:50%; background:var(--cor); }
+.cx-chip__n { min-width:18px; padding:0 5px; border-radius:9px; background:#e6e9ef; font-size:11px; text-align:center; }
+.cx-chip--campo select { border:0; background:transparent; font:inherit; color:inherit; }
+
+/* grupos e tabela (igual ao quadro) */
+.cx-grupo { margin-bottom:26px; }
+.cx-grupo__titulo { display:flex; align-items:center; gap:10px; margin:0 0 8px; font-size:18px; font-weight:600; }
+.cx-grupo__titulo button { display:inline-flex; align-items:center; gap:6px; border:0; background:none; color:var(--grupo); font:inherit; cursor:pointer; padding:2px 4px; border-radius:4px; }
+.cx-grupo__titulo button:hover { background:#f0f3fa; }
+.cx-grupo__titulo button::before { content:""; width:0; height:0; border:6px solid transparent; border-top-color:currentColor; transform:translateY(3px); transition:transform .15s; }
+.cx-grupo.is-recolhido .cx-grupo__titulo button::before { transform:rotate(-90deg) translateX(-3px); }
+.cx-grupo.is-recolhido .cx-rolagem { display:none; }
+.cx-contador { color:var(--mudo); font-size:13px; font-weight:400; }
+.cx-rolagem { overflow-x:auto; border-radius:8px 0 0 8px; }
+.cx-tabela { width:100%; min-width:860px; border-collapse:separate; border-spacing:0; font-size:14px; color:var(--texto); background:#fff; }
+.cx-tabela th,.cx-tabela td { height:40px; padding:0 10px; border-bottom:1px solid var(--linha); border-right:1px solid var(--linha); text-align:center; vertical-align:middle; white-space:nowrap; }
+.cx-tabela thead th { border-top:1px solid var(--linha); font-size:13px; font-weight:500; color:var(--mudo); cursor:pointer; user-select:none; }
+.cx-tabela thead th:hover { background:#f5f6f8; }
+.cx-tabela thead th[aria-sort=ascending]::after { content:" ↑"; }
+.cx-tabela thead th[aria-sort=descending]::after { content:" ↓"; }
+.cx-tabela th:first-child,.cx-tabela td:first-child { position:sticky; left:0; z-index:1; min-width:260px; border-left:6px solid var(--grupo); text-align:left; background:#fff; }
+.cx-tabela thead th:first-child { border-top-left-radius:8px; }
+.cx-tabela tbody tr:hover th,.cx-tabela tbody tr:hover td:not(.cx-cor) { background:#f5f7ff; }
+.cx-tabela tbody th { font-weight:400; }
+.cx-tabela tbody th small { display:block; margin-top:1px; font-size:12px; }
+.cx-tabela tbody th:has(small) { padding-block:4px; }
+.cx-nome { display:inline-flex; align-items:center; gap:6px; max-width:100%; border:0; background:none; padding:0; color:var(--texto); font:inherit; text-align:left; text-decoration:none; cursor:pointer; overflow:hidden; text-overflow:ellipsis; }
+.cx-nome:hover { color:var(--azul); text-decoration:underline; }
+.cx-nome small { display:inline; padding:1px 6px; border-radius:4px; background:#e6e9ef; color:var(--mudo); font-size:11px; }
+.cx-tag { display:inline-block; max-width:200px; padding:2px 8px; border:0; border-radius:4px; background:#e5f0ff; color:#0060b9; font:inherit; font-size:13px; text-decoration:none; overflow:hidden; text-overflow:ellipsis; cursor:pointer; vertical-align:middle; }
+.cx-tag:hover { background:#cce5ff; }
+.cx-mudo { color:var(--mudo); }
+.cx-pequeno { font-size:12px; }
+.cx-num { font-variant-numeric:tabular-nums; }
+.cx-pessoa { display:inline-grid; place-items:center; width:26px; height:26px; border-radius:50%; background:#a25ddc; color:#fff; font-size:12px; font-weight:600; margin-right:4px; }
+.cx-progresso { display:inline-block; width:80px; height:14px; margin-right:6px; border-radius:7px; background:#e6e9ef; overflow:hidden; vertical-align:middle; }
+.cx-progresso i { display:block; height:100%; border-radius:7px; background:var(--s-feito); }
+.cx-nd { display:inline-block; padding:2px 8px; border-radius:10px; background:repeating-linear-gradient(135deg,#eceef3 0 4px,#f6f7f9 4px 8px); color:var(--mudo); font-size:12px; }
+.cx-desvio { font-weight:600; }
+.cx-desvio.is-neg { color:var(--s-parado); }
+.cx-desvio.is-pos { color:#037f4c; }
+.cx-data { display:inline-block; padding:2px 10px; border-radius:12px; background:#e6e9ef; font-size:13px; }
+.cx-data.is-atraso { background:#ffe1e5; color:#b2132e; font-weight:600; }
+.cx-atraso { color:var(--s-parado); }
+.cx-vazio { padding:24px; border:1px dashed var(--linha); border-radius:8px; color:var(--mudo); text-align:center; }
+
+/* células pintadas (status, saúde, prioridade, estado) */
+.cx-cor { min-width:130px; color:#fff; font-weight:500; background:var(--cor); }
+.cx-cor--botao { padding:0!important; }
+.cx-cor--botao button { width:100%; height:40px; border:0; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+.cx-cor--botao button:hover { box-shadow:inset 0 0 0 999px rgb(0 0 0 / .08); }
+.cx-cor.is-salvando { opacity:.7; }
+.cx-pilula { display:inline-block; margin:2px; padding:2px 10px; border-radius:12px; background:var(--cor); color:#fff; font-size:12px; font-weight:600; }
+[data-status=nao] { --cor:var(--s-nao); }
+[data-status=andamento] { --cor:var(--s-andamento); }
+[data-status=parado] { --cor:var(--s-parado); }
+[data-status=feito] { --cor:var(--s-feito); }
+[data-saude="Atrasado"] { --cor:#df2f4a; }
+[data-saude="Em risco"] { --cor:#fdab3d; }
+[data-saude="No prazo"] { --cor:#00c875; }
+[data-saude="Adiantado"] { --cor:#579bfc; }
+[data-saude="Não avaliado"] { --cor:#c4c4c4; }
+[data-prioridade=baixa] { --cor:#579bfc; }
+[data-prioridade=media] { --cor:#5559df; }
+[data-prioridade=alta] { --cor:#401694; }
+[data-prioridade=critica] { --cor:#333; }
+[data-estado=ativo] { --cor:#00c875; }
+[data-estado=pausado] { --cor:#fdab3d; }
+[data-estado=concluido] { --cor:#0086c0; }
+[data-estado=arquivado] { --cor:#9aa0b0; }
+tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[data-linha][data-saude]:not(.x),tr[data-linha][data-status]:not(.x) { --cor:initial; }
+.cx-tabela tr.is-concluida { opacity:.45; transition:opacity .8s; }
+.cx-tabela tr.is-concluida th { text-decoration:line-through; }
+
+/* menu de status */
+.cx-menu { position:absolute; z-index:60; display:grid; gap:4px; padding:8px; border-radius:8px; background:#fff; box-shadow:0 8px 24px rgb(0 0 0 / .2); }
+.cx-menu button { padding:8px 12px; border:0; border-radius:4px; background:var(--cor); color:#fff; font:inherit; font-size:14px; cursor:pointer; }
+.cx-menu button:hover,.cx-menu button:focus-visible { filter:brightness(.92); outline:2px solid #0073ea; outline-offset:1px; }
+.cx-menu button[aria-current=true] { box-shadow:inset 0 0 0 2px rgb(255 255 255 / .8); }
+.cx-menu [data-status=nao] { --cor:#c4c4c4; } .cx-menu [data-status=andamento] { --cor:#fdab3d; }
+.cx-menu [data-status=parado] { --cor:#df2f4a; } .cx-menu [data-status=feito] { --cor:#00c875; }
+.cx-toast { position:fixed; left:50%; bottom:24px; z-index:70; padding:10px 18px; border-radius:6px; background:#323338; color:#fff; font-size:14px; transform:translate(-50%,40px); opacity:0; transition:.2s; pointer-events:none; }
+.cx-toast.is-visivel { transform:translate(-50%,0); opacity:1; }
+.cx-toast.is-erro { background:#b2132e; }
+
+/* painel lateral (drawer) */
+.cx-painel { position:fixed; inset:0 0 0 auto; width:min(560px,100vw); height:100vh; max-height:none; margin:0; padding:0; border:0; background:#fff; box-shadow:-8px 0 30px rgb(0 0 0 / .18); overflow:auto; }
+.cx-painel[open] { animation:cx-entrar .22s ease-out; }
+.cx-painel::backdrop { background:rgb(41 47 76 / .35); }
+@keyframes cx-entrar { from { transform:translateX(40px); opacity:0; } }
+.cx-painel__cab { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:18px 22px; border-bottom:1px solid #e6e9ef; background:#fff; }
+.cx-painel__cab h2 { margin:0; font-size:20px; }
+.cx-fechar { width:34px; height:34px; border:0; border-radius:4px; background:none; font-size:24px; line-height:1; cursor:pointer; }
+.cx-fechar:hover { background:#f0f3fa; }
+.cx-painel__corpo { padding:18px 22px 30px; }
+.cx-projeto h3 { margin:22px 0 10px; font-size:15px; }
+.cx-projeto__etiquetas { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px; }
+.cx-projeto__desc { color:var(--mudo); }
+.cx-kpis { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin:12px 0 6px; }
+.cx-kpis div { padding:10px 12px; border:1px solid #e6e9ef; border-radius:8px; }
+.cx-kpis span { display:block; color:var(--mudo); font-size:12px; }
+.cx-kpis b { font-size:20px; }
+.cx-kpis b.is-neg { color:var(--s-parado); }
+.cx-lista { list-style:none; display:grid; gap:6px; margin:0; padding:0; }
+.cx-lista li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:6px; background:#f5f6f8; }
+.cx-linha-form { display:flex; gap:8px; margin-top:8px; }
+.cx-linha-form select { flex:1; }
+.cx-form div { display:grid; gap:4px; margin-bottom:12px; }
+.cx-form label { font-size:13px; font-weight:600; }
+.cx-form input,.cx-form select,.cx-form textarea,.cx-linha-form select { padding:7px 10px; border:1px solid var(--linha); border-radius:4px; font:inherit; font-size:14px; }
+.cx-form input:focus,.cx-form select:focus,.cx-form textarea:focus { border-color:var(--azul); outline:2px solid #cce5ff; }
+.cx-form .helptext { color:var(--mudo); font-size:12px; }
+.cx-form .errorlist,.cx-erro { margin:0; padding:8px 10px; list-style:none; border-radius:4px; background:#ffe1e5; color:#b2132e; font-size:13px; }
+@media (max-width:700px) { .cx-busca input { width:100%; } .cx-tabela th:first-child,.cx-tabela td:first-child { min-width:180px; } }
