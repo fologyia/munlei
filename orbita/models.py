@@ -250,6 +250,7 @@ class EventoAuditoria(models.Model):
         AUSENCIA = "ausencia", "Indisponibilidade"
         ARQUIVO = "arquivo", "Arquivo"
         PROJETO = "projeto", "Projeto"
+        APONTAMENTO = "horas", "Horas apontadas"
 
     class Acao(models.TextChoices):
         CRIACAO = "criacao", "Criação"
@@ -313,3 +314,26 @@ class MedicaoAvanco(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(fields=("quadro", "data"), name="orbita_medicao_por_data")]
         ordering = ("data",)
+
+
+class Apontamento(models.Model):
+    """Horas trabalhadas por uma pessoa em uma tarefa, em um dia."""
+
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="apontamentos")
+    tarefa_id = models.CharField(max_length=40)
+    pessoa = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="apontamentos")
+    pessoa_nome = models.CharField(max_length=60)
+    data = models.DateField()
+    horas = models.DecimalField(max_digits=4, decimal_places=2)
+    descricao = models.CharField(max_length=200, blank=True)
+    criado_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(horas__gt=0, horas__lte=24), name="orbita_apontamento_horas"),
+        ]
+        indexes = [
+            models.Index(fields=("quadro", "tarefa_id"), name="orb_apontamento_tarefa"),
+            models.Index(fields=("pessoa", "data"), name="orb_apontamento_dia"),
+        ]
+        ordering = ("-data", "-id")

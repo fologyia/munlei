@@ -52,6 +52,10 @@ CAMPOS = {
     "referencias": "Anexos vinculados",
     "avanco": "Avanço físico (%)",
     "peso": "Peso",
+    "hh": "Horas planejadas",
+    "horas": "Horas",
+    "data_apontamento": "Data do trabalho",
+    "pessoa_apontamento": "Quem trabalhou",
     "codigo": "Código",
     "descricao": "Descrição",
     "prioridade": "Prioridade",
@@ -167,7 +171,7 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False)
         antigo, tarefa = tarefas_antigas.get(tid), tarefas_atuais.get(tid)
         if antigo == tarefa:
             continue
-        campos = ("nome", "grupo", "pai", "pessoa", "status", "inicio", "fim", "prazo", "cargo", "dias", "ordem_planejada", "avanco", "peso")
+        campos = ("nome", "grupo", "pai", "pessoa", "status", "inicio", "fim", "prazo", "cargo", "dias", "ordem_planejada", "avanco", "peso", "hh")
         antes = {campo: antigo.get(campo) for campo in campos} if antigo else {}
         depois = {campo: tarefa.get(campo) for campo in campos} if tarefa else {}
         chaves_colunas = {}

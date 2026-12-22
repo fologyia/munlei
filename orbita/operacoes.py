@@ -12,8 +12,8 @@ from django.core.exceptions import ValidationError
 
 from .documentos import IDENTIFICADOR, responsaveis_da_tarefa
 
-CAMPOS = {"nome", "status", "inicio", "fim", "prazo", "pessoas", "referencias", "avanco", "peso"}
-OPCIONAIS = {"avanco", "peso"}  # vazio remove o campo
+CAMPOS = {"nome", "status", "inicio", "fim", "prazo", "pessoas", "referencias", "avanco", "peso", "hh"}
+OPCIONAIS = {"avanco", "peso", "hh"}  # vazio remove o campo
 MAX_OPERACOES = 2000
 AUSENTE = object()
 

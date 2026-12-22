@@ -44,6 +44,7 @@
             <div class="orb-capacidade__volume">
               <span><strong>{{ pessoa.planejadas|floatformat:"-1" }} h</strong> de {{ pessoa.capacidade|floatformat:"-1" }} h</span>
               <div class="orb-capacidade__barra" aria-hidden="true"><span style="--carga:{{ pessoa.barra }}%"></span></div>
+              <span class="orb-nota">{{ pessoa.apontadas|floatformat:"-2" }} h apontadas de segunda a domingo</span>
               {% if pessoa.excesso %}<span class="orb-capacidade__alerta">{{ pessoa.excesso|floatformat:"-1" }} h acima da capacidade</span>{% endif %}
               {% if pessoa.conflitos %}<span class="orb-capacidade__alerta">{{ pessoa.conflitos }} {{ pessoa.conflitos|pluralize:"tarefa coincide,tarefas coincidem" }} com dias indisponíveis</span>{% endif %}
               {% if pessoa.sem_cronograma %}<span class="orb-nota">{{ pessoa.sem_cronograma }} {{ pessoa.sem_cronograma|pluralize:"tarefa sem cronograma,tarefas sem cronograma" }}</span>{% endif %}
@@ -59,7 +60,7 @@
     {% endif %}
     <details class="orb-metodologia">
       <summary>Como a carga é calculada</summary>
-      <p>São 8 horas por dia útil estimado da tarefa, distribuídas pelos dias úteis do cronograma. Sem estimativa, o período do cronograma é usado como referência. Tarefas abertas sem cronograma aparecem à parte. Ausências e feriados cadastrados reduzem as horas disponíveis.</p>
+      <p>Valem as horas planejadas da tarefa, divididas por igual entre os responsáveis e distribuídas pelos dias úteis do cronograma. Sem horas planejadas, são 8 horas por dia útil estimado, para o primeiro responsável. Sem estimativa, o período do cronograma é usado como referência. Tarefas abertas sem cronograma aparecem à parte. Ausências e feriados cadastrados reduzem as horas disponíveis.</p>
     </details>
   </section>
 {% endif %}

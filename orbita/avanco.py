@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from .cronogramas import SEG_A_SEX
 
-BASES = ("peso", "dias", "simples")
+BASES = ("peso", "hh", "dias", "simples")
 LIMIAR_RISCO = Decimal(-5)
 LIMIAR_ATRASO = Decimal(-10)
 LIMIAR_ADIANTADO = Decimal(5)
@@ -32,15 +32,18 @@ def avanco_da_tarefa(tarefa):
 def peso_da_tarefa(tarefa, base, calendario=SEG_A_SEX):
     if base == "simples":
         return Decimal(1)
-    if base == "peso":
-        valor = tarefa.get("peso")
+    if base in ("peso", "hh"):
+        valor = tarefa.get(base)
     else:
         valor = tarefa.get("dias") or calendario.dias_uteis(tarefa.get("inicio"), tarefa.get("fim"))
     return Decimal(str(valor)) if valor else None
 
 
 def escolher_base(tarefas, base=None, calendario=SEG_A_SEX):
-    """Base explícita, ou a primeira (peso, dias) em que todas as folhas têm valor; nunca mistura."""
+    """Base explícita, ou a primeira (peso, dias) em que todas as folhas têm valor; nunca mistura.
+
+    HH só entra por escolha: assumir sozinho deixaria sem previsto as linhas de base salvas antes das horas.
+    """
     if base:
         return base
     for candidata in ("peso", "dias"):
@@ -98,7 +101,7 @@ def previsto_na_data(item, status, calendario=SEG_A_SEX):
 def instantaneo(tarefas):
     """Itens gravados na linha de base."""
     return [
-        {chave: t[chave] for chave in ("id", "nome", "grupo", "pai", "inicio", "fim", "prazo", "dias", "peso") if t.get(chave)}
+        {chave: t[chave] for chave in ("id", "nome", "grupo", "pai", "inicio", "fim", "prazo", "dias", "peso", "hh") if t.get(chave)}
         for t in tarefas
     ]
 
@@ -146,7 +149,7 @@ def resumo(tarefas, linha_base, status, base=None, calendario=SEG_A_SEX):
         referencia = [itens[t["id"]] | {"nome": t["nome"]} for t in ids_leves]
         previstos = {i["id"]: previsto_na_data(i, status, calendario) for i in referencia}
         # o previsto usa os mesmos pesos da linha de base, na mesma base do avanço real
-        congelados = [t | {k: itens[t["id"]].get(k) for k in ("dias", "peso")} for t in ids_leves]
+        congelados = [t | {k: itens[t["id"]].get(k) for k in ("dias", "peso", "hh")} for t in ids_leves]
         resultado["previsto"] = rollup(congelados, previstos, real.base, calendario)
         # compara escopos equivalentes: o real só das folhas que existiam na linha de base
         comparavel = rollup(ids_leves, {t["id"]: avanco_da_tarefa(t) for t in ids_leves}, real.base, calendario)

@@ -23,6 +23,7 @@
           ordem_planejada,
           avanco,
           peso,
+          hh,
           campos,
           referencias,
           conversa,
@@ -43,6 +44,7 @@
           // null explícito remove o valor no servidor (ausente manteria o anterior)
           avanco: avanco ?? null,
           peso: peso ?? null,
+          hh: hh ?? null,
           campos: campos && Object.keys(campos).length ? { ...campos } : undefined,
           referencias: referencias?.length ? structuredClone(referencias) : undefined,
           conversa: conversa?.length ? structuredClone(conversa) : undefined,
@@ -57,7 +59,7 @@
     return t.pessoa ? [t.pessoa] : [];
   }
 
-  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso'];
+  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh'];
   const ESTRUTURA = ['titulo', 'inicio_planejado', 'molde', 'layout', 'grupos'];
   const SO_NA_CRIACAO = ['pai', 'cargo', 'dias', 'ordem_planejada'];
 

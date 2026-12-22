@@ -199,6 +199,31 @@ Cadastrar um feriado recalcula os indicadores, inclusive o previsto de linhas de
 base já salvas, mas não altera as datas das tarefas nem as medições gravadas:
 vínculos que passaram a conflitar aparecem sinalizados para replanejar.
 
+### Horas (HH) e apontamentos
+
+Duas colunas do quadro (botão `+` da tabela):
+
+- **Horas planejadas**: só o planejamento edita. Em tarefas com subitens, é a
+  soma deles.
+- **Horas apontadas**: clique para lançar data, horas e o que foi feito. Cada
+  membro lança e remove as próprias horas; o planejamento também lança e remove
+  as de outras pessoas. O total por pessoa e dia na equipe não passa de 24 h e
+  não se apontam datas futuras. Para corrigir, remova e lance de novo; tudo fica
+  no histórico de alterações.
+
+A aba **Avanço e saúde** mostra horas planejadas, apontadas, **ganhas**
+(planejadas × avanço físico) e o trabalho restante (planejadas − ganhas), além
+do total por pessoa. Horas gastas nunca mudam o avanço. Com uma tarefa em
+andamento sem %, as horas ganhas ficam N/D. As horas de tarefas excluídas
+continuam no total e aparecem à parte.
+
+As horas planejadas podem ser a base de peso do avanço, escolhida no chip
+**Base de peso**; linhas de base salvas antes de informar as horas ficam sem
+previsto nessa base. Na **Capacidade**, elas substituem a estimativa de 8 h por
+dia e são divididas por igual entre os responsáveis; a página também mostra as
+horas apontadas na semana. Não há aprovação de apontamentos nem divisão
+desigual entre responsáveis. Aplique `python manage.py migrate`.
+
 ### Caminho crítico (CPM)
 
 O cálculo (coluna **Caminho crítico** e Gantt do quadro) usa passagem direta e
@@ -248,7 +273,7 @@ prioridade e estado com chips, sem recarregar. Não há
 média global entre quadros, pois os escopos diferem. Quadros podem ser agrupados em projetos (seção seguinte).
 
 Ainda **não implementados** da especificação: carteiras personalizadas e EAP em vários níveis, campos
-configuráveis, restrições de data fixa, calendários por tarefa, previsão do real futuro, HH/apontamentos,
+configuráveis, restrições de data fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos,
 lista de documentos e revisões, importação CSV/XLSX, papéis de convidado.
 
 ### Auditoria e métricas
@@ -285,7 +310,8 @@ Em **Capacidade**, planejadores e administradores consultam a carga semanal por
 pessoa e disciplina. Em **Configurar disponibilidade**, atribua a disciplina
 e ajuste a jornada, que começa em 40 horas por semana por pessoa. Cadastre
 folgas individuais ou feriados da equipe para reduzir a disponibilidade.
-O painel distribui cada dia estimado como 8 horas pelos dias úteis do
+O painel usa as horas planejadas da tarefa ou, sem elas, 8 horas por dia
+estimado, distribuídas pelos dias úteis do
 cronograma e destaca sobrecarga, conflitos de disponibilidade e tarefas
 sem cronograma.
 

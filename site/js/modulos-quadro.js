@@ -39,13 +39,26 @@ window.criarModulosQuadro = function (ctx) {
     avanco: ['Avanço físico', '◔', '#00a36c'],
     peso: ['Peso', '⚖', '#7e5bd6'],
     folga: ['Caminho crítico', '⚑', '#d83a52'],
+    hh: ['Horas planejadas', '◷', '#3371bc'],
+    realizado: ['Horas apontadas', '◴', '#0f7f8c'],
   };
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
-  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga'];
+  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado'];
   const plano = ctx.plano || { disponivel: false, estado: {} };
   /** Mesma regra do servidor: concluída = 100, não iniciada = 0, em andamento sem % = N/D. */
   const avancoDe = (t) =>
     t.status === 'feito' ? 100 : Number.isInteger(t.avanco) ? t.avanco : t.status === 'nao' ? 0 : null;
+  const subitens = (t) => dados().tarefas.filter((f) => f.pai === t.id);
+  /** Com subitens, as horas da tarefa principal são a soma deles. */
+  const horasPlanejadas = (t) => {
+    const filhos = subitens(t);
+    return filhos.length ? filhos.reduce((a, f) => a + (f.hh || 0), 0) || null : t.hh ?? null;
+  };
+  const horasApontadas = (t) => {
+    const mapa = plano.estado.dados?.hh?.tarefas;
+    return mapa ? [t, ...subitens(t)].reduce((a, x) => a + (mapa[x.id] || 0), 0) : null;
+  };
+  const hora = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' h';
   const noCpm = (t) => plano.estado.dados?.cpm?.tarefas?.[t.id];
   const vistas = {
     tabela: 'Tabela',
@@ -726,6 +739,15 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'peso') {
       return `<button class="qm-cel qm-peso" ${base} aria-label="Peso de ${esc(t.nome)}: ${t.peso ?? 'sem peso'}">${t.peso != null ? esc(t.peso.toLocaleString('pt-BR')) : ''}</button>`;
     }
+    if (c.tipo === 'hh') {
+      const n = horasPlanejadas(t);
+      return `<button class="qm-cel qm-peso" ${base} aria-label="Horas planejadas de ${esc(t.nome)}: ${n ? hora(n) : 'não informadas'}"${subitens(t).length ? ' title="Soma dos subitens"' : ''}>${n ? hora(n) : ''}</button>`;
+    }
+    if (c.tipo === 'realizado') {
+      if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
+      const n = horasApontadas(t), p = horasPlanejadas(t), acima = Boolean(p && n > p);
+      return `<button class="qm-cel qm-horas${acima ? ' is-acima' : ''}" ${base} aria-haspopup="dialog" aria-label="Horas apontadas de ${esc(t.nome)}: ${hora(n || 0)}${acima ? ', acima do planejado' : ''}" title="${acima ? 'Acima das horas planejadas' : 'Lançar horas'}">${n ? hora(n) : '<span aria-hidden="true">+</span>'}</button>`;
+    }
     // folga do caminho crítico (somente leitura, calculada no servidor)
     if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
     const n = noCpm(t);
@@ -765,8 +787,52 @@ window.criarModulosQuadro = function (ctx) {
     num.oninput = () => (faixa.value = num.value);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); el.querySelector('[data-op="salvar"]').click(); } });
   }
+  function apontarHoras(b, t) {
+    let itens = null, falha = '', enviando = false;
+    const lista = () => {
+      if (falha) return `<p class="qm-feriados__erro" role="alert">${esc(falha)}</p>`;
+      if (!itens) return '<p class="qm-nota" role="status">Carregando…</p>';
+      if (!itens.length) return '<p class="qm-nota">Nenhuma hora apontada.</p>';
+      return `<ul class="qm-feriados">${itens.map((a) => `<li><span><b>${hora(a.horas)} · ${esc(a.pessoa)}</b><small>${a.data.split('-').reverse().join('/')}${a.descricao ? ' · ' + esc(a.descricao) : ''}</small></span>${a.pode_remover ? `<button type="button" class="qd-link" data-op="remover" data-id="${a.id}" aria-label="Remover ${hora(a.horas)} de ${esc(a.pessoa)}">Remover</button>` : ''}</li>`).join('')}</ul>`;
+    };
+    const el = abrirPop(b, {
+      tipo: 'dialog', rotulo: `Horas de ${t.nome}`, classe: 'qm-editor', focar: '[name=horas]',
+      html: `<strong>Horas de ${esc(t.nome)}</strong><div data-lista>${lista()}</div>
+        <form class="qm-form">${entrada('Horas', 'horas', '', 'number', 'min="0.01" max="24" step="0.01" required')}${entrada('Data', 'data', ctx.hoje(), 'date', `max="${ctx.hoje()}" required`)}
+        ${ctx.podePlanejar ? `<label>Pessoa<select name="pessoa"><option value="">Eu</option>${dados().pessoas.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select></label>` : ''}
+        ${entrada('O que foi feito (opcional)', 'descricao', '', 'text', 'maxlength="200"')}<button class="qd-btn qd-btn--primario">Lançar horas</button></form>
+        <p class="qm-feriados__erro" role="alert" data-erro></p><p class="qm-nota">Horas gastas não mudam o avanço físico.</p>`,
+      aoAcao: (op, alvo) => { if (op === 'remover') enviar({ remover: Number(alvo.dataset.id) }, 'Horas removidas.'); },
+    });
+    const pintar = () => { if (el.isConnected) el.querySelector('[data-lista]').innerHTML = lista(); };
+    async function enviar(corpo, mensagem) {
+      if (enviando) return false;
+      enviando = true;
+      const r = await plano.horas(t.id, corpo);
+      enviando = false;
+      const erro = r.ok ? '' : r.erro || 'Não foi possível salvar as horas.';
+      anunciar(erro || mensagem);
+      if (r.ok) { itens = r.itens; falha = ''; pintar(); }
+      if (el.isConnected) {
+        el.querySelector('[data-erro]').textContent = erro;
+        if (r.ok) el.querySelector('[name=horas]').focus({ preventScroll: true });
+      }
+      return r.ok;
+    }
+    el.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = e.target, v = Object.fromEntries(new FormData(f));
+      if (await enviar(v, `${hora(Number(v.horas))} lançadas em ${t.nome}.`)) f.horas.value = f.descricao.value = '';
+    };
+    plano.horas(t.id).then((r) => {
+      if (itens) return;
+      if (r.ok) itens = r.itens;
+      else falha = r.erro || 'Não foi possível carregar as horas.';
+      pintar();
+    });
+  }
   function celula(c, t) {
-    if (['avanco', 'peso', 'folga'].includes(c.tipo)) return celulaPlano(c, t);
+    if (['avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c.tipo)) return celulaPlano(c, t);
     let v = valor(c, t),
       cor = '';
     if (c.tipo === 'info') {
@@ -790,6 +856,19 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'formula') return configurarFormula(b, c);
     if (c.tipo === 'avanco') return editarAvanco(b, t);
     if (c.tipo === 'folga') return abrirTipo('gantt');
+    if (c.tipo === 'realizado') return apontarHoras(b, t);
+    if (c.tipo === 'hh') {
+      if (!ctx.podePlanejar) return anunciar('As horas planejadas são definidas pelo planejamento.');
+      if (subitens(t).length) return anunciar('As horas desta tarefa são a soma dos subitens. Edite cada subitem.');
+      return window.editarCelulaItem(b, t.hh != null ? String(t.hh) : '', { nome: 'Horas planejadas', tipo: 'numero' }, (n) => {
+        const x = Number(n);
+        if (n === '') delete t.hh;
+        else if (x > 0 && x <= 100000) t.hh = x;
+        else anunciar('As horas planejadas precisam ser maiores que zero.');
+        salvar();
+        render();
+      });
+    }
     if (c.tipo === 'peso') {
       if (!ctx.podePlanejar) return anunciar('O peso é definido pelo planejamento.');
       return window.editarCelulaItem(b, t.peso != null ? String(t.peso) : '', { nome: 'Peso', tipo: 'numero' }, (n) => {
@@ -899,6 +978,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   function valorCampo(t, id) {
     if (id === 'avanco') return String(avancoDe(t) ?? '');
+    if (id === 'hh') return String(horasPlanejadas(t) ?? '');
+    if (id === 'realizado') return String(horasApontadas(t) || '');
     if (id === 'folga') return String(noCpm(t)?.folga ?? '');
     return id === 'crono' ? t.inicio : String(t[id] ?? t.campos?.[id] ?? '');
   }
@@ -934,7 +1015,7 @@ window.criarModulosQuadro = function (ctx) {
         return (arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0);
       if (c?.tipo === 'formula') return formula(c, t);
       const v = valorCampo(t, id);
-      if (['numero', 'avanco', 'peso', 'folga'].includes(c?.tipo)) return v ? Number(v) : null;
+      if (['numero', 'avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
       return rotuloCampo(id, v);
     };
     if (!regras.length) return ts;

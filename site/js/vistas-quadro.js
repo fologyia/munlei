@@ -197,7 +197,7 @@ window.criarVistasQuadro = function (ctx) {
     const e = plano.estado;
     return `<div class="qm-plano-barra">
       <label class="qm-chip qm-chip--campo">Data de status <input type="date" data-plano="status" value="${esc(e.status || d?.status || '')}"></label>
-      <label class="qm-chip qm-chip--campo">Base de peso <select data-plano="base">${[['', 'Automática'], ['peso', 'Peso'], ['dias', 'Duração'], ['simples', 'Média simples']].map(([v, n]) => `<option value="${v}"${(e.base || '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label class="qm-chip qm-chip--campo">Base de peso <select data-plano="base">${[['', 'Automática'], ['peso', 'Peso'], ['hh', 'Horas planejadas'], ['dias', 'Duração'], ['simples', 'Média simples']].map(([v, n]) => `<option value="${v}"${(e.base || '') === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
       ${d?.versoes?.length ? `<label class="qm-chip qm-chip--campo">Linha de base <select data-plano="versao">${d.versoes.map((v) => `<option value="${v.versao}"${String(d.linha_base?.versao) === String(v.versao) ? ' selected' : ''}>v${v.versao} · ${dataBR(v.criada_em.slice(0, 10))}</option>`).join('')}</select></label>` : ''}
       ${plano.estado.carregando ? '<span class="qm-carregando" role="status">Atualizando…</span>' : ''}
     </div>`;
@@ -218,6 +218,17 @@ window.criarVistasQuadro = function (ctx) {
   }
   function semBase() {
     return `<div class="qm-vazio-grande"><strong>Sem linha de base</strong><p>A linha de base congela as datas de hoje para comparar o previsto com o real.</p>${ctx.podePlanejar ? '<button type="button" class="qd-btn qd-btn--primario" data-mod="linha-base">Salvar linha de base</button>' : '<p>Peça ao planejamento para salvar a primeira linha de base.</p>'}</div>`;
+  }
+  function horas(d) {
+    const h = d.hh;
+    if (h.planejado == null && !h.realizado) return '';
+    const maior = Math.max(1, ...h.pessoas.map((p) => p.horas));
+    return `<h4 class="qm-subtitulo">Horas (HH)</h4><div class="qm-kpis">
+      ${cartao('Planejadas', h.planejado == null ? 'N/D' : fmt(h.planejado) + ' h', h.sem_hh ? `${h.sem_hh} tarefa${h.sem_hh === 1 ? '' : 's'} sem horas planejadas` : '')}
+      ${cartao('Apontadas', fmt(h.realizado) + ' h', h.excluidas ? `Inclui ${fmt(h.excluidas)} h de tarefas excluídas` : '', h.ganho != null && h.realizado > h.ganho ? 'var(--s-stuck)' : '')}
+      ${cartao('Ganhas', h.ganho == null ? 'N/D' : fmt(h.ganho) + ' h', h.sem_avanco ? `${h.sem_avanco} tarefa${h.sem_avanco === 1 ? '' : 's'} em andamento sem %` : 'Planejadas × avanço físico')}
+      ${cartao('Trabalho restante', h.restante == null ? 'N/D' : fmt(h.restante) + ' h', 'Planejadas − ganhas')}
+    </div>${h.pessoas.length ? `<section class="qm-widget qm-horas-pessoas"><header><h4>Horas apontadas por pessoa</h4></header><div class="qm-conteudo-widget"><div class="qm-barras">${h.pessoas.map((p) => `<div><span>${esc(p.nome)}</span><i style="width:${(100 * p.horas) / maior}%"></i><b>${fmt(p.horas)} h</b></div>`).join('')}</div></div></section>` : ''}`;
   }
   function saude(ts) {
     const aviso = avisoPlano();
@@ -244,6 +255,7 @@ window.criarVistasQuadro = function (ctx) {
       ${cartao('Desvio de prazo', prazo == null ? 'N/D' : `${prazo > 0 ? '+' : ''}${prazo} d`, prazo == null ? '' : `Término ${dataBR(r.prazo.atual)} · base ${dataBR(r.prazo.base)}`, prazo > 0 ? 'var(--s-stuck)' : prazo != null ? 'var(--s-done)' : '')}
       ${cartao('Término calculado', d.cpm.fim ? dataBR(d.cpm.fim) : 'N/D', d.cpm.erro ? esc(d.cpm.erro) : `${criticas.length} tarefa${criticas.length === 1 ? '' : 's'} crítica${criticas.length === 1 ? '' : 's'}`)}
     </div>
+    ${horas(d)}
     <div class="qm-saude-listas">
       <section class="qm-widget"><header><h4>Caminho crítico</h4><button type="button" class="qd-link" data-mod="ir-gantt">Ver no Gantt</button></header><div class="qm-conteudo-widget">${criticas.length ? `<ul class="qm-lista-tarefas">${criticas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula(ST[t.status].rotulo, ST[t.status].cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa aberta crítica.</p>'}</div></section>
       <section class="qm-widget"><header><h4>Impedimentos</h4></header><div class="qm-conteudo-widget">${paradas.length ? `<ul class="qm-lista-tarefas">${paradas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula('Parado', ST.parado.cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa parada.</p>'}</div></section>

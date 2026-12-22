@@ -435,10 +435,10 @@ def sem_responsavel(tarefa, identificador):
 
 
 def planejamento_alterado(anterior, documento):
-    """Perfis sem planejamento não criam, excluem, reatribuem nem mudam o peso das tarefas."""
+    """Perfis sem planejamento não criam, excluem, reatribuem nem mudam o peso ou as horas planejadas das tarefas."""
     def mapa(doc):
-        # o peso também é decisão de planejamento; o avanço pode ser atualizado por qualquer membro
-        return {tarefa["id"]: (responsaveis_da_tarefa(tarefa), tarefa.get("peso")) for tarefa in doc["tarefas"]}
+        # peso e horas planejadas também são decisão de planejamento; o avanço pode ser atualizado por qualquer membro
+        return {tarefa["id"]: (responsaveis_da_tarefa(tarefa), tarefa.get("peso"), tarefa.get("hh")) for tarefa in doc["tarefas"]}
     return mapa(anterior) != mapa(documento)
 
 

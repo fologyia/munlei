@@ -4,6 +4,7 @@ from decimal import Decimal
 from django import forms
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Sum
 from django.http import HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -12,8 +13,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
+from .documentos import responsaveis_da_tarefa
 from .feriados import calendario_da_equipe
-from .models import Indisponibilidade, Membro
+from .models import Apontamento, Indisponibilidade, Membro
 from .views import contexto_equipe, equipe_do_usuario
 
 HORAS_POR_DIA_ESTIMADO = 8
@@ -91,6 +93,7 @@ def calcular_capacidade(equipe, semana, disciplina=""):
             "nome_disciplina": DISCIPLINAS[membro.disciplina],
             "capacidade": membro.horas_semanais * (5 - len(dias_gerais | ausentes.get(membro.id, set()))) / 5,
             "planejadas": Decimal(0),
+            "apontadas": Decimal(0),
             "tarefas": 0,
             "sem_cronograma": 0,
             "conflitos": 0,
@@ -102,24 +105,35 @@ def calcular_capacidade(equipe, semana, disciplina=""):
     calendario = calendario_da_equipe(equipe)
     sem_responsavel = 0
     for documento in equipe.quadros.values_list("documento", flat=True).iterator():
+        pais = {tarefa.get("pai") for tarefa in documento["tarefas"]}
         for tarefa in documento["tarefas"]:
             if tarefa["status"] == "feito":
                 continue
-            pessoa = pessoas.get(tarefa["pessoa"])
-            if pessoa is None:
+            # HH planejadas são divididas entre os responsáveis; sem HH, vale a estimativa em dias do primeiro
+            hh = tarefa.get("hh") if tarefa["id"] not in pais else None
+            chaves = [c for c in (responsaveis_da_tarefa(tarefa) if hh else [tarefa["pessoa"]]) if c in pessoas]
+            if not chaves:
                 sem_responsavel += 1
                 continue
             inicio, fim = tarefa["inicio"], tarefa["fim"]
             total_dias = calendario.dias_uteis(inicio, fim)
             if not total_dias:
-                pessoa["sem_cronograma"] += 1
+                for chave in chaves:
+                    pessoas[chave]["sem_cronograma"] += 1
                 continue
             agendados = {dia for dia in dias if calendario.util(dia) and inicio <= dia.isoformat() <= fim}
             if agendados:
-                estimativa = tarefa.get("dias", total_dias) * HORAS_POR_DIA_ESTIMADO
-                pessoa["planejadas"] += Decimal(estimativa * len(agendados)) / total_dias
-                pessoa["tarefas"] += 1
-                pessoa["conflitos"] += bool(agendados & dias_ausentes[tarefa["pessoa"]])
+                estimativa = Decimal(str(hh or tarefa.get("dias", total_dias) * HORAS_POR_DIA_ESTIMADO))
+                for chave in chaves:
+                    pessoa = pessoas[chave]
+                    pessoa["planejadas"] += estimativa * len(agendados) / (total_dias * len(chaves))
+                    pessoa["tarefas"] += 1
+                    pessoa["conflitos"] += bool(agendados & dias_ausentes[chave])
+
+    apontadas = Apontamento.objects.filter(quadro__equipe=equipe, data__range=(semana, semana + timedelta(days=6)))
+    for linha in apontadas.order_by().values("pessoa_id").annotate(total=Sum("horas")):
+        if str(linha["pessoa_id"]) in pessoas:
+            pessoas[str(linha["pessoa_id"])]["apontadas"] = linha["total"]
 
     departamentos = {}
     pessoas_filtradas = []

@@ -68,8 +68,8 @@ def data_opcional(valor):
 
 
 TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",
-                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga"}
-COLUNAS_UNICAS = {"avanco", "peso", "folga"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
+                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado"}
+COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
 TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude"}
 TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero"}
 
@@ -93,7 +93,7 @@ def validar_modulos(layout):
         if coluna["id"] in {"status", "pessoa", "crono", "prazo", "arquivos"} and coluna["tipo"] != coluna["id"]:
             raise ValidationError("Tipo de coluna original inválido.")
         if (coluna["tipo"] in COLUNAS_UNICAS or coluna["id"] in COLUNAS_UNICAS) and coluna["tipo"] != coluna["id"]:
-            raise ValidationError("As colunas de avanço, peso e caminho crítico usam o próprio tipo como identificador.")
+            raise ValidationError("As colunas de avanço, peso, horas e caminho crítico usam o próprio tipo como identificador.")
         if original.get("oculta") is True:
             coluna["oculta"] = True
         if coluna["tipo"] == "lista" or (coluna["tipo"] in ("status", "prioridade") and "opcoes" in original):
@@ -316,6 +316,11 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             if type(peso) not in (int, float) or not 0 < peso <= 100000:
                 raise ValidationError("O peso da tarefa deve ser maior que zero.")
             registro["peso"] = peso
+        hh = tarefa.get("hh", antiga.get("hh"))
+        if hh is not None:
+            if type(hh) not in (int, float) or not 0 < hh <= 100000:
+                raise ValidationError("As horas planejadas devem ser maiores que zero.")
+            registro["hh"] = hh
         avanco = tarefa.get("avanco", antiga.get("avanco"))
         if avanco is not None:
             if type(avanco) is not int or not 0 <= avanco <= 100:

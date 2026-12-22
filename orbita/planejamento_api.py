@@ -17,6 +17,7 @@ from . import avanco as calculo
 from . import cpm
 from .avanco_views import data_de_status
 from .feriados import calendario_da_equipe, feriados_json
+from .horas import resumo_horas
 from .models import LinhaBase, MedicaoAvanco, Quadro
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
 
@@ -89,6 +90,7 @@ def montar(quadro, status, base=None, versao=None):
             } for k, n in r.nos.items()},
         },
         "curva": curva,
+        "hh": resumo_horas(quadro),
         "feriados": feriados_json(quadro.equipe),
     }
 

@@ -208,6 +208,7 @@
           ordem_planejada: Number.isInteger(t.ordem_planejada) && t.ordem_planejada > 0 ? t.ordem_planejada : undefined,
           avanco: Number.isInteger(t.avanco) && t.avanco >= 0 && t.avanco <= 100 ? t.avanco : undefined,
           peso: typeof t.peso === 'number' && t.peso > 0 && t.peso <= 100000 ? t.peso : undefined,
+          hh: typeof t.hh === 'number' && t.hh > 0 && t.hh <= 100000 ? t.hh : undefined,
         };
       });
     const titulo = typeof d.titulo === 'string' && d.titulo.trim() ? d.titulo.slice(0, MAX_TITULO) : TITULO_EXEMPLO;

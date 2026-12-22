@@ -7,8 +7,9 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const url = painel?.dataset.planejamento;
   const urlBase = painel?.dataset.linhaBase;
   const urlFeriados = painel?.dataset.feriados;
+  const urlHoras = painel?.dataset.horas;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   let pedido = 0, timer = 0;
 
@@ -63,6 +64,26 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         aoMudar();
       }
       return { ok: r.ok, erro: corpo.erro };
+    },
+    /** Horas de uma tarefa: sem dados, lista; com dados, lança ou remove ({ remover: id }). */
+    async horas(tarefa, dados) {
+      try {
+        const r = await fetch(urlHoras.replace(/_\/$/, encodeURIComponent(tarefa) + '/'), {
+          credentials: 'same-origin',
+          ...(dados
+            ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), Accept: 'application/json' }, body: JSON.stringify(dados) }
+            : { headers: { Accept: 'application/json' } }),
+        });
+        const corpo = await r.json().catch(() => ({}));
+        if (r.ok && dados) {
+          if (estado.dados) estado.dados.hh = corpo.hh;
+          aoMudar();
+          adiar(0); // uma busca em andamento pode trazer o total antigo
+        }
+        return { ok: r.ok, erro: corpo.erro, itens: corpo.itens || [] };
+      } catch {
+        return { ok: false, erro: 'Sem conexão. Tente de novo.', itens: [] };
+      }
     },
     /** Cadastra ({ nome, inicio, fim }) ou remove ({ remover: id }) um feriado da equipe. */
     async mudarFeriado(dados) {
