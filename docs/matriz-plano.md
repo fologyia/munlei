@@ -24,8 +24,8 @@ no servidor, com permissão e coberto por teste.
 | 3 Avançado | II, TT, IT, defasagens, CPM, curva S | Feito | |
 | 3 | Restrições de data e projeção do realizado | Falta | Datas reais, duração restante e "não antes de" explícito |
 | 4 Recursos | HH, apontamentos e capacidade | Parcial | Aprovação do apontamento, divisão desigual entre responsáveis, capacidade de contratada |
-| 4 | Lista de documentos, revisões e aprovações | Falta | Módulo novo (T09) |
-| 4 | Pendências, interfaces e engenharia externa | Falta | Módulo novo, vinculado a tarefas e documentos |
+| 4 | Lista de documentos, revisões e aprovações | Fora do escopo | A empresa já usa um programa interno para isso (decisão de 22/12/2026) |
+| 4 | Pendências, interfaces e engenharia externa | Falta | Módulo novo, vinculado a tarefas |
 | 4 | Permissões específicas | Parcial | Há dono, administrador, planejador e membro; faltam leitor e convidado externo |
 | 5 Gestão | Painéis, avisos e automações | Parcial | Relatório exportável com data de referência; pesos de carteira |
 | 5 | Desempenho | Falta | Medir com 1.000 tarefas e 100 projetos |
@@ -42,7 +42,7 @@ no servidor, com permissão e coberto por teste.
 | T06 Dependências | Atende | |
 | T07 N/D sem base ou HH | Atende | |
 | T08 48 HH em 40 HH | Atende | `test_horas.py` |
-| T09 Documento reprovado | Falta | Depende da lista de documentos |
+| T09 Documento reprovado | Fora do escopo | Tratado no programa interno da empresa |
 | T10 Importação com erros e repetição | Atende | `test_importacao.py` |
 | T11 Acesso e edição obsoleta | Parcial | Isolamento e conflito atendem; falta o perfil leitor/convidado |
 | T12 Curva S histórica | Atende | |
@@ -51,7 +51,7 @@ no servidor, com permissão e coberto por teste.
 
 1. ~~Marcos de duração zero e datas do pacote~~ (feito em 22/12/2026).
 2. ~~Status por categoria (verificação, aprovação, correção, cancelado)~~ (feito em 22/12/2026).
-3. Lista de documentos, revisões e aprovações (T09).
+3. ~~Lista de documentos, revisões e aprovações (T09)~~ (fora do escopo: já existe programa interno).
 4. Pendências, interfaces e perfil de convidado externo (T11).
 5. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
 6. Exportação de indicadores e medição de desempenho.
