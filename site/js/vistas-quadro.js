@@ -137,7 +137,11 @@ window.criarVistasQuadro = function (ctx) {
     const hoje = ctx.hoje ? ctx.hoje() : dataISO(new Date());
     const linhaHoje = momento(hoje) >= minimo && momento(hoje) <= maximo ? `<b class="qm-g-hoje" style="left:${x(hoje) + (50 * DIA) / total}%" title="Hoje"></b>` : '';
     const linhas = tarefas.map(({ t, i, f, b, n }, k) => {
-      const atual = `<button type="button" class="qm-g-barra${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${esc(t.id)}"
+      const pacote = ctx.temSubitens(t);
+      const atual = t.marco && !pacote ? `<button type="button" class="qm-g-marco${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${esc(t.id)}"
+          style="left:${x(f) + larg(f, f) / 2}%;--cor:${ST[t.status].cor}" title="${esc(t.nome)} · marco em ${curta(f)}${n ? ` · folga ${n.folga} d` : ''}${n?.critica ? ' · crítico' : ''}"
+          aria-label="${esc(t.nome)}, marco em ${dataBR(f)}, ${ST[t.status].rotulo}${n?.critica ? ', no caminho crítico' : ''}"><i aria-hidden="true"></i><span>${esc(t.nome)}</span></button>`
+        : `<button type="button" class="qm-g-barra${pacote ? ' is-pacote' : ''}${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${esc(t.id)}"
           style="left:${x(i)}%;width:${larg(i, f)}%;--cor:${ST[t.status].cor}"
           title="${esc(t.nome)} · ${curta(i)} a ${curta(f)}${n ? ` · folga ${n.folga} d` : ''}${n?.critica ? ' · crítica' : ''}"
           aria-label="${esc(t.nome)}, ${ST[t.status].rotulo}, de ${dataBR(i)} a ${dataBR(f)}${n?.critica ? ', no caminho crítico' : ''}">
@@ -167,7 +171,7 @@ window.criarVistasQuadro = function (ctx) {
       <div class="qm-g-corpo"><div class="qm-g-fundo" aria-hidden="true">${fds.join('')}${linhaHoje}</div>
         ${setas.length ? `<svg class="qm-g-setas" viewBox="0 0 100 ${altura}" preserveAspectRatio="none" aria-hidden="true">${setas.join('')}</svg>` : ''}
         ${linhas.join('')}</div></div>
-      <p class="qm-g-legenda"><span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qm-legenda-base"></i>Linha de base</span>' : ''}<span><i class="qm-legenda-critica"></i>Caminho crítico</span>${d?.feriados.length ? '<span><i class="qm-legenda-feriado"></i>Feriado</span>' : ''}<span><i class="qm-legenda-hoje"></i>Hoje</span></p>`;
+      <p class="qm-g-legenda"><span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qm-legenda-base"></i>Linha de base</span>' : ''}<span><i class="qm-legenda-critica"></i>Caminho crítico</span>${tarefas.some((v) => v.t.marco) ? '<span><i class="qm-legenda-marco"></i>Marco</span>' : ''}${d?.feriados.length ? '<span><i class="qm-legenda-feriado"></i>Feriado</span>' : ''}<span><i class="qm-legenda-hoje"></i>Hoje</span></p>`;
   }
   /* ------------------------------------------------------------ curva S */
   function grafico(previsto, real, status) {

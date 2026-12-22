@@ -200,6 +200,7 @@ window.criarModulosQuadro = function (ctx) {
     area,
     escolha,
     avancoDe: (t) => avancoDe(t),
+    temSubitens: (t) => subitens(t).length > 0,
     abrirTipo: (tipo) => abrirTipo(tipo),
   });
   function abrirPainel() {
@@ -777,6 +778,7 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'peso') {
       return `<button class="qm-cel qm-peso" ${base} aria-label="Peso de ${esc(t.nome)}: ${t.peso ?? 'sem peso'}">${t.peso != null ? esc(t.peso.toLocaleString('pt-BR')) : ''}</button>`;
     }
+    if (c.tipo === 'hh' && t.marco && !subitens(t).length) return '<span class="qm-folga is-vazia" title="Marco não tem horas planejadas">—</span>';
     if (c.tipo === 'hh') {
       const n = horasPlanejadas(t);
       return `<button class="qm-cel qm-peso" ${base} aria-label="Horas planejadas de ${esc(t.nome)}: ${n ? hora(n) : 'não informadas'}"${subitens(t).length ? ' title="Soma dos subitens"' : ''}>${n ? hora(n) : ''}</button>`;
@@ -1483,6 +1485,8 @@ window.criarModulosQuadro = function (ctx) {
     abrirTipo,
     avancoDe,
     eap,
+    temSubitens: (t) => subitens(t).length > 0,
+    folhasDe,
     recalcularArvore: () => { arvoreAtual = null; },
     arrastando: () => !!arraste,
   };

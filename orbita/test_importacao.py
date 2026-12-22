@@ -162,3 +162,14 @@ class ImportacaoTestes(TestCase):
         self.assertTrue(resposta["erro_geral"])
         resposta = self.enviar("Coisa;Quando\nCorte;01/12/2026\n", mapa='{"nome": 0, "prazo": 1}').json()
         self.assertEqual(resposta["totais"]["nova"], 1)
+
+    def test_duracao_zero_vira_marco_e_reimporta_igual(self):
+        planilha = "ID;EAP;Tarefa;Início;Término;Duração;HH\n1;1;Pacote;01/01/2026;02/01/2026;;\n2;1.1;Corte;01/12/2026;02/12/2026;2;8\n3;1.2;Entrega;04/12/2026;;0;\n"
+        tarefas, _ = self.importar(planilha)
+        self.assertTrue(tarefas["Entrega"]["marco"])
+        self.assertEqual((tarefas["Entrega"]["inicio"], tarefas["Entrega"]["fim"]), ("2026-12-04", "2026-12-04"))
+        self.assertEqual((tarefas["Pacote"]["inicio"], tarefas["Pacote"]["fim"]), ("2026-12-01", "2026-12-04"))
+        self.assertEqual(self.enviar(planilha).json()["totais"]["igual"], 3)
+        tarefas, _ = self.importar(planilha.replace("04/12/2026;;0;", "04/12/2026;;2;"))
+        self.assertNotIn("marco", tarefas["Entrega"])
+        self.assertEqual(tarefas["Entrega"]["fim"], "2026-12-07")

@@ -11,7 +11,7 @@ no servidor, com permissão e coberto por teste.
 | 0 Diagnóstico | Matriz de requisitos e riscos | Feito | Este documento |
 | 1 Núcleo | Projetos opcionais | Feito | |
 | 1 | Carteira e Minhas atividades | Parcial | Carteiras com nome próprio (um projeto em várias), filtro por área e empresa |
-| 1 | Hierarquia (EAP) em vários níveis | Feito | Consolidar as datas dos subitens no pacote |
+| 1 | Hierarquia (EAP) em vários níveis | Feito | |
 | 1 | Campos configuráveis | Parcial | Moeda, percentual, período, múltipla seleção, campo obrigatório, intervalo |
 | 1 | Status configurável com categorias internas | Parcial | O status principal só tem quatro valores; faltam verificação, aprovação, correção e cancelado |
 | 1 | Modelos | Parcial | Salvar um quadro como modelo; hoje o molde guarda etapa, cargo e duração |
@@ -19,7 +19,7 @@ no servidor, com permissão e coberto por teste.
 | 2 | Linha de base versionada | Feito | |
 | 2 | Avanço ponderado e data de status | Feito | |
 | 2 | Importação CSV/XLSX | Feito | |
-| 2 | Marcos (duração zero) | Falta | Tipo de item marco, com peso manual e função degrau no previsto |
+| 2 | Marcos (duração zero) | Feito | |
 | 2 | Medição por critérios configuráveis | Parcial | Os marcos de 0 a 100% são fixos; faltam checklist, quantidade e motivo no retrocesso |
 | 3 Avançado | II, TT, IT, defasagens, CPM, curva S | Feito | |
 | 3 | Restrições de data e projeção do realizado | Falta | Datas reais, duração restante e "não antes de" explícito |
@@ -38,7 +38,7 @@ no servidor, com permissão e coberto por teste.
 | T02 Mesmo item em todas as visões | Atende | Escolher etapas do modelo antes de criar: conferir na próxima revisão de modelos |
 | T03 EAP e rollup de 47,0% | Atende | `test_eap.py` usa o exemplo do plano em três níveis |
 | T04 Desvio de +12 dias | Atende | `test_importacao.py` usa as datas do caso B |
-| T05 Calendário | Parcial | Falta marco de duração zero |
+| T05 Calendário | Atende | `test_marcos.py` cobre o marco entre duas tarefas |
 | T06 Dependências | Atende | |
 | T07 N/D sem base ou HH | Atende | |
 | T08 48 HH em 40 HH | Atende | `test_horas.py` |
@@ -49,7 +49,7 @@ no servidor, com permissão e coberto por teste.
 
 ## Ordem proposta
 
-1. Marcos de duração zero e datas do pacote (fecham T05 e a EAP).
+1. ~~Marcos de duração zero e datas do pacote~~ (feito em 22/12/2026).
 2. Status por categoria (verificação, aprovação, correção), usado também pelos documentos.
 3. Lista de documentos, revisões e aprovações (T09).
 4. Pendências, interfaces e perfil de convidado externo (T11).

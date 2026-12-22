@@ -208,8 +208,23 @@ Datas e decimais seguem o padrão brasileiro.
   versão só com as tarefas da planilha que têm essas datas.
 
 Limites: 5 MB, 2.000 linhas, uma aba por vez; `.xls` antigo e `.mpp` não são
-lidos. Marcos (duração zero) entram como tarefa comum. No Excel, formate a
+lidos. Duração zero vira marco. No Excel, formate a
 coluna de EAP como texto: como número, `1.10` vira `1.1`.
+
+### Marcos e datas do pacote
+
+No menu da linha, o planejamento usa **Converter em marco**: a tarefa passa a ter
+uma data só, sem dias úteis nem horas, e aparece como losango no quadro e no
+Gantt. O marco acontece no fim do dia dele, então a sucessora TI começa no dia
+útil seguinte. Ele só conta no avanço quando tem **Peso** e o peso é a base; no
+previsto, passa de 0% a 100% na data. **Planejar etapas** não move marcos, só os
+vínculos movem.
+
+Uma tarefa com subitens vai do primeiro início ao último término deles, e a
+célula de cronograma deixa de ser editável. Sem nenhum subitem com datas, valem
+as datas da própria tarefa. O prazo continua manual, mas acompanha o término
+quando os dois eram iguais. Quadros antigos são ajustados na próxima gravação;
+linhas de base salvas não mudam.
 
 ### EAP em vários níveis
 
@@ -223,7 +238,7 @@ quadro: é só leitura, muda ao reordenar e nunca identifica a tarefa.
 Uma tarefa com subitens é um pacote: avanço e horas são calculados pelas folhas
 dela, na mesma base de peso do quadro, e os valores próprios deixam de contar.
 Ela também não entra na carga da Capacidade, para não somar o trabalho duas
-vezes. Limite: as datas do pacote ainda são informadas à mão.
+vezes.
 
 ### Feriados
 

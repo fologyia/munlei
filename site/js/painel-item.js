@@ -40,7 +40,7 @@ window.editarCelulaItem = function (botao, valor, coluna, salvar) {
   };
 };
 
-window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugestao) {
+window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugestao, titulo) {
   const intervalo = fim !== null;
   const iso = (d) =>
     [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
@@ -53,11 +53,11 @@ window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugesta
   mes.setDate(1);
   const el = abrir(b, {
     tipo: 'dialog',
-    rotulo: intervalo ? 'Definir datas' : 'Prazo',
+    rotulo: titulo || (intervalo ? 'Definir datas' : 'Prazo'),
     classe: 'qi-cal',
     html:
       '<div class="qi-cal-box"><header><strong>' +
-      (intervalo ? 'Definir datas' : 'Prazo') +
+      (titulo || (intervalo ? 'Definir datas' : 'Prazo')) +
       '</strong><div><button data-hoje>Hoje</button> <button data-amanha>Amanhã</button></div></header><form><div class="qi-datas"><input aria-label="Data inicial" name="inicio" type="date" required min="1900-01-01" max="9999-12-31">' +
       (intervalo ? '<input aria-label="Data final" name="fim" type="date" required max="9999-12-31">' : '') +
       '</div><header><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><select aria-label="Mês" data-mes-select></select><select aria-label="Ano" data-ano-select></select><button type="button" data-mes="1" aria-label="Próximo mês">›</button></header><div class="qi-dias"></div><footer>' +

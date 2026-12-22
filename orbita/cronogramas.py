@@ -106,6 +106,8 @@ def em_ordem_planejada(tarefas):
 def distribuir_datas(tarefas, inicio, calendario=SEG_A_SEX):
     cursor = calendario.dia_util(inicio)
     for tarefa in tarefas:
+        if tarefa.get("marco"):
+            continue  # não ocupa dias; só os vínculos movem um marco
         if tarefa["status"] == "feito" or not tarefa.get("dias"):
             if tarefa["fim"]:
                 cursor = max(cursor, calendario.dia_util(date.fromisoformat(tarefa["fim"]) + timedelta(days=1)))

@@ -209,6 +209,7 @@
           avanco: Number.isInteger(t.avanco) && t.avanco >= 0 && t.avanco <= 100 ? t.avanco : undefined,
           peso: typeof t.peso === 'number' && t.peso > 0 && t.peso <= 100000 ? t.peso : undefined,
           hh: typeof t.hh === 'number' && t.hh > 0 && t.hh <= 100000 ? t.hh : undefined,
+          marco: t.marco === true ? true : undefined,
           ref_externa: typeof t.ref_externa === 'string' ? t.ref_externa : undefined,
         };
       });
@@ -235,8 +236,24 @@
       compartilhado.salvar(dados);
       return;
     }
+    consolidarDatas();
     try { window.localStorage.setItem(CHAVE, JSON.stringify(dados)); } catch (_) {
       anunciar('O navegador está sem armazenamento. Estas alterações duram apenas enquanto a página estiver aberta.');
+    }
+  }
+
+  const ehMarco = (t) => Boolean(t.marco) && !modulos.temSubitens(t);
+  /** Pacote cujas datas vêm dos subitens (basta um subitem com cronograma). */
+  const datasDosSubitens = (t) => modulos.temSubitens(t) && modulos.folhasDe(t).some((f) => f.inicio && f.fim);
+  /** Só na demonstração: nos quadros da equipe quem consolida é o servidor, para dois subitens editados juntos não conflitarem. */
+  function consolidarDatas() {
+    for (const t of dados.tarefas) {
+      if (!datasDosSubitens(t)) continue;
+      const folhas = modulos.folhasDe(t).filter((f) => f.inicio && f.fim);
+      const fim = folhas.map((f) => f.fim).sort().pop();
+      if (t.prazo && t.prazo === t.fim) t.prazo = fim;
+      t.inicio = folhas.map((f) => f.inicio).sort()[0];
+      t.fim = fim;
     }
   }
 
@@ -337,9 +354,16 @@
   }
 
   function btnCrono(t) {
+    if (datasDosSubitens(t) && t.inicio && t.fim) {
+      const pct = Math.round(progresso(t) * 100), datas = intervalo(t.inicio, t.fim);
+      return `<span class="qd-crono is-pacote" title="${esc(datas)}, calculado pelos subitens"><span class="qd-crono__barra"><i style="width:${pct}%"></i><span class="qd-crono__txt">${esc(datas)}</span></span><span class="sr-only">. Datas calculadas pelos subitens</span></span>`;
+    }
     const base = `type="button" data-acao="crono" data-id="${t.id}" data-k="crono:${t.id}" aria-haspopup="dialog" aria-expanded="false"`;
     if (!t.inicio || !t.fim) {
       return `<button ${base} class="qd-crono is-vazio" aria-label="Definir datas do cronograma"><span class="qd-crono__barra"><span class="qd-crono__txt" data-vazio="–">Definir datas</span></span></button>`;
+    }
+    if (ehMarco(t)) {
+      return `<button ${base} class="qd-crono is-marco" aria-label="Marco em ${esc(longa(t.fim))}. Editar data" title="Marco: ${esc(longa(t.fim))}"><span class="qd-crono__losango" aria-hidden="true"></span><span class="qd-crono__data">${esc(curta(t.fim))}</span></button>`;
     }
     const pct = Math.round(progresso(t) * 100);
     const rotulo = `${intervalo(t.inicio, t.fim)}, cronograma: ${longa(t.inicio)} a ${longa(t.fim)}, ${pct}% concluído. Editar datas`;
@@ -377,7 +401,9 @@
     const cargo = CARGOS[t.cargo];
     return cargo ? `<span class="qd-plano" title="${esc(cargo)}">${esc(cargo)}</span>` : '<span class="qd-plano is-vazio" aria-label="Sem cargo"></span>';
   };
-  const celulaDias = (t) => t.dias
+  const celulaDias = (t) => ehMarco(t)
+    ? '<span class="qd-plano qd-plano--num">Marco</span>'
+    : t.dias
     ? `<span class="qd-plano qd-plano--num">${esc(plural(t.dias, 'dia útil', 'dias úteis'))}</span>`
     : '<span class="qd-plano is-vazio" aria-label="Sem duração"></span>';
 
@@ -1159,7 +1185,8 @@
   // ---- datas (cronograma e prazo)
   function abrirCrono(b,id) {
     const t=tarefa(id);
-    window.calendarioItem(b,t.inicio,t.fim,(a,f)=>definirCrono(id,a,f),abrirPop,fecharPop);
+    if (ehMarco(t)) window.calendarioItem(b,t.fim,null,a=>definirCrono(id,a,a),abrirPop,fecharPop,'','Data do marco');
+    else window.calendarioItem(b,t.inicio,t.fim,(a,f)=>definirCrono(id,a,f),abrirPop,fecharPop);
   }
   function definirCrono(id, inicio, fim) {
     const t = tarefa(id);
@@ -1202,6 +1229,7 @@
     if (podePlanejar && nivel < MAX_NIVEIS) html += itemMenu('subitem', 'Adicionar subitem', 'mais');
     if (podePlanejar && i > 0) html += itemMenu('rebaixar', `Colocar dentro de “${irmas[i - 1].nome}”`, 'seta', { desativado: nivel + altura(id) > MAX_NIVEIS });
     if (podePlanejar && t.pai) html += itemMenu('promover', 'Subir um nível', 'subir');
+    if (podePlanejar && !modulos.temSubitens(t)) html += itemMenu('marco', t.marco ? 'Converter em tarefa' : 'Converter em marco', 'calendario');
     if (podePlanejar) html += SEP + itemMenu('excluir', 'Excluir tarefa', 'lixeira', { perigo: true });
     abrirPop(gatilho, {
       html,
@@ -1216,7 +1244,34 @@
         else if (op.startsWith('grupo:')) moverTarefa(id, op.slice(6), {}, `alca:${id}`);
         else if (op === 'rebaixar') mudarNivel(id, irmas[i - 1]);
         else if (op === 'promover') mudarNivel(id, tarefa(tarefa(t.pai)?.pai), tarefa(t.pai));
+        else if (op === 'marco') alternarMarco(id);
         else if (op === 'excluir') excluirTarefa(id, 'alca');
+      },
+    });
+  }
+
+  /** Marco: duração zero, uma data só, sem horas nem dias úteis. */
+  function alternarMarco(id) {
+    const t = tarefa(id);
+    if (!t || !podePlanejar) return;
+    const campos = ['marco', 'inicio', 'fim', 'hh', 'dias'];
+    const antes = Object.fromEntries(campos.map((c) => [c, t[c]]));
+    if (t.marco) delete t.marco;
+    else {
+      t.marco = true;
+      t.inicio = t.fim = t.fim || t.prazo || '';
+      delete t.hh;
+      delete t.dias;
+    }
+    salvar();
+    render({ foco: `alca:${id}` });
+    registrarDesfazer({
+      msg: t.marco ? `“${t.nome}” agora é um marco.` : `“${t.nome}” agora é uma tarefa.`,
+      desfazer: () => {
+        const x = tarefa(id);
+        if (!x) return { msg: 'a tarefa não existe mais' };
+        for (const c of campos) if (antes[c] === undefined) delete x[c]; else x[c] = antes[c];
+        return { foco: `alca:${id}`, msg: 'tipo anterior restaurado' };
       },
     });
   }
@@ -1497,7 +1552,7 @@
     const irma = apos || filhos(pai.id).pop() || pai;
     dados.tarefas.splice(dados.tarefas.indexOf(t), 1);
     dados.tarefas.splice(dados.tarefas.indexOf(irma) + 1, 0, t);
-    if (pai) { t.pai = pai.id; ui.expandidos.add(pai.id); } else delete t.pai;
+    if (pai) { delete pai.marco; t.pai = pai.id; ui.expandidos.add(pai.id); } else delete t.pai;
     salvar();
     render({ foco: `alca:${id}` });
     registrarDesfazer({
@@ -2187,7 +2242,7 @@
     const cabecalho = ['EAP', 'Tarefa', 'Grupo', 'Responsáveis', 'Status', 'Início', 'Fim', 'Prazo', 'Cargo', 'Duração (dias úteis)', 'Atualizações'];
     const linhas = lista.map((t) => [
       modulos.eap(t), t.nome, grupo(t.grupo)?.nome, responsaveis(t).map((id) => pessoa(id)?.nome).filter(Boolean).join(', '),
-      ST[t.status].rotulo, t.inicio, t.fim, t.prazo, CARGOS[t.cargo] || '', t.dias || '',
+      ST[t.status].rotulo, t.inicio, t.fim, t.prazo, CARGOS[t.cargo] || '', ehMarco(t) ? 0 : t.dias || '',
       (t.conversa || []).filter((m) => m.tipo === 'nota').length,
     ]);
     const csv = '﻿' + [cabecalho, ...linhas].map((l) => l.map(celula).join(';')).join('\r\n');

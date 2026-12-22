@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar, registrar_quadro
 from .cronogramas import MOLDES_INICIAIS, distribuir_datas, em_ordem_planejada, molde_inicial, montar_projeto
+from .avanco import consolidar_datas
 from .dependencias import ajustar_dependencias, datas_alteradas
 from .documentos import CARGOS, MAX_DIAS
 from .feriados import calendario_da_equipe
@@ -198,7 +199,10 @@ def replanejar(request, quadro_id):
         calendario = calendario_da_equipe(equipe)
         tem_dependencias = any(tarefa.get("predecessoras") for tarefa in anterior["tarefas"])
         em_ordem = em_ordem_planejada(anterior["tarefas"])
-        abertas = [tarefa for tarefa in em_ordem if tarefa["status"] != "feito"]
+        # pacotes seguem os subitens e marcos não têm duração: nenhum dos dois recebe dias
+        pais = {tarefa.get("pai") for tarefa in em_ordem}
+        abertas = [tarefa for tarefa in em_ordem
+                   if tarefa["status"] != "feito" and tarefa["id"] not in pais and not tarefa.get("marco")]
         inicial = [
             {"tarefa_id": t["id"], "cargo": t.get("cargo", ""), "dias": t.get("dias") or calendario.dias_uteis(t["inicio"], t["fim"])}
             for t in abertas
@@ -234,7 +238,8 @@ def replanejar(request, quadro_id):
                         tarefa["ordem_planejada"] = posicoes[tarefa["id"]]
                 try:
                     inicio = form.cleaned_data["inicio"]
-                    distribuir_datas([por_id[t["id"]] for t in em_ordem], inicio, calendario)
+                    distribuir_datas([por_id[t["id"]] for t in em_ordem if t["id"] not in pais], inicio, calendario)
+                    documento["tarefas"] = consolidar_datas(documento["tarefas"])
                     pendencias = ajustar_dependencias(documento["tarefas"], calendario) if tem_dependencias else []
                 except OverflowError:
                     form.add_error("inicio", "Escolha uma data de início que comporte todas as etapas.")

@@ -67,8 +67,11 @@ def calcular(tarefas, calendario=SEG_A_SEX):
         if not (t.get("inicio") and t.get("fim")):
             avisos.append(f"“{t['nome']}” não tem cronograma e ficou fora do cálculo.")
             continue
-        inicio = calendario.indice(calendario.dia_util(date.fromisoformat(t["inicio"])))
         fim = calendario.indice(date.fromisoformat(t["fim"]))
+        if t.get("marco"):  # duração zero no fim do dia: começa na abertura do dia útil seguinte
+            nos[t["id"]] = No(t["id"], t["nome"], t["status"], 0, fim + 1)
+            continue
+        inicio = calendario.indice(calendario.dia_util(date.fromisoformat(t["inicio"])))
         nos[t["id"]] = No(t["id"], t["nome"], t["status"], max(fim - inicio + 1, 1), inicio)
     try:
         ordem = [i for i in ordenar_dependencias(tarefas) if i in nos]
@@ -115,7 +118,7 @@ def calcular(tarefas, calendario=SEG_A_SEX):
                 vizinhos[chave].add(origem)
                 vizinhos[origem].add(chave)
     vistos, caminhos = set(), []
-    for chave in sorted(criticas, key=lambda c: (nos[c].es, c)):
+    for chave in sorted(criticas, key=lambda c: (nos[c].es, nos[c].ef, c)):
         if chave in vistos:
             continue
         grupo, pilha = [], [chave]
@@ -125,5 +128,5 @@ def calcular(tarefas, calendario=SEG_A_SEX):
                 vistos.add(atual)
                 grupo.append(atual)
                 pilha.extend(vizinhos[atual] - vistos)
-        caminhos.append(sorted(grupo, key=lambda c: (nos[c].es, c)))
+        caminhos.append(sorted(grupo, key=lambda c: (nos[c].es, nos[c].ef, c)))
     return Resultado(nos, calendario.data_do_indice(fim), caminhos, avisos)

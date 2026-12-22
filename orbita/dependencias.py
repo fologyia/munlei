@@ -3,6 +3,7 @@ from graphlib import CycleError, TopologicalSorter
 
 from django.core.exceptions import ValidationError
 
+from .avanco import consolidar_datas
 from .cronogramas import SEG_A_SEX
 
 CAMPOS_DATA = ("inicio", "fim", "prazo")
@@ -38,6 +39,8 @@ def vinculo_de(tarefa, chave):
 def restricao(predecessora, tipo, defasagem, calendario=SEG_A_SEX):
     """Limite mínimo imposto à sucessora: ("inicio"|"fim", data). TI/II limitam o início; TT/IT, o término."""
     inicio, fim = date.fromisoformat(predecessora["inicio"]), date.fromisoformat(predecessora["fim"])
+    if predecessora.get("marco"):  # o marco acontece no fim do dia dele
+        inicio = inicio_apos(predecessora["fim"], calendario)
     if tipo == "TI":
         return "inicio", calendario.somar(inicio_apos(predecessora["fim"], calendario), defasagem)
     if tipo == "II":
@@ -47,16 +50,25 @@ def restricao(predecessora, tipo, defasagem, calendario=SEG_A_SEX):
     return "fim", calendario.somar(inicio, defasagem)  # IT
 
 
+def limite(predecessora, tarefa, tipo, defasagem, calendario=SEG_A_SEX):
+    """Como `restricao`, mas um marco sucessor cabe no fim do dia útil anterior ao início que uma tarefa teria."""
+    campo, minimo = restricao(predecessora, tipo, defasagem, calendario)
+    if campo == "inicio" and tarefa.get("marco"):
+        return "fim", calendario.somar(minimo, -1)
+    return campo, minimo
+
+
 def violada(predecessora, tarefa, tipo="TI", defasagem=0, calendario=SEG_A_SEX):
     if not (predecessora.get("inicio") and predecessora.get("fim") and tarefa.get("inicio") and tarefa.get("fim")):
         return False
-    campo, minimo = restricao(predecessora, tipo, defasagem, calendario)
+    campo, minimo = limite(predecessora, tarefa, tipo, defasagem, calendario)
     return date.fromisoformat(tarefa[campo]) < minimo
 
 
 def ajustar_dependencias(tarefas, calendario=SEG_A_SEX):
     """Ajusta só sucessoras abertas com cronograma, para a frente, e mantém a duração já planejada."""
     por_id = {tarefa["id"]: tarefa for tarefa in tarefas}
+    pais = {tarefa["pai"] for tarefa in tarefas if tarefa.get("pai")}
     pendencias = []
     for identificador in ordenar_dependencias(tarefas):
         tarefa = por_id[identificador]
@@ -74,11 +86,14 @@ def ajustar_dependencias(tarefas, calendario=SEG_A_SEX):
         if tarefa["status"] == "feito":
             pendencias.append((tarefa["nome"], "Tarefa concluída com conflito de datas."))
             continue
+        if identificador in pais:
+            pendencias.append((tarefa["nome"], "As datas vêm dos subitens. Ajuste os subitens para resolver o conflito."))
+            continue
 
         duracao = calendario.dias_uteis(tarefa["inicio"], tarefa["fim"]) or 1
         inicios = []
         for ant, tipo, lag in validas:
-            campo, minimo = restricao(ant, tipo, lag, calendario)
+            campo, minimo = limite(ant, tarefa, tipo, lag, calendario)
             inicios.append(minimo if campo == "inicio" else calendario.somar(minimo, -(duracao - 1)))
         novo_inicio = calendario.dia_util(max(inicios))
         if tarefa.get("dias") or any(tipo != "TI" or lag for _, tipo, lag in validas):
@@ -88,6 +103,7 @@ def ajustar_dependencias(tarefas, calendario=SEG_A_SEX):
         if tarefa["prazo"] == tarefa["fim"]:
             tarefa["prazo"] = novo_fim.isoformat()
         tarefa.update(inicio=novo_inicio.isoformat(), fim=novo_fim.isoformat())
+    tarefas[:] = consolidar_datas(tarefas)
     return pendencias
 
 

@@ -108,7 +108,7 @@ def calcular_capacidade(equipe, semana, disciplina=""):
         pais = {tarefa.get("pai") for tarefa in documento["tarefas"]}
         for tarefa in documento["tarefas"]:
             # o trabalho está nos subitens: contar também a tarefa principal duplicaria a carga
-            if tarefa["status"] == "feito" or tarefa["id"] in pais:
+            if tarefa["status"] == "feito" or tarefa["id"] in pais or tarefa.get("marco"):
                 continue
             # HH planejadas são divididas entre os responsáveis; sem HH, vale a estimativa em dias do primeiro
             hh = tarefa.get("hh")

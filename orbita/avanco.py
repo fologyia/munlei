@@ -46,6 +46,26 @@ def pacotes(tarefas, base=None, calendario=SEG_A_SEX):
     return resultado
 
 
+def consolidar_datas(tarefas):
+    """Lista em que cada tarefa com subitens vai do primeiro início ao último término das folhas dela.
+
+    Sem nenhuma folha com cronograma, valem as datas informadas no próprio pacote.
+    """
+    leves = {t["id"] for t in folhas(tarefas)}
+    resultado = []
+    for t in tarefas:
+        if t["id"] not in leves:
+            datadas = [f for f in descendentes(tarefas, t["id"]) if f["id"] in leves and f.get("inicio") and f.get("fim")]
+            if datadas:
+                inicio, fim = min(f["inicio"] for f in datadas), max(f["fim"] for f in datadas)
+                if (t["inicio"], t["fim"]) != (inicio, fim):
+                    # o prazo é compromisso próprio: só acompanha quando era igual ao término
+                    acompanha = t["fim"] and t["prazo"] == t["fim"]
+                    t = t | {"inicio": inicio, "fim": fim} | ({"prazo": fim} if acompanha else {})
+        resultado.append(t)
+    return resultado
+
+
 def avanco_da_tarefa(tarefa):
     """Percentual 0-100 informado; concluída = 100, não iniciada = 0; senão None (N/D)."""
     if tarefa["status"] == "feito":
@@ -56,6 +76,8 @@ def avanco_da_tarefa(tarefa):
 
 
 def peso_da_tarefa(tarefa, base, calendario=SEG_A_SEX):
+    if tarefa.get("marco"):  # duração e HH zero: só conta com peso informado
+        return Decimal(str((base == "peso" and tarefa.get("peso")) or 0))
     if base == "simples":
         return Decimal(1)
     if base in ("peso", "hh"):
@@ -73,7 +95,8 @@ def escolher_base(tarefas, base=None, calendario=SEG_A_SEX):
     if base:
         return base
     for candidata in ("peso", "dias"):
-        if tarefas and all(peso_da_tarefa(t, candidata, calendario) for t in tarefas):
+        pesos = [peso_da_tarefa(t, candidata, calendario) for t in tarefas]
+        if any(pesos) and None not in pesos:
             return candidata
     return None
 
@@ -98,6 +121,8 @@ def rollup(tarefas, valores, base=None, calendario=SEG_A_SEX):
         peso, valor = peso_da_tarefa(tarefa, base, calendario), valores.get(tarefa["id"])
         if peso is None:
             return Rollup(None, base, f"A tarefa “{tarefa['nome']}” não tem peso nessa base.")
+        if not peso:
+            continue
         if valor is None:
             sem_valor += 1
             continue
@@ -127,7 +152,7 @@ def previsto_na_data(item, status, calendario=SEG_A_SEX):
 def instantaneo(tarefas):
     """Itens gravados na linha de base."""
     return [
-        {chave: t[chave] for chave in ("id", "nome", "grupo", "pai", "inicio", "fim", "prazo", "dias", "peso", "hh") if t.get(chave)}
+        {chave: t[chave] for chave in ("id", "nome", "grupo", "pai", "inicio", "fim", "prazo", "dias", "peso", "hh", "marco") if t.get(chave)}
         for t in tarefas
     ]
 
@@ -175,7 +200,7 @@ def resumo(tarefas, linha_base, status, base=None, calendario=SEG_A_SEX):
         referencia = [itens[t["id"]] | {"nome": t["nome"]} for t in ids_leves]
         previstos = {i["id"]: previsto_na_data(i, status, calendario) for i in referencia}
         # o previsto usa os mesmos pesos da linha de base, na mesma base do avanço real
-        congelados = [t | {k: itens[t["id"]].get(k) for k in ("dias", "peso", "hh")} for t in ids_leves]
+        congelados = [t | {k: itens[t["id"]].get(k) for k in ("dias", "peso", "hh", "marco")} for t in ids_leves]
         resultado["previsto"] = rollup(congelados, previstos, real.base, calendario)
         # compara escopos equivalentes: o real só das folhas que existiam na linha de base
         comparavel = rollup(ids_leves, {t["id"]: avanco_da_tarefa(t) for t in ids_leves}, real.base, calendario)

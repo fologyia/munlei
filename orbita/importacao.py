@@ -126,8 +126,10 @@ def ler_linha(valores, atual, pessoas, calendario):
     dias = tentar("dias", faixa(0, MAX_DIAS, inteiro=True))
     if dias:
         campos["dias"] = dias
+        if (atual or {}).get("marco"):
+            campos["marco"] = None  # ganhou duração: volta a ser tarefa comum
     elif dias == 0:
-        avisos.append("Marco (duração zero) entra como tarefa comum, sem duração.")
+        campos["marco"] = True
     for campo in ("hh", "peso"):
         if numero := tentar(campo, faixa(0, 100000)):
             campos[campo] = numero
@@ -155,6 +157,11 @@ def ler_linha(valores, atual, pessoas, calendario):
     elif avanco and (atual or {}).get("status", "nao") == "nao":
         campos["status"] = "andamento"
 
+    if campos.get("marco"):
+        if campos.pop("hh", None):
+            avisos.append("Marco não tem horas planejadas: o valor foi ignorado.")
+        if data := campos.get("fim") or campos.get("inicio"):
+            campos["inicio"] = campos["fim"] = data
     inicio, fim = (campos.get(k) or (atual or {}).get(k, "") for k in ("inicio", "fim"))
     if "inicio" in campos and "fim" not in campos and dias:
         fim = campos["fim"] = calendario.ultimo_dia_util(calendario.dia_util(date.fromisoformat(inicio)), dias).isoformat()
@@ -280,6 +287,11 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
             tarefa = {"id": f"t{uuid4().hex[:16]}", "status": "nao", "pessoa": "", "inicio": "", "fim": "", "prazo": ""}
             tarefas.append(tarefa)
         tarefa.update(campos, ref_externa=ref)
+        if tarefa.get("marco"):
+            tarefa.pop("dias", None)
+            tarefa.pop("hh", None)
+        else:
+            tarefa.pop("marco", None)
         if len(campos.get("pessoas", ())) == 1:
             tarefa.pop("pessoas")  # um só responsável fica em "pessoa", como no restante do quadro
         por_ref[ref] = tarefa
@@ -324,9 +336,11 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
         while raiz.get("pai") in por_chave and passos < len(tarefas):
             raiz, passos = por_chave[raiz["pai"]], passos + 1
         tarefa["grupo"] = raiz["grupo"]
+    tarefas = novo["tarefas"] = calculo.consolidar_datas(tarefas)
+    por_chave = {t["id"]: t for t in tarefas}
     nomes_grupos = {g["id"]: g["nome"] for g in novo["grupos"]}
     for item, tarefa, _, _ in prontas:
-        original = originais.get(tarefa["id"])
+        original, tarefa = originais.get(tarefa["id"]), por_chave[tarefa["id"]]
         item["acao"] = "nova" if original is None else "igual" if original == tarefa else "atualizar"
         item["grupo"] = nomes_grupos[tarefa["grupo"]]
     # grupo criado só para uma linha que acabou dentro de outro grupo

@@ -3,6 +3,7 @@ from django.db.models import Count
 from django.utils import timezone
 
 from .auditoria import registrar_quadro
+from .avanco import consolidar_datas
 from .avisos import avisar_mencoes
 from .models import Quadro
 from .tempo_real import avisar_quadro
@@ -23,6 +24,7 @@ def resumo_arquivos(quadro):
 def salvar_documento(quadro, documento, autor, nomes, *, operacao=None):
     """Grava uma nova revisão e registra seus efeitos na mesma transação."""
     anterior = quadro.documento
+    documento = documento | {"tarefas": consolidar_datas(documento["tarefas"])}
     if documento == anterior:
         return
 

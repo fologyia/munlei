@@ -44,7 +44,7 @@ def registrar_medicao(quadro, autor_nome, data=None):
 
 def avanco_mudou(anterior, atual):
     def mapa(doc):
-        return {t["id"]: (t["status"], t.get("avanco"), t.get("peso"), t.get("pai")) for t in (doc or {}).get("tarefas", [])}
+        return {t["id"]: (t["status"], t.get("avanco"), t.get("peso"), t.get("pai"), t.get("marco"), t.get("hh"), t.get("dias")) for t in (doc or {}).get("tarefas", [])}
     return mapa(anterior) != mapa(atual)
 
 
@@ -87,8 +87,8 @@ def montar(quadro, status, base=None, versao=None):
             "fim": r.fim_do_projeto.isoformat() if r.fim_do_projeto else None,
             "tarefas": {k: {
                 "folga": n.folga, "critica": n.critica, "violada": n.violada,
-                "cedo": [calendario.data_do_indice(n.es).isoformat(), calendario.data_do_indice(n.ef).isoformat()],
-                "tarde": [calendario.data_do_indice(n.ls).isoformat(), calendario.data_do_indice(n.lf).isoformat()],
+                "cedo": [calendario.data_do_indice(min(n.es, n.ef)).isoformat(), calendario.data_do_indice(n.ef).isoformat()],
+                "tarde": [calendario.data_do_indice(min(n.ls, n.lf)).isoformat(), calendario.data_do_indice(n.lf).isoformat()],
             } for k, n in r.nos.items()},
         },
         "curva": curva,

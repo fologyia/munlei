@@ -343,6 +343,14 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             if type(hh) not in (int, float) or not 0 < hh <= 100000:
                 raise ValidationError("As horas planejadas devem ser maiores que zero.")
             registro["hh"] = hh
+        marco = tarefa.get("marco", antiga.get("marco"))
+        if marco is not None and type(marco) is not bool:
+            raise ValidationError("O tipo da tarefa é inválido.")
+        if marco:  # duração zero: um dia só, sem dias úteis nem horas
+            registro["marco"] = True
+            registro["inicio"] = registro["fim"]
+            registro.pop("dias", None)
+            registro.pop("hh", None)
         avanco = tarefa.get("avanco", antiga.get("avanco"))
         if avanco is not None:
             if type(avanco) is not int or not 0 <= avanco <= 100:
@@ -368,6 +376,10 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
                 if tipos:
                     registro["tipos_vinculo"] = tipos
     validar_hierarquia(tarefas_validas)
+    pais = {registro.get("pai") for registro in tarefas_validas}
+    for registro in tarefas_validas:
+        if registro["id"] in pais:
+            registro.pop("marco", None)  # com subitens a tarefa é um pacote
     ordenar_dependencias(tarefas_validas)
     resultado = {"titulo": titulo, "grupos": grupos_validos, "tarefas": tarefas_validas}
     if layout is not None:
