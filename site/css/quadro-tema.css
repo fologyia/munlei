@@ -327,7 +327,11 @@
 .quadro .qd-plano { display: block; padding: 0 10px; overflow: hidden; color: var(--qd-texto); text-overflow: ellipsis; white-space: nowrap; }
 .quadro .qd-plano--num { font-variant-numeric: tabular-nums; }
 .quadro .qm-cel { min-height: 35px; color: var(--qd-texto); }
-.quadro .qm-cel:hover { background: var(--qd-hover); }
+.quadro .qm-cel:not(.is-cor):hover { background: var(--qd-hover); }
+/* célula pintada (status, prioridade, farol, caminho crítico): a cor fica, o texto continua legível */
+.quadro .qm-cel.is-cor { color: #fff; }
+.quadro .qm-cel.is-cor.is-escuro { color: var(--qd-texto); }
+.quadro .qm-cel.is-cor:hover { filter: brightness(.94); }
 .quadro .qd-c-prioridade .qm-cel { min-height: 35px; }
 
 /* "+ Adicionar tarefa" */
@@ -619,3 +623,81 @@
 }
 .quadro .qd-card.is-foco-outro { box-shadow: 0 0 0 2px #a25ddc; }
 @media (max-width: 860px) { .quadro .qd-presenca__txt { display: none; } }
+
+/* ================= Células fáceis de ler e de preencher ================= */
+.quadro .qm-cel { font-size: 14px; }
+.quadro .qm-cel.is-texto { display: block; padding: 0 10px; line-height: 35px; text-align: left; }
+.quadro .qm-cel.is-pessoa { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; }
+.quadro .qm-cel.is-pessoa > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.quadro .qm-cel.is-check { display: grid; place-items: center; }
+.quadro .qm-cel.is-check .qd-ico { width: 20px; height: 20px; color: #037f4c; stroke-width: 2.4; }
+.quadro .qm-cel.is-check[aria-checked="false"]::before { content: ""; width: 16px; height: 16px; border: 1px solid var(--qd-linha-2); border-radius: 3px; opacity: 0; }
+.quadro .qm-cel.is-check[aria-checked="false"]:is(:hover, :focus-visible)::before { opacity: 1; }
+.quadro .qm-chip-valor { display: inline-block; max-width: calc(100% - 12px); padding: 0 10px; overflow: hidden; border-radius: 4px; background: #e6e9ef; line-height: 24px; text-overflow: ellipsis; vertical-align: middle; }
+.quadro .qm-periodo { display: inline-block; max-width: calc(100% - 12px); padding: 0 12px; overflow: hidden; border-radius: 12px; background: var(--qd-mudo); color: #fff; font-size: 13px; line-height: 24px; text-overflow: ellipsis; vertical-align: middle; }
+.quadro .qm-link { display: flex; align-items: center; justify-content: center; gap: 2px; width: 100%; height: 100%; min-height: 35px; padding: 0 4px 0 10px; }
+.quadro .qm-link a { min-width: 0; overflow: hidden; color: var(--c-primary); text-overflow: ellipsis; white-space: nowrap; }
+.quadro .qm-link a:hover { text-decoration: underline; }
+.quadro .qm-link .qd-ibtn { flex: none; width: 24px; height: 24px; opacity: 0; }
+.quadro .qm-link:hover .qd-ibtn,
+.quadro .qm-link .qd-ibtn:focus-visible { opacity: 1; }
+@media (hover: none) { .quadro .qm-link .qd-ibtn { opacity: 1; } }
+.quadro .qm-opcoes { display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.quadro .qd-pop--pessoas .qd-menu-rotulo[data-nada] { padding: 8px; }
+
+/* barras de progresso claras em qualquer tema do sistema */
+.quadro progress { appearance: none; height: 6px; overflow: hidden; border: 0; border-radius: 3px; background: #e6e9ef; }
+.quadro progress::-webkit-progress-bar { background: #e6e9ef; }
+.quadro progress::-webkit-progress-value { border-radius: 3px; background: var(--s-done); }
+.quadro progress::-moz-progress-bar { border-radius: 3px; background: var(--s-done); }
+
+/* o divisor só aparece quando há botões da tabela depois dele */
+.quadro .qd-ferramentas__sep:has(+ [data-tabela][hidden]) { display: none; }
+
+/* ---------- nome: clicar no texto renomeia; o resto da célula abre a tarefa ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .quadro .qd-nome:hover .qd-nome__txt:hover { border-color: var(--qd-linha-2); background: #fff; cursor: text; }
+}
+.quadro .is-copiada { outline: 2px dashed var(--c-primary); outline-offset: -2px; }
+
+/* ---------- painel da tarefa: todos os campos, editáveis ---------- */
+.qi-cab { min-width: 0; flex: 1; }
+.qi-caminho { overflow: hidden; margin: 0; padding-left: 7px; color: var(--qd-mudo); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.quadro .qi-drawer > header .qi-titulo-btn { display: block; width: auto; max-width: 100%; height: auto; padding: 2px 6px; overflow: hidden; border: 1px solid transparent; color: var(--qd-texto); font: inherit; font-size: 24px; line-height: 1.25; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.quadro .qi-drawer > header .qi-titulo-btn:hover { border-color: var(--qd-linha-2); background: #fff; cursor: text; }
+.quadro .qi-drawer h2 .qd-edit { width: 100%; height: 36px; font-size: 22px; }
+.quadro .qi-corpo { height: calc(100% - 128px); }
+.qi-campos { display: grid; gap: 2px; }
+.qi-campo { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; }
+.qi-campo__nome { overflow: hidden; color: var(--qd-mudo); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.quadro .qi-campo__valor { position: relative; max-width: 360px; height: 36px; overflow: hidden; border: 1px solid transparent; border-radius: 4px; }
+.quadro .qi-campo__valor:hover,
+.quadro .qi-campo__valor:focus-within { border-color: var(--qd-linha-2); }
+.quadro .qi-campo__valor .qm-cel { min-height: 34px; height: 100%; }
+.quadro .qi-campo__valor:is(.qd-c-texto, .qd-c-doc) { max-width: none; }
+.quadro .qi-campo .qd-prazo.is-vazio .qd-ico { opacity: 1; }
+.quadro .qi-campo .qd-edit { width: 100%; height: 100%; }
+.quadro .qi-campo :is(.qm-eap, .qm-info-arquivos, .qd-plano) { display: flex; align-items: center; justify-content: center; height: 100%; }
+.qi-so-cheios { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--qd-mudo); font-size: 13px; cursor: pointer; }
+@media (max-width: 600px) {
+  .qi-campo { grid-template-columns: 116px minmax(0, 1fr); }
+  .quadro .qi-corpo { padding-inline: 14px; }
+}
+
+/* ---------- lista de atalhos ---------- */
+.quadro .qd-atalhos { width: min(920px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 20px 24px 24px; overflow: auto; border: 0; border-radius: 8px; background: #fff; color: var(--qd-texto); box-shadow: 0 15px 50px rgb(0 0 0 / .3); }
+.quadro .qd-atalhos::backdrop { background: rgb(41 47 76 / .5); }
+.quadro .qd-atalhos header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.quadro .qd-atalhos h2 { font-size: 22px; font-weight: 500; }
+.quadro .qd-atalhos header button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; font-size: 24px; line-height: 1; }
+.quadro .qd-atalhos header button:hover { background: var(--qd-botao-hover); }
+.quadro .qd-atalhos > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 8px 28px; }
+.quadro .qd-atalhos h3 { margin: 8px 0; color: var(--qd-mudo); font-size: 13px; font-weight: 500; }
+.quadro .qd-atalhos dl { margin: 0; }
+.quadro .qd-atalhos dl > div { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-top: 1px solid var(--qd-linha); font-size: 14px; }
+.quadro .qd-atalhos dt { display: flex; flex-wrap: wrap; align-content: start; gap: 3px; }
+.quadro .qd-atalhos dd { margin: 0; }
+.quadro .qd-atalhos kbd { padding: 1px 6px; border: 1px solid var(--qd-linha-2); border-bottom-width: 2px; border-radius: 4px; background: var(--qd-superficie); font: 12px/18px inherit; font-family: inherit; }
+
+/* célula vazia não deixa a linha mais alta que as outras */
+.quadro .qd-tabela tbody :is(td, th) > * { vertical-align: top; }

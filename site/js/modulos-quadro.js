@@ -20,6 +20,8 @@ window.criarModulosQuadro = function (ctx) {
     registrarDesfazer,
     trocarVisao,
   } = ctx;
+  // recusas e explicações aparecem na tela, não só para leitores de tela
+  const avisar = ctx.avisar || anunciar;
   const tipos = {
     status: ['Status', '≡', '#008d67'],
     lista: ['Lista suspensa', '▾', '#008d67'],
@@ -130,6 +132,7 @@ window.criarModulosQuadro = function (ctx) {
     curva: 'Curva S',
     farol: 'Farol de prazos',
   };
+  const CORES_PRIORIDADE = { Urgente: '#333', Alta: '#482098', Média: '#565bce', Baixa: '#377bc9' };
   const quadros = JSON.parse(document.getElementById('qd-quadros')?.textContent || '[]');
   const catalogo = (tipo, nome, id = uid('m')) => ({ id, tipo, nome });
   function layout() {
@@ -177,8 +180,9 @@ window.criarModulosQuadro = function (ctx) {
     });
     el.querySelector('form').onsubmit = (e) => {
       e.preventDefault();
-      enviar(new FormData(e.target));
+      enviar(new FormData(e.target), e.target);
     };
+    return el;
   }
   const entrada = (rotulo, nome, v = '', tipo = 'text', extra = '') =>
     `<label>${esc(rotulo)}<input name="${nome}" type="${tipo}" value="${esc(v)}" ${extra}></label>`;
@@ -190,7 +194,7 @@ window.criarModulosQuadro = function (ctx) {
     lista.splice(depois ? lista.indexOf(depois) + 1 : lista.length, 0, item);
   }
   function cabecalho(c, gid) {
-    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}"><button class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" aria-label="Opções da coluna ${esc(c.nome)}"><span>${esc(c.nome)}</span><i aria-hidden="true">${ico('seta')}</i></button><span class="qd-redim" data-redim="${esc(c.id)}" aria-hidden="true"></span></th>`;
+    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}"><button class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="${esc(c.nome)}" aria-label="Opções da coluna ${esc(c.nome)}"><span>${esc(c.nome)}</span><i aria-hidden="true">${ico('seta')}</i></button><span class="qd-redim" data-redim="${esc(c.id)}" aria-hidden="true"></span></th>`;
   }
   let ultimasAbas;
   function abas() {
@@ -693,23 +697,7 @@ window.criarModulosQuadro = function (ctx) {
         );
       }
       if (acao === 'opcoes')
-        return formulario(
-          b,
-          'Opções da lista',
-          area('Uma opção por linha', 'opcoes', (c.opcoes || []).join('\n'), 4000),
-          (f) => {
-            c.opcoes = [
-              ...new Set(
-                f
-                  .get('opcoes')
-                  .split('\n')
-                  .map((s) => s.trim().slice(0, 80))
-                  .filter(Boolean),
-              ),
-            ].slice(0, 80);
-            concluir();
-          },
-        );
+        return editarOpcoes(b, c);
       const lista = layout().colunas;
       if (acao === 'excluir') {
         for (const a of layout().abas)
@@ -829,7 +817,7 @@ window.criarModulosQuadro = function (ctx) {
       const f = farolDe(t);
       if (!f) return '<span class="qm-folga is-vazia">…</span>';
       const [, texto, cor, escuro] = FAROL[f[0]];
-      return `<button class="qm-cel qm-folga qm-farol${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog" aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}">${esc(texto(f[1]))}</button>`;
+      return `<button class="qm-cel qm-folga qm-farol is-cor${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog" aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}">${esc(texto(f[1]))}</button>`;
     }
     if (c.tipo === 'reprogramacao') {
       const r = reprogramacoesDe(t);
@@ -855,16 +843,16 @@ window.criarModulosQuadro = function (ctx) {
     const n = noCpm(t);
     let classe = 'is-vazia', texto = plano.estado.dados ? '—' : '…', dica = 'Sem cronograma: fora do cálculo';
     if (t.status === 'cancelado') dica = 'Tarefa cancelada: fora do cálculo';
-    else if (n && t.status === 'feito') [classe, texto, dica] = ['is-feita', 'Concluída', 'Tarefa concluída'];
-    else if (n?.critica) [classe, texto, dica] = ['is-critica', 'Crítica', 'Sem folga: atrasar esta tarefa atrasa o quadro'];
-    else if (n) [classe, texto, dica] = ['is-folga', `${n.folga} d folga`, `Pode atrasar ${n.folga} dia(s) útil(eis) sem atrasar o quadro`];
+    else if (n && t.status === 'feito') [classe, texto, dica] = ['is-feita is-cor', 'Concluída', 'Tarefa concluída'];
+    else if (n?.critica) [classe, texto, dica] = ['is-critica is-cor', 'Crítica', 'Sem folga: atrasar esta tarefa atrasa o quadro'];
+    else if (n) [classe, texto, dica] = ['is-folga is-cor is-escuro', `${n.folga} d folga`, `Pode atrasar ${n.folga} dia(s) útil(eis) sem atrasar o quadro`];
     if (n?.violada) dica += '. As datas atuais violam um vínculo.';
     return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ' <span aria-hidden="true">⚠</span>' : ''}</button>`;
   }
   function editarAvanco(b, t) {
-    if (subitens(t).length) return anunciar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
-    if (t.status === 'feito') return anunciar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
-    if (t.status === 'cancelado') return anunciar('Tarefa cancelada fica fora do avanço. Mude o status para editar.');
+    if (subitens(t).length) return avisar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
+    if (t.status === 'feito') return avisar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
+    if (t.status === 'cancelado') return avisar('Tarefa cancelada fica fora do avanço. Mude o status para editar.');
     if (ligadoDe(t)) return ligarAvanco(b, t);
     const atual = Number.isInteger(t.avanco) ? t.avanco : avancoDe(t) ?? 0;
     const marcos = [[0, 'Não iniciado'], [10, 'Requisitos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
@@ -883,7 +871,7 @@ window.criarModulosQuadro = function (ctx) {
         if (op === 'limpar') delete t.avanco;
         else {
           const n = Number(el.querySelector('[data-num]').value);
-          if (!Number.isInteger(n) || n < 0 || n > 100) return anunciar('Use um número inteiro de 0 a 100.');
+          if (!Number.isInteger(n) || n < 0 || n > 100) return avisar('Use um número inteiro de 0 a 100.');
           t.avanco = n;
         }
         concluir(b.dataset.k);
@@ -1064,26 +1052,161 @@ window.criarModulosQuadro = function (ctx) {
       pintar();
     });
   }
+  const dataValida = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s));
+  const numeroBR = (v) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 10 });
+  /** Texto legível do valor guardado numa coluna criada pela equipe ('' = vazio). */
+  function textoValor(c, v) {
+    if (c.tipo === 'check') return v ? 'Sim' : '';
+    if (!v) return '';
+    if (c.tipo === 'status' || c.tipo === 'prioridade') return etiquetas(c).find(([id]) => id === v)?.[1] || '';
+    if (c.tipo === 'pessoa') return pessoa(v)?.nome || '';
+    if (c.tipo === 'quadro') return quadros.find((q) => q.id === v)?.documento__titulo || '';
+    if (c.tipo === 'numero') return Number.isFinite(Number(v)) ? numeroBR(v) : v;
+    if (c.tipo === 'prazo') return dataValida(v) ? ctx.curta(v) : v;
+    if (c.tipo === 'crono') {
+      const [a, f] = v.split('/');
+      return dataValida(a) ? (dataValida(f) ? ctx.intervalo(a, f) : ctx.curta(a)) : v;
+    }
+    return v;
+  }
+  /** "empresa.com/x" ganha https://; '' limpa; o que não parece endereço volta null. */
+  function linkValido(texto) {
+    const v = String(texto || '').trim();
+    if (!v) return '';
+    if (/\s/.test(v)) return null;
+    if (/^[a-z][a-z0-9+.-]*:./i.test(v)) return v;
+    return /^[^/]+\.[^/]+/.test(v) ? 'https://' + v : null;
+  }
   function celula(c, t) {
     if (c.tipo !== 'arquivos' && UNICAS.includes(c.tipo)) return celulaPlano(c, t);
-    let v = valor(c, t),
-      cor = '';
+    const v = valor(c, t);
     if (c.tipo === 'info') {
       const nomes = (t.referencias || []).map((r) => r.nome);
       const enviados = arquivos?.rotulo(t.id, t.nome).quantidade || 0;
       if (enviados) nomes.unshift(`${enviados} arquivo(s) na biblioteca`);
       return `<span title="${esc(nomes.join(', '))}" class="qm-info-arquivos">${esc(nomes.join(', ') || '—')}</span>`;
     }
-    if (c.tipo === 'formula') v = formula(c, t);
-    if (c.tipo === 'status') {
-      cor = ST[v]?.cor;
-      v = etiquetas(c).find(([id]) => id === v)?.[1];
+    const texto = c.tipo === 'formula' ? formula(c, t) : textoValor(c, v);
+    const rotulo = `${c.nome} de ${t.nome}`;
+    const base = `type="button" data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
+    if (c.tipo === 'check')
+      return `<button ${base} role="checkbox" aria-checked="${Boolean(v)}" class="qm-cel is-check" aria-label="${esc(rotulo)}">${v ? ico('check') : ''}</button>`;
+    if (c.tipo === 'link' && /^https?:\/\//i.test(v))
+      return `<span class="qm-link"><a href="${esc(v)}" target="_blank" rel="noopener noreferrer" title="${esc(v)}">${esc(v.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a><button ${base} class="qd-ibtn" aria-haspopup="dialog" aria-label="Editar ${esc(rotulo)}: ${esc(v)}">${ico('lapis')}</button></span>`;
+    let classe = '', estilo = '', miolo = esc(texto);
+    if (c.tipo === 'status' && ST[v]) [classe, estilo] = [' is-cor', ` style="background:${ST[v].cor};color:${ST[v].texto}"`];
+    if (c.tipo === 'prioridade' && v) classe = ' is-cor';
+    if (c.tipo === 'texto' || c.tipo === 'doc') classe = ' is-texto';
+    if (texto && c.tipo === 'lista') miolo = `<span class="qm-chip-valor">${esc(texto)}</span>`;
+    if (texto && c.tipo === 'crono') miolo = `<span class="qm-periodo">${esc(texto)}</span>`;
+    if (texto && c.tipo === 'pessoa') [classe, miolo] = [' is-pessoa', `${ctx.htmlAvatar(pessoa(v), 24)}<span>${esc(texto)}</span>`];
+    const abre = ['prazo', 'crono', 'link', 'doc'].includes(c.tipo) ? 'dialog' : ['status', 'prioridade', 'pessoa', 'lista', 'quadro'].includes(c.tipo) ? 'menu' : '';
+    return `<button ${base} class="qm-cel${classe}"${c.tipo === 'prioridade' ? ` data-prioridade="${esc(v)}"` : ''}${abre ? ` aria-haspopup="${abre}"` : ''} aria-label="${esc(rotulo)}: ${esc(texto || 'vazio')}"${texto ? ` title="${esc(texto)}"` : ''}${estilo}>${miolo}</button>`;
+  }
+  /** Valor em texto simples, para copiar, exportar e saber se a célula está vazia. */
+  function textoCelula(c, t) {
+    const n = (x) => (x == null || x === '' ? '' : String(x).replace('.', ','));
+    const v = valor(c, t);
+    switch (c.tipo) {
+      case 'arquivos': return n((arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0) || null);
+      case 'avanco': return avancoDe(t) === null ? '' : `${n(avancoDe(t))}%`;
+      case 'peso': return n(t.peso);
+      case 'hh': return n(horasPlanejadas(t));
+      case 'realizado': return n(horasApontadas(t) || null);
+      case 'eap': return eap(t);
+      case 'conclusao': return t.status === 'feito' && t.conclusao ? dataBR(t.conclusao) : '';
+      case 'farol': { const f = farolDe(t); return f ? FAROL[f[0]][1](f[1]) : ''; }
+      case 'reprogramacao': { const r = reprogramacoesDe(t); return r ? `${r.n}× ${sinal(r.dias)}` : ''; }
+      case 'folga': {
+        const x = noCpm(t);
+        return !x || t.status === 'cancelado' ? '' : t.status === 'feito' ? 'Concluída' : x.critica ? 'Crítica' : `${x.folga} d`;
+      }
+      case 'formula': return formula(c, t);
+      case 'info': return (t.referencias || []).map((r) => r.nome).join(', ');
+      case 'numero': return n(v);
+      case 'prazo': return dataValida(v) ? dataBR(v) : v;
+      case 'crono': return v.split('/').filter(Boolean).map((d) => (dataValida(d) ? dataBR(d) : d)).join(' - ');
+      default: return textoValor(c, v);
     }
-    if (c.tipo === 'prioridade') v = etiquetas(c).find(([id]) => id === v)?.[1];
-    if (c.tipo === 'pessoa') v = pessoa(v)?.nome;
-    if (c.tipo === 'quadro') v = quadros.find((q) => q.id === v)?.documento__titulo;
-    if (c.tipo === 'check') v = v ? '☑' : '☐';
-    return `<button class="qm-cel" data-prioridade="${c.tipo === 'prioridade' ? esc(valor(c, t)) : ''}" data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}" aria-label="${esc(c.nome)} de ${esc(t.nome)}"${cor ? ` style="background:${cor}"` : ''}>${esc(v || '')}</button>`;
+  }
+  /** Lista de escolha: busca, item atual marcado, cores das etiquetas e criação de opção ao digitar. */
+  function seletor(b, c, v, itens, gravar) {
+    const cores = c.tipo === 'status' || c.tipo === 'prioridade';
+    const item = ([id, nome]) => {
+      const base = `type="button" role="menuitemradio" tabindex="-1" aria-checked="${id === v}" data-op="v:${esc(id)}" data-nome="${esc(ctx.normalizar(nome))}"`;
+      const marca = ico('check', 'qd-check');
+      if (c.tipo === 'status') return `<button ${base} class="qd-op-status" style="--st:${ST[id].cor};--st-txt:${ST[id].texto}">${esc(nome)}${marca}</button>`;
+      if (c.tipo === 'prioridade') return `<button ${base} class="qd-op-status" style="--st:${CORES_PRIORIDADE[id]};--st-txt:#fff">${esc(nome)}${marca}</button>`;
+      return `<button ${base} class="qd-menu-item">${c.tipo === 'pessoa' ? ctx.htmlAvatar(pessoa(id), 26) : ''}<span>${esc(nome)}</span>${marca}</button>`;
+    };
+    const lista = c.tipo === 'lista', busca = lista || (!cores && itens.length > 7);
+    const extras = [
+      ...(lista ? ['<button type="button" role="menuitem" tabindex="-1" class="qd-menu-item" data-op="criar" hidden>' + ico('mais') + '<span></span></button>'] : []),
+      ...(c.tipo === 'quadro' && itens.some(([id]) => id === v) ? [op('abrir', 'Abrir quadro', 'trocar')] : []),
+      ...(v ? [op('limpar', 'Limpar', 'fechar')] : []),
+      ...(cores ? [op('etiquetas', 'Editar etiquetas', 'lapis')] : []),
+      ...(lista && itens.length ? [op('opcoes', 'Editar opções', 'lapis')] : []),
+    ].join('');
+    const opcoes = itens.map(item).join('');
+    const el = abrirPop(b, {
+      rotulo: c.nome,
+      classe: cores ? 'qd-pop--status' : 'qd-pop--menu qd-pop--pessoas',
+      focar: busca ? '.qd-pessoa-busca' : '',
+      html: cores ? opcoes + extras
+        : `${busca ? `<input type="search" class="qd-pessoa-busca" maxlength="80" autocomplete="off" placeholder="${lista ? 'Buscar ou criar opção' : 'Buscar'}" aria-label="${lista ? 'Buscar ou criar opção' : 'Buscar'} em ${esc(c.nome)}">` : ''}<div data-livres>${opcoes}</div><p class="qd-menu-rotulo" data-nada hidden>Nada encontrado</p>${extras}`,
+      aoAcao: (acao) => {
+        if (acao === 'etiquetas') return editarEtiquetas(b, c);
+        if (acao === 'opcoes') return editarOpcoes(b, c);
+        if (acao === 'abrir') return window.location.assign('../' + encodeURIComponent(v) + '/');
+        if (acao === 'limpar') return gravar('');
+        if (acao === 'criar') {
+          const nova = campo.value.trim().slice(0, 80);
+          if (!(c.opcoes ||= []).includes(nova)) c.opcoes.push(nova);
+          return gravar(nova);
+        }
+        gravar(acao.slice(2));
+      },
+    });
+    const campo = el.querySelector('.qd-pessoa-busca');
+    if (!campo) return;
+    const criar = el.querySelector('[data-op="criar"]');
+    const filtrar = () => {
+      const q = ctx.normalizar(campo.value), botoes = [...el.querySelectorAll('[data-nome]')];
+      for (const x of botoes) x.hidden = !x.dataset.nome.includes(q);
+      const achou = botoes.some((x) => !x.hidden);
+      if (criar) {
+        criar.hidden = !q || botoes.some((x) => x.dataset.nome === q) || (c.opcoes || []).length >= 80;
+        criar.querySelector('span').textContent = `Criar “${campo.value.trim()}”`;
+      }
+      el.querySelector('[data-nada]').hidden = achou || !q || (criar && !criar.hidden);
+    };
+    campo.addEventListener('input', filtrar);
+    campo.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      if (campo.value.trim()) (el.querySelector('[data-livres] [data-nome]:not([hidden])') || (criar?.hidden ? null : criar))?.click();
+    });
+    filtrar();
+  }
+  /** Renomear uma opção vale para as tarefas que já a usam; apagar o texto tira a opção da lista. */
+  function editarOpcoes(b, c) {
+    const antes = [...(c.opcoes || [])];
+    formulario(
+      b,
+      'Editar opções',
+      `<div class="qm-opcoes">${antes.map((n, i) => `<input name="o${i}" value="${esc(n)}" maxlength="80" aria-label="Opção ${i + 1}">`).join('')}</div>` +
+        area('Novas opções (uma por linha)', 'novas', '', 4000),
+      (f) => {
+        const depois = antes.map((_, i) => f.get('o' + i).trim());
+        for (const t of dados().tarefas) {
+          const i = antes.indexOf(valor(c, t));
+          if (i >= 0 && depois[i] && depois[i] !== antes[i]) t.campos[c.id] = depois[i];
+        }
+        const novas = f.get('novas').split('\n').map((s) => s.trim().slice(0, 80));
+        c.opcoes = [...new Set([...depois, ...novas].filter(Boolean))].slice(0, 80);
+        concluir(b.dataset.k);
+      },
+    );
   }
   function editarValor(b, c, t) {
     if (c.tipo === 'formula') return configurarFormula(b, c);
@@ -1094,7 +1217,7 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'reprogramacao') return abrirReprogramacoes(b, t);
     if (c.tipo === 'conclusao') {
       return window.calendarioItem(b, t.conclusao || '', null, (d) => {
-        if (d > ctx.hoje()) return anunciar('A data de conclusão não pode ficar no futuro.');
+        if (d > ctx.hoje()) return avisar('A data de conclusão não pode ficar no futuro.');
         if (d) t.conclusao = d;
         else delete t.conclusao;
         salvar();
@@ -1103,24 +1226,24 @@ window.criarModulosQuadro = function (ctx) {
       }, abrirPop, fecharPop, '', 'Data de conclusão');
     }
     if (c.tipo === 'hh') {
-      if (!ctx.podePlanejar) return anunciar('As horas planejadas são definidas pelo planejamento.');
-      if (subitens(t).length) return anunciar('As horas desta tarefa são a soma dos subitens. Edite cada subitem.');
+      if (!ctx.podePlanejar) return avisar('As horas planejadas são definidas pelo planejamento.');
+      if (subitens(t).length) return avisar('As horas desta tarefa são a soma dos subitens. Edite cada subitem.');
       return window.editarCelulaItem(b, t.hh != null ? String(t.hh) : '', { nome: 'Horas planejadas', tipo: 'numero' }, (n) => {
         const x = Number(n);
         if (n === '') delete t.hh;
         else if (x > 0 && x <= 100000) t.hh = x;
-        else anunciar('As horas planejadas precisam ser maiores que zero.');
+        else return avisar('As horas planejadas precisam ser maiores que zero.');
         salvar();
         render();
       });
     }
     if (c.tipo === 'peso') {
-      if (!ctx.podePlanejar) return anunciar('O peso é definido pelo planejamento.');
+      if (!ctx.podePlanejar) return avisar('O peso é definido pelo planejamento.');
       return window.editarCelulaItem(b, t.peso != null ? String(t.peso) : '', { nome: 'Peso', tipo: 'numero' }, (n) => {
-        const x = Number(String(n).replace(',', '.'));
+        const x = Number(n);
         if (n === '') delete t.peso;
         else if (Number.isFinite(x) && x > 0 && x <= 100000) t.peso = x;
-        else return anunciar('O peso precisa ser maior que zero.');
+        else return avisar('O peso precisa ser maior que zero.');
         salvar();
         render();
       });
@@ -1135,6 +1258,7 @@ window.criarModulosQuadro = function (ctx) {
       return window.editarCelulaItem(b, v, c, (n) => {
         (t.campos ||= {})[c.id] = n;
         salvar();
+        ctx.agendarRender();
       });
     }
     if (c.tipo === 'prazo' || c.tipo === 'crono') {
@@ -1155,57 +1279,15 @@ window.criarModulosQuadro = function (ctx) {
       lista: (c.opcoes || []).map((x) => [x, x]),
       quadro: quadros.map((q) => [q.id, q.documento__titulo]),
     };
-    if (opcoes[c.tipo]) {
-      const itens = opcoes[c.tipo].map(([id, n]) => op('v:' + id, n, 'check'));
-      if (['status', 'prioridade'].includes(c.tipo)) itens.push(op('etiquetas', 'Editar etiquetas', 'lapis'));
-      if (c.tipo === 'lista') itens.push(op('mais', 'Criar opção'));
-      if (c.tipo === 'quadro' && quadros.some((q) => q.id === v))
-        itens.push(op('abrir', 'Abrir quadro', 'trocar'));
-      menu(b, c.nome, [...itens, op('limpar', 'Limpar', 'lixeira')], (id) => {
-        if (id === 'etiquetas') return editarEtiquetas(b, c);
-        if (id === 'abrir') {
-          window.location.assign('../' + encodeURIComponent(v) + '/');
-          return;
-        }
-        if (id === 'mais')
-          return formulario(
-            b,
-            'Criar opção',
-            entrada('Opção', 'nome', '', 'text', 'maxlength="80" required'),
-            (f) => {
-              const n = f.get('nome').trim();
-              if (!n) return;
-              if (!c.opcoes.includes(n) && c.opcoes.length < 80) c.opcoes.push(n);
-              if (c.opcoes.includes(n)) gravar(n);
-            },
-          );
-        gravar(id === 'limpar' ? '' : id.slice(2));
-      });
-      return;
-    }
-    if (c.tipo === 'crono') {
-      const [a, bid] = v.split('/');
-      return formulario(
-        b,
-        c.nome,
-        entrada('Início', 'inicio', a, 'date') + entrada('Fim', 'fim', bid, 'date'),
-        (f) => {
-          const i = f.get('inicio'),
-            fim = f.get('fim');
-          if (!!i !== !!fim || fim < i) {
-            anunciar('Informe as duas datas em ordem.');
-            return;
-          }
-          gravar(i ? i + '/' + fim : '');
-        },
-      );
-    }
-    const tipo = { prazo: 'date', numero: 'number', link: 'url' }[c.tipo] || 'text';
-    const campo =
-      c.tipo === 'doc'
-        ? area('Conteúdo', 'v', v, 4000)
-        : entrada(c.nome, 'v', v, tipo, 'maxlength="4000" step="any"');
-    formulario(b, c.nome, campo, (f) => gravar(f.get('v').trim()));
+    if (opcoes[c.tipo]) return seletor(b, c, v, opcoes[c.tipo], gravar);
+    if (c.tipo === 'doc') return formulario(b, c.nome, area('Conteúdo', 'v', v, 4000), (f) => gravar(f.get('v').trim()));
+    formulario(b, c.nome, entrada('Endereço', 'v', v, 'text', 'maxlength="4000" inputmode="url" placeholder="https://"'), (f, form) => {
+      const url = linkValido(f.get('v')), campo = form.elements.v;
+      campo.oninput = () => campo.setCustomValidity('');
+      if (url !== null) return gravar(url);
+      campo.setCustomValidity('Informe um endereço, como empresa.com/arquivo.');
+      campo.reportValidity();
+    });
   }
   function deslocar(lista, item, d) {
     const i = lista.indexOf(item),
@@ -1702,6 +1784,10 @@ window.criarModulosQuadro = function (ctx) {
     eap,
     temSubitens: (t) => subitens(t).length > 0,
     folhasDe,
+    textoCelula,
+    linkValido,
+    ligadoDe,
+    quadros: quadros.map((q) => [q.id, q.documento__titulo]),
     recalcularArvore: () => { arvoreAtual = null; },
     arrastando: () => !!arraste,
   };

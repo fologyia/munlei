@@ -1,10 +1,20 @@
+/** "1.234,56", "1234.5" e "12 h" viram "1234.56", "1234.5" e "12"; '' continua vazio e o que não é número volta null. */
+window.lerNumeroBR = function (texto) {
+  let s = String(texto ?? '').trim().replace(/^R\$\s*/i, '').replace(/\s*(h|%)$/i, '').replace(/\s/g, '');
+  if (!s) return '';
+  if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replaceAll('.', '').replace(',', '.');
+  else if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) s = s.replaceAll(',', '');
+  else s = s.replace(',', '.');
+  return /^-?(\d+(\.\d*)?|\.\d+)$/.test(s) ? String(Number(s)) : null;
+};
 window.editarCelulaItem = function (botao, valor, coluna, salvar) {
   const input = document.createElement('input');
   input.className = 'qd-edit qi-inline';
   input.maxLength = 4000;
-  input.value = valor;
+  input.value = coluna.tipo === 'numero' ? valor.replace('.', ',') : valor;
   input.setAttribute('aria-label', coluna.nome);
   if (coluna.tipo === 'numero') input.inputMode = 'decimal';
+  if (coluna.dica) input.placeholder = coluna.dica;
   botao.replaceWith(input);
   input.focus();
   input.select();
@@ -13,8 +23,8 @@ window.editarCelulaItem = function (botao, valor, coluna, salvar) {
     if (terminou) return;
     let novo = input.value.trim();
     if (!cancelar && coluna.tipo === 'numero' && novo) {
-      novo = novo.replace(',', '.');
-      if (!Number.isFinite(Number(novo))) {
+      novo = window.lerNumeroBR(novo);
+      if (novo === null) {
         input.setCustomValidity('Digite um número válido.');
         input.reportValidity();
         input.focus();
@@ -23,10 +33,7 @@ window.editarCelulaItem = function (botao, valor, coluna, salvar) {
     }
     terminou = true;
     input.replaceWith(botao);
-    if (!cancelar && novo !== valor) {
-      salvar(novo);
-      botao.textContent = novo;
-    }
+    if (!cancelar && novo !== valor) salvar(novo);
     if (foco) botao.focus();
   }
   input.oninput = () => input.setCustomValidity('');
@@ -167,21 +174,63 @@ window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugesta
   };
   pintar();
 };
-window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, arquivos, render }) {
+window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, arquivos, render, colunas, celula, vazia, caminho, estilo, aoFechar }) {
   const dlg = document.createElement('dialog');
   dlg.className = 'qi-drawer';
   dlg.setAttribute('aria-labelledby', 'qi-titulo');
   dlg.innerHTML =
-    '<header><button data-fechar aria-label="Fechar tarefa">×</button><h2 id="qi-titulo"></h2></header><nav aria-label="Detalhes da tarefa"></nav><section class="qi-corpo"></section>';
+    '<header><button data-fechar aria-label="Fechar tarefa" title="Fechar (Esc)">×</button><div class="qi-cab"><h2 id="qi-titulo"></h2><p class="qi-caminho"></p></div></header><nav aria-label="Detalhes da tarefa"></nav><section class="qi-corpo"></section>';
   raiz.append(dlg);
   const corpo = dlg.querySelector('section'),
-    abas = ['Atualizações', 'Arquivos', 'Log de atividade'];
+    abas = ['Atualizações', 'Arquivos', 'Log de atividade', 'Campos'],
+    CAMPOS = 3;
   let id,
     aba,
     grade = true,
     versao = 0;
   let historico = [],
     envio = null;
+  const CHAVE_CHEIOS = 'orbita-painel-so-preenchidos';
+  let soCheios = false,
+    camposHtml = '',
+    tituloHtml = '';
+  try {
+    soCheios = localStorage.getItem(CHAVE_CHEIOS) === 'sim';
+  } catch {
+    /* sem armazenamento: mostra todos os campos */
+  }
+  /** As células são as mesmas da tabela: editar aqui ou lá é a mesma coisa. */
+  function htmlCampos(t) {
+    const mostradas = colunas().filter((c) => !soCheios || !vazia(c, t));
+    return (
+      `<div class="qi-campos" data-campos-de="${esc(t.id)}" style="${estilo(t)}">` +
+      mostradas
+        .map(
+          (c) =>
+            `<div class="qi-campo" data-campo-coluna="${esc(c.id)}"><span class="qi-campo__nome" title="${esc(c.nome)}">${esc(c.nome)}</span><div class="qi-campo__valor qd-c-${esc(c.tipo)}">${celula(c, t)}</div></div>`,
+        )
+        .join('') +
+      `</div>${mostradas.length ? '' : '<p class="qi-vazio">Nenhum campo preenchido.</p>'}` +
+      `<label class="qi-so-cheios"><input type="checkbox" data-so-cheios${soCheios ? ' checked' : ''}> Mostrar só os campos preenchidos</label>`
+    );
+  }
+  function pintarTitulo(t) {
+    const h2 = dlg.querySelector('h2');
+    const html = `<button type="button" class="qi-titulo-btn" data-acao="renomear" data-id="${esc(t.id)}" data-k="titulo-item:${esc(t.id)}" title="Clique para renomear"><span data-txt>${esc(t.nome)}</span></button>`;
+    dlg.querySelector('.qi-caminho').textContent = caminho(t).join(' › ');
+    if (h2.querySelector('.qd-edit') || (html === tituloHtml && h2.firstChild)) return;
+    h2.innerHTML = tituloHtml = html;
+  }
+  /** Chamado a cada desenho do quadro, para o painel acompanhar o que mudou. */
+  function repintar() {
+    if (!dlg.open) return;
+    const t = tarefa(id);
+    if (!t) return dlg.close();
+    pintarTitulo(t);
+    if (aba !== CAMPOS || corpo.querySelector('.qd-edit')) return;
+    const html = htmlCampos(t);
+    if (html !== camposHtml) corpo.innerHTML = camposHtml = html;
+  }
   const seletor = document.createElement('input');
   seletor.type = 'file';
   seletor.accept = '.jpg,.jpeg,.png,.gif,.webp,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx';
@@ -242,7 +291,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       if (!dlg.open) return;
       const t=tarefa(id);
       if (!t) {dlg.close();return;}
-      dlg.querySelector('h2').textContent=t.nome;
+      pintarTitulo(t);
       const feedNotas=corpo.querySelector('[data-feed-notas]');
       if(feedNotas) feedNotas.innerHTML=feed('nota');
       return;
@@ -481,11 +530,13 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       dlg.close();
       return;
     }
-    dlg.querySelector('h2').textContent = t.nome;
-    dlg.querySelector('nav').innerHTML = abas
-      .map((a, i) => '<button aria-pressed="' + (i === aba) + '" data-aba="' + i + '">' + a + '</button>')
+    pintarTitulo(t);
+    dlg.querySelector('nav').innerHTML = [CAMPOS, 0, 1, 2]
+      .map((i) => '<button aria-pressed="' + (i === aba) + '" data-aba="' + i + '">' + abas[i] + '</button>')
       .join('');
-    if (aba === 0) {
+    if (aba === CAMPOS) {
+      corpo.innerHTML = camposHtml = htmlCampos(t);
+    } else if (aba === 0) {
       corpo.innerHTML =
         '<form class="qi-nota"><label for="qi-texto">Escrever atualização</label><div class="qi-format"><button type="button" data-marca="**" aria-label="Negrito"><b>B</b></button><button type="button" data-marca="_" aria-label="Itálico"><i>I</i></button><button type="button" data-marca="~~" aria-label="Tachado"><s>S</s></button><button type="button" data-marca="__" aria-label="Sublinhado"><u>U</u></button><button type="button" data-lista aria-label="Lista com marcadores">☷</button><button type="button" data-prefixo="1. " aria-label="Lista numerada">1.</button><button type="button" data-prefixo="- [ ] " aria-label="Lista de verificação">☑</button><button type="button" data-prefixo="## " aria-label="Subtítulo">H</button><button type="button" data-link aria-label="Inserir link">↗</button></div><textarea id="qi-texto" maxlength="4000" placeholder="Compartilhe o progresso desta tarefa…" required></textarea><footer><div><button type="button" data-mencionar aria-label="Mencionar colega">@</button><button type="button" data-add>＋ Arquivo</button><button type="button" data-email>' +
         (document.querySelector('#qd-compartilhado')?.dataset.emailUrl
@@ -556,6 +607,24 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
           .reverse(),
       );
   }
+  corpo.addEventListener('change', (e) => {
+    if (!e.target.matches('[data-so-cheios]')) return;
+    soCheios = e.target.checked;
+    try {
+      localStorage.setItem(CHAVE_CHEIOS, soCheios ? 'sim' : 'nao');
+    } catch {
+      /* a escolha vale só enquanto a página estiver aberta */
+    }
+    pintar();
+    corpo.querySelector('[data-so-cheios]').focus();
+  });
+  // clicar fora fecha o painel; com um seletor aberto, o primeiro clique fecha só o seletor
+  let haviaSeletor = false;
+  window.addEventListener('pointerdown', () => { haviaSeletor = !!dlg.querySelector('.qd-pop'); }, true);
+  dlg.addEventListener('pointerdown', (e) => {
+    const r = dlg.getBoundingClientRect();
+    if (e.target === dlg && !haviaSeletor && (e.clientX < r.left || e.clientX > r.right)) dlg.close();
+  });
   dlg.addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -681,15 +750,18 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   });
   dlg.onclose = () => {
     versao++;
+    aoFechar(id);
   };
   return {
     registrar,
     sincronizar,
+    repintar,
+    CAMPOS,
     abrir(chave, abaInicial = 0) {
       id = chave;
       aba = abaInicial;
       pintar();
-      dlg.showModal();
+      if (!dlg.open) dlg.showModal();
     },
   };
 };

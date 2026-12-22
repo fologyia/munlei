@@ -18,7 +18,12 @@
 
   const $ = (sel, el = raiz) => el.querySelector(sel);
   const $$ = (sel, el = raiz) => Array.from(el.querySelectorAll(sel));
-  const porChave = (k) => (k ? raiz.querySelector(`[data-k="${CSS.escape(k)}"]`) : null);
+  /** O painel da tarefa repete as células da tabela: com ele aberto, o foco volta para dentro dele. */
+  const porChave = (k) => {
+    if (!k) return null;
+    const alvo = `[data-k="${CSS.escape(k)}"]`;
+    return raiz.querySelector(`.qi-drawer[open] ${alvo}`) || raiz.querySelector(alvo);
+  };
   const podePlanejar = !compartilhado || compartilhado.podePlanejar;
   const arquivos = compartilhado && window.criarArquivosTarefa?.(raiz);
   if (arquivos) raiz.classList.add('quadro--com-arquivos');
@@ -117,13 +122,16 @@
   // AAAA-MM-DD com ano de 4 dígitos e data que existe (a volta pelo Date recusa 30/02, mês 99 e anos < 100)
   const isoOk = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && isoDe(dataDe(s)) === s;
   const hoje = () => isoDe(new Date());
-  const curta = (iso) => { const d = dataDe(iso); return `${pad(d.getDate())} ${MESES[d.getMonth()]}`; };
-  const longa = (iso) => { const d = dataDe(iso); return `${d.getDate()} de ${MESES_LONGOS[d.getMonth()]}`; };
+  // o ano só aparece quando não é o atual: "05 mar", "05 mar ’25"
+  const outroAno = (iso) => iso.slice(0, 4) !== hoje().slice(0, 4);
+  const semAno = (iso) => { const d = dataDe(iso); return `${pad(d.getDate())} ${MESES[d.getMonth()]}`; };
+  const curta = (iso) => semAno(iso) + (outroAno(iso) ? ` ’${iso.slice(2, 4)}` : '');
+  const longa = (iso) => { const d = dataDe(iso); return `${d.getDate()} de ${MESES_LONGOS[d.getMonth()]}${outroAno(iso) ? ` de ${iso.slice(0, 4)}` : ''}`; };
   function intervalo(a, b) {
     if (a === b) return curta(a);
-    const da = dataDe(a), db = dataDe(b);
-    if (da.getMonth() === db.getMonth() && da.getFullYear() === db.getFullYear()) return `${pad(da.getDate())} – ${curta(b)}`;
-    return `${curta(a)} – ${curta(b)}`;
+    const mesmoAno = a.slice(0, 4) === b.slice(0, 4);
+    if (mesmoAno && a.slice(5, 7) === b.slice(5, 7)) return `${a.slice(8)} – ${curta(b)}`;
+    return `${mesmoAno ? semAno(a) : curta(a)} – ${curta(b)}`;
   }
 
   // ---------------------------------------------------------------- dados de exemplo
@@ -239,12 +247,15 @@
   }
 
   function salvar() {
+    const emLote = replicarNaSelecao();
     painelItem.registrar(); dados.visao = ui.visao;
+    if (!compartilhado) consolidarDatas();
+    registrarEdicao();
+    if (emLote) registrarDesfazer({ msg: emLote });
     if (compartilhado) {
       compartilhado.salvar(dados);
       return;
     }
-    consolidarDatas();
     try { window.localStorage.setItem(CHAVE, JSON.stringify(dados)); } catch (_) {
       anunciar('O navegador está sem armazenamento. Estas alterações duram apenas enquanto a página estiver aberta.');
     }
@@ -432,10 +443,12 @@
   /** Colunas do planejamento, presentes só quando alguma tarefa tem cargo ou duração. */
   const colunasPlano = () => (dados.tarefas.some((t) => t.cargo || t.dias) ? COLUNAS_PLANO : []);
   const mqEstreito = window.matchMedia('(max-width: 767px)');
+  const mqMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
   const plano = window.criarPlanoQuadro?.(raiz, () => agendarRender()) || { disponivel: false, estado: {} };
   const modulos = window.criarModulosQuadro({
-    raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id), ui, uid, esc, ico, ST, pessoa, tarefa, passa, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
-    abrirPop, fecharPop, render, salvar, anunciar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
+    raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, passa, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
+    abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
+    agendarRender, htmlAvatar, curta, intervalo, normalizar,
     abrirArquivos: id => painelItem.abrir(id, 1),
     abrirTarefa(id) {
       const t = tarefa(id);
@@ -457,7 +470,25 @@
     return detalhes.length ? `<span class="qd-detalhe-plano">${esc(detalhes.join(' · '))}</span>` : '';
   }
 
-  const painelItem = window.criarPainelItem({raiz, dados:()=>dados, tarefa, esc, salvar, render, modulos, arquivos});
+  const htmlCelula = (c, t) => (Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t));
+  /** No painel aparecem todas as colunas, inclusive as que a visualização esconde. */
+  const colunasDoPainel = () => [...modulos.layout().colunas, ...colunasPlano()];
+  const painelItem = window.criarPainelItem({
+    raiz, dados: () => dados, tarefa, esc, salvar, render, modulos, arquivos,
+    colunas: colunasDoPainel,
+    celula: htmlCelula,
+    vazia: (c, t) => !edicao.textoCelula(c, t),
+    caminho: (t) => [grupo(t.grupo)?.nome, ...ancestrais(t).reverse().map((p) => p.nome)].filter(Boolean),
+    estilo: (t) => estiloGrupo(grupo(t.grupo)),
+    aoFechar: (id) => { if (document.activeElement === document.body) porChave(`nome:${id}`)?.focus({ preventScroll: true }); },
+  });
+  const edicao = window.criarEdicaoQuadro({
+    raiz, dados: () => dados, ui, modulos, ST, CARGOS, tarefa, pessoa, grupo, normalizar, plural, responsaveis, definirResponsaveis,
+    aplicarStatus, encerrada, ehMarco, datasDosSubitens, podePlanejar, hoje, porChave, ordemColunas, colunasDoPainel,
+    selecionadas: () => selecionadas(), focavelDa: (c) => focavelDa(c), popAberto: () => !!pop,
+    salvar, render, agendarRender, anunciar, avisar, registrarDesfazer, editarNome, novaTarefaBase, inserirNoFimDoGrupo,
+    garantirVisivel, MAX_NOME, MAX_RESPONSAVEIS,
+  });
   /** Aparece no filtro quem passa ou tem alguém abaixo que passa. */
   const passaRamo = (t, subitens) => passa(t) || (subitens.get(t.id) || []).some((f) => passaRamo(f, subitens));
   function linhasDaTarefa(t, subitens, colunas, temFiltro, nivel = 0) {
@@ -506,7 +537,7 @@
     return `<tr data-id="${t.id}" class="${t.pai ? 'qd-subitem' : ''}"${nivel ? ` style="--nivel:${nivel}"` : ''} draggable="true">
       <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button><input type="checkbox" class="qd-sel" data-sel="${t.id}" data-k="sel:${t.id}" aria-label="Selecionar ${nome}"${ui.selecionados.has(t.id) ? ' checked' : ''}></div></td>
       <th scope="row" class="qd-c-tarefa"><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
-      ${colunas.map((c) => `<td class="qd-c-${c.tipo}">${Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t)}</td>`).join('')}
+      ${colunas.map((c) => `<td class="qd-c-${c.tipo}">${htmlCelula(c, t)}</td>`).join('')}
       <td class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn qd-excluir" data-acao="excluir" data-id="${t.id}" data-k="excluir:${t.id}" aria-label="Excluir ${nome}" title="Excluir tarefa">${ico('lixeira')}</button>` : ''}</td>
     </tr>`;
   }
@@ -823,6 +854,7 @@
     const kan2 = $('[data-rolagem-k]');
     if (kan2) kan2.scrollLeft = kanX;
     renderInfo();
+    painelItem.repintar();
 
     let alvo = porChave(chave);
     if (!alvo && op.reserva) for (const k of op.reserva) { alvo = porChave(k); if (alvo) break; }
@@ -874,13 +906,178 @@
     if (rol.parentElement) rol.parentElement.classList.toggle('is-mais', resto > 1);
   }
 
+  // ---------------------------------------------------------------- fotografia do quadro
+  /* A cada gravação o quadro é comparado com a fotografia anterior. Daí saem o desfazer das
+     edições e a edição em lote, sem que cada editor precise saber de um ou do outro.
+     Campos que só fazem sentido juntos (datas, status e conclusão, grupo e nível) andam juntos. */
+  let foto = null;
+  function retratar(t) {
+    const r = {
+      nome: t.nome, prazo: t.prazo || '', avanco: t.avanco ?? '', peso: t.peso ?? '', hh: t.hh ?? '',
+      status: JSON.stringify([t.status, t.conclusao || '']),
+      datas: JSON.stringify([t.inicio || '', t.fim || '', Boolean(t.marco), t.dias ?? '']),
+      lugar: JSON.stringify([t.grupo, t.pai || '']),
+      pessoas: JSON.stringify(responsaveis(t)),
+    };
+    for (const [k, v] of Object.entries(t.campos || {})) if (v) r[`campos.${k}`] = v;
+    return r;
+  }
+  function devolver(t, chave, v) {
+    const por = (campo, x) => { if (x === '' || x === false) delete t[campo]; else t[campo] = x; };
+    if (chave === 'nome' || chave === 'prazo') t[chave] = v;
+    else if (chave === 'status') { const [st, dia] = JSON.parse(v); t.status = st; por('conclusao', dia); }
+    else if (chave === 'datas') { const [i, f, marco, dias] = JSON.parse(v); t.inicio = i; t.fim = f; por('marco', marco); por('dias', dias); }
+    else if (chave === 'lugar') { const [g, pai] = JSON.parse(v); t.grupo = g; por('pai', pai); }
+    else if (chave === 'pessoas') definirResponsaveis(t, JSON.parse(v).filter(pessoa));
+    else if (chave.startsWith('campos.')) (t.campos ||= {})[chave.slice(7)] = v;
+    else por(chave, v);
+  }
+  const fotografar = () => ({
+    itens: new Map(dados.tarefas.map((t) => [t.id, retratar(t)])),
+    colunas: modulos.layout().colunas.map((c) => ({ id: c.id, tipo: c.tipo, opcoes: [...(c.opcoes || [])] })),
+  });
+  function diferencas(antes, depois) {
+    const campos = [];
+    for (const [id, novo] of depois.itens) {
+      const velho = antes.itens.get(id);
+      if (!velho) continue;
+      for (const chave of new Set([...Object.keys(velho), ...Object.keys(novo)])) {
+        const a = velho[chave] ?? '', d = novo[chave] ?? '';
+        if (a !== d) campos.push({ id, chave, antes: a, depois: d });
+      }
+    }
+    const ordem = [...antes.itens.keys()].filter((id) => depois.itens.has(id));
+    const ordemNova = [...depois.itens.keys()].filter((id) => antes.itens.has(id));
+    return {
+      campos,
+      criadas: [...depois.itens.keys()].filter((id) => !antes.itens.has(id)),
+      excluidas: antes.itens.size > ordem.length,
+      ordem: ordem.some((id, i) => id !== ordemNova[i]) ? ordem : null,
+    };
+  }
+  const colunaDoCampo = (chave) => {
+    const id = { datas: 'crono', pessoas: 'pessoa' }[chave] || chave.replace(/^campos\./, '');
+    return modulos.layout().colunas.find((c) => c.id === id)?.nome || { nome: 'Nome', lugar: 'Posição' }[chave] || 'Campo';
+  };
+
+  /** Com várias tarefas marcadas, mudar uma célula de uma delas muda todas. Devolve o texto do aviso. */
+  function replicarNaSelecao() {
+    if (desfazendo || !foto || ui.selecionados.size < 2 || modulos.aba().tipo !== 'tabela' || $('.qi-drawer[open]')) return '';
+    const agora = fotografar();
+    const m = diferencas(foto, agora);
+    const id = m.campos[0]?.id;
+    if (!id || !ui.selecionados.has(id) || m.criadas.length || m.excluidas || m.campos.some((c) => c.id !== id)) return '';
+    // criar, excluir ou converter colunas e renomear opções também mexe em tarefas, mas não é preencher uma célula
+    if (agora.colunas.length !== foto.colunas.length || foto.colunas.some((c, i) => {
+      const nova = agora.colunas[i];
+      return nova.id !== c.id || nova.tipo !== c.tipo || c.opcoes.some((o) => !nova.opcoes.includes(o));
+    })) return '';
+    const datas = m.campos.find((c) => c.chave === 'datas');
+    if (datas && JSON.parse(datas.antes)[2] !== JSON.parse(datas.depois)[2]) return ''; // converter em marco vale só para ela
+    const origem = tarefa(id);
+    const mudaram = selecionadas().filter((t) => {
+      if (t === origem) return false;
+      const antes = JSON.stringify(retratar(t));
+      for (const c of m.campos) copiarCampo(origem, t, c);
+      return JSON.stringify(retratar(t)) !== antes;
+    });
+    return mudaram.length ? `${colunaDoCampo(m.campos[0].chave)}: ${mudaram.length + 1} tarefas selecionadas alteradas.` : '';
+  }
+  /** Leva o valor que acabou de mudar em `origem` para t, quando t aceita esse valor. */
+  function copiarCampo(origem, t, { chave, antes }) {
+    const igualar = (campo) => { if (origem[campo] === undefined) delete t[campo]; else t[campo] = origem[campo]; };
+    const pacote = modulos.temSubitens(t);
+    if (chave === 'status') {
+      if (JSON.parse(antes)[0] === origem.status) { if (t.status === 'feito') igualar('conclusao'); }
+      else if (t.status !== origem.status) aplicarStatus(t, origem.status);
+    } else if (chave === 'datas') {
+      if (!datasDosSubitens(t)) { t.inicio = ehMarco(t) ? origem.fim : origem.inicio; t.fim = origem.fim; }
+    } else if (chave === 'pessoas') {
+      // entra e sai quem entrou e saiu, sem apagar os outros responsáveis de cada tarefa
+      const velhos = JSON.parse(antes), novos = responsaveis(origem);
+      const lista = responsaveis(t).filter((p) => novos.includes(p) || !velhos.includes(p));
+      definirResponsaveis(t, novos.length ? [...new Set([...lista, ...novos.filter((p) => !velhos.includes(p))])].slice(0, MAX_RESPONSAVEIS) : []);
+    } else if (chave === 'avanco') {
+      if (!pacote && !encerrada(t) && !modulos.ligadoDe(t)) igualar('avanco');
+    } else if (chave === 'hh') {
+      if (!pacote && !ehMarco(t)) igualar('hh');
+    } else if (chave === 'peso' || chave === 'prazo') igualar(chave);
+    else if (chave.startsWith('campos.')) (t.campos ||= {})[chave.slice(7)] = origem.campos[chave.slice(7)] || '';
+  }
+
   // ---------------------------------------------------------------- desfazer
-  /* Pilha de ações reversíveis (exclusões e "Restaurar exemplo"). Cada entrada sabe
-     se desfazer sozinha: reinsere só o que saiu, sem voltar o resto do quadro no tempo.
-     O aviso some depois de alguns segundos, mas Ctrl+Z continua valendo enquanto a
-     página estiver aberta (sem limite de tempo para quem navega pelo teclado). */
+  /* Pilha de ações reversíveis. As exclusões sabem se desfazer sozinhas (reinserem só o que
+     saiu); as edições voltam campo a campo pela fotografia, sem mexer no que outra pessoa
+     mudou depois. O aviso some depois de alguns segundos, mas Ctrl+Z continua valendo
+     enquanto a página estiver aberta (sem limite de tempo para quem navega pelo teclado). */
   const pilha = [];
   const MAX_PILHA = 30;
+  let automatica = null; // desfazer da gravação em curso, ainda sem aviso na tela
+  let desfazendo = false;
+  function empilhar(entrada) {
+    pilha.push(entrada);
+    if (pilha.length > MAX_PILHA) pilha.shift();
+  }
+  function registrarEdicao() {
+    const antes = foto;
+    foto = fotografar();
+    automatica = null;
+    if (!antes || desfazendo) return;
+    const m = diferencas(antes, foto);
+    if (m.excluidas || !(m.campos.length || m.criadas.length || m.ordem)) return; // toda exclusão tem o próprio desfazer
+    const esta = { manter: true, msg: '', lote: -1, desfazer: () => reverterEdicao(m) };
+    empilhar(esta);
+    automatica = esta;
+    queueMicrotask(() => {
+      if (automatica !== esta) return;
+      automatica = null;
+      if (!toast.hidden && !toastDesfazer.hidden) esconderToast(); // o botão do aviso já não vale para o último passo
+    });
+  }
+  const FOCO_DO_CAMPO = { nome: 'nome', status: 'status', datas: 'crono', prazo: 'prazo', pessoas: 'pessoa', lugar: 'alca' };
+  /** O que identifica o valor: a data de conclusão e a duração podem ter sido completadas pelo servidor. */
+  const essencial = (chave, v) => (v && chave === 'status' ? JSON.parse(v)[0] : v && chave === 'datas' ? JSON.parse(v).slice(0, 3).join() : v);
+  function reverterEdicao({ campos, criadas, ordem }) {
+    let feitas = 0, primeira = null;
+    for (const { id, chave, antes, depois } of campos) {
+      const t = tarefa(id);
+      if (!t || essencial(chave, retratar(t)[chave] ?? '') !== essencial(chave, depois)) continue; // mudou de novo: fica o mais recente
+      if (chave === 'lugar') {
+        const [g, pai] = JSON.parse(antes);
+        if (!grupo(g) || (pai && (!tarefa(pai) || descendentes(id).some((x) => x.id === pai)
+          || ancestrais(tarefa(pai)).length + 1 + altura(id) > MAX_NIVEIS))) continue;
+      }
+      devolver(t, chave, antes);
+      feitas += 1;
+      primeira ||= { id, chave };
+    }
+    // tarefas criadas nesse passo saem, a menos que já tenham conteúdo de outras pessoas
+    const novas = new Set(criadas);
+    const saem = new Set(criadas.filter((id) => {
+      const t = tarefa(id);
+      return t && !(t.conversa || []).some((n) => n.tipo === 'nota') && !t.referencias?.length
+        && !arquivos?.rotulo(id, t.nome).quantidade && descendentes(id).every((f) => novas.has(f.id));
+    }));
+    dados.tarefas = dados.tarefas.filter((t) => !saem.has(t.id));
+    if (ordem) {
+      const lugar = new Map(ordem.map((id, i) => [id, i]));
+      let ultimo = -1;
+      const posicao = new Map(dados.tarefas.map((t) => {
+        if (lugar.has(t.id)) ultimo = lugar.get(t.id);
+        return [t.id, lugar.has(t.id) ? ultimo : ultimo + 0.5]; // quem chegou depois continua junto da vizinha
+      }));
+      dados.tarefas.sort((a, b) => posicao.get(a.id) - posicao.get(b.id));
+    }
+    for (const t of dados.tarefas) if (t.pai) t.grupo = ancestrais(t).pop()?.grupo || t.grupo; // subitem acompanha o grupo da principal
+    if (!feitas && !saem.size && !ordem) return { msg: 'nada mudou, porque o conteúdo foi alterado depois' };
+    if (!primeira) return { msg: saem.size ? plural(saem.size, 'tarefa retirada', 'tarefas retiradas') : 'ordem anterior restaurada' };
+    const { id, chave } = primeira;
+    const quantas = new Set(campos.map((c) => c.id)).size;
+    return {
+      foco: `${FOCO_DO_CAMPO[chave] || `campo:${chave.replace(/^campos\./, '')}`}:${id}`,
+      msg: quantas > 1 ? `${quantas} tarefas voltaram ao valor anterior` : `${colunaDoCampo(chave)} de “${tarefa(id).nome}” voltou ao valor anterior`,
+    };
+  }
   let lote = 0; // ações feitas com o mesmo aviso aberto
   let toastTimer = 0;
   function armarToast() {
@@ -888,17 +1085,31 @@
     toastTimer = setTimeout(() => {
       if (toast.contains(document.activeElement) || toast.matches(':hover')) armarToast();
       else esconderToast();
-    }, 10000);
+    }, toastDesfazer.hidden ? 6000 : 10000);
   }
-  function mostrarToast(msg) {
+  const toastDesfazer = $('[data-acao="desfazer"]', toast);
+  function mostrarToast(msg, reversivel = true) {
     toastMsg.textContent = msg;
+    toastDesfazer.hidden = !reversivel;
+    // o painel da tarefa é modal: o aviso precisa estar dentro dele para aparecer
+    const casa = $('.qi-drawer[open]') || raiz;
+    if (toast.parentElement !== casa) casa.append(toast);
     toast.hidden = false;
     armarToast();
   }
+  raiz.addEventListener('close', (e) => { if (e.target === toast.parentElement) raiz.append(toast); }, true);
+  /** Explica na tela por que um clique não mudou nada (ou o que ficou de fora). */
+  function avisar(msg) {
+    mostrarToast(msg, false);
+    anunciar(msg);
+  }
+  /** Mostra o aviso com "Desfazer". Sem `desfazer` próprio, vale o da gravação que acabou de acontecer. */
   function registrarDesfazer(acao) {
-    if (toast.hidden) lote += 1;
-    pilha.push({ ...acao, lote });
-    if (pilha.length > MAX_PILHA) pilha.shift();
+    const daEdicao = automatica && pilha[pilha.length - 1] === automatica ? pilha.pop() : null;
+    automatica = null;
+    if (!acao.desfazer && !daEdicao) { avisar(acao.msg); return; }
+    if (toast.hidden || toastDesfazer.hidden) lote += 1;
+    empilhar(acao.desfazer ? { ...acao, lote } : { ...daEdicao, msg: acao.msg, lote });
     mostrarToast(acao.msg);
     anunciar(`${acao.msg} Para reverter, use Desfazer ou Ctrl+Z.`);
   }
@@ -911,17 +1122,19 @@
   function desfazer() {
     const acao = pilha.pop();
     if (!acao) { anunciar('Não há nada para desfazer'); return; }
-    const aberto = !toast.hidden;
+    const aberto = !toast.hidden && !toastDesfazer.hidden;
+    desfazendo = true;
     const r = acao.desfazer() || {};
     salvar();
+    desfazendo = false;
     preencherPessoas();
     renderTitulo();
     renderEquipe();
     // a ação anterior do mesmo lote continua à mão no aviso
     const anterior = pilha[pilha.length - 1];
-    const seguir = aberto && anterior && anterior.lote === acao.lote;
+    const seguir = aberto && anterior && anterior.msg && anterior.lote === acao.lote;
     if (seguir) mostrarToast(anterior.msg);
-    else { clearTimeout(toastTimer); toast.hidden = true; }
+    else mostrarToast(`Desfeito: ${r.msg || 'ação revertida'}.`, false);
     render({ foco: r.foco || null, reserva: r.reserva });
     anunciar(`Desfeito: ${r.msg || 'ação revertida'}.${seguir ? ` Ainda dá para desfazer: ${anterior.msg}` : ''}`);
   }
@@ -1021,7 +1234,7 @@
     if (!pop) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharPop(true); return; }
     if (pop.tipo === 'menu') {
-      const itens = $$('[role^="menuitem"]', pop.el);
+      const itens = $$('[role^="menuitem"]', pop.el).filter((x) => x.offsetParent !== null); // a busca esconde itens
       const i = itens.indexOf(document.activeElement);
       let n = null;
       if (e.key === 'ArrowDown') n = (i + 1) % itens.length;
@@ -1084,7 +1297,7 @@
     if (mudou && st === 'cancelado' && descendentes(id).some((x) => !encerrada(x))) { statusEmLote([t], st); return; } // com desfazer
     aplicarStatus(t, st);
     if (mudou) salvar();
-    render({ foco: ui.visao === 'kanban' ? `mover:${id}` : `status:${id}` });
+    render({ foco: modulos.aba().tipo === 'kanban' && !$('.qi-drawer[open]') ? `mover:${id}` : `status:${id}` });
     anunciar(mudou ? `Status alterado para ${ST[st].rotulo}` : `Status mantido: ${ST[st].rotulo}`);
   }
 
@@ -1275,8 +1488,6 @@
   function alternarMarco(id) {
     const t = tarefa(id);
     if (!t || !podePlanejar) return;
-    const campos = ['marco', 'inicio', 'fim', 'hh', 'dias'];
-    const antes = Object.fromEntries(campos.map((c) => [c, t[c]]));
     if (t.marco) delete t.marco;
     else {
       t.marco = true;
@@ -1286,15 +1497,7 @@
     }
     salvar();
     render({ foco: `alca:${id}` });
-    registrarDesfazer({
-      msg: t.marco ? `“${t.nome}” agora é um marco.` : `“${t.nome}” agora é uma tarefa.`,
-      desfazer: () => {
-        const x = tarefa(id);
-        if (!x) return { msg: 'a tarefa não existe mais' };
-        for (const c of campos) if (antes[c] === undefined) delete x[c]; else x[c] = antes[c];
-        return { foco: `alca:${id}`, msg: 'tipo anterior restaurado' };
-      },
-    });
+    registrarDesfazer({ msg: t.marco ? `“${t.nome}” agora é um marco.` : `“${t.nome}” agora é uma tarefa.` });
   }
 
   // ---- seta ao lado de "Criar tarefa": as outras formas de criar
@@ -1427,7 +1630,6 @@
       aoTerminar: ({ mudou, novo, viaTeclado, botao: b }) => {
         const txt = b.querySelector('[data-txt]') || b;
         txt.textContent = novo;
-        b.setAttribute('aria-label', `${novo}, editar nome`);
         if (viaTeclado) { if (mudou) render({ foco: b.dataset.k }); else b.focus(); }
         else if (mudou) agendarRender();
         if (mudou) anunciar(`Tarefa renomeada para “${novo}”`);
@@ -1533,7 +1735,6 @@
   function excluirTarefa(id, origem = 'excluir') {
     const t = tarefa(id);
     if (!t) return;
-    if (filhos(id).length && !window.confirm('Excluir esta tarefa e seus subitens?')) return;
     const ordem = $$('tr[data-id], li.qd-card[data-id]').map((el) => el.dataset.id);
     const i = ordem.indexOf(id);
     const vizinhos = [ordem[i + 1], ordem[i - 1]].filter((x) => x && tarefa(x) && tarefa(x).grupo === t.grupo);
@@ -1548,7 +1749,8 @@
     salvar();
     render({ foco: vizinhos[0] ? `${origem}:${vizinhos[0]}` : `add:${t.grupo}`, reserva: [vizinhos[1] && `${origem}:${vizinhos[1]}`, `add:${t.grupo}`].filter(Boolean) });
     registrarDesfazer({
-      msg: `Tarefa “${t.nome}” excluída.`,
+      manter: true,
+      msg: `Tarefa “${t.nome}” excluída${subitens.length ? ` com ${plural(subitens.length, 'subitem', 'subitens')}` : ''}.`,
       desfazer: () => {
         if (tarefa(copia.id)) return { foco: `nome:${copia.id}`, msg: `tarefa “${copia.nome}” já estava no quadro` };
         const volta = clonar(copia);
@@ -1569,7 +1771,6 @@
     const t = tarefa(id);
     if (!t || !podePlanejar || pai === t || (pai && descendentes(id).includes(pai))) return;
     if ((pai ? ancestrais(pai).length + 1 : 0) + altura(id) > MAX_NIVEIS) { anunciar(`Use até ${MAX_NIVEIS} níveis de tarefas.`); return; }
-    const antes = { pai: t.pai, ordem: dados.tarefas.map((x) => x.id) };
     const irma = apos || filhos(pai.id).pop() || pai;
     dados.tarefas.splice(dados.tarefas.indexOf(t), 1);
     dados.tarefas.splice(dados.tarefas.indexOf(irma) + 1, 0, t);
@@ -1578,14 +1779,6 @@
     render({ foco: `alca:${id}` });
     registrarDesfazer({
       msg: pai ? `“${t.nome}” agora fica dentro de “${pai.nome}”.` : `“${t.nome}” agora é uma tarefa principal.`,
-      desfazer: () => {
-        const x = tarefa(id);
-        if (!x || (antes.pai && tarefa(antes.pai)?.grupo !== x.grupo)) return { msg: 'a tarefa mudou e ficou onde estava' };
-        if (antes.pai) x.pai = antes.pai; else delete x.pai;
-        const lugar = new Map(antes.ordem.map((chave, i) => [chave, i]));
-        dados.tarefas.sort((a, b) => (lugar.get(a.id) ?? Infinity) - (lugar.get(b.id) ?? Infinity) || 0);
-        return { foco: `alca:${id}`, msg: 'nível anterior restaurado' };
-      },
     });
   }
 
@@ -1765,7 +1958,13 @@
       case 'subitens': abrirSubitens(id); break;
       case 'arquivos': modulos.menuArquivos(b, tarefa(id)); break;
       case 'editar-titulo': editarTitulo(b); break;
-      case 'editar-nome': painelItem.abrir(id); break;
+      case 'editar-nome':
+        // clicar no texto renomeia ali mesmo; "Abrir", o resto da célula, o toque e o Enter abrem a tarefa
+        if (e.detail && b.matches('.qd-nome') && e.target.closest('[data-txt]') && mqMouse.matches) editarNome(b, id);
+        else painelItem.abrir(id, painelItem.CAMPOS);
+        break;
+      case 'renomear': editarNome(b, id); break;
+      case 'atalhos': edicao.abrirAtalhos(); break;
       case 'editar-grupo': editarGrupo(b, id); break;
       case 'recolher': alternarGrupo(id); break;
       case 'status': abrirStatus(b, id, false); break;
@@ -1838,12 +2037,16 @@
       if (n !== null) { e.preventDefault(); trocarVisao(abas[n].dataset.visao, true); }
       return;
     }
-
-    // Ctrl/Cmd + Z desfaz a última exclusão/restauração (sem prazo: vale depois que o aviso some)
-    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && pilha.length && !alvo.matches('input, textarea, select')) {
-      e.preventDefault();
-      desfazer();
-    }
+  });
+  // Ctrl/Cmd + Z desfaz o último passo (sem prazo: vale depois que o aviso some), com o foco no quadro ou em lugar nenhum
+  document.addEventListener('keydown', (e) => {
+    const alvo = e.target;
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || pop || !pilha.length || !(alvo instanceof Element)) return;
+    if (alvo !== document.body && !raiz.contains(alvo)) return;
+    // num campo de texto o Ctrl+Z é do próprio campo; em "+ Adicionar tarefa" vazio não há o que desfazer nele
+    if (alvo.matches('input:not([type="checkbox"]), textarea, select') && !(alvo.matches('.qd-add') && !alvo.value)) return;
+    e.preventDefault();
+    desfazer();
   });
 
   $('.qd-abas').addEventListener('click', e => {
@@ -2139,13 +2342,7 @@
     for (const [id, valor] of antes) if (tarefa(id).status === valor) antes.delete(id);
     salvar();
     render();
-    registrarDesfazer({
-      msg: `Status “${ST[st].rotulo}” aplicado a ${plural(antes.size, 'tarefa', 'tarefas')}.`,
-      desfazer: () => {
-        antes.forEach((valor, id) => { const t = tarefa(id); if (t) t.status = valor; });
-        return { msg: 'status anteriores restaurados' };
-      },
-    });
+    registrarDesfazer({ msg: `Status “${ST[st].rotulo}” aplicado a ${plural(antes.size, 'tarefa', 'tarefas')}.` });
   }
 
   /** Tira a tarefa (e os subitens) da lista e devolve o bloco, na ordem. */
@@ -2165,10 +2362,6 @@
     const destino = grupo(gid);
     const movidas = raizesDaSelecao(lista).filter((t) => !t.pai && t.grupo !== gid);
     if (!destino || !movidas.length) { anunciar('As tarefas já estão neste grupo'); return; }
-    const volta = movidas.map((t) => {
-      const i = dados.tarefas.indexOf(t);
-      return { id: t.id, grupo: t.grupo, antes: i > 0 ? dados.tarefas[i - 1].id : null };
-    });
     for (const t of movidas) {
       const bloco = retirarBloco(t);
       bloco.forEach((x) => { x.grupo = gid; });
@@ -2177,21 +2370,7 @@
     destino.recolhido = false;
     salvar();
     render();
-    registrarDesfazer({
-      msg: `${plural(movidas.length, 'tarefa movida', 'tarefas movidas')} para ${destino.nome}.`,
-      desfazer: () => {
-        for (const v of volta) {
-          const t = tarefa(v.id);
-          if (!t || !grupo(v.grupo)) continue;
-          const bloco = retirarBloco(t);
-          bloco.forEach((x) => { x.grupo = v.grupo; });
-          const i = v.antes ? dados.tarefas.findIndex((x) => x.id === v.antes) : -1;
-          if (i === -1) inserirNoFimDoGrupo(bloco, v.grupo);
-          else dados.tarefas.splice(i + 1, 0, ...bloco);
-        }
-        return { msg: 'tarefas devolvidas aos grupos de origem' };
-      },
-    });
+    registrarDesfazer({ msg: `${plural(movidas.length, 'tarefa movida', 'tarefas movidas')} para ${destino.nome}.` });
   }
 
   function duplicarEmLote(lista) {
@@ -2216,14 +2395,7 @@
     ui.selecionados = new Set(copias.filter((id) => !tarefa(id)?.pai || !copias.includes(tarefa(id).pai)));
     salvar();
     render();
-    registrarDesfazer({
-      msg: `${plural(raizesDaSelecao(lista).length, 'tarefa duplicada', 'tarefas duplicadas')}.`,
-      desfazer: () => {
-        const ids = new Set(copias);
-        dados.tarefas = dados.tarefas.filter((x) => !ids.has(x.id));
-        return { msg: 'cópias removidas' };
-      },
-    });
+    registrarDesfazer({ msg: `${plural(raizesDaSelecao(lista).length, 'tarefa duplicada', 'tarefas duplicadas')}.` });
   }
 
   function excluirEmLote(lista) {
@@ -2238,6 +2410,7 @@
     salvar();
     render({ foco: null });
     registrarDesfazer({
+      manter: true,
       msg: `${plural(removidas.length, 'tarefa excluída', 'tarefas excluídas')}.`,
       desfazer: () => {
         const voltam = new Set(removidas.map((r) => r.t.id));
@@ -2259,11 +2432,15 @@
 
   /** Planilha CSV (separada por ponto e vírgula, como o Excel em português espera). */
   function exportarEmLote(lista) {
-    const celula = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const cabecalho = ['EAP', 'Tarefa', 'Grupo', 'Responsáveis', 'Status', 'Início', 'Fim', 'Prazo', 'Cargo', 'Duração (dias úteis)', 'Atualizações'];
+    // o apóstrofo impede que um texto como "=SOMA(...)" vire fórmula ao abrir na planilha
+    const celula = (v) => `"${String(v ?? '').replace(/^(?=[=+@]|-(?!\d))/, "'").replace(/"/g, '""')}"`;
+    const br = (s) => (s ? s.split('-').reverse().join('/') : '');
+    const colunas = ordemColunas().filter((c) => c.id !== 'eap');
+    // o cronograma sai em duas colunas, como a importação de planilhas espera
+    const cabecalho = ['EAP', 'Tarefa', 'Grupo', ...colunas.flatMap((c) => (c.id === 'crono' ? ['Início', 'Término'] : [c.nome])), 'Atualizações'];
     const linhas = lista.map((t) => [
-      modulos.eap(t), t.nome, grupo(t.grupo)?.nome, responsaveis(t).map((id) => pessoa(id)?.nome).filter(Boolean).join(', '),
-      ST[t.status].rotulo, t.inicio, t.fim, t.prazo, CARGOS[t.cargo] || '', ehMarco(t) ? 0 : t.dias || '',
+      modulos.eap(t), t.nome, grupo(t.grupo)?.nome,
+      ...colunas.flatMap((c) => (c.id === 'crono' ? [br(t.inicio), br(t.fim)] : [edicao.textoCelula(c, t)])),
       (t.conversa || []).filter((m) => m.tipo === 'nota').length,
     ]);
     const csv = '﻿' + [cabecalho, ...linhas].map((l) => l.map(celula).join(';')).join('\r\n');
@@ -2373,7 +2550,7 @@
       : '';
     if (caixa.innerHTML !== html) caixa.innerHTML = html;
     for (const p of ps) {
-      const el = p.foco && porChave(p.foco)?.closest('td, th, .qd-card');
+      const el = p.foco && $(`.qd-vista [data-k="${CSS.escape(p.foco)}"]`)?.closest('td, th, .qd-card');
       if (el) { el.classList.add('is-foco-outro'); el.dataset.quem = p.nome; }
     }
   }
@@ -2391,8 +2568,10 @@
       if (!novosDados) return;
       dados = novosDados; painelItem.sincronizar();
       if (ui.pessoa && ui.pessoa !== '-' && !pessoa(ui.pessoa)) ui.pessoa = '';
-      pilha.length = 0;
-      esconderToast();
+      // as ações que guardam referências ao documento antigo deixam de valer
+      if (!toast.hidden && !toastDesfazer.hidden && !pilha[pilha.length - 1]?.manter) esconderToast();
+      pilha.splice(0, pilha.length, ...pilha.filter((a) => a.manter));
+      foto = fotografar();
       fecharPop(false);
       preencherPessoas();
       sincronizarFiltros();
@@ -2404,6 +2583,7 @@
   });
 
   // ---------------------------------------------------------------- início
+  foto = fotografar();
   preencherPessoas();
   sincronizarFiltros();
   renderTitulo();

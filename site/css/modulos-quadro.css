@@ -38,7 +38,7 @@
 .qm-cab { position:relative; padding:0 14px; font:inherit; }
 .qm-cab i { position:absolute; right:1px; top:8px; opacity:0; font-style:normal; }
 .qm-cab:hover i,.qm-cab:focus-visible i { opacity:1; }
-.qm-cel:hover,.qm-cab:hover { background:#edf4ff; }
+.qm-cel:not(.is-cor):hover,.qm-cab:hover { background:#edf4ff; }
 .quadro .qd-status { inset:0; border-radius:0; background:var(--st); color:#fff; font-weight:650; }
 .quadro .qd-status[data-status=andamento] { color:#4f3300; }
 .quadro .qd-status[data-status=nao] { color:#24324c; }
