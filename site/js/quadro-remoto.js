@@ -25,6 +25,7 @@
           peso,
           hh,
           marco,
+          conclusao,
           ref_externa,
           campos,
           referencias,
@@ -48,6 +49,7 @@
           peso: peso ?? null,
           hh: hh ?? null,
           marco: marco || null,
+          conclusao: conclusao || null,
           ref_externa,
           campos: campos && Object.keys(campos).length ? { ...campos } : undefined,
           referencias: referencias?.length ? structuredClone(referencias) : undefined,
@@ -63,7 +65,7 @@
     return t.pessoa ? [t.pessoa] : [];
   }
 
-  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh', 'marco'];
+  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh', 'marco', 'conclusao'];
   const ESTRUTURA = ['titulo', 'inicio_planejado', 'molde', 'layout', 'grupos'];
   const SO_NA_CRIACAO = ['pai', 'cargo', 'dias', 'ordem_planejada'];
 

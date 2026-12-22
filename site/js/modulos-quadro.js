@@ -42,9 +42,25 @@ window.criarModulosQuadro = function (ctx) {
     hh: ['Horas planejadas', '◷', '#3371bc'],
     realizado: ['Horas apontadas', '◴', '#0f7f8c'],
     eap: ['Código EAP', '№', '#5b6b8c'],
+    conclusao: ['Data de conclusão', '✔', '#037f4c'],
+    farol: ['Farol de prazo', '◉', '#d83a52'],
+    reprogramacao: ['Reprogramações', '↻', '#b35f00'],
   };
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
-  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap'];
+  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao'];
+  /* Farol de prazo, calculado no servidor pela data de hoje: [rótulo no filtro, texto da célula, cor, texto escuro?].
+     A ordem é a da urgência e também a da ordenação da coluna. */
+  const FAROL = {
+    vencida: ['Vencida', (d) => `Vencida há ${d} d`, 'var(--s-stuck)'],
+    vence: ['Vence em até 7 dias', (d) => (d === 0 ? 'Vence hoje' : d === 1 ? 'Vence amanhã' : `Vence em ${d} d`), '#ffcb00', true],
+    depois_prazo: ['Prevista depois do prazo', (d) => `Prazo +${d} d`, '#fdab3d', true],
+    no_prazo: ['No prazo', () => 'No prazo', 'var(--s-done)'],
+    sem_data: ['Sem data', () => 'Sem data', '#e6e9ef', true],
+    entregue_atraso: ['Entregue com atraso', (d) => `Entregue +${d} d`, '#8c4a00'],
+    entregue_prazo: ['Entregue no prazo', () => 'Entregue no prazo', '#037f4c'],
+    entregue: ['Entregue, sem data para avaliar', () => 'Entregue', '#66707f'],
+    cancelada: ['Cancelada', () => 'Cancelada', '#66707f'],
+  };
   const plano = ctx.plano || { disponivel: false, estado: {} };
   /** Mesma regra do servidor: concluída = 100, não iniciada = 0, em andamento sem % = N/D. */
   const avancoProprio = (t) =>
@@ -94,6 +110,11 @@ window.criarModulosQuadro = function (ctx) {
     return mapa ? [t, ...abaixo(t)].reduce((a, x) => a + (mapa[x.id] || 0), 0) : null;
   };
   const hora = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' h';
+  const farolDe = (t) => plano.estado.dados?.farol?.[t.id] || null;
+  const reprogramacoesDe = (t) => plano.estado.dados?.reprogramacoes?.tarefas?.[t.id] || null;
+  const ligadoDe = (t) => (subitens(t).length ? null : plano.estado.dados?.ligados?.[t.id] || null);
+  const dataBR = (s) => (s ? s.split('-').reverse().join('/') : '—');
+  const sinal = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)} d`;
   const noCpm = (t) => plano.estado.dados?.cpm?.tarefas?.[t.id];
   const vistas = {
     tabela: 'Tabela',
@@ -107,6 +128,7 @@ window.criarModulosQuadro = function (ctx) {
     painel: 'Painel',
     saude: 'Avanço e saúde',
     curva: 'Curva S',
+    farol: 'Farol de prazos',
   };
   const quadros = JSON.parse(document.getElementById('qd-quadros')?.textContent || '[]');
   const catalogo = (tipo, nome, id = uid('m')) => ({ id, tipo, nome });
@@ -203,6 +225,12 @@ window.criarModulosQuadro = function (ctx) {
     avancoDe: (t) => avancoDe(t),
     temSubitens: (t) => subitens(t).length > 0,
     abrirTipo: (tipo) => abrirTipo(tipo),
+    FAROL,
+    farolDe,
+    reprogramacoesDe,
+    dataBR,
+    valorCampo: (t, id) => valorCampo(t, id),
+    rotuloCampo: (id, v) => rotuloCampo(id, v),
   });
   function abrirPainel() {
     if (raiz.inert) return;
@@ -597,10 +625,12 @@ window.criarModulosQuadro = function (ctx) {
       itens.unshift(op('etiquetas', 'Editar etiquetas', 'lapis'));
     if (c.tipo === 'lista') itens.push(op('opcoes', 'Editar opções', 'lapis'));
     if (c.tipo === 'formula') itens.push(op('formula', 'Configurar fórmula', 'lapis'));
-    if (c.tipo !== 'arquivos') itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'));
-    if (!['arquivos', 'formula'].includes(c.tipo))
+    if (c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
+      itens.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
+    if (!UNICAS.includes(c.tipo)) itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'));
+    if (![...UNICAS, 'formula'].includes(c.tipo))
       itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
-    if (c.tipo !== 'arquivos') itens.push(op('duplicar', 'Duplicar coluna', 'trocar'));
+    if (!UNICAS.includes(c.tipo)) itens.push(op('duplicar', 'Duplicar coluna', 'trocar'));
     itens.push(
       op('esquerda', 'Mover para a esquerda', 'subir'),
       op('direita', 'Mover para a direita', 'descer'),
@@ -610,6 +640,14 @@ window.criarModulosQuadro = function (ctx) {
       if (acao === 'modelo') return salvarModeloColuna(c);
       if (acao === 'etiquetas') return editarEtiquetas(b, c);
       if (acao === 'nome') return renomear(b, c);
+      if (acao === 'chave') {
+        const usar = !c.chave;
+        for (const outra of layout().colunas) delete outra.chave;
+        if (usar) c.chave = true;
+        concluir();
+        anunciar(usar ? `Ao importar planilhas, ${c.nome} identifica cada tarefa.` : `${c.nome} não identifica mais as tarefas na importação.`);
+        return;
+      }
       if (acao === 'asc' || acao === 'desc') {
         delete aba().ordens;
         aba().ordenar = c.id;
@@ -621,7 +659,7 @@ window.criarModulosQuadro = function (ctx) {
       if (acao === 'formula') return configurarFormula(b, c);
       if (acao === 'tipo') {
         const compat = Object.entries(tipos).filter(
-          ([id]) => id !== 'arquivos' && id !== c.tipo && (id !== 'quadro' || quadros.length),
+          ([id]) => !UNICAS.includes(id) && id !== c.tipo && (id !== 'quadro' || quadros.length),
         );
         return menu(
           b,
@@ -639,6 +677,7 @@ window.criarModulosQuadro = function (ctx) {
               for (const a of layout().abas) if (a.ordenar === antiga) a.ordenar = c.id;
             }
             c.tipo = tipo;
+            delete c.chave;
             if (tipo === 'lista')
               c.opcoes ||= [
                 ...new Set(
@@ -704,6 +743,7 @@ window.criarModulosQuadro = function (ctx) {
       }
       if (acao === 'duplicar' && lista.length < 80) {
         const copia = { ...structuredClone(c), id: uid('c'), nome: (c.nome + ' (cópia)').slice(0, 80) };
+        delete copia.chave;
         inserir(lista, copia, c);
         for (const t of dados().tarefas) {
           const v = Object.hasOwn(t, c.id)
@@ -772,9 +812,29 @@ window.criarModulosQuadro = function (ctx) {
       const rotulo = pct === null ? 'sem avanço informado' : `${pct.toLocaleString('pt-BR')}%`;
       const bases = { peso: 'peso', hh: 'horas planejadas', dias: 'duração', simples: 'média simples' };
       const dica = pacote ? (pct === null ? `N/D: ${pacote.motivo}` : `${rotulo}, calculado pelos subitens (base: ${bases[pacote.base]})`) : t.status === 'cancelado' ? 'Cancelada: fora do cálculo do avanço' : pct === null ? 'Em andamento sem % informado (N/D)' : rotulo;
+      const ligado = ligadoDe(t);
       const cor = pct === 100 ? 'var(--s-done)' : pct ? 'var(--s-working)' : 'transparent';
-      return `<button class="qm-cel qm-avanco${pct === null ? ' is-nd' : ''}" ${base} aria-label="Avanço de ${esc(t.nome)}: ${rotulo}" title="${esc(dica)}">
-        <span class="qm-avanco__trilho" aria-hidden="true"><i style="width:${pct ?? 0}%;background:${cor}"></i></span><b>${pct === null ? 'N/D' : rotulo}</b></button>`;
+      return `<button class="qm-cel qm-avanco${pct === null ? ' is-nd' : ''}" ${base} aria-label="Avanço de ${esc(t.nome)}: ${rotulo}" title="${esc(dica)}${ligado ? `. Vem do cronograma “${esc(ligado.titulo)}”` : ''}">
+        ${ligado ? '<span class="qm-avanco__elo" aria-hidden="true">⛓</span>' : ''}<span class="qm-avanco__trilho" aria-hidden="true"><i style="width:${pct ?? 0}%;background:${cor}"></i></span><b>${pct === null ? 'N/D' : rotulo}</b></button>`;
+    }
+    if (c.tipo === 'conclusao') {
+      if (t.status !== 'feito') return '<span class="qm-folga is-vazia" title="Preenchida quando a tarefa é concluída">—</span>';
+      return `<button class="qm-cel qm-peso" ${base} aria-label="Conclusão de ${esc(t.nome)}: ${t.conclusao ? dataBR(t.conclusao) : 'data não informada'}">${t.conclusao ? dataBR(t.conclusao) : '<span class="qm-dica">Informar</span>'}</button>`;
+    }
+    if (c.tipo === 'farol' || c.tipo === 'reprogramacao') {
+      if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
+      if (!plano.estado.dados) return '<span class="qm-folga is-vazia">…</span>';
+    }
+    if (c.tipo === 'farol') {
+      const f = farolDe(t);
+      if (!f) return '<span class="qm-folga is-vazia">…</span>';
+      const [, texto, cor, escuro] = FAROL[f[0]];
+      return `<button class="qm-cel qm-folga qm-farol${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog" aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}">${esc(texto(f[1]))}</button>`;
+    }
+    if (c.tipo === 'reprogramacao') {
+      const r = reprogramacoesDe(t);
+      if (!r) return '<span class="qm-folga is-vazia" title="A previsão nunca mudou">—</span>';
+      return `<button class="qm-cel qm-peso${r.pendentes ? ' is-pendente' : ''}" ${base} aria-haspopup="dialog" title="${r.pendentes ? 'Falta informar o motivo' : 'Ver as mudanças de data'}" aria-label="Reprogramações de ${esc(t.nome)}: ${r.n}, ${sinal(r.dias)}${r.pendentes ? ', falta o motivo' : ''}">${r.n}× · ${sinal(r.dias)}${r.pendentes ? ' <span aria-hidden="true">⚠</span>' : ''}</button>`;
     }
     if (c.tipo === 'eap') return `<span class="qm-eap">${eap(t)}</span>`;
     if (c.tipo === 'peso') {
@@ -805,6 +865,7 @@ window.criarModulosQuadro = function (ctx) {
     if (subitens(t).length) return anunciar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
     if (t.status === 'feito') return anunciar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
     if (t.status === 'cancelado') return anunciar('Tarefa cancelada fica fora do avanço. Mude o status para editar.');
+    if (ligadoDe(t)) return ligarAvanco(b, t);
     const atual = Number.isInteger(t.avanco) ? t.avanco : avancoDe(t) ?? 0;
     const marcos = [[0, 'Não iniciado'], [10, 'Requisitos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
       [80, 'Detalhamento concluído'], [90, 'Verificado'], [95, 'Emitido para aprovação'], [100, 'Aprovado']];
@@ -813,10 +874,12 @@ window.criarModulosQuadro = function (ctx) {
       <label class="qm-avanco-pop__num"><input type="number" min="0" max="100" step="1" value="${atual}" aria-label="Avanço exato em %" data-num>%</label></div>
       <div class="qm-avanco-pop__marcos" role="group" aria-label="Marcos de medição">${marcos.map(([v, n]) => `<button type="button" data-op="m:${v}" title="${esc(n)}">${v}%</button>`).join('')}</div>
       <div class="qm-avanco-pop__acoes"><button type="button" class="qd-btn" data-op="limpar">Sem % (N/D)</button><button type="button" class="qd-btn qd-btn--primario" data-op="salvar">Salvar</button></div>
-      <p class="qm-avanco-pop__nota">O avanço é físico: não depende das horas gastas.</p></div>`;
+      <p class="qm-avanco-pop__nota">O avanço é físico: não depende das horas gastas.</p>
+      ${ctx.podePlanejar && plano.disponivel ? '<button type="button" class="qd-link" data-op="ligar">Trazer do cronograma de outro quadro</button>' : ''}</div>`;
     const el = abrirPop(b, { tipo: 'dialog', rotulo: `Avanço de ${t.nome}`, classe: 'qm-pop-avanco', html, focar: '[data-faixa]',
       aoAcao: (op) => {
         if (op.startsWith('m:')) return sincronizar(Number(op.slice(2)));
+        if (op === 'ligar') return ligarAvanco(b, t);
         if (op === 'limpar') delete t.avanco;
         else {
           const n = Number(el.querySelector('[data-num]').value);
@@ -831,6 +894,131 @@ window.criarModulosQuadro = function (ctx) {
     faixa.oninput = () => (num.value = faixa.value);
     num.oninput = () => (faixa.value = num.value);
     el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); el.querySelector('[data-op="salvar"]').click(); } });
+  }
+  /** O avanço vem de uma linha do cronograma em outro quadro; o servidor recalcula a cada gravação. */
+  function ligarAvanco(b, t) {
+    const v = ligadoDe(t);
+    const desvio = v?.fim && t.fim ? Math.round((new Date(v.fim) - new Date(t.fim)) / 86400000) : 0;
+    const situacao = v && `<p>${v.existe ? `<b>${esc(v.nome)}</b><br>${v.avanco == null ? 'N/D: a linha não tem avanço calculável' : `${v.avanco}%`} · término ${dataBR(v.fim)}` : 'A linha foi excluída do cronograma: o avanço fica N/D.'}</p>
+      ${desvio ? `<p class="qm-feriados__erro">O cronograma termina ${Math.abs(desvio)} dia${Math.abs(desvio) === 1 ? '' : 's'} ${desvio > 0 ? 'depois' : 'antes'} da previsão desta tarefa (${dataBR(t.fim)}).</p>` : ''}
+      <p class="qm-nota">Quadro: <a class="qd-link" href="../${encodeURIComponent(v.quadro)}/">${esc(v.titulo)}</a></p>`;
+    const el = abrirPop(b, {
+      tipo: 'dialog', rotulo: `Avanço de ${t.nome} pelo cronograma`, classe: 'qm-editor', focar: 'select,a,button',
+      html: `<strong>Avanço pelo cronograma</strong>${situacao || ''}
+        ${v ? (ctx.podePlanejar ? '<button type="button" class="qd-btn" data-op="desligar">Voltar a informar à mão</button>' : '')
+          : `<form class="qm-form"><label>Quadro do cronograma<select name="quadro" required><option value="">Carregando…</option></select></label>
+             <label>Linha<select name="tarefa" required disabled><option value="">Escolha o quadro</option></select></label>
+             <button class="qd-btn qd-btn--primario">Ligar</button></form><p class="qm-nota">O % desta tarefa passa a acompanhar a linha escolhida.</p>`}
+        <p class="qm-feriados__erro" role="alert" data-erro></p>`,
+      aoAcao: (op) => { if (op === 'desligar') enviar({ remover: true }, 'O avanço voltou a ser informado à mão.'); },
+    });
+    const erro = (texto) => { if (el.isConnected) el.querySelector('[data-erro]').textContent = texto || ''; };
+    async function enviar(corpo, mensagem) {
+      const r = await plano.avancoLigado(t.id, corpo);
+      if (!r.ok) return erro(r.erro);
+      if (el.isConnected) fecharPop(true);
+      anunciar(mensagem);
+    }
+    const form = el.querySelector('form');
+    if (!form) return;
+    const { quadro, tarefa: linha } = form.elements;
+    const opcao = ([id, nome], marcada) => `<option value="${esc(id)}"${marcada ? ' selected' : ''}>${esc(nome)}</option>`;
+    plano.avancoLigado(t.id).then((r) => {
+      erro(r.erro);
+      quadro.innerHTML = `<option value="">${r.quadros.length ? 'Selecionar…' : 'Nenhum outro quadro com tarefas'}</option>${r.quadros.map((q) => opcao(q)).join('')}`;
+    });
+    quadro.onchange = async () => {
+      const escolhido = quadro.value;
+      linha.disabled = true;
+      linha.innerHTML = '<option value="">Carregando…</option>';
+      const r = escolhido ? await plano.avancoLigado(t.id, null, escolhido) : { tarefas: [] };
+      if (quadro.value !== escolhido) return;
+      erro(r.erro);
+      linha.innerHTML = `<option value="">Selecionar…</option>${r.tarefas.map(([id, nome, pct]) => opcao([id, `${nome} — ${pct == null ? 'N/D' : pct + '%'}`], nome === t.nome)).join('')}`;
+      linha.disabled = !r.tarefas.length;
+    };
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      enviar({ quadro: quadro.value, tarefa: linha.value }, `O avanço de ${t.nome} agora vem do cronograma.`);
+    };
+  }
+  function explicarFarol(b, t) {
+    const f = farolDe(t);
+    if (!f) return;
+    const linhas = [['Prazo original', t.prazo], ['Previsão atual', t.fim], ...(t.status === 'feito' ? [['Conclusão', t.conclusao]] : [])];
+    abrirPop(b, {
+      tipo: 'dialog', rotulo: `Farol de ${t.nome}`, classe: 'qm-editor', focar: 'button',
+      html: `<strong>${esc(FAROL[f[0]][1](f[1]))}</strong><dl class="qm-datas">${linhas.map(([n, d]) => `<div><dt>${n}</dt><dd>${dataBR(d)}</dd></div>`).join('')}</dl>
+        <p class="qm-nota">O farol compara as datas com o dia de hoje, em dias corridos. O status não muda a cor.</p>
+        <button type="button" class="qd-btn" data-op="aba">Ver o farol do quadro</button>`,
+      aoAcao: () => { fecharPop(false); abrirTipo('farol'); },
+    });
+  }
+  /** Histórico das mudanças de data e o motivo de cada uma; `nova` = acabou de mudar a data. */
+  function abrirReprogramacoes(b, t, nova = false) {
+    let itens = null, falha = '', alvo = null, enviando = false;
+    const opcoes = plano.estado.dados?.reprogramacoes?.opcoes || [];
+    const lista = () => {
+      if (nova) return '';
+      if (falha) return `<p class="qm-feriados__erro" role="alert">${esc(falha)}</p>`;
+      if (!itens) return '<p class="qm-nota" role="status">Carregando…</p>';
+      return `<ul class="qm-feriados">${itens.map((r) => {
+        const dias = r.para ? Math.round((new Date(r.para) - new Date(r.de)) / 86400000) : null;
+        return `<li${r.id === alvo ? ' class="is-alvo"' : ''}><span><b>${dataBR(r.de)} → ${r.para ? dataBR(r.para) : 'sem data'}${dias === null ? '' : ` (${sinal(dias)})`}</b><small>${r.motivo ? esc(r.motivo_nome) : 'Falta o motivo'}${r.observacao ? ' · ' + esc(r.observacao) : ''}</small><small>${esc(r.autor)}, ${dataBR(r.data)}</small></span>${r.pode_editar ? `<button type="button" class="qd-link" data-op="escolher" data-id="${r.id}">${r.motivo ? 'Corrigir' : 'Informar'}</button>` : ''}</li>`;
+      }).join('')}</ul>`;
+    };
+    const pergunta = () => (nova || alvo
+      ? `<label>Observação (opcional)<input name="observacao" maxlength="200" value="${esc(itens?.find((r) => r.id === alvo)?.observacao || '')}"></label>
+         <div class="qm-avanco-pop__marcos" role="group" aria-label="Motivo da mudança">${opcoes.map(([id, nome]) => `<button type="button" data-op="motivo:${id}">${esc(nome)}</button>`).join('')}</div>` : '');
+    const el = abrirPop(b, {
+      tipo: 'dialog', rotulo: nova ? 'Motivo da mudança de data' : `Reprogramações de ${t.nome}`, classe: 'qm-editor', focar: 'button',
+      html: `<strong>${nova ? 'Por que a previsão mudou?' : `Reprogramações de ${esc(t.nome)}`}</strong><div data-lista>${lista()}</div><div class="qm-form" data-pergunta>${pergunta()}</div>
+        <p class="qm-feriados__erro" role="alert" data-erro></p>${nova ? '<button type="button" class="qd-link" data-op="depois">Informar depois</button>' : ''}`,
+      aoAcao: (op, botao) => {
+        if (op === 'depois') return fecharPop(true);
+        if (op === 'escolher') {
+          alvo = Number(botao.dataset.id);
+          pintar();
+          el.querySelector('[data-pergunta] button')?.focus({ preventScroll: true });
+        } else if (op.startsWith('motivo:')) enviar(op.slice(7));
+      },
+    });
+    function pintar() {
+      if (!el.isConnected) return;
+      el.querySelector('[data-lista]').innerHTML = lista();
+      el.querySelector('[data-pergunta]').innerHTML = pergunta();
+    }
+    async function enviar(motivo) {
+      if (enviando) return;
+      enviando = true;
+      const dados = { motivo, observacao: el.querySelector('[name=observacao]').value.trim() };
+      if (alvo) dados.id = alvo;
+      el.querySelector('[data-erro]').textContent = '';
+      const r = await plano.reprogramacoes(t.id, dados);
+      enviando = false;
+      if (!r.ok) {
+        anunciar(r.erro);
+        if (el.isConnected) el.querySelector('[data-erro]').textContent = r.erro;
+        return;
+      }
+      anunciar('Motivo registrado.');
+      if (nova) { if (el.isConnected) fecharPop(true); return; }
+      itens = r.itens;
+      alvo = itens.find((x) => !x.motivo)?.id || null;
+      pintar();
+      el.focus({ preventScroll: true });
+    }
+    if (!nova) plano.reprogramacoes(t.id).then((r) => {
+      if (r.ok) {
+        itens = r.itens;
+        alvo = itens.find((x) => !x.motivo)?.id || null;
+      } else falha = r.erro;
+      pintar();
+    });
+  }
+  /** Depois de mudar a previsão, pergunta o motivo nos quadros que acompanham reprogramações. */
+  function pedirMotivo(b, t) {
+    if (b && plano.estado.dados?.reprogramacoes && !subitens(t).length) abrirReprogramacoes(b, t, true);
   }
   function apontarHoras(b, t) {
     let itens = null, falha = '', enviando = false;
@@ -877,7 +1065,7 @@ window.criarModulosQuadro = function (ctx) {
     });
   }
   function celula(c, t) {
-    if (['avanco', 'peso', 'folga', 'hh', 'realizado', 'eap'].includes(c.tipo)) return celulaPlano(c, t);
+    if (c.tipo !== 'arquivos' && UNICAS.includes(c.tipo)) return celulaPlano(c, t);
     let v = valor(c, t),
       cor = '';
     if (c.tipo === 'info') {
@@ -902,6 +1090,18 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'avanco') return editarAvanco(b, t);
     if (c.tipo === 'folga') return abrirTipo('gantt');
     if (c.tipo === 'realizado') return apontarHoras(b, t);
+    if (c.tipo === 'farol') return explicarFarol(b, t);
+    if (c.tipo === 'reprogramacao') return abrirReprogramacoes(b, t);
+    if (c.tipo === 'conclusao') {
+      return window.calendarioItem(b, t.conclusao || '', null, (d) => {
+        if (d > ctx.hoje()) return anunciar('A data de conclusão não pode ficar no futuro.');
+        if (d) t.conclusao = d;
+        else delete t.conclusao;
+        salvar();
+        render({ foco: b.dataset.k });
+        anunciar(d ? `Conclusão em ${dataBR(d)}.` : 'Data de conclusão removida.');
+      }, abrirPop, fecharPop, '', 'Data de conclusão');
+    }
     if (c.tipo === 'hh') {
       if (!ctx.podePlanejar) return anunciar('As horas planejadas são definidas pelo planejamento.');
       if (subitens(t).length) return anunciar('As horas desta tarefa são a soma dos subitens. Edite cada subitem.');
@@ -1018,12 +1218,16 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'status') return Object.entries(ST).map(([key, item]) => [key, item.rotulo]);
     const c = coluna(id);
     if (c?.tipo === 'prioridade') return [['', 'Sem prioridade'], ...etiquetas(c)];
+    if (id === 'farol') return Object.entries(FAROL).map(([k, [nome]]) => [k, nome]);
+    if (id === 'reprogramacao') return [['', 'Nunca mudou'], ['pendente', 'Falta o motivo'], ['informado', 'Com motivo informado']];
     if (c?.tipo === 'lista') return [['', 'Em branco'], ...(c.opcoes || []).map((n) => [n, n])];
     return [];
   }
   function valorCampo(t, id) {
     if (id === 'avanco') return String(avancoDe(t) ?? '');
     if (id === 'eap') return eap(t);
+    if (id === 'farol') return farolDe(t)?.[0] || '';
+    if (id === 'reprogramacao') { const r = reprogramacoesDe(t); return !r ? '' : r.pendentes ? 'pendente' : 'informado'; }
     if (id === 'hh') return String(horasPlanejadas(t) ?? '');
     if (id === 'realizado') return String(horasApontadas(t) || '');
     if (id === 'folga') return String(noCpm(t)?.folga ?? '');
@@ -1060,6 +1264,12 @@ window.criarModulosQuadro = function (ctx) {
       if (c?.tipo === 'arquivos')
         return (arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0);
       if (c?.tipo === 'formula') return formula(c, t);
+      if (c?.tipo === 'farol') {
+        // pela urgência; dentro dela, quem está mais atrasado ou mais perto de vencer
+        const f = farolDe(t), falta = ['vence', 'no_prazo'].includes(f?.[0]);
+        return f ? Object.keys(FAROL).indexOf(f[0]) * 100000 + (falta ? f[1] : -(f[1] || 0)) : null;
+      }
+      if (c?.tipo === 'reprogramacao') return reprogramacoesDe(t)?.n || 0;
       const v = valorCampo(t, id);
       if (['numero', 'avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
       return rotuloCampo(id, v);
@@ -1488,6 +1698,7 @@ window.criarModulosQuadro = function (ctx) {
     vista: vis.html,
     abrirTipo,
     avancoDe,
+    pedirMotivo,
     eap,
     temSubitens: (t) => subitens(t).length > 0,
     folhasDe,

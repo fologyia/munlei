@@ -217,6 +217,7 @@
           peso: typeof t.peso === 'number' && t.peso > 0 && t.peso <= 100000 ? t.peso : undefined,
           hh: typeof t.hh === 'number' && t.hh > 0 && t.hh <= 100000 ? t.hh : undefined,
           marco: t.marco === true ? true : undefined,
+          conclusao: isoOk(t.conclusao) ? t.conclusao : undefined,
           ref_externa: typeof t.ref_externa === 'string' ? t.ref_externa : undefined,
         };
       });
@@ -1070,6 +1071,8 @@
 
   /** Cancelar um pacote cancela o que ainda está aberto dentro dele; os outros status valem só para a própria tarefa. */
   function aplicarStatus(t, st) {
+    // nos quadros da equipe quem registra a data de conclusão é o servidor
+    if (!compartilhado) t.conclusao = st === 'feito' ? t.conclusao || hoje() : undefined;
     t.status = st;
     if (st === 'cancelado') descendentes(t.id).filter((x) => !encerrada(x)).forEach((x) => { x.status = st; });
   }
@@ -1207,11 +1210,13 @@
   function definirCrono(id, inicio, fim) {
     const t = tarefa(id);
     if (!t) return;
+    const anterior = t.fim;
     t.inicio = inicio;
     t.fim = fim;
     salvar();
     render({ foco: `crono:${id}` });
     anunciar(inicio ? `Cronograma definido: ${longa(inicio)} a ${longa(fim)}` : 'Datas do cronograma removidas');
+    if (anterior && anterior !== fim && !encerrada(t)) modulos.pedirMotivo(porChave(`crono:${id}`), t);
   }
 
   function abrirPrazo(b,id) {
@@ -2198,6 +2203,7 @@
         const c = clonar(x);
         delete c.conversa;
         delete c.ref_externa; // a cópia não é a linha da planilha
+        delete c.conclusao;
         c.id = ids.get(x.id);
         if (x === t) c.nome = `${t.nome} (cópia)`.slice(0, MAX_NOME);
         else c.pai = ids.get(x.pai);

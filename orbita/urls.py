@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import agenda, arquivos, avanco_views, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, views, vinculos_gantt
+from . import agenda, arquivos, avanco_views, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_gantt
 from .tempo_real import eventos_quadro
 
 
@@ -75,6 +75,8 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/feriados/", feriados.api_feriados, name="api_feriados"),
     path("api/v1/quadros/<uuid:quadro_id>/planilha/", importacao.api_importar, name="api_importar"),
     path("api/v1/quadros/<uuid:quadro_id>/horas/<str:tarefa_id>/", horas.api_apontamentos, name="api_apontamentos"),
+    path("api/v1/quadros/<uuid:quadro_id>/reprogramacoes/<str:tarefa_id>/", reprogramacoes.api_reprogramacoes, name="api_reprogramacoes"),
+    path("api/v1/quadros/<uuid:quadro_id>/avanco-ligado/<str:tarefa_id>/", vinculos_avanco.api_vinculo_avanco, name="api_vinculo_avanco"),
     path("api/v1/quadros/<uuid:quadro_id>/presenca/", views.api_presenca, name="api_presenca"),
     path("api/v1/equipes/<uuid:equipe_id>/quadros/importar/", views.importar_quadro, name="importar_quadro"),
 ]

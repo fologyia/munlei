@@ -30,6 +30,7 @@
       <form action="{% url 'criar_quadro' equipe.id %}" method="post" class="orb-form">
         {% csrf_token %}
         {{ form.as_p }}
+        <p><label>Tipo de quadro <select name="modelo"><option value="">Em branco</option><option value="os">Carteira de OS</option></select></label></p>
         <button type="submit" class="orb-botao">Criar quadro</button>
       </form>
       <details class="orb-importar" data-importar="{% url 'importar_quadro' equipe.id %}">

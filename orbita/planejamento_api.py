@@ -16,9 +16,12 @@ from django.views.decorators.http import require_GET, require_POST
 from . import avanco as calculo
 from . import cpm
 from .avanco_views import data_de_status
+from .farol import farol
 from .feriados import calendario_da_equipe, feriados_json
 from .horas import resumo_horas
 from .models import LinhaBase, MedicaoAvanco, Quadro
+from .reprogramacoes import resumo_reprogramacoes
+from .vinculos_avanco import vinculos_json
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
 
 
@@ -64,6 +67,7 @@ def montar(quadro, status, base=None, versao=None):
             base_curva, serie = calculo.serie_prevista(itens, calculo.datas_da_serie(inicio, fim), base, calendario)
             curva["base"] = base_curva
             curva["previsto"] = [[d.isoformat(), numero(v)] for d, v in serie]
+    hoje = timezone.localdate()
     curva["real"] = [[m.data.isoformat(), numero(m.real)] for m in quadro.medicoes.all() if m.data <= status]
     return {
         "status": status.isoformat(),
@@ -94,6 +98,10 @@ def montar(quadro, status, base=None, versao=None):
         "curva": curva,
         "hh": resumo_horas(quadro),
         "feriados": feriados_json(quadro.equipe),
+        # o farol olha sempre para hoje, mesmo com outra data de status
+        "farol": {t["id"]: farol(t, hoje) for t in tarefas},
+        "reprogramacoes": resumo_reprogramacoes(quadro),
+        "ligados": vinculos_json(quadro),
     }
 
 

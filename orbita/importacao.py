@@ -20,27 +20,28 @@ from django.views.decorators.http import require_POST
 
 from . import avanco as calculo
 from .dependencias import MAX_DEFASAGEM
-from .documentos import MAX_DIAS, MAX_RESPONSAVEIS, texto, validar_documento
+from .documentos import MAX_DIAS, MAX_RESPONSAVEIS, responsaveis_da_tarefa, texto, validar_documento
 from .feriados import calendario_da_equipe
 from .models import LinhaBase, Quadro
 from .planilhas import MAX_BYTES, MAX_LINHAS, ler_data, ler_numero, ler_planilha, normalizar
 from .quadros import salvar_documento
-from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
+from .views import cadastrar_sem_acesso, contexto_equipe, equipe_do_usuario, pessoas_da_equipe
 from .status import cancelada
 
 # campo: (rótulo, títulos de coluna reconhecidos, já normalizados)
 CAMPOS = {
-    "nome": ("Nome da tarefa", ("nome", "nome da tarefa", "tarefa", "atividade", "descricao", "titulo", "task name")),
+    "nome": ("Nome da tarefa", ("nome", "nome da tarefa", "tarefa", "atividade", "descricao", "titulo", "task name", "projeto")),
     "id": ("ID externo", ("id", "id externo", "id exclusivo", "identificador", "codigo", "unique id")),
     "eap": ("Código EAP", ("eap", "codigo eap", "edt", "wbs", "item", "codigo da eap", "numero da estrutura de topicos")),
     "grupo": ("Grupo", ("grupo", "fase", "etapa", "disciplina")),
-    "responsaveis": ("Responsáveis", ("responsavel", "responsaveis", "nomes dos recursos", "recursos", "resource names")),
+    "responsaveis": ("Responsáveis", ("responsavel", "responsaveis", "nomes dos recursos", "recursos", "resource names", "resp")),
     "status": ("Status", ("status", "situacao", "estado")),
-    "inicio": ("Início", ("inicio", "inicio atual", "data de inicio", "inicio planejado", "start")),
-    "fim": ("Término", ("fim", "termino", "termino atual", "data de termino", "termino planejado", "conclusao", "finish")),
-    "prazo": ("Prazo", ("prazo", "data limite", "deadline")),
+    "inicio": ("Início", ("inicio", "inicio atual", "data de inicio", "inicio planejado", "start", "data emissao os", "data de emissao da os")),
+    "fim": ("Término", ("fim", "termino", "termino atual", "data de termino", "termino planejado", "conclusao", "finish", "data prevista real cro", "cro")),
+    "conclusao": ("Data de conclusão", ("data conclusao", "data de conclusao", "conclusao real", "data real de conclusao")),
+    "prazo": ("Prazo", ("prazo", "data limite", "deadline", "data prevista os po", "po")),
     "dias": ("Duração (dias úteis)", ("duracao", "duracao dias uteis", "dias", "dias uteis", "duration")),
-    "avanco": ("Avanço (%)", ("avanco", "% avanco", "avanco %", "% concluida", "% concluido", "% real", "avanco real", "avanco fisico", "% complete")),
+    "avanco": ("Avanço (%)", ("avanco", "% avanco", "avanco %", "% concluida", "% concluido", "% real", "avanco real", "avanco fisico", "% complete", "%real", "%avanco", "%concluida", "%concluido")),
     "hh": ("Horas planejadas", ("hh", "horas", "horas planejadas", "hh planejado", "hh plano", "trabalho", "work")),
     "peso": ("Peso", ("peso",)),
     "predecessoras": ("Predecessoras", ("predecessoras", "predecessora", "antecessoras", "predecessors")),
@@ -48,46 +49,79 @@ CAMPOS = {
     "base_fim": ("Término da linha de base", ("termino baseline", "termino da linha de base", "termino lb", "baseline finish", "fim baseline", "termino base")),
 }
 STATUS = {
-    "nao": ("nao iniciado", "nao iniciada", "a fazer", "pendente", "not started"),
+    "nao": ("nao iniciado", "nao iniciada", "a fazer", "pendente", "not started", "aguard cliente iniciar a demanda tdp"),
     "andamento": ("em andamento", "andamento", "iniciado", "iniciada", "em execucao", "in progress"),
-    "parado": ("parado", "parada", "impedido", "impedida", "bloqueado", "bloqueada", "aguardando"),
+    "parado": ("parado", "parada", "impedido", "impedida", "bloqueado", "bloqueada", "aguardando", "on hold", "suspenso", "suspensa"),
     "feito": ("feito", "feita", "concluido", "concluida", "finalizado", "finalizada", "done", "completed"),
     "verificacao": ("em verificacao", "verificacao", "em revisao"),
     "aprovacao": ("aguardando aprovacao", "em aprovacao", "aprovacao"),
     "correcao": ("em correcao", "correcao"),
-    "cancelado": ("cancelado", "cancelada", "cancelled", "canceled"),
+    "cancelado": ("cancelado", "cancelada", "cancelled", "canceled", "descontinuado", "descontinuada"),
 }
 STATUS_POR_NOME = {nome: chave for chave, nomes in STATUS.items() for nome in nomes}
 TIPOS = {"FS": "TI", "SS": "II", "FF": "TT", "SF": "IT"}
 VINCULO = re.compile(r"(?P<ref>.+?)\s*(?P<tipo>TI|II|TT|IT|FS|SS|FF|SF)\s*(?:(?P<lag>[+-]\s*\d+)\s*(?:d|dias?)?)?", re.IGNORECASE)
+MAX_NOME = 120
+MAX_PESSOAS_NOVAS = 50
+# colunas próprias do quadro que uma planilha pode preencher, e outros títulos comuns para elas
+TIPOS_IMPORTAVEIS = {"texto", "numero", "lista", "prioridade", "prazo"}
+SINONIMOS_COLUNA = {
+    "gerencia de area": ("gerencia area",),
+    "prazo da os dias": ("prazo os", "prazo da os"),
+    "fonte pagadora": ("custo engenharia",),
+    "comentarios": ("comentarios status", "comentario", "observacoes", "observacao"),
+}
+PRIORIDADES = {
+    "Urgente": ("urgente", "critica", "critico", "imediata"), "Alta": ("alta", "alto"),
+    "Média": ("media", "medio", "moderada", "moderado", "normal"), "Baixa": ("baixa", "baixo"),
+}
 CORES = ("azul", "roxo", "verde", "laranja", "rosa", "grafite")
 
 
-def achar_cabecalho(linhas):
+def colunas_importaveis(documento):
+    """Colunas próprias do quadro; as ligadas a campos da tarefa já estão em CAMPOS."""
+    return [c for c in (documento.get("layout") or {}).get("colunas", []) if c["tipo"] in TIPOS_IMPORTAVEIS and c["id"] != "prazo"]
+
+
+def campos_do_quadro(documento):
+    proprios = {}
+    for c in colunas_importaveis(documento):
+        nome = normalizar(c["nome"])
+        proprios[f"col:{c['id']}"] = (c["nome"], (nome, *SINONIMOS_COLUNA.get(nome, ())))
+    return CAMPOS | proprios
+
+
+def achar_cabecalho(linhas, campos=CAMPOS):
     """Linha com mais títulos conhecidos entre as 20 primeiras; sem nenhum, a primeira preenchida."""
-    conhecidos = {nome for _, nomes in CAMPOS.values() for nome in nomes}
+    conhecidos = {nome for _, nomes in campos.values() for nome in nomes}
     pontos = [sum(normalizar(v) in conhecidos for v in linha) for linha in linhas[:20]]
     if pontos and max(pontos):
         return pontos.index(max(pontos))
     return next((i for i, linha in enumerate(linhas[:20]) if any(linha)), 0)
 
 
-def sugerir_mapa(titulos):
+def sugerir_mapa(titulos, campos=CAMPOS):
     normais, mapa = [normalizar(titulo) for titulo in titulos], {}
-    for campo, (_, nomes) in CAMPOS.items():
+    # o que identifica a linha vem primeiro; depois, a coluna do quadro com o mesmo nome do título
+    procura = [(k, campos[k][1]) for k in ("nome", "id", "eap")]
+    procura += [(k, nomes[:1]) for k, (_, nomes) in campos.items() if k.startswith("col:")]
+    procura += [(k, nomes) for k, (_, nomes) in campos.items()]
+    for campo, nomes in procura:
+        if campo in mapa:
+            continue
         coluna = next((normais.index(nome) for nome in nomes if nome in normais and normais.index(nome) not in mapa.values()), None)
         if coluna is not None:
             mapa[campo] = coluna
     return mapa
 
 
-def ler_mapa(bruto, total):
+def ler_mapa(bruto, total, campos=CAMPOS):
     """{campo: índice da coluna} vindo do cliente."""
     try:
         mapa = json.loads(bruto)
     except ValueError:
         mapa = None
-    if not isinstance(mapa, dict) or any(k not in CAMPOS or type(v) is not int or not 0 <= v < total for k, v in mapa.items()):
+    if not isinstance(mapa, dict) or any(k not in campos or type(v) is not int or not 0 <= v < total for k, v in mapa.items()):
         raise ValidationError("O mapeamento das colunas é inválido.")
     if len(set(mapa.values())) != len(mapa):
         raise ValidationError("Cada coluna da planilha só pode ser usada em um campo.")
@@ -97,6 +131,63 @@ def ler_mapa(bruto, total):
 def codigo_eap(valor):
     # o Excel guarda "1.1" como número, que chega aqui como "1,1"
     return re.sub(r"\.+$", "", valor.replace(",", ".").replace(" ", ""))
+
+
+def ler_status(valor):
+    nome = normalizar(valor)
+    # "Em andamento no prazo", "Em andamento atrasada": o prazo quem diz é o farol
+    return STATUS_POR_NOME.get(nome) or ("andamento" if nome.startswith("em andamento ") else None)
+
+
+def partes_responsaveis(valor):
+    """[(como foi escrito, nome normalizado)] — aceita "Ana[50%]" do MS Project."""
+    partes = ((parte.strip(), normalizar(re.sub(r"\[.*?\]", "", parte))) for parte in re.split(r"[;,/]", valor))
+    return [(escrito, nome) for escrito, nome in partes if nome]
+
+
+def pessoas_fora(linhas, cabecalho, mapa, pessoas):
+    """Nomes de responsáveis da planilha que ainda não estão na equipe."""
+    conhecidas, coluna, fora = {normalizar(p["nome"]) for p in pessoas}, mapa.get("responsaveis"), {}
+    if coluna is not None:
+        for linha in linhas[cabecalho + 1:]:
+            for escrito, nome in partes_responsaveis(linha[coluna] if coluna < len(linha) else ""):
+                if nome not in conhecidas:
+                    fora.setdefault(nome, re.sub(r"\s*\[.*?\]", "", escrito))
+    return [nome for nome in fora.values() if 0 < len(nome) <= 60]
+
+
+def ler_colunas(valores, colunas):
+    """Valores das colunas próprias e avisos: um valor inválido fica de fora, sem impedir a linha."""
+    lidos, avisos = {}, []
+    for c in colunas:
+        valor = valores.get(f"col:{c['id']}", "").strip()
+        if not valor:
+            continue
+        try:
+            if c["tipo"] == "numero":
+                lidos[c["id"]] = f"{ler_numero(valor):f}"
+            elif c["tipo"] == "prazo":
+                lidos[c["id"]] = ler_data(valor).isoformat()
+            elif c["tipo"] == "prioridade":
+                rotulos = dict(zip(PRIORIDADES, c.get("opcoes", ())))
+                achada = next((k for k, nomes in PRIORIDADES.items()
+                               if normalizar(valor) in nomes or normalizar(valor) == normalizar(rotulos.get(k, k))), None)
+                if achada is None:
+                    raise ValidationError(f"prioridade desconhecida: “{valor[:40]}”")
+                lidos[c["id"]] = achada
+            elif c["tipo"] == "lista":
+                valor = valor.strip("\"“”' ")[:80]
+                opcoes = c.setdefault("opcoes", [])
+                igual = next((o for o in opcoes if normalizar(o) == normalizar(valor)), None)
+                if igual is None and valor and len(opcoes) < 80:
+                    opcoes.append(valor)
+                if igual or valor:
+                    lidos[c["id"]] = igual or valor
+            else:
+                lidos[c["id"]] = valor[:4000]
+        except ValidationError as erro:
+            avisos.append(f"{c['nome']}: {erro.messages[0]}. Valor ignorado.")
+    return lidos, avisos
 
 
 def ler_linha(valores, atual, pessoas, calendario):
@@ -120,12 +211,15 @@ def ler_linha(valores, atual, pessoas, calendario):
             return int(numero) if numero == int(numero) else float(numero)
         return ler
 
-    nome = tentar("nome", lambda v: texto(v, 120, "O nome"))
+    if len(valores.get("nome", "")) > MAX_NOME:
+        valores = valores | {"nome": valores["nome"][:MAX_NOME - 1].rstrip() + "…"}
+        avisos.append(f"Nome cortado em {MAX_NOME} caracteres.")
+    nome = tentar("nome", lambda v: texto(v, MAX_NOME, "O nome"))
     if nome:
         campos["nome"] = nome
     elif not valores.get("nome"):
         erros.append("Falta o nome da tarefa.")
-    for campo in ("inicio", "fim", "prazo"):
+    for campo in ("inicio", "fim", "prazo", "conclusao"):
         if data := tentar(campo, ler_data):
             campos[campo] = data.isoformat()
     dias = tentar("dias", faixa(0, MAX_DIAS, inteiro=True))
@@ -152,7 +246,7 @@ def ler_linha(valores, atual, pessoas, calendario):
     if avanco is not None:
         campos["avanco"] = avanco
     if valores.get("status"):
-        status = STATUS_POR_NOME.get(normalizar(valores["status"]))
+        status = ler_status(valores["status"])
         if status:
             campos["status"] = status
         else:
@@ -162,6 +256,10 @@ def ler_linha(valores, atual, pessoas, calendario):
     elif avanco and (atual or {}).get("status", "nao") == "nao":
         campos["status"] = "andamento"
 
+    if campos.get("conclusao") and campos.get("status", (atual or {}).get("status")) != "feito":
+        campos.pop("conclusao")
+        avisos.append("Data de conclusão ignorada: a tarefa não está concluída.")
+
     if campos.get("marco"):
         if campos.pop("hh", None):
             avisos.append("Marco não tem horas planejadas: o valor foi ignorado.")
@@ -170,6 +268,9 @@ def ler_linha(valores, atual, pessoas, calendario):
     inicio, fim = (campos.get(k) or (atual or {}).get(k, "") for k in ("inicio", "fim"))
     if "inicio" in campos and "fim" not in campos and dias:
         fim = campos["fim"] = calendario.ultimo_dia_util(calendario.dia_util(date.fromisoformat(inicio)), dias).isoformat()
+    if inicio and not fim and campos.get("prazo", "") >= inicio:
+        fim = campos["fim"] = campos["prazo"]
+        avisos.append("Sem término previsto: usado o prazo.")
     if not erros and bool(inicio) != bool(fim):
         erros.append("Informe início e término, ou início e duração.")
     elif inicio and fim and fim < inicio:
@@ -186,15 +287,12 @@ def ler_linha(valores, atual, pessoas, calendario):
 
     if valores.get("responsaveis"):
         achadas = []
-        for parte in re.split(r"[;,/]", valores["responsaveis"]):
-            procurada = normalizar(re.sub(r"\[.*?\]", "", parte))  # "Ana[50%]" do MS Project
+        for parte, procurada in partes_responsaveis(valores["responsaveis"]):
             iguais = [p["id"] for p in pessoas if normalizar(p["nome"]) == procurada]
-            if not procurada:
-                continue
             if len(iguais) == 1:
                 achadas.append(iguais[0])
             else:
-                avisos.append(f"Pessoa {'repetida na' if iguais else 'fora da'} equipe: “{parte.strip()[:40]}”.")
+                avisos.append(f"Pessoa {'repetida na' if iguais else 'fora da'} equipe: “{parte[:40]}”.")
         achadas = list(dict.fromkeys(achadas))[:MAX_RESPONSAVEIS]
         if achadas:
             campos["pessoas"], campos["pessoa"] = achadas, achadas[0]
@@ -223,8 +321,10 @@ def ler_vinculos(valor, resolver):
     return vinculos, avisos
 
 
-def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
+def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario, ligadas=frozenset()):
     """Aplica as linhas válidas sobre uma cópia do documento.
+
+    `ligadas`: tarefas cujo avanço vem do cronograma de outro quadro; o da planilha é ignorado.
 
     Devolve (novo documento, relatório por linha, itens da linha de base importada).
     """
@@ -233,7 +333,12 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
     por_ref = {t["ref_externa"]: t for t in tarefas if t.get("ref_externa")}
     grupos = {normalizar(g["nome"]): g for g in novo["grupos"]}
     relatorio, aceitas, vistas, bases = [], [], {}, {}
-    por_nome = "id" not in mapa and "eap" not in mapa
+    colunas = colunas_importaveis(novo)
+    # a coluna-chave do quadro (a NTI, na carteira de OS) identifica a linha como um ID externo
+    chave = next((c for c in colunas if c.get("chave") and f"col:{c['id']}" in mapa), None) if "id" not in mapa else None
+    por_nome = "id" not in mapa and "eap" not in mapa and not chave
+    nomes_grupos = {g["id"]: normalizar(g["nome"]) for g in novo["grupos"]}
+    usadas = set()
 
     for indice in range(cabecalho + 1, len(linhas)):
         linha = linhas[indice]
@@ -244,12 +349,15 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
         item = {"linha": indice + 1, "eap": codigo, "nome": valores.get("nome", "")[:120], "grupo": "", "acao": "erro", "erros": [], "avisos": []}
         relatorio.append(item)
         nome_grupo = valores.get("grupo") or novo["grupos"][0]["nome"]
-        if valores.get("id"):
-            ref = f"id:{valores['id']}"
+        externo = valores.get("id") or (valores.get(f"col:{chave['id']}") if chave else "")
+        ref_nome = f"nome:{normalizar(nome_grupo)}/{normalizar(valores.get('nome', ''))}"
+        sem_chave = bool(chave) and not externo and not codigo
+        if externo:
+            ref = f"id:{externo}"
         elif codigo:
             ref = f"eap:{codigo}"
-        elif por_nome:
-            ref = f"nome:{normalizar(nome_grupo)}/{normalizar(valores.get('nome', ''))}"
+        elif por_nome or sem_chave:
+            ref = ref_nome
         else:
             item["erros"].append("Falta o ID ou o código EAP desta linha.")
             continue
@@ -261,16 +369,31 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
             continue
         vistas[ref] = indice + 1
         atual = por_ref.get(ref)
-        if atual is None and por_nome:
-            iguais = [t for t in tarefas if not t.get("ref_externa") and normalizar(t["nome"]) == normalizar(valores.get("nome", ""))
-                      and any(g["id"] == t["grupo"] and normalizar(g["nome"]) == normalizar(nome_grupo) for g in novo["grupos"])]
+        if atual is None and chave and externo:
+            # criada à mão com o mesmo código, ou importada antes de ter código
+            iguais = [t for t in tarefas if t.get("campos", {}).get(chave["id"]) == externo and not t.get("ref_externa", "").startswith("id:")]
+            atual = iguais[0] if len(iguais) == 1 else por_ref.get(ref_nome)
+        elif atual is None and (por_nome or sem_chave):
+            iguais = [t for t in tarefas if (sem_chave or not t.get("ref_externa")) and nomes_grupos.get(t["grupo"]) == normalizar(nome_grupo)
+                      and normalizar(t["nome"]) == normalizar(valores.get("nome", ""))]
             atual = iguais[0] if len(iguais) == 1 else None
+        if sem_chave and atual and atual.get("ref_externa", "").startswith("id:"):
+            ref = atual["ref_externa"]  # já tinha código: a linha sem ele não o apaga
+        if atual and atual["id"] in usadas:
+            item["erros"].append("Outra linha da planilha já atualiza esta tarefa.")
+            continue
         try:
             nome_grupo = texto(nome_grupo, 120, "O nome do grupo")
             campos, base, item["avisos"] = ler_linha(valores, atual, pessoas, calendario)
         except ValidationError as erro:
             item["erros"] += erro.messages
             continue
+        if sem_chave:
+            item["avisos"].append(f"Sem {chave['nome']}: identificada pelo nome.")
+        if atual:
+            usadas.add(atual["id"])
+            if atual["id"] in ligadas and campos.pop("avanco", None) is not None:
+                item["avisos"].append("O avanço vem do cronograma ligado: o da planilha foi ignorado.")
         aceitas.append((item, ref, codigo, valores, atual, nome_grupo, campos, base))
 
     if len(relatorio) > MAX_LINHAS:
@@ -291,7 +414,13 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario):
         if tarefa is None:
             tarefa = {"id": f"t{uuid4().hex[:16]}", "status": "nao", "pessoa": "", "inicio": "", "fim": "", "prazo": ""}
             tarefas.append(tarefa)
+        proprios, avisos = ler_colunas(valores, colunas)
+        item["avisos"] += avisos
+        if proprios:
+            campos["campos"] = tarefa.get("campos", {}) | proprios
         tarefa.update(campos, ref_externa=ref)
+        if tarefa["status"] != "feito":
+            tarefa.pop("conclusao", None)
         if tarefa.get("marco"):
             tarefa.pop("dias", None)
             tarefa.pop("hh", None)
@@ -368,7 +497,7 @@ def erro_json(mensagem, status=400):
 @require_POST
 def api_importar(request, quadro_id):
     """Prévia da importação; com `confirmar=1` e a revisão conferida, grava."""
-    acesso = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    acesso = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user), id=quadro_id)
     equipe = equipe_do_usuario(request.user, acesso.equipe_id)
     if not contexto_equipe(request, equipe)["planejador"]:
         return erro_json("Só o planejamento pode importar planilhas.", 403)
@@ -379,15 +508,17 @@ def api_importar(request, quadro_id):
         abas, aba, linhas = ler_planilha(arquivo.read(), request.POST.get("aba"))
         if not linhas:
             raise ValidationError("A planilha está vazia.")
-        cabecalho = achar_cabecalho(linhas)
+        campos = campos_do_quadro(acesso.documento)
+        cabecalho = achar_cabecalho(linhas, campos)
         titulos = linhas[cabecalho]
-        mapa = ler_mapa(request.POST["mapa"], len(titulos)) if request.POST.get("mapa") else sugerir_mapa(titulos)
+        mapa = ler_mapa(request.POST["mapa"], len(titulos), campos) if request.POST.get("mapa") else sugerir_mapa(titulos, campos)
     except ValidationError as erro:
         return erro_json(erro.messages[0])
     resposta = {
-        "abas": abas, "aba": aba, "mapa": mapa, "campos": [[k, rotulo] for k, (rotulo, _) in CAMPOS.items()],
+        "abas": abas, "aba": aba, "mapa": mapa, "campos": [[k, rotulo] for k, (rotulo, _) in campos.items()],
         "colunas": [titulo or f"Coluna {i + 1}" for i, titulo in enumerate(titulos)],
-        "linhas": [], "totais": {}, "linha_base": 0, "erro_geral": "",
+        "linhas": [], "totais": {}, "linha_base": 0, "erro_geral": "", "pessoas_fora": [], "criar_pessoas": False,
+        "fora": [titulo for i, titulo in enumerate(titulos) if titulo and i not in mapa.values()],
     }
     if "nome" not in mapa:
         return JsonResponse(resposta | {"erro_geral": "Escolha a coluna com o nome da tarefa."})
@@ -395,9 +526,19 @@ def api_importar(request, quadro_id):
     with transaction.atomic():
         equipe = equipe_do_usuario(request.user, equipe.id, planejador=True, bloquear=True)
         quadro = get_object_or_404(equipe.quadros, id=quadro_id)
+        if campos_do_quadro(quadro.documento).keys() != campos.keys():
+            return erro_json("As colunas do quadro mudaram. Escolha a planilha de novo.", 409)
         pessoas = pessoas_da_equipe(equipe)
+        gravando = request.POST.get("confirmar") == "1"
+        fora = pessoas_fora(linhas, cabecalho, mapa, pessoas)
+        criar = request.POST.get("criar_pessoas") == "1" and 0 < len(fora) <= MAX_PESSOAS_NOVAS
+        resposta |= {"pessoas_fora": fora, "criar_pessoas": criar}
+        # na prévia as pessoas são provisórias; na gravação, o cadastro só acontece depois de tudo conferido
+        provisorias = {str(uuid4()): nome for nome in fora} if criar else {}
+        pessoas = [*pessoas, *({"id": k, "nome": nome} for k, nome in provisorias.items())]
         try:
-            novo, relatorio, itens_base = planejar(quadro.documento, linhas, cabecalho, mapa, pessoas, calendario_da_equipe(equipe))
+            novo, relatorio, itens_base = planejar(quadro.documento, linhas, cabecalho, mapa, pessoas, calendario_da_equipe(equipe),
+                                                   set(quadro.vinculos_avanco.values_list("tarefa_id", flat=True)))
         except ValidationError as erro:
             return erro_json(erro.messages[0])
         totais = {acao: sum(i["acao"] == acao for i in relatorio) for acao in ("nova", "atualizar", "igual", "erro")}
@@ -410,15 +551,23 @@ def api_importar(request, quadro_id):
                 raise ValidationError("O quadro ficaria grande demais. Divida a planilha em mais de um quadro.")
         except ValidationError as erro:
             resposta["erro_geral"] = erro.messages[0]
-        if request.POST.get("confirmar") != "1":
+        if not gravando:
             return JsonResponse(resposta)
         if resposta["erro_geral"]:
             return erro_json(resposta["erro_geral"])
         if request.POST.get("revisao") != str(quadro.revisao):
             return JsonResponse(resposta | {"erro": "O quadro mudou depois da prévia. Confira de novo antes de importar."}, status=409)
+        if provisorias:
+            usados = {pessoa for t in validado["tarefas"] for pessoa in responsaveis_da_tarefa(t)}
+            reais = {k: str(cadastrar_sem_acesso(equipe, request.user, nome).id) for k, nome in provisorias.items() if k in usados}
+            for t in validado["tarefas"]:
+                t["pessoa"] = reais.get(t["pessoa"], t["pessoa"])
+                if "pessoas" in t:
+                    t["pessoas"] = [reais.get(p, p) for p in t["pessoas"]]
+            pessoas = pessoas_da_equipe(equipe)
         nomes = {p["id"]: p["nome"] for p in pessoas}
         if totais["nova"] or totais["atualizar"]:
-            salvar_documento(quadro, validado, request.user, nomes)
+            salvar_documento(quadro, validado, request.user, nomes, importacao=True)
         if criar_base:
             LinhaBase.objects.create(
                 quadro=quadro, versao=ultima.versao + 1 if ultima else 1, motivo=f"Importada de {arquivo.name}"[:240],

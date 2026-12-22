@@ -19,6 +19,39 @@
 
 .qm-eap { display:block; text-align:center; color:var(--qd-mudo); font-variant-numeric:tabular-nums; }
 
+/* ---------- farol, reprogramações e avanço ligado ---------- */
+.qm-farol { justify-content:center; padding:0 6px; }
+.qm-farol:hover { filter:brightness(.95); }
+.quadro .qm-farol.is-escuro,.qm-pilula.is-escuro { color:#323443; }
+.qm-peso.is-pendente { background:#fff0d9; color:#8a4b00; font-weight:600; }
+.qm-dica { color:var(--qd-mudo); }
+.qm-avanco__elo { flex:none; font-size:12px; color:var(--c-primary); }
+.qm-datas { display:grid; gap:4px; margin:10px 0; font-size:14px; }
+.qm-datas div { display:flex; justify-content:space-between; gap:16px; }
+.qm-datas dt { color:var(--qd-mudo); }
+.qm-datas dd { margin:0; font-variant-numeric:tabular-nums; }
+.qm-feriados li.is-alvo { box-shadow:inset 3px 0 0 #fdab3d; }
+.quadro .qm-kpi--botao { display:block; width:100%; text-align:start; font:inherit; cursor:pointer; border-top:4px solid var(--kpi); }
+.qm-kpi--botao .qm-kpi__valor { color:var(--qd-texto); }
+.qm-kpi--botao small { display:block; margin-top:4px; font-size:12px; color:var(--qd-mudo); }
+.qm-kpi--botao:hover { background:#f7f9ff; }
+.qm-kpi--botao[aria-pressed=true] { box-shadow:0 0 0 2px var(--c-primary); }
+.qm-farol-lista { margin-bottom:12px; }
+.qm-farol-lista .qi-tabela { max-height:380px; overflow:auto; }
+.qm-farol-lista thead th { position:sticky; top:0; background:#fff; }
+.qm-farol-lista td:nth-child(n+3) { white-space:nowrap; }
+.qm-farol-lista .qm-tarefa { text-align:start; white-space:normal; }
+.qm-farol-baixo { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px; align-items:start; }
+.qm-farol-baixo .qm-widget { grid-column:auto; }
+.qm-pontual { display:grid; grid-template-columns:minmax(50px,110px) 40px 1fr; align-items:center; gap:8px; white-space:nowrap; }
+.qm-pontual progress { width:100%; height:8px; accent-color:var(--s-done); }
+.qi-tabela .qm-pontual small { display:inline; }
+.is-vencida { color:#b3203f; }
+.qm-motivos .qm-barras { min-height:0; }
+.qm-motivos .qm-barras>div { grid-template-columns:minmax(80px,130px) 1fr auto; }
+.qm-motivos .qm-barras b { white-space:nowrap; }
+@media (max-width:900px) { .qm-farol-baixo { grid-template-columns:minmax(0,1fr); } }
+
 /* ---------- marcos e pacotes ---------- */
 .qm-g-barra.is-cancelada { opacity:.55; }
 .qm-g-barra.is-cancelada .qm-g-rotulo { text-decoration:line-through; }
@@ -43,6 +76,8 @@
 .qi-mapa summary { padding:10px 12px; font-size:14px; cursor:pointer; }
 .qi-mapa>div { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; padding:4px 12px 12px; }
 .qi-mapa label { display:grid; gap:4px; font-size:13px; }
+.qi-pessoas { display:flex; align-items:flex-start; gap:8px; margin:10px 0; font-size:14px; }
+.qi-pessoas small { display:block; color:var(--qd-mudo); }
 .qi-totais { margin:12px 0 8px; font-size:14px; }
 .qi-totais .is-erro { color:#b3203f; }
 .qi-tabela { overflow-x:auto; border:1px solid var(--qd-linha); border-radius:8px; }

@@ -8,8 +8,10 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const urlBase = painel?.dataset.linhaBase;
   const urlFeriados = painel?.dataset.feriados;
   const urlHoras = painel?.dataset.horas;
+  const urlReprogramacoes = painel?.dataset.reprogramacoes;
+  const urlLigado = painel?.dataset.avancoLigado;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   let pedido = 0, timer = 0;
 
@@ -35,6 +37,24 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
       }
     }
   }
+  async function pedir(modelo, tarefa, dados, busca = '') {
+    try {
+      const r = await fetch(modelo.replace(/_\/$/, encodeURIComponent(tarefa) + '/') + busca, {
+        credentials: 'same-origin',
+        ...(dados
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), Accept: 'application/json' }, body: JSON.stringify(dados) }
+          : { headers: { Accept: 'application/json' } }),
+      });
+      const corpo = await r.json().catch(() => ({}));
+      return { ok: r.ok, codigo: r.status, corpo, erro: r.ok ? '' : corpo.erro || 'Não foi possível concluir. Tente de novo.' };
+    } catch {
+      return { ok: false, codigo: 0, corpo: {}, erro: 'Sem conexão. Tente de novo.' };
+    }
+  }
+  const proximaGravacao = () => new Promise((pronto) => {
+    raiz.addEventListener('qd-salvo', pronto, { once: true });
+    setTimeout(pronto, 8000);
+  });
   const adiar = (ms = 350) => { clearTimeout(timer); timer = setTimeout(carregar, ms); };
   raiz.addEventListener('qd-salvo', () => adiar());
   setInterval(() => { if (document.visibilityState === 'visible') carregar(); }, 30000);
@@ -64,6 +84,32 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         aoMudar();
       }
       return { ok: r.ok, erro: corpo.erro };
+    },
+    /** Reprogramações de uma tarefa: sem dados, lista; com { motivo, observacao, id? }, informa o motivo.
+        Logo depois de mudar a data, a gravação do quadro pode ainda estar a caminho: aí espera por ela. */
+    async reprogramacoes(tarefa, dados) {
+      for (let vez = 0; ; vez++) {
+        const salvo = dados && !dados.id ? proximaGravacao() : null;
+        const r = await pedir(urlReprogramacoes, tarefa, dados);
+        if (r.codigo === 409 && salvo && vez < 2) { await salvo; continue; }
+        if (r.ok && dados) {
+          if (estado.dados) estado.dados.reprogramacoes = r.corpo.reprogramacoes;
+          aoMudar();
+          adiar(0);
+        }
+        return { ok: r.ok, erro: r.erro, itens: r.corpo.itens || [] };
+      }
+    },
+    /** Avanço vindo do cronograma: com { origem }, lista os quadros e as linhas dele; com dados, liga ou desliga. */
+    async avancoLigado(tarefa, dados, origem = '') {
+      const r = await pedir(urlLigado, tarefa, dados, origem ? '?quadro=' + encodeURIComponent(origem) : '');
+      if (r.ok && dados) {
+        if (estado.dados) estado.dados.ligados = r.corpo.ligados;
+        raiz.dispatchEvent(new CustomEvent('qd-recarregar'));
+        aoMudar();
+        adiar(0);
+      }
+      return { ok: r.ok, erro: r.erro, quadros: r.corpo.quadros || [], tarefas: r.corpo.tarefas || [] };
     },
     /** Horas de uma tarefa: sem dados, lista; com dados, lança ou remove ({ remover: id }). */
     async horas(tarefa, dados) {

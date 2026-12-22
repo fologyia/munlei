@@ -290,6 +290,7 @@ class AplicativoTestes(TestCase):
         revisado = deepcopy(documento)
         revisado["tarefas"][0].update(status="feito")
         self.assertEqual(gravar(cliente, self.quadro, revisado, revisao=2).status_code, 200)
+        revisado["tarefas"][0]["conclusao"] = timezone.localdate().isoformat()
         self.assertEqual(cliente.get(self.api).json()["documento"], revisado)
         for nome, args in (
             ("criar_projeto", [self.equipe.id, "estrutura-metalica"]),

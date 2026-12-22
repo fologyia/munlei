@@ -69,9 +69,10 @@ def data_opcional(valor):
 
 
 TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",
-                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado", "eap"}
-COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado", "eap"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
-TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude"}
+                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado", "eap",
+                "conclusao", "farol", "reprogramacao"}
+COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado", "eap", "conclusao", "farol", "reprogramacao"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
+TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude", "farol"}
 TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero"}
 
 
@@ -94,9 +95,11 @@ def validar_modulos(layout):
         if coluna["id"] in {"status", "pessoa", "crono", "prazo", "arquivos"} and coluna["tipo"] != coluna["id"]:
             raise ValidationError("Tipo de coluna original inválido.")
         if (coluna["tipo"] in COLUNAS_UNICAS or coluna["id"] in COLUNAS_UNICAS) and coluna["tipo"] != coluna["id"]:
-            raise ValidationError("As colunas de avanço, peso, horas, EAP e caminho crítico usam o próprio tipo como identificador.")
+            raise ValidationError("As colunas ligadas ao planejamento usam o próprio tipo como identificador.")
         if original.get("oculta") is True:
             coluna["oculta"] = True
+        if original.get("chave") is True and coluna["tipo"] == "texto" and not any(c.get("chave") for c in colunas):
+            coluna["chave"] = True  # identifica a linha ao reimportar uma planilha
         if coluna["tipo"] == "lista" or (coluna["tipo"] in ("status", "prioridade") and "opcoes" in original):
             opcoes = original.get("opcoes", [])
             if not isinstance(opcoes, list) or len(opcoes) > 80:
@@ -356,6 +359,10 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             if type(avanco) is not int or not 0 <= avanco <= 100:
                 raise ValidationError("O avanço da tarefa deve estar entre 0% e 100%.")
             registro["avanco"] = avanco
+        # data real de conclusão: só existe enquanto a tarefa está concluída
+        conclusao = data_opcional(tarefa.get("conclusao", antiga.get("conclusao")) or "")
+        if conclusao and status == "feito":
+            registro["conclusao"] = conclusao
         if vinculos_existentes is None:
             predecessoras = tarefa.get("predecessoras", [])
             if not isinstance(predecessoras, list):

@@ -25,6 +25,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from .auditoria import Acao, Objeto, registrar, registrar_quadro
 from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_documento
 from .operacoes import ConflitoOperacao, aplicar_operacoes
+from .ordens_servico import MODELOS
 from .forms import ContaConvidadaForm, ConviteForm, EntrarForm, NomeForm, PrimeiraContaForm, ResponsavelSemAcessoForm
 from .models import Convite, Equipe, Membro, Notificacao, Pessoa, PresencaQuadro, Quadro
 from .quadros import RevisaoDesatualizada, resumo_arquivos, salvar_documento
@@ -216,6 +217,17 @@ def equipe(request, equipe_id):
     return pagina_equipe(request, equipe_do_usuario(request.user, equipe_id))
 
 
+def cadastrar_sem_acesso(equipe, autor, nome):
+    """Pessoa só com nome, para receber tarefas sem ter conta."""
+    pessoa = Pessoa(first_name=nome, is_active=False)
+    pessoa.set_unusable_password()
+    pessoa.save()
+    Membro.objects.create(equipe=equipe, pessoa=pessoa)
+    registrar(equipe, autor, Acao.CRIACAO, Objeto.MEMBRO, pessoa.id, nome,
+              depois={"nome": nome, "acesso": "Sem acesso"})
+    return pessoa
+
+
 @never_cache
 @login_required
 @require_POST
@@ -229,12 +241,7 @@ def criar_responsavel(request, equipe_id):
                 return JsonResponse({"erro": form.errors["nome"][0]}, status=400)
             return pagina_equipe(request, equipe, responsavel_form=form)
         nome = form.cleaned_data["nome"]
-        pessoa = Pessoa(first_name=nome, is_active=False)
-        pessoa.set_unusable_password()
-        pessoa.save()
-        Membro.objects.create(equipe=equipe, pessoa=pessoa)
-        registrar(equipe, request.user, Acao.CRIACAO, Objeto.MEMBRO, pessoa.id, nome,
-                  depois={"nome": nome, "acesso": "Sem acesso"})
+        pessoa = cadastrar_sem_acesso(equipe, request.user, nome)
         for quadro_id in equipe.quadros.values_list("id", flat=True).iterator():
             avisar_quadro(quadro_id)
     if json_esperado:
@@ -250,7 +257,8 @@ def criar_quadro(request, equipe_id):
     with transaction.atomic():
         equipe = equipe_do_usuario(request.user, equipe_id, planejador=True, bloquear=True)
         if form.is_valid():
-            quadro = Quadro.objects.create(equipe=equipe, documento=quadro_vazio(form.cleaned_data["nome"]))
+            montar = MODELOS.get(request.POST.get("modelo", ""), quadro_vazio)
+            quadro = Quadro.objects.create(equipe=equipe, documento=montar(form.cleaned_data["nome"]))
             registrar_quadro(quadro, request.user, None, {})
             return redirect("quadro", quadro.id)
     return pagina_equipe(request, equipe, form=form)

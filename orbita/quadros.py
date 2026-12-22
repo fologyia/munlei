@@ -21,10 +21,28 @@ def resumo_arquivos(quadro):
     return {"revisao": quadro.arquivos_revisao, "por_tarefa": dict(contagens)}
 
 
-def salvar_documento(quadro, documento, autor, nomes, *, operacao=None):
-    """Grava uma nova revisão e registra seus efeitos na mesma transação."""
+def datar_conclusoes(anterior, tarefas):
+    """Quem acabou de ser concluída recebe a data de hoje; o que já estava concluído sem data continua sem data."""
+    abertas = {t["id"] for t in anterior["tarefas"] if t["status"] != "feito"}
+    hoje = timezone.localdate().isoformat()
+    return [
+        t | {"conclusao": hoje} if t["status"] == "feito" and t["id"] in abertas and not t.get("conclusao") else t
+        for t in tarefas
+    ]
+
+
+def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False):
+    """Grava uma nova revisão e registra seus efeitos na mesma transação.
+
+    Na importação a data de conclusão vem só da planilha: sem ela, a tarefa fica sem data.
+    """
+    from .planejamento_api import avanco_mudou, registrar_medicao  # evita import circular
+    from .reprogramacoes import registrar_mudancas
+    from .vinculos_avanco import aplicar_vinculos, propagar_avanco
+
     anterior = quadro.documento
-    documento = documento | {"tarefas": consolidar_datas(documento["tarefas"])}
+    tarefas = documento["tarefas"] if importacao else datar_conclusoes(anterior, documento["tarefas"])
+    documento = documento | {"tarefas": consolidar_datas(aplicar_vinculos(quadro, tarefas))}
     if documento == anterior:
         return
 
@@ -40,8 +58,9 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None):
         for campo, valor in campos.items():
             setattr(quadro, campo, valor)
         registrar_quadro(quadro, autor, anterior, nomes)
-        from .planejamento_api import avanco_mudou, registrar_medicao  # evita import circular
         if avanco_mudou(anterior, documento):
             registrar_medicao(quadro, nomes.get(str(autor.id), autor.first_name) if autor else "Órbita")
+        registrar_mudancas(quadro, anterior, autor)
         avisar_mencoes(quadro, anterior, autor)
         avisar_quadro(quadro.pk, quadro.revisao)
+        propagar_avanco(quadro, autor, nomes)

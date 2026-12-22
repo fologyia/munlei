@@ -337,3 +337,42 @@ class Apontamento(models.Model):
             models.Index(fields=("pessoa", "data"), name="orb_apontamento_dia"),
         ]
         ordering = ("-data", "-id")
+
+
+class Reprogramacao(models.Model):
+    """Mudança da data de término prevista de uma tarefa; o motivo pode ser informado depois."""
+
+    class Motivo(models.TextChoices):
+        CLIENTE = "cliente", "Cliente"
+        ESCOPO = "escopo", "Mudança de escopo"
+        PROJETISTA = "projetista", "Projetista"
+        VERBA = "verba", "Verba"
+        INTERNO = "interno", "Equipe interna"
+        OUTRO = "outro", "Outro"
+
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="reprogramacoes")
+    tarefa_id = models.CharField(max_length=40)
+    de = models.DateField()
+    para = models.DateField(null=True)  # nulo: a data foi retirada
+    motivo = models.CharField(max_length=10, choices=Motivo, blank=True)
+    observacao = models.CharField(max_length=200, blank=True)
+    autor = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
+    autor_nome = models.CharField(max_length=60)
+    criado_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        indexes = [models.Index(fields=("quadro", "tarefa_id"), name="orb_reprogramacao_tarefa")]
+        ordering = ("-criado_em", "-id")
+
+
+class VinculoAvanco(models.Model):
+    """O avanço da tarefa vem de uma linha do cronograma em outro quadro da equipe."""
+
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="vinculos_avanco")
+    tarefa_id = models.CharField(max_length=40)
+    origem = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="alimenta")
+    origem_tarefa_id = models.CharField(max_length=40)
+    criado_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("quadro", "tarefa_id"), name="orbita_vinculo_avanco_unico")]
