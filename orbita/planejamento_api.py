@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 from . import avanco as calculo
 from . import cpm
 from .avanco_views import data_de_status
+from .feriados import calendario_da_equipe, feriados_json
 from .models import LinhaBase, MedicaoAvanco, Quadro
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
 
@@ -32,7 +33,8 @@ def registrar_medicao(quadro, autor_nome, data=None):
     """Fotografia do avanço real do dia; o replanejamento não reescreve medições anteriores."""
     data = data or timezone.localdate()
     ultima = quadro.linhas_base.first()
-    real = calculo.resumo(quadro.documento["tarefas"], ultima.itens if ultima else None, data)["real"]
+    real = calculo.resumo(quadro.documento["tarefas"], ultima.itens if ultima else None, data,
+                          calendario=calendario_da_equipe(quadro.equipe))["real"]
     MedicaoAvanco.objects.update_or_create(quadro=quadro, data=data, defaults={
         "real": None if real.valor is None else round(real.valor, 2), "base": real.base or "",
         "versao_base": ultima.versao if ultima else None, "autor_nome": autor_nome[:60],
@@ -46,19 +48,19 @@ def avanco_mudou(anterior, atual):
 
 
 def montar(quadro, status, base=None, versao=None):
-    tarefas = quadro.documento["tarefas"]
+    tarefas, calendario = quadro.documento["tarefas"], calendario_da_equipe(quadro.equipe)
     versoes = list(quadro.linhas_base.all())
     escolhida = next((v for v in versoes if v.versao == versao), versoes[0] if versoes else None)
     itens = escolhida.itens if escolhida else None
-    resumo = calculo.resumo(tarefas, itens, status, base)
-    r = cpm.calcular(tarefas)
+    resumo = calculo.resumo(tarefas, itens, status, base, calendario)
+    r = cpm.calcular(tarefas, calendario)
     curva = {"base": None, "previsto": [], "real": []}
     if itens:
         datados = [i for i in itens if i.get("inicio") and i.get("fim")]
         if datados:
             inicio = min(date.fromisoformat(i["inicio"]) for i in datados)
             fim = max(date.fromisoformat(i["fim"]) for i in datados)
-            base_curva, serie = calculo.serie_prevista(itens, calculo.datas_da_serie(inicio, fim), base)
+            base_curva, serie = calculo.serie_prevista(itens, calculo.datas_da_serie(inicio, fim), base, calendario)
             curva["base"] = base_curva
             curva["previsto"] = [[d.isoformat(), numero(v)] for d, v in serie]
     curva["real"] = [[m.data.isoformat(), numero(m.real)] for m in quadro.medicoes.all() if m.data <= status]
@@ -82,11 +84,12 @@ def montar(quadro, status, base=None, versao=None):
             "fim": r.fim_do_projeto.isoformat() if r.fim_do_projeto else None,
             "tarefas": {k: {
                 "folga": n.folga, "critica": n.critica, "violada": n.violada,
-                "cedo": [cpm.data_do_indice(n.es).isoformat(), cpm.data_do_indice(n.ef).isoformat()],
-                "tarde": [cpm.data_do_indice(n.ls).isoformat(), cpm.data_do_indice(n.lf).isoformat()],
+                "cedo": [calendario.data_do_indice(n.es).isoformat(), calendario.data_do_indice(n.ef).isoformat()],
+                "tarde": [calendario.data_do_indice(n.ls).isoformat(), calendario.data_do_indice(n.lf).isoformat()],
             } for k, n in r.nos.items()},
         },
         "curva": curva,
+        "feriados": feriados_json(quadro.equipe),
     }
 
 

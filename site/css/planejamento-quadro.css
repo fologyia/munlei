@@ -53,9 +53,11 @@
 .qm-g-regua { position:relative; height:34px; }
 .qm-g-regua span { position:absolute; top:0; bottom:0; display:grid; place-items:center; border-left:1px solid #eef0f5; font-size:11px; }
 .qm-g-regua span.is-fds { color:#a0a6b8; }
+.qm-g-regua span.is-feriado { color:#8a4b00; font-weight:700; background:#ffefd6; }
 .qm-g-corpo { position:relative; min-width:900px; }
 .qm-g-fundo,.qm-g-setas { position:absolute; top:0; bottom:0; left:var(--g-nome); right:0; pointer-events:none; }
 .qm-g-fundo i { position:absolute; top:0; bottom:0; background:#f4f5f9; }
+.qm-g-fundo i.is-feriado { background:#fff4e2; }
 .qm-g-hoje { position:absolute; top:0; bottom:0; width:2px; background:#0073ea; opacity:.6; }
 .qm-g-setas { width:calc(100% - var(--g-nome)); height:calc(var(--linhas) * var(--g-linha)); z-index:2; overflow:visible; }
 .qm-g-setas path { fill:none; stroke:#8b93a7; stroke-width:1.4; }
@@ -77,6 +79,13 @@
 .qm-g-legenda i,.qm-chip i { display:inline-block; width:14px; height:8px; border-radius:4px; }
 .qm-legenda-base { background:repeating-linear-gradient(135deg,#8f9bb3 0 3px,#d6dce8 3px 6px); }
 .qm-legenda-critica { background:#fff; outline:2px solid var(--s-stuck); }
+.qm-legenda-feriado { background:#fdc985; }
+.qm-feriados { list-style:none; display:grid; gap:6px; max-height:220px; margin:8px 0; padding:0; overflow:auto; }
+.qm-feriados li { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 8px; border-radius:6px; background:#f7f8fb; font-size:13px; }
+.qm-feriados span { display:grid; min-width:0; overflow-wrap:anywhere; }
+.qm-feriados small { color:var(--qd-mudo); }
+.qm-feriados__erro { margin:0; font-size:13px; color:#b3203f; }
+.qm-feriados__erro:empty { display:none; }
 .qm-legenda-hoje { width:2px!important; height:12px!important; background:#0073ea; }
 
 /* ---------- KPIs (Saúde e Curva S) ---------- */

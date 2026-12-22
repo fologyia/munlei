@@ -115,8 +115,8 @@ a duração em dias úteis. O dono e os administradores também podem salvar
 moldes próprios da equipe ou personalizar os exemplos iniciais.
 
 O quadro criado agrupa as tarefas pelas etapas do molde. As datas são
-calculadas em sequência a partir da data escolhida. O cálculo trata toda
-segunda a sexta-feira como dias úteis, inclusive em feriados.
+calculadas em sequência a partir da data escolhida, em dias úteis de segunda a
+sexta-feira, pulando os feriados da equipe.
 Use **Planejar etapas** no quadro para ajustar as estimativas e
 recalcular as tarefas abertas, preservando as datas das tarefas concluídas.
 Cada quadro guarda sua própria cópia das etapas.
@@ -185,8 +185,19 @@ sinaliza ciclos e cronogramas incompletos sem resolvê-los em silêncio. Víncul
 antigos continuam TI sem defasagem. A prévia mostra o impacto antes de salvar, o
 Gantt exibe o tipo e a defasagem e o histórico registra as mudanças.
 
-Limites: o calendário é seg-sex sem feriados; não há restrições de data fixa;
+Limites: a semana é sempre de segunda a sexta; não há restrições de data fixa;
 a defasagem é sempre em dias úteis.
+
+### Feriados
+
+No Gantt do quadro, o botão **Feriados** lista os feriados da equipe; o
+planejamento adiciona e remove ali mesmo. São os mesmos registros de **toda a
+equipe** da tela Capacidade (folgas de uma pessoa não entram). Um feriado não
+conta como dia útil no caminho crítico, nos vínculos, na curva S, no previsto da
+linha de base, nos moldes, em **Planejar etapas** e na carga da Capacidade.
+Cadastrar um feriado recalcula os indicadores, inclusive o previsto de linhas de
+base já salvas, mas não altera as datas das tarefas nem as medições gravadas:
+vínculos que passaram a conflitar aparecem sinalizados para replanejar.
 
 ### Caminho crítico (CPM)
 
@@ -198,8 +209,7 @@ antes de"; o prazo não é restrição, e tarefas concluídas não contam como
 críticas. Só tarefas sem subitens e com cronograma entram na rede; o resto, e
 os vínculos ignorados, aparecem em avisos na aba Avanço e saúde. Ciclos geram
 erro, nunca são resolvidos em silêncio, e datas atuais que violam vínculos são
-sinalizadas. Limites: calendário seg-sex sem feriados, sem restrições de data
-fixa, sem calendário por tarefa e sem nivelamento de recursos.
+sinalizadas. Limites: semana de segunda a sexta, sem restrições de data fixa, sem calendário por tarefa e sem nivelamento de recursos.
 
 ### Projetos opcionais
 
@@ -238,7 +248,7 @@ prioridade e estado com chips, sem recarregar. Não há
 média global entre quadros, pois os escopos diferem. Quadros podem ser agrupados em projetos (seção seguinte).
 
 Ainda **não implementados** da especificação: carteiras personalizadas e EAP em vários níveis, campos
-configuráveis, restrições de data fixa, calendários por tarefa/feriados, previsão do real futuro, HH/apontamentos,
+configuráveis, restrições de data fixa, calendários por tarefa, previsão do real futuro, HH/apontamentos,
 lista de documentos e revisões, importação CSV/XLSX, papéis de convidado.
 
 ### Auditoria e métricas

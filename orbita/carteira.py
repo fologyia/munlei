@@ -10,6 +10,7 @@ from django.views.decorators.http import require_GET
 
 from . import avanco as calculo
 from .documentos import responsaveis_da_tarefa
+from .feriados import calendario_da_equipe
 from .models import Equipe, Projeto, Quadro
 from .projetos import resumo_do_projeto
 from .views import contexto_equipe, equipe_do_usuario
@@ -81,10 +82,10 @@ def minhas_atividades(quadros, pessoa_id, filtro, hoje):
     return linhas
 
 
-def linha_da_carteira(quadro, linha_base, status):
+def linha_da_carteira(quadro, linha_base, status, calendario):
     tarefas = quadro.documento["tarefas"]
     abertas = [t for t in tarefas if t["status"] != "feito"]
-    resumo = calculo.resumo(tarefas, linha_base.itens if linha_base else None, status)
+    resumo = calculo.resumo(tarefas, linha_base.itens if linha_base else None, status, calendario=calendario)
     entregas = sorted(
         (data_ou_none(t.get("prazo")), t["nome"]) for t in abertas
         if (data_ou_none(t.get("prazo")) or date.min) >= status
@@ -121,7 +122,7 @@ def minhas_atividades_view(request):
 @require_GET
 def carteira(request, equipe_id):
     equipe = equipe_do_usuario(request.user, equipe_id)
-    status = timezone.localdate()
+    status, calendario = timezone.localdate(), calendario_da_equipe(equipe)
     filtro = request.GET.get("saude") if request.GET.get("saude") in SAUDES else ""
     prioridade = request.GET.get("prioridade") if request.GET.get("prioridade") in Projeto.Prioridade.values else ""
     estado = request.GET.get("estado") if request.GET.get("estado") in Projeto.Estado.values else ""
@@ -138,7 +139,7 @@ def carteira(request, equipe_id):
     linhas_projetos = []
     for projeto in projetos:
         membros = por_projeto[projeto.id]
-        resumo = resumo_do_projeto(membros, status) if membros else None
+        resumo = resumo_do_projeto(membros, status, calendario) if membros else None
         saude = resumo["saude"][0] if resumo else "Não avaliado"
         linhas_projetos.append({
             "projeto": projeto, "quadros": len(membros), "resumo": resumo, "saude": saude,
@@ -148,7 +149,7 @@ def carteira(request, equipe_id):
     filtrando_projeto = bool(prioridade or estado)
     linhas = []
     for quadro in quadros:
-        linha = linha_da_carteira(quadro, next(iter(quadro.linhas_base.all()), None), status)
+        linha = linha_da_carteira(quadro, next(iter(quadro.linhas_base.all()), None), status, calendario)
         no_filtro = projeto_passa(quadro.projeto) if quadro.projeto_id else not filtrando_projeto
         linha["visivel"] = no_filtro and (not filtro or linha["saude"] == filtro)
         linhas.append(linha)

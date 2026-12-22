@@ -25,7 +25,7 @@
             <span class="sr-only">Linha do tempo</span>
             <div class="orb-gantt__eixo" aria-hidden="true">
               {% for item in gantt_dias %}
-                <span{% if item.fim_de_semana %} class="is-fim-de-semana"{% endif %}{% if item.hoje %} data-gantt-hoje{% endif %}>
+                <span{% if item.nao_util %} class="is-fim-de-semana"{% endif %}{% if item.hoje %} data-gantt-hoje{% endif %}>
                   <small>{{ item.dia|date:"D" }}</small><strong>{{ item.dia.day }}</strong>
                 </span>
               {% endfor %}
@@ -64,7 +64,7 @@
               </th>
               <td>
                 <div class="orb-gantt__faixa">
-                  {% for coluna in gantt_fins_de_semana %}
+                  {% for coluna in gantt_dias_nao_uteis %}
                     <span class="orb-gantt__fim-de-semana" style="--coluna: {{ coluna }}" aria-hidden="true"></span>
                   {% endfor %}
                   {% if gantt_hoje %}<span class="orb-gantt__hoje" style="--coluna: {{ gantt_hoje }}" aria-hidden="true"></span>{% endif %}

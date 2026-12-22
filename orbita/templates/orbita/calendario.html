@@ -65,7 +65,7 @@
       {% for semana in semanas %}
         {% for item in semana %}
           {% if item.mes_atual %}
-            <a class="orb-agenda__dia{% if item.selecionado %} is-selecionado{% endif %}{% if item.hoje %} is-hoje{% endif %}{% if item.fim_de_semana %} is-fim-de-semana{% endif %}" href="{{ item.link }}"
+            <a class="orb-agenda__dia{% if item.selecionado %} is-selecionado{% endif %}{% if item.hoje %} is-hoje{% endif %}{% if item.nao_util %} is-fim-de-semana{% endif %}" href="{{ item.link }}"
                {% if item.selecionado %}aria-current="date"{% endif %}
                aria-label="{{ item.dia|date:'d/m/Y' }}{% if item.hoje %}, hoje{% endif %}. No cronograma {{ item.planejadas }}. Conclusões {{ item.concluidas }}.">
               <span>{{ item.dia.day }}</span>

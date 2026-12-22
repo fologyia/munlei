@@ -13,6 +13,7 @@ from .auditoria import Acao, Objeto, STATUS
 from . import cpm
 from .dependencias import vinculo_de, violada
 from .documentos import CARGOS
+from .feriados import calendario_da_equipe
 from .metricas import inicio_do_dia
 from .models import Quadro
 from .relatorios import FiltroQuadro, opcoes_de_pessoas, pessoas_da_atividade
@@ -78,7 +79,7 @@ def rotulo_vinculo(tipo, defasagem):
     return f"{tipo} {sufixo}".strip()
 
 
-def tarefas_filtradas(quadros, nomes, pessoa, status, *, mostrar_vinculos=False):
+def tarefas_filtradas(quadros, nomes, pessoa, status, calendario, *, mostrar_vinculos=False):
     for identificador, documento in quadros.order_by("documento__titulo", "id").values_list("id", "documento").iterator():
         fases = {grupo["id"]: grupo["nome"] for grupo in documento["grupos"]}
         por_id = {tarefa["id"]: tarefa for tarefa in documento["tarefas"]} if mostrar_vinculos else {}
@@ -91,7 +92,7 @@ def tarefas_filtradas(quadros, nomes, pessoa, status, *, mostrar_vinculos=False)
                     {
                         "id": origem["id"],
                         "nome": origem["nome"],
-                        "conflito": violada(origem, tarefa, *vinculo_de(tarefa, origem["id"])),
+                        "conflito": violada(origem, tarefa, *vinculo_de(tarefa, origem["id"]), calendario),
                         "tipo": vinculo_de(tarefa, origem["id"]),
                         "sem_cronograma": not (origem["fim"] and tarefa["inicio"]),
                         "rotulo": rotulo_vinculo(*vinculo_de(tarefa, origem["id"])),
@@ -102,10 +103,10 @@ def tarefas_filtradas(quadros, nomes, pessoa, status, *, mostrar_vinculos=False)
             yield item
 
 
-def montar_gantt(tarefas, mes, proximo, hoje, linha_base=None):
+def montar_gantt(tarefas, mes, proximo, hoje, calendario, linha_base=None):
     ultimo_dia = proximo - timedelta(days=1)
     dias = [
-        {"dia": dia, "fim_de_semana": dia.weekday() >= 5, "hoje": dia == hoje}
+        {"dia": dia, "nao_util": not calendario.util(dia), "hoje": dia == hoje}
         for dia in (mes + timedelta(days=i) for i in range((proximo - mes).days))
     ]
     grupos = {}
@@ -140,14 +141,14 @@ def montar_gantt(tarefas, mes, proximo, hoje, linha_base=None):
     return {
         "gantt_dias": dias, "gantt_grupos": lista_grupos,
         "gantt_tem_vinculos": any(tarefa.get("predecessoras") for grupo in lista_grupos for tarefa in grupo["tarefas"]),
-        "gantt_fins_de_semana": [item["dia"].day for item in dias if item["fim_de_semana"]],
+        "gantt_dias_nao_uteis": [item["dia"].day for item in dias if item["nao_util"]],
         "gantt_tem_base": linha_base is not None,
         "gantt_hoje": hoje.day if mes <= hoje <= ultimo_dia else None,
         "gantt_status": STATUS.items(),
     }
 
 
-def montar_calendario(tarefas, eventos, mes, proximo, selecionado, hoje, pessoa, status, url_dia):
+def montar_calendario(tarefas, eventos, mes, proximo, selecionado, hoje, pessoa, status, url_dia, calendario):
     dias = {mes + timedelta(days=i): {"cronograma": [], "conclusoes": []} for i in range((proximo - mes).days)}
     andamento, sem_datas = [], []
     for item in tarefas:
@@ -159,7 +160,7 @@ def montar_calendario(tarefas, eventos, mes, proximo, selecionado, hoje, pessoa,
                 sem_datas.append(item)
             continue
         for dia, atividades in dias.items():
-            em_periodo = inicio and inicio <= dia <= fim and (not item["dias_uteis"] or dia.weekday() < 5)
+            em_periodo = inicio and inicio <= dia <= fim and (not item["dias_uteis"] or calendario.util(dia))
             if dia == prazo or em_periodo:
                 atividades["cronograma"].append(item | {"e_prazo": dia == prazo})
 
@@ -194,7 +195,7 @@ def montar_calendario(tarefas, eventos, mes, proximo, selecionado, hoje, pessoa,
     return {
         "semanas": [[
             {"dia": dia, "selecionado": dia == selecionado, "hoje": dia == hoje, "mes_atual": dia in dias,
-             "fim_de_semana": dia.weekday() >= 5,
+             "nao_util": not calendario.util(dia),
              "link": url_dia(dia) + "#programacao",
              "planejadas": len(dias.get(dia, {}).get("cronograma", [])),
              "concluidas": len(dias.get(dia, {}).get("conclusoes", [])), "destaque": destaques.get(dia)}
@@ -245,15 +246,16 @@ def calendario(request, equipe_id):
         minha_agenda=link(mes, pessoa=str(request.user.id), dia=selecionado) if pessoa != str(request.user.id) else "",
     )
     quadros = equipe.quadros.filter(id=quadro.id) if quadro else equipe.quadros.all()
-    tarefas = tarefas_filtradas(quadros, nomes, pessoa, status, mostrar_vinculos=visao == "gantt")
+    dias_da_equipe = calendario_da_equipe(equipe)
+    tarefas = tarefas_filtradas(quadros, nomes, pessoa, status, dias_da_equipe, mostrar_vinculos=visao == "gantt")
     if visao == "gantt":
         linha_base = None
         if quadro and (ultima := quadro.linhas_base.first()):
             linha_base = {item["id"]: item for item in ultima.itens}
             contexto["versao_base"] = ultima.versao
-        contexto.update(montar_gantt(tarefas, mes, proximo, hoje, linha_base))
+        contexto.update(montar_gantt(tarefas, mes, proximo, hoje, dias_da_equipe, linha_base))
         if quadro:
-            resultado = cpm.calcular(quadro.documento["tarefas"])
+            resultado = cpm.calcular(quadro.documento["tarefas"], dias_da_equipe)
             criticas = {chave for chave, no in resultado.nos.items() if no.critica}
             for grupo in contexto["gantt_grupos"]:
                 for item in grupo["tarefas"]:
@@ -263,6 +265,6 @@ def calendario(request, equipe_id):
     else:
         eventos = equipe.eventos.filter(quadro_id=quadro.id) if quadro else equipe.eventos.all()
         contexto.update(montar_calendario(
-            tarefas, eventos, mes, proximo, selecionado, hoje, pessoa, status, lambda dia: link(mes, dia=dia),
+            tarefas, eventos, mes, proximo, selecionado, hoje, pessoa, status, lambda dia: link(mes, dia=dia), dias_da_equipe,
         ))
     return render(request, "orbita/calendario.html", contexto)

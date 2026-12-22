@@ -49,12 +49,13 @@ class OperacaoTestes(TestCase):
             tarefa(str(self.pessoa.id)) | {"id": "t3", "status": "feito", "inicio": "2026-11-23", "fim": "2026-11-27"},
         ]}
         self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
+        # 32 h em 3 dias úteis (20, 23 e 25): o feriado de 24 não recebe carga
         resposta = self.planejamento.get(self.rota("capacidade"), {"semana": "2026-11-26", "disciplina": "mecanica"})
         self.assertContains(resposta, "Capacidade por pessoa")
         pessoa, = resposta.context["pessoas"]
-        self.assertEqual((pessoa["capacidade"], pessoa["planejadas"], pessoa["excesso"]), (Decimal(18), Decimal(24), Decimal(6)))
+        self.assertEqual((pessoa["capacidade"], pessoa["planejadas"], pessoa["excesso"]), (Decimal(18), Decimal(64) / 3, Decimal(64) / 3 - 18))
         self.assertEqual((pessoa["sem_cronograma"], pessoa["conflitos"]), (1, 1))
-        self.assertEqual(resposta.context["disciplinas"][0]["planejadas"], Decimal(24))
+        self.assertEqual(resposta.context["disciplinas"][0]["planejadas"], Decimal(64) / 3)
 
     def test_notificacoes_sao_individuais_e_automacoes_respeitam_configuracao(self):
         documento = quadro_vazio("Estrutura") | {"tarefas": [

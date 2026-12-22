@@ -109,6 +109,7 @@ window.criarVistasQuadro = function (ctx) {
       <div class="qm-segmentos" role="group" aria-label="Escala">${[['dia', 'Dias'], ['semana', 'Semanas']].map(([v, n]) => `<button type="button" data-mod="gantt-escala" data-v="${v}" aria-pressed="${cfg.escala === v}">${n}</button>`).join('')}</div>
       <button type="button" class="qm-chip" data-mod="gantt-base" aria-pressed="${cfg.base}"${d?.linha_base ? '' : ' disabled title="Salve uma linha de base na aba Avanço e saúde"'}><i class="qm-legenda-base" aria-hidden="true"></i>Linha de base${d?.linha_base ? ' v' + d.linha_base.versao : ''}</button>
       <button type="button" class="qm-chip" data-mod="gantt-criticas" aria-pressed="${cfg.criticas}"${plano.disponivel ? '' : ' disabled'}><i class="qm-legenda-critica" aria-hidden="true"></i>Só caminho crítico</button>
+      ${plano.disponivel ? `<button type="button" class="qm-chip" data-mod="feriados" data-k="gantt-feriados" aria-haspopup="dialog" aria-expanded="false"${d ? '' : ' disabled'}><i class="qm-legenda-feriado" aria-hidden="true"></i>Feriados${d?.feriados.length ? ` (${d.feriados.length})` : ''}</button>` : ''}
       ${d?.cpm?.fim ? `<span class="qm-gantt-info">Término calculado <strong>${dataBR(d.cpm.fim)}</strong> · ${d.cpm.caminhos.length} caminho${d.cpm.caminhos.length === 1 ? '' : 's'} crítico${d.cpm.caminhos.length === 1 ? '' : 's'}</span>` : ''}
       ${d?.cpm?.erro ? `<span class="qm-gantt-info is-erro" role="alert">${esc(d.cpm.erro)}</span>` : ''}
     </div>`;
@@ -120,17 +121,18 @@ window.criarVistasQuadro = function (ctx) {
     const total = maximo - minimo + DIA;
     const x = (s) => (100 * (momento(s) - minimo)) / total;
     const larg = (i, f) => (100 * (momento(f) - momento(i) + DIA)) / total;
+    const feriadoEm = (iso) => d?.feriados.find((f) => f.inicio <= iso && iso <= f.fim);
     // régua: dias (com fins de semana sombreados) ou semanas
     const marcas = [];
     for (let t = minimo; t <= maximo; t += DIA) {
-      const dt = new Date(t), dow = dt.getDay();
+      const dt = new Date(t), dow = dt.getDay(), fer = feriadoEm(dataISO(dt));
       if (cfg.escala === 'dia' || dow === 1)
-        marcas.push(`<span class="${dow === 0 || dow === 6 ? 'is-fds' : ''}" style="left:${(100 * (t - minimo)) / total}%;width:${(100 * (cfg.escala === 'dia' ? DIA : 7 * DIA)) / total}%">${cfg.escala === 'dia' ? dt.getDate() : curta(dataISO(dt))}</span>`);
+        marcas.push(`<span class="${cfg.escala === 'dia' && fer ? 'is-feriado' : dow === 0 || dow === 6 ? 'is-fds' : ''}"${cfg.escala === 'dia' && fer ? ` title="${esc(fer.nome)}"` : ''} style="left:${(100 * (t - minimo)) / total}%;width:${(100 * (cfg.escala === 'dia' ? DIA : 7 * DIA)) / total}%">${cfg.escala === 'dia' ? dt.getDate() : curta(dataISO(dt))}</span>`);
     }
     const fds = [];
     for (let t = minimo; t <= maximo; t += DIA) {
-      const dow = new Date(t).getDay();
-      if (dow === 0 || dow === 6) fds.push(`<i style="left:${(100 * (t - minimo)) / total}%;width:${(100 * DIA) / total}%"></i>`);
+      const dow = new Date(t).getDay(), fer = feriadoEm(dataISO(new Date(t)));
+      if (fer || dow === 0 || dow === 6) fds.push(`<i${fer ? ' class="is-feriado"' : ''} style="left:${(100 * (t - minimo)) / total}%;width:${(100 * DIA) / total}%"></i>`);
     }
     const hoje = ctx.hoje ? ctx.hoje() : dataISO(new Date());
     const linhaHoje = momento(hoje) >= minimo && momento(hoje) <= maximo ? `<b class="qm-g-hoje" style="left:${x(hoje) + (50 * DIA) / total}%" title="Hoje"></b>` : '';
@@ -165,7 +167,7 @@ window.criarVistasQuadro = function (ctx) {
       <div class="qm-g-corpo"><div class="qm-g-fundo" aria-hidden="true">${fds.join('')}${linhaHoje}</div>
         ${setas.length ? `<svg class="qm-g-setas" viewBox="0 0 100 ${altura}" preserveAspectRatio="none" aria-hidden="true">${setas.join('')}</svg>` : ''}
         ${linhas.join('')}</div></div>
-      <p class="qm-g-legenda"><span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qm-legenda-base"></i>Linha de base</span>' : ''}<span><i class="qm-legenda-critica"></i>Caminho crítico</span><span><i class="qm-legenda-hoje"></i>Hoje</span></p>`;
+      <p class="qm-g-legenda"><span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qm-legenda-base"></i>Linha de base</span>' : ''}<span><i class="qm-legenda-critica"></i>Caminho crítico</span>${d?.feriados.length ? '<span><i class="qm-legenda-feriado"></i>Feriado</span>' : ''}<span><i class="qm-legenda-hoje"></i>Hoje</span></p>`;
   }
   /* ------------------------------------------------------------ curva S */
   function grafico(previsto, real, status) {
@@ -386,6 +388,40 @@ window.criarVistasQuadro = function (ctx) {
   raiz.addEventListener('focusin', (e) => {
     if (e.target.matches?.('[data-curva] circle')) lerPonto(e.target.closest('[data-curva]'), e.target);
   });
+  function abrirFeriados(b) {
+    const corpo = () => {
+      const lista = P()?.feriados || [];
+      return `<strong>Feriados da equipe</strong>
+        ${lista.length ? `<ul class="qm-feriados">${lista.map((f) => `<li><span><b>${esc(f.nome)}</b><small>${dataBR(f.inicio)}${f.fim !== f.inicio ? ` a ${dataBR(f.fim)}` : ''}</small></span>${ctx.podePlanejar ? `<button type="button" class="qd-link" data-op="remover" data-id="${f.id}" aria-label="Remover ${esc(f.nome)}">Remover</button>` : ''}</li>`).join('')}</ul>` : '<p class="qm-nota">Nenhum feriado cadastrado.</p>'}
+        ${ctx.podePlanejar ? `<form class="qm-form">${entrada('Nome', 'nome', '', 'text', 'maxlength="80" required')}${entrada('Data', 'inicio', '', 'date', 'required')}${entrada('Até (opcional)', 'fim', '', 'date')}<button class="qd-btn qd-btn--primario">Adicionar feriado</button></form>` : ''}
+        <p class="qm-nota">Valem para todos os quadros da equipe e não contam como dia útil. As datas das tarefas não mudam sozinhas.</p>
+        <p class="qm-feriados__erro" role="alert"></p>`;
+    };
+    const el = ctx.abrirPop(b, {
+      tipo: 'dialog', rotulo: 'Feriados da equipe', classe: 'qm-editor', focar: 'input,button',
+      html: `<div data-feriados>${corpo()}</div>`,
+      aoAcao: (op, alvo) => { if (op === 'remover') enviar({ remover: Number(alvo.dataset.id) }, 'Feriado removido.'); },
+    });
+    const caixa = el.querySelector('[data-feriados]');
+    let enviando = false;
+    async function enviar(dadosFeriado, mensagem) {
+      if (enviando) return;
+      enviando = true;
+      const r = await plano.mudarFeriado(dadosFeriado);
+      enviando = false;
+      anunciar(r.ok ? mensagem : r.erro || 'Não foi possível salvar o feriado.');
+      if (!el.isConnected) return;
+      if (r.ok) {
+        caixa.innerHTML = corpo();
+        (caixa.querySelector('input') || el).focus({ preventScroll: true });
+      } else caixa.querySelector('.qm-feriados__erro').textContent = r.erro || 'Não foi possível salvar o feriado.';
+    }
+    el.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = new FormData(e.target);
+      enviar({ nome: f.get('nome').trim(), inicio: f.get('inicio'), fim: f.get('fim') }, 'Feriado adicionado.');
+    });
+  }
   function acao(b) {
     const a = aba();
     switch (b.dataset.mod) {
@@ -406,6 +442,9 @@ window.criarVistasQuadro = function (ctx) {
         ctx.render({ foco: null });
         break;
       }
+      case 'feriados':
+        abrirFeriados(b);
+        break;
       case 'linha-base': {
         const ja = P()?.linha_base;
         formulario(

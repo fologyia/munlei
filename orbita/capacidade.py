@@ -12,7 +12,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
-from .cronogramas import dias_uteis
+from .feriados import calendario_da_equipe
 from .models import Indisponibilidade, Membro
 from .views import contexto_equipe, equipe_do_usuario
 
@@ -62,6 +62,8 @@ class AusenciaForm(forms.ModelForm):
     def clean(self):
         dados = super().clean()
         inicio, fim = dados.get("inicio"), dados.get("fim")
+        if inicio and fim and not dados.get("membro") and (fim - inicio).days > 366:
+            self.add_error("fim", "Um período para toda a equipe pode ter até um ano.")
         if inicio and fim and inicio > fim:
             self.add_error("fim", "O fim precisa ser igual ou posterior ao início.")
         return dados
@@ -97,6 +99,7 @@ def calcular_capacidade(equipe, semana, disciplina=""):
     }
     dias_ausentes = {str(membro.pessoa_id): dias_gerais | ausentes.get(membro.id, set()) for membro in membros}
 
+    calendario = calendario_da_equipe(equipe)
     sem_responsavel = 0
     for documento in equipe.quadros.values_list("documento", flat=True).iterator():
         for tarefa in documento["tarefas"]:
@@ -107,11 +110,11 @@ def calcular_capacidade(equipe, semana, disciplina=""):
                 sem_responsavel += 1
                 continue
             inicio, fim = tarefa["inicio"], tarefa["fim"]
-            total_dias = dias_uteis(inicio, fim)
+            total_dias = calendario.dias_uteis(inicio, fim)
             if not total_dias:
                 pessoa["sem_cronograma"] += 1
                 continue
-            agendados = {dia for dia in dias if inicio <= dia.isoformat() <= fim}
+            agendados = {dia for dia in dias if calendario.util(dia) and inicio <= dia.isoformat() <= fim}
             if agendados:
                 estimativa = tarefa.get("dias", total_dias) * HORAS_POR_DIA_ESTIMADO
                 pessoa["planejadas"] += Decimal(estimativa * len(agendados)) / total_dias

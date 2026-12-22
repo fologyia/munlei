@@ -3,7 +3,7 @@ from graphlib import CycleError, TopologicalSorter
 
 from django.core.exceptions import ValidationError
 
-from .cronogramas import dia_util, dias_uteis, ultimo_dia_util
+from .cronogramas import SEG_A_SEX
 
 CAMPOS_DATA = ("inicio", "fim", "prazo")
 
@@ -18,8 +18,8 @@ def ordenar_dependencias(tarefas):
         raise ValidationError("Esse vínculo cria um ciclo. Uma tarefa não pode depender direta ou indiretamente dela mesma.") from None
 
 
-def inicio_apos(fim):
-    return dia_util(date.fromisoformat(fim) + timedelta(days=1))
+def inicio_apos(fim, calendario=SEG_A_SEX):
+    return calendario.dia_util(date.fromisoformat(fim) + timedelta(days=1))
 
 
 TIPOS_VINCULO = {
@@ -35,44 +35,26 @@ def vinculo_de(tarefa, chave):
     return dados.get("tipo", "TI"), dados.get("defasagem", 0)
 
 
-def somar_dias_uteis(data, quantidade):
-    """Soma (ou subtrai) dias úteis seg-sex; uma data em fim de semana primeiro vai ao dia útil mais próximo no sentido do deslocamento."""
-    passo = 1 if quantidade >= 0 else -1
-    while data.weekday() >= 5:
-        data += timedelta(days=passo)
-    for _ in range(abs(quantidade)):
-        data += timedelta(days=passo)
-        while data.weekday() >= 5:
-            data += timedelta(days=passo)
-    return data
-
-
-def restricao(predecessora, tipo, defasagem):
+def restricao(predecessora, tipo, defasagem, calendario=SEG_A_SEX):
     """Limite mínimo imposto à sucessora: ("inicio"|"fim", data). TI/II limitam o início; TT/IT, o término."""
     inicio, fim = date.fromisoformat(predecessora["inicio"]), date.fromisoformat(predecessora["fim"])
     if tipo == "TI":
-        return "inicio", somar_dias_uteis(inicio_apos(predecessora["fim"]), defasagem)
+        return "inicio", calendario.somar(inicio_apos(predecessora["fim"], calendario), defasagem)
     if tipo == "II":
-        return "inicio", somar_dias_uteis(inicio, defasagem)
+        return "inicio", calendario.somar(inicio, defasagem)
     if tipo == "TT":
-        return "fim", somar_dias_uteis(fim, defasagem)
-    return "fim", somar_dias_uteis(inicio, defasagem)  # IT
+        return "fim", calendario.somar(fim, defasagem)
+    return "fim", calendario.somar(inicio, defasagem)  # IT
 
 
-def violada(predecessora, tarefa, tipo="TI", defasagem=0):
+def violada(predecessora, tarefa, tipo="TI", defasagem=0, calendario=SEG_A_SEX):
     if not (predecessora.get("inicio") and predecessora.get("fim") and tarefa.get("inicio") and tarefa.get("fim")):
         return False
-    campo, minimo = restricao(predecessora, tipo, defasagem)
+    campo, minimo = restricao(predecessora, tipo, defasagem, calendario)
     return date.fromisoformat(tarefa[campo]) < minimo
 
 
-def conflito_de_datas(fim_predecessora, inicio):
-    return bool(fim_predecessora and inicio and (
-        fim_predecessora >= inicio or inicio_apos(fim_predecessora).isoformat() > inicio
-    ))
-
-
-def ajustar_dependencias(tarefas):
+def ajustar_dependencias(tarefas, calendario=SEG_A_SEX):
     """Ajusta só sucessoras abertas com cronograma, para a frente, e mantém a duração já planejada."""
     por_id = {tarefa["id"]: tarefa for tarefa in tarefas}
     pendencias = []
@@ -87,20 +69,20 @@ def ajustar_dependencias(tarefas):
         if not tarefa["inicio"]:
             continue
         validas = [(ant, tipo, lag) for ant, tipo, lag in predecessoras if ant["inicio"] and ant["fim"]]
-        if not any(violada(ant, tarefa, tipo, lag) for ant, tipo, lag in validas):
+        if not any(violada(ant, tarefa, tipo, lag, calendario) for ant, tipo, lag in validas):
             continue
         if tarefa["status"] == "feito":
             pendencias.append((tarefa["nome"], "Tarefa concluída com conflito de datas."))
             continue
 
-        duracao = dias_uteis(tarefa["inicio"], tarefa["fim"]) or 1
+        duracao = calendario.dias_uteis(tarefa["inicio"], tarefa["fim"]) or 1
         inicios = []
         for ant, tipo, lag in validas:
-            campo, minimo = restricao(ant, tipo, lag)
-            inicios.append(minimo if campo == "inicio" else somar_dias_uteis(minimo, -(duracao - 1)))
-        novo_inicio = dia_util(max(inicios))
+            campo, minimo = restricao(ant, tipo, lag, calendario)
+            inicios.append(minimo if campo == "inicio" else calendario.somar(minimo, -(duracao - 1)))
+        novo_inicio = calendario.dia_util(max(inicios))
         if tarefa.get("dias") or any(tipo != "TI" or lag for _, tipo, lag in validas):
-            novo_fim = ultimo_dia_util(novo_inicio, duracao)
+            novo_fim = calendario.ultimo_dia_util(novo_inicio, duracao)
         else:
             novo_fim = novo_inicio + (date.fromisoformat(tarefa["fim"]) - date.fromisoformat(tarefa["inicio"]))
         if tarefa["prazo"] == tarefa["fim"]:

@@ -4,6 +4,7 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from . import cpm
+from .cronogramas import SEG_A_SEX
 from .documentos import quadro_vazio
 from .models import Equipe, Membro, Pessoa, Quadro
 from .tests import HASHERS, SENHA
@@ -22,8 +23,8 @@ def vinculo(pred, tipo="TI", lag=0):
 class CalculoCpmTestes(SimpleTestCase):
     def test_indices_ignoram_fim_de_semana(self):
         sexta, segunda = date(2026, 12, 11), date(2026, 12, 14)
-        self.assertEqual(cpm.indice(segunda) - cpm.indice(sexta), 1)
-        self.assertEqual(cpm.data_do_indice(cpm.indice(sexta) + 1), segunda)
+        self.assertEqual(SEG_A_SEX.indice(segunda) - SEG_A_SEX.indice(sexta), 1)
+        self.assertEqual(SEG_A_SEX.data_do_indice(SEG_A_SEX.indice(sexta) + 1), segunda)
 
     def test_rede_simples_com_ramo_curto_tem_folga(self):
         tarefas = [
@@ -55,18 +56,18 @@ class CalculoCpmTestes(SimpleTestCase):
     def test_ii_com_defasagem(self):
         tarefas = [t("a", "2026-12-07", "2026-12-11"), t("b", "2026-12-07", "2026-12-08", **vinculo("a", "II", 3))]
         r = cpm.calcular(tarefas)
-        self.assertEqual(cpm.data_do_indice(r.nos["b"].es), date(2026, 12, 10))
+        self.assertEqual(SEG_A_SEX.data_do_indice(r.nos["b"].es), date(2026, 12, 10))
         self.assertTrue(r.nos["b"].violada)
         self.assertEqual(r.nos["b"].folga, 0)  # termina em 11/12, junto com o fim do quadro
 
     def test_tt_e_it(self):
         tarefas = [t("a", "2026-12-07", "2026-12-09"), t("b", "2026-12-07", "2026-12-08", **vinculo("a", "TT", 0))]
         r = cpm.calcular(tarefas)
-        self.assertEqual(cpm.data_do_indice(r.nos["b"].ef), date(2026, 12, 9))
+        self.assertEqual(SEG_A_SEX.data_do_indice(r.nos["b"].ef), date(2026, 12, 9))
         tarefas = [t("a", "2026-12-14", "2026-12-15"), t("b", "2026-12-07", "2026-12-08", **vinculo("a", "IT", 0))]
         r = cpm.calcular(tarefas)
         self.assertTrue(r.nos["b"].violada)  # termina 08/12, antes do início de A
-        self.assertEqual((cpm.data_do_indice(r.nos["b"].es), cpm.data_do_indice(r.nos["b"].ef)),
+        self.assertEqual((SEG_A_SEX.data_do_indice(r.nos["b"].es), SEG_A_SEX.data_do_indice(r.nos["b"].ef)),
                          (date(2026, 12, 11), date(2026, 12, 14)))
 
     def test_ciclo_nunca_e_resolvido_em_silencio(self):
@@ -86,7 +87,7 @@ class CalculoCpmTestes(SimpleTestCase):
         tarefas = [t("a", "2026-12-07", "2026-12-09"), t("b", "2026-12-09", "2026-12-10", **vinculo("a", "TI", -1))]
         r = cpm.calcular(tarefas)
         self.assertFalse(r.nos["b"].violada)
-        self.assertEqual(cpm.data_do_indice(r.nos["b"].es), date(2026, 12, 9))
+        self.assertEqual(SEG_A_SEX.data_do_indice(r.nos["b"].es), date(2026, 12, 9))
 
     def test_concluida_nao_e_critica(self):
         r = cpm.calcular([t("a", "2026-12-07", "2026-12-08", "feito")])

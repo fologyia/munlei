@@ -6,8 +6,9 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const painel = document.getElementById('qd-compartilhado');
   const url = painel?.dataset.planejamento;
   const urlBase = painel?.dataset.linhaBase;
+  const urlFeriados = painel?.dataset.feriados;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   let pedido = 0, timer = 0;
 
@@ -62,6 +63,27 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         aoMudar();
       }
       return { ok: r.ok, erro: corpo.erro };
+    },
+    /** Cadastra ({ nome, inicio, fim }) ou remove ({ remover: id }) um feriado da equipe. */
+    async mudarFeriado(dados) {
+      try {
+        const r = await fetch(urlFeriados, {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf(), Accept: 'application/json' },
+          body: JSON.stringify(dados),
+        });
+        const corpo = await r.json().catch(() => ({}));
+        if (r.ok) {
+          pedido++; // descarta uma busca anterior ainda em andamento
+          estado.carregando = false;
+          estado.dados = corpo;
+          aoMudar();
+          if (estado.status || estado.base || estado.versao) adiar(0);
+        }
+        return { ok: r.ok, erro: corpo.erro };
+      } catch {
+        return { ok: false, erro: 'Sem conexão. Tente de novo.' };
+      }
     },
   };
 };

@@ -14,9 +14,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar, registrar_quadro
-from .cronogramas import MOLDES_INICIAIS, dias_uteis, distribuir_datas, em_ordem_planejada, molde_inicial, montar_projeto
+from .cronogramas import MOLDES_INICIAIS, distribuir_datas, em_ordem_planejada, molde_inicial, montar_projeto
 from .dependencias import ajustar_dependencias, datas_alteradas
 from .documentos import CARGOS, MAX_DIAS
+from .feriados import calendario_da_equipe
 from .forms import NomeForm, ResponsavelField
 from .models import MoldeProjeto, Pessoa, Quadro
 from .quadros import salvar_documento
@@ -165,7 +166,7 @@ def criar_projeto(request, equipe_id, chave):
         if dados is not None and form.is_valid() and passos.is_valid():
             try:
                 documento = montar_projeto(form.cleaned_data["nome"], form.cleaned_data["inicio"], origem["nome"],
-                                           [linha.cleaned_data for linha in passos.ordered_forms])
+                                           [linha.cleaned_data for linha in passos.ordered_forms], calendario_da_equipe(equipe))
             except OverflowError:
                 form.add_error("inicio", "Escolha uma data de início que comporte todas as etapas.")
             else:
@@ -194,11 +195,12 @@ def replanejar(request, quadro_id):
         if dados is not None:
             quadro.refresh_from_db()
         anterior = quadro.documento
+        calendario = calendario_da_equipe(equipe)
         tem_dependencias = any(tarefa.get("predecessoras") for tarefa in anterior["tarefas"])
         em_ordem = em_ordem_planejada(anterior["tarefas"])
         abertas = [tarefa for tarefa in em_ordem if tarefa["status"] != "feito"]
         inicial = [
-            {"tarefa_id": t["id"], "cargo": t.get("cargo", ""), "dias": t.get("dias") or dias_uteis(t["inicio"], t["fim"])}
+            {"tarefa_id": t["id"], "cargo": t.get("cargo", ""), "dias": t.get("dias") or calendario.dias_uteis(t["inicio"], t["fim"])}
             for t in abertas
         ]
         form = RevisaoPlanoForm(dados, initial={
@@ -232,8 +234,8 @@ def replanejar(request, quadro_id):
                         tarefa["ordem_planejada"] = posicoes[tarefa["id"]]
                 try:
                     inicio = form.cleaned_data["inicio"]
-                    distribuir_datas([por_id[t["id"]] for t in em_ordem], inicio)
-                    pendencias = ajustar_dependencias(documento["tarefas"]) if tem_dependencias else []
+                    distribuir_datas([por_id[t["id"]] for t in em_ordem], inicio, calendario)
+                    pendencias = ajustar_dependencias(documento["tarefas"], calendario) if tem_dependencias else []
                 except OverflowError:
                     form.add_error("inicio", "Escolha uma data de início que comporte todas as etapas.")
                 else:

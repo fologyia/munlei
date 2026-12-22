@@ -1,27 +1,14 @@
-"""Método do caminho crítico (CPM): passagem direta e reversa em dias úteis seg-sex.
+"""Método do caminho crítico (CPM): passagem direta e reversa em dias úteis do calendário da equipe.
 
 Função pura sobre as tarefas do quadro. Usa os mesmos vínculos TI/II/TT/IT e defasagens do
 agendamento. O início atual de cada tarefa vale como "não começar antes de"; o prazo não é
 restrição. Só folhas com cronograma entram na rede; o que fica de fora é informado.
 """
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import date
 
-from .cronogramas import dia_util
+from .cronogramas import SEG_A_SEX
 from .dependencias import ordenar_dependencias, vinculo_de
-
-REFERENCIA = date(1970, 1, 5)  # segunda-feira
-
-
-def indice(data):
-    """Índice de dia útil; sábado e domingo caem na sexta anterior."""
-    semanas, resto = divmod((data - REFERENCIA).days, 7)
-    return semanas * 5 + min(resto, 4)
-
-
-def data_do_indice(i):
-    semanas, resto = divmod(i, 5)
-    return REFERENCIA + timedelta(days=semanas * 7 + resto)
 
 
 @dataclass
@@ -71,7 +58,7 @@ def limite_final_da_predecessora(pred, suc, tipo, lag):
     return suc.lf - lag + pred.duracao - 1  # IT
 
 
-def calcular(tarefas):
+def calcular(tarefas, calendario=SEG_A_SEX):
     avisos = []
     pais = {t.get("pai") for t in tarefas if t.get("pai")}
     folhas = [t for t in tarefas if t["id"] not in pais]
@@ -80,7 +67,8 @@ def calcular(tarefas):
         if not (t.get("inicio") and t.get("fim")):
             avisos.append(f"“{t['nome']}” não tem cronograma e ficou fora do cálculo.")
             continue
-        inicio, fim = indice(dia_util(date.fromisoformat(t["inicio"]))), indice(date.fromisoformat(t["fim"]))
+        inicio = calendario.indice(calendario.dia_util(date.fromisoformat(t["inicio"])))
+        fim = calendario.indice(date.fromisoformat(t["fim"]))
         nos[t["id"]] = No(t["id"], t["nome"], t["status"], max(fim - inicio + 1, 1), inicio)
     try:
         ordem = [i for i in ordenar_dependencias(tarefas) if i in nos]
@@ -138,4 +126,4 @@ def calcular(tarefas):
                 grupo.append(atual)
                 pilha.extend(vizinhos[atual] - vistos)
         caminhos.append(sorted(grupo, key=lambda c: (nos[c].es, c)))
-    return Resultado(nos, data_do_indice(fim), caminhos, avisos)
+    return Resultado(nos, calendario.data_do_indice(fim), caminhos, avisos)

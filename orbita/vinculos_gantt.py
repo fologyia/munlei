@@ -17,6 +17,7 @@ from django.views.decorators.http import require_http_methods
 
 from .agenda import url_agenda
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ajustar_dependencias, datas_alteradas, vinculo_de
+from .feriados import calendario_da_equipe
 from .models import Quadro
 from .quadros import salvar_documento
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
@@ -120,7 +121,7 @@ def vinculos_gantt(request, quadro_id):
                 try:
                     if erros_tipos:
                         raise ValidationError(erros_tipos)
-                    pendencias = ajustar_dependencias(simulacao)
+                    pendencias = ajustar_dependencias(simulacao, calendario_da_equipe(equipe))
                 except ValidationError as erro:
                     form.add_error("predecessoras", erro)
                 except OverflowError:

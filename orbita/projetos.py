@@ -11,6 +11,7 @@ from django.views.decorators.http import require_http_methods
 
 from . import avanco as calculo
 from .auditoria import Acao, Objeto, registrar
+from .feriados import calendario_da_equipe
 from .forms import ResponsavelField
 from .models import Pessoa, Projeto
 from .views import contexto_equipe, equipe_do_usuario
@@ -72,7 +73,7 @@ def instantaneo(projeto):
     }
 
 
-def resumo_do_projeto(quadros, status):
+def resumo_do_projeto(quadros, status, calendario):
     """Consolida as tarefas dos quadros do projeto com a mesma regra do quadro (ids prefixados por quadro)."""
     tarefas, base = [], []
     for quadro in quadros:
@@ -81,7 +82,8 @@ def resumo_do_projeto(quadros, status):
         ultima = next(iter(quadro.linhas_base.all()), None)
         if ultima:
             base += [i | {"id": prefixo + i["id"], "pai": prefixo + i["pai"] if i.get("pai") else ""} for i in ultima.itens]
-    return calculo.resumo([{k: v for k, v in t.items() if k != "predecessoras"} for t in tarefas], base or None, status)
+    return calculo.resumo([{k: v for k, v in t.items() if k != "predecessoras"} for t in tarefas], base or None, status,
+                          calendario=calendario)
 
 
 @never_cache
@@ -165,7 +167,7 @@ def projeto(request, projeto_id):
         quadros = list(projeto.quadros.prefetch_related("linhas_base").order_by("documento__titulo", "id"))
         livres = list(equipe.quadros.filter(projeto__isnull=True).order_by("documento__titulo", "id"))
         status = timezone.localdate()
-        resumo = resumo_do_projeto(quadros, status) if quadros else None
+        resumo = resumo_do_projeto(quadros, status, calendario_da_equipe(equipe)) if quadros else None
     return tela(request, contexto | {
         "projeto": projeto, "form": form, "quadros": quadros, "livres": livres, "resumo": resumo,
         "status": status, "erros": erros,

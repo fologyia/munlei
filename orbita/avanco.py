@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 
-from .cronogramas import dias_uteis
+from .cronogramas import SEG_A_SEX
 
 BASES = ("peso", "dias", "simples")
 LIMIAR_RISCO = Decimal(-5)
@@ -29,22 +29,22 @@ def avanco_da_tarefa(tarefa):
     return Decimal(0) if tarefa["status"] == "nao" else None
 
 
-def peso_da_tarefa(tarefa, base):
+def peso_da_tarefa(tarefa, base, calendario=SEG_A_SEX):
     if base == "simples":
         return Decimal(1)
     if base == "peso":
         valor = tarefa.get("peso")
     else:
-        valor = tarefa.get("dias") or dias_uteis(tarefa.get("inicio"), tarefa.get("fim"))
+        valor = tarefa.get("dias") or calendario.dias_uteis(tarefa.get("inicio"), tarefa.get("fim"))
     return Decimal(str(valor)) if valor else None
 
 
-def escolher_base(tarefas, base=None):
+def escolher_base(tarefas, base=None, calendario=SEG_A_SEX):
     """Base explícita, ou a primeira (peso, dias) em que todas as folhas têm valor; nunca mistura."""
     if base:
         return base
     for candidata in ("peso", "dias"):
-        if tarefas and all(peso_da_tarefa(t, candidata) for t in tarefas):
+        if tarefas and all(peso_da_tarefa(t, candidata, calendario) for t in tarefas):
             return candidata
     return None
 
@@ -56,9 +56,9 @@ class Rollup:
     motivo: str = ""
 
 
-def rollup(tarefas, valores, base=None):
+def rollup(tarefas, valores, base=None, calendario=SEG_A_SEX):
     """Σ(peso × avanço) / Σ peso sobre as folhas; valores: id → Decimal|None."""
-    base = escolher_base(tarefas, base)
+    base = escolher_base(tarefas, base, calendario)
     if not tarefas:
         return Rollup(None, base, "Sem tarefas.")
     if base is None:
@@ -66,7 +66,7 @@ def rollup(tarefas, valores, base=None):
     soma = total = Decimal(0)
     sem_valor = 0
     for tarefa in tarefas:
-        peso, valor = peso_da_tarefa(tarefa, base), valores.get(tarefa["id"])
+        peso, valor = peso_da_tarefa(tarefa, base, calendario), valores.get(tarefa["id"])
         if peso is None:
             return Rollup(None, base, f"A tarefa “{tarefa['nome']}” não tem peso nessa base.")
         if valor is None:
@@ -81,7 +81,7 @@ def rollup(tarefas, valores, base=None):
     return Rollup(soma / total, base)
 
 
-def previsto_na_data(item, status):
+def previsto_na_data(item, status, calendario=SEG_A_SEX):
     """Linear em dias úteis entre início e fim da linha de base; 0% antes, 100% depois."""
     inicio, fim = item.get("inicio"), item.get("fim")
     if not inicio or not fim:
@@ -90,8 +90,8 @@ def previsto_na_data(item, status):
         return Decimal(0)
     if status > date.fromisoformat(fim):
         return Decimal(100)
-    total = dias_uteis(inicio, fim) or 1
-    decorrido = dias_uteis(inicio, status.isoformat()) or 0
+    total = calendario.dias_uteis(inicio, fim) or 1
+    decorrido = calendario.dias_uteis(inicio, status.isoformat()) or 0
     return Decimal(100) * min(decorrido, total) / total
 
 
@@ -135,21 +135,21 @@ def saude(real, previsto, dias_desvio):
     return "No prazo", "Avanço dentro do previsto."
 
 
-def resumo(tarefas, linha_base, status, base=None):
+def resumo(tarefas, linha_base, status, base=None, calendario=SEG_A_SEX):
     """Indicadores do quadro na data de status."""
     leves = folhas(tarefas)
-    real = rollup(leves, {t["id"]: avanco_da_tarefa(t) for t in leves}, base)
+    real = rollup(leves, {t["id"]: avanco_da_tarefa(t) for t in leves}, base, calendario)
     resultado = {"real": real, "previsto": None, "desvio": None, "prazo": None, "escopo": None, "saude": None}
     if linha_base:
         itens = {i["id"]: i for i in linha_base}
         ids_leves = [t for t in leves if t["id"] in itens]
         referencia = [itens[t["id"]] | {"nome": t["nome"]} for t in ids_leves]
-        previstos = {i["id"]: previsto_na_data(i, status) for i in referencia}
+        previstos = {i["id"]: previsto_na_data(i, status, calendario) for i in referencia}
         # o previsto usa os mesmos pesos da linha de base, na mesma base do avanço real
         congelados = [t | {k: itens[t["id"]].get(k) for k in ("dias", "peso")} for t in ids_leves]
-        resultado["previsto"] = rollup(congelados, previstos, real.base)
+        resultado["previsto"] = rollup(congelados, previstos, real.base, calendario)
         # compara escopos equivalentes: o real só das folhas que existiam na linha de base
-        comparavel = rollup(ids_leves, {t["id"]: avanco_da_tarefa(t) for t in ids_leves}, real.base)
+        comparavel = rollup(ids_leves, {t["id"]: avanco_da_tarefa(t) for t in ids_leves}, real.base, calendario)
         resultado["comparavel"] = comparavel
         if comparavel.valor is not None and resultado["previsto"].valor is not None:
             resultado["desvio"] = comparavel.valor - resultado["previsto"].valor
@@ -173,17 +173,17 @@ def datas_da_serie(inicio, fim, passo=7):
     return [*datas, fim]
 
 
-def serie_prevista(itens_base, datas, base=None):
+def serie_prevista(itens_base, datas, base=None, calendario=SEG_A_SEX):
     """Curva S planejada: avanço previsto acumulado em cada data, com os pesos congelados da linha de base.
 
     Retorna (base_usada, [(data, Decimal|None)]). Itens sem datas ficam fora do previsto.
     """
     leves = [i for i in folhas(itens_base) if i.get("inicio") and i.get("fim")]
-    base = escolher_base(leves, base)
+    base = escolher_base(leves, base, calendario)
     if base is None:
         return None, [(d, None) for d in datas]
     serie = []
     for data in datas:
-        valores = {i["id"]: previsto_na_data(i, data) for i in leves}
-        serie.append((data, rollup(leves, valores, base).valor))
+        valores = {i["id"]: previsto_na_data(i, data, calendario) for i in leves}
+        serie.append((data, rollup(leves, valores, base, calendario).valor))
     return base, serie
