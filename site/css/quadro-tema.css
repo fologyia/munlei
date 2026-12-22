@@ -701,3 +701,30 @@
 
 /* célula vazia não deixa a linha mais alta que as outras */
 .quadro .qd-tabela tbody :is(td, th) > * { vertical-align: top; }
+
+/* ---------- barra: ajustes ativos aparecem com a quantidade ---------- */
+.quadro .qd-btn--sutil.is-ativo { background: var(--qd-selecionado); }
+.quadro .qd-btn--sutil.is-ativo:hover { background: #b3d6ff; }
+.quadro .qd-btn--sutil[data-n]::after { content: " / " attr(data-n); white-space: pre; }
+
+/* ---------- Kanban: código da OS e farol no cartão ---------- */
+.quadro .qd-card__extra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0 0; }
+.quadro .qd-card__extra .qm-chip-valor { max-width: 100%; }
+.quadro .qd-card__farol { padding: 1px 8px; border-radius: 4px; background: var(--cor); color: #fff; font-size: 12px; line-height: 20px; }
+.quadro .qd-card__farol.is-escuro { color: var(--qd-texto); }
+
+/* ---------- filtros rápidos: uma lista por coluna, com a quantidade ---------- */
+.quadro .qm-ajustes--filtros { width: min(1000px, calc(100vw - 16px)); }
+.quadro .qm-ajustes--filtros h3 { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qm-facetas { display: flex; gap: 16px; padding-bottom: 10px; overflow-x: auto; }
+.qm-faceta { flex: 0 0 176px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.qm-faceta legend { max-width: 100%; padding: 0 0 6px; overflow: hidden; color: var(--qd-mudo); font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.qm-faceta > div { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; max-height: min(320px, 45vh); overflow-y: auto; }
+.quadro .qm-facetas .qm-faceta__op { position: relative; display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; border-radius: 4px; background: var(--qd-superficie); color: var(--qd-texto); font-size: 14px; font-weight: 400; cursor: pointer; }
+.quadro .qm-facetas .qm-faceta__op:hover { background: var(--qd-botao-hover); }
+.quadro .qm-facetas .qm-faceta__op:has(:checked) { background: var(--qd-selecionado); }
+.quadro .qm-facetas .qm-faceta__op:has(:focus-visible) { outline: 2px solid var(--c-primary); outline-offset: -2px; }
+.quadro .qm-facetas .qm-faceta__op input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.qm-faceta__op i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.qm-faceta__op span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quadro .qm-faceta__op small { color: var(--qd-mudo); font-size: 12px; }

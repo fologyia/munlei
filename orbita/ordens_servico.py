@@ -45,11 +45,20 @@ COLUNAS = (
 OCULTAS = {"gerencia_executiva", "entrada", "prazo_os", "cc_wbs", "fonte", "ano_execucao", "implantacao", "liberado",
            "complexidade", "responsavel_acao", "impactos"}
 
+# em pixels, para o título da coluna e o conteúdo mais comum aparecerem inteiros
+LARGURAS = {"nti": 96, "mm": 90, "projetista": 160, "farol": 150, "prazo": 160, "crono": 210, "reprogramacao": 140,
+            "avanco": 140, "conclusao": 120, "fase": 180, "engenharia": 180, "prioridade_os": 120, "solicitante": 150,
+            "gerencia_executiva": 160, "gerencia_area": 160, "entrada": 160, "prazo_os": 150, "cc_wbs": 140, "fonte": 150,
+            "ano_execucao": 140, "implantacao": 180, "liberado": 210, "acao": 240, "responsavel_acao": 180,
+            "impactos": 220, "comentarios": 240}
+
 
 def carteira_vazia(titulo):
     colunas = []
     for chave, tipo, nome in COLUNAS:
         coluna = {"id": chave, "tipo": tipo, "nome": nome}
+        if chave in LARGURAS:
+            coluna["largura"] = LARGURAS[chave]
         if tipo == "lista":
             coluna["opcoes"] = []  # as opções vêm da planilha ou de quem usa o quadro
         if chave in OCULTAS:

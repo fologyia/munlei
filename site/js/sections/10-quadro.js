@@ -446,7 +446,7 @@
   const mqMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
   const plano = window.criarPlanoQuadro?.(raiz, () => agendarRender()) || { disponivel: false, estado: {} };
   const modulos = window.criarModulosQuadro({
-    raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, passa, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
+    raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
     agendarRender, htmlAvatar, curta, intervalo, normalizar,
     abrirArquivos: id => painelItem.abrir(id, 1),
@@ -565,7 +565,7 @@
     };
     const celulas = cols.map((c, i) => {
       const extra = i === 0 ? ' qd-sum--primeira' : i === cols.length - 1 ? ' qd-sum--ultima' : '';
-      return `<td class="qd-sum qd-sum--${c.tipo}${extra}">${Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].resumo(partes) : ''}</td>`;
+      return `<td class="qd-sum qd-sum--${c.tipo}${extra}">${Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].resumo(partes) : modulos.resumo(c, lista)}</td>`;
     });
     return `<tr class="qd-resumo">
       <td class="qd-c-alca"></td>
@@ -728,8 +728,9 @@
     const nome = esc(t.nome);
     const late = atrasada(t);
     return `<li class="qd-card" data-id="${t.id}" draggable="true" style="${estiloGrupo(g)}">
-      <p class="qd-card__grupo"><span class="qd-card__ponto" aria-hidden="true"></span><span class="sr-only">Grupo: </span><span class="qd-card__gnome" title="${esc(g.nome)}">${esc(g.nome)}</span></p>
+      ${dados.grupos.length > 1 ? `<p class="qd-card__grupo"><span class="qd-card__ponto" aria-hidden="true"></span><span class="sr-only">Grupo: </span><span class="qd-card__gnome" title="${esc(g.nome)}">${esc(g.nome)}</span></p>` : ''}
       <button type="button" class="qd-card__nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span data-txt>${nome}</span></button>
+      ${modulos.cartao(t)}
       ${htmlPlano(t)}
       <div class="qd-card__meta">
         ${p ? `${htmlAvatar(p, 24)}<span class="qd-card__pessoa">${esc(p.nome)}${responsaveis(t).length > 1 ? ` +${responsaveis(t).length - 1}` : ''}</span>` : '<span class="qd-card__pessoa is-vazio">Sem responsável</span>'}
@@ -831,7 +832,12 @@
     }
     sincronizarAbas();
     const tipo = modulos.aba().tipo;
-    $$('[data-tabela]').forEach(b => { b.hidden = tipo !== 'tabela'; });
+    $$('[data-tabela]').forEach((b) => {
+      b.hidden = tipo !== 'tabela';
+      const n = modulos.ajustes(b.dataset.mod);
+      b.classList.toggle('is-ativo', n > 0);
+      if (n) b.dataset.n = n; else delete b.dataset.n;
+    });
     if (tipo === 'tabela') {
       atualizarTabela();
       painelKanban.innerHTML = '';

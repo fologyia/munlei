@@ -131,13 +131,16 @@
 
 /* ---------- Gantt ---------- */
 .qm-g { --g-nome:240px; --g-linha:40px; border:1px solid var(--qd-linha); border-radius:8px; overflow:auto; background:#fff; }
-.qm-g-cab { position:sticky; top:0; z-index:3; display:grid; grid-template-columns:var(--g-nome) 1fr; min-width:900px; border-bottom:1px solid var(--qd-linha); background:#fff; font-size:12px; color:var(--qd-mudo); }
-.qm-g-cab>span { padding:10px 12px; border-right:1px solid var(--qd-linha); font-weight:600; }
-.qm-g-regua { position:relative; height:34px; }
-.qm-g-regua span { position:absolute; top:0; bottom:0; display:grid; place-items:center; border-left:1px solid #eef0f5; font-size:11px; }
+.qm-g-cab { position:sticky; top:0; z-index:4; display:grid; grid-template-columns:var(--g-nome) 1fr; min-width:max(900px,calc(var(--g-nome) + var(--g-largura,0px))); border-bottom:1px solid var(--qd-linha); background:#fff; font-size:12px; color:var(--qd-mudo); }
+.qm-g-cab>span { position:sticky; left:0; z-index:1; display:flex; align-items:center; padding:0 12px; border-right:1px solid var(--qd-linha); background:#fff; font-weight:500; font-size:13px; }
+.qm-g-regua>div { position:relative; height:28px; }
+.qm-g-regua>div:first-child { border-bottom:1px solid var(--qd-linha); }
+.qm-g-regua b { position:absolute; top:0; bottom:0; display:flex; align-items:center; border-left:1px solid var(--qd-linha); color:var(--qd-texto); font-size:13px; font-weight:500; }
+.qm-g-regua b>span { position:sticky; left:calc(var(--g-nome) + 8px); min-width:0; padding:0 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.qm-g-regua>div>span { position:absolute; top:0; bottom:0; display:grid; place-items:center; border-left:1px solid #eef0f5; font-size:12px; white-space:nowrap; }
 .qm-g-regua span.is-fds { color:#a0a6b8; }
 .qm-g-regua span.is-feriado { color:#8a4b00; font-weight:700; background:#ffefd6; }
-.qm-g-corpo { position:relative; min-width:900px; }
+.qm-g-corpo { position:relative; min-width:max(900px,calc(var(--g-nome) + var(--g-largura,0px))); }
 .qm-g-fundo,.qm-g-setas { position:absolute; top:0; bottom:0; left:var(--g-nome); right:0; pointer-events:none; }
 .qm-g-fundo i { position:absolute; top:0; bottom:0; background:#f4f5f9; }
 .qm-g-fundo i.is-feriado { background:#fff4e2; }
@@ -146,8 +149,10 @@
 .qm-g-setas path { fill:none; stroke:#8b93a7; stroke-width:1.4; }
 .qm-g-setas path.is-critica { stroke:var(--s-stuck); stroke-width:2; }
 .qm-g-linha { position:relative; display:grid; grid-template-columns:var(--g-nome) 1fr; height:var(--g-linha); border-bottom:1px solid #eef0f5; }
-.qm-g-linha:hover { background:#f7f9ff; }
-.qm-g-nome { display:flex; align-items:center; gap:6px; min-width:0; padding:0 12px; border-right:1px solid var(--qd-linha); background:inherit; position:sticky; left:0; z-index:2; }
+.qm-g-linha { background:transparent; }
+.qm-g-linha:hover { background:rgb(0 115 234 / .05); }
+.qm-g-nome { display:flex; align-items:center; gap:6px; min-width:0; padding:0 12px; border-right:1px solid var(--qd-linha); background:#fff; position:sticky; left:0; z-index:3; }
+.qm-g-linha:hover .qm-g-nome { background:var(--qd-hover); }
 .qm-g-nome .qm-tarefa { flex:1; min-width:0; font-size:13px; }
 .qm-g-atraso { color:var(--s-stuck); font-weight:600; font-size:11px; }
 .qm-g-trilho { position:relative; }

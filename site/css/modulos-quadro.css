@@ -196,8 +196,7 @@
 .qm-ajustes .qm-col-check label:hover { background:var(--qd-hover); }
 .qm-col-check { max-height:215px; overflow:auto; }
 .qm-col-check label[data-col] { padding-inline-start:15px; }
-.qm-config-row,.qm-facet,.qm-regra { display:grid; gap:9px; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.qm-facet { grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); max-height:260px; overflow:auto; }
+.qm-config-row,.qm-regra { display:grid; gap:9px; grid-template-columns:repeat(2,minmax(0,1fr)); }
 .qm-regra { grid-template-columns:minmax(0,1fr) minmax(0,1fr) 28px; align-items:end; margin-bottom:6px; }
 .qm-regra button { font-size:1.2rem; color:var(--qd-mudo); border-radius:4px; }
 .qm-regra button:hover { background:var(--qd-botao-hover); color:var(--qd-texto); }

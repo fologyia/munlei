@@ -1103,6 +1103,62 @@ window.criarModulosQuadro = function (ctx) {
     const abre = ['prazo', 'crono', 'link', 'doc'].includes(c.tipo) ? 'dialog' : ['status', 'prioridade', 'pessoa', 'lista', 'quadro'].includes(c.tipo) ? 'menu' : '';
     return `<button ${base} class="qm-cel${classe}"${c.tipo === 'prioridade' ? ` data-prioridade="${esc(v)}"` : ''}${abre ? ` aria-haspopup="${abre}"` : ''} aria-label="${esc(rotulo)}: ${esc(texto || 'vazio')}"${texto ? ` title="${esc(texto)}"` : ''}${estilo}>${miolo}</button>`;
   }
+  /** Rodapé do grupo: soma dos números, proporção das etiquetas e intervalo das datas. */
+  function resumo(c, lista) {
+    const soma = (ns, sufixo = '') => {
+      const valores = ns.filter((n) => n !== '' && n != null && Number.isFinite(Number(n)));
+      if (!valores.length) return '';
+      const total = Math.round(valores.reduce((a, n) => a + Number(n), 0) * 100) / 100;
+      return `<span class="qd-sum-num"><span><strong>${total.toLocaleString('pt-BR')}</strong>${sufixo}</span><span class="qd-sum-rotulo">soma</span></span>`;
+    };
+    const bateria = (itens) => {
+      const partes = new Map();
+      for (const [nome, cor] of itens) partes.set(nome, { cor, n: (partes.get(nome)?.n || 0) + 1 });
+      if (!partes.size) return '';
+      const lista = [...partes];
+      return `<span class="qd-bateria" role="img" aria-label="Resumo de ${esc(c.nome)}: ${esc(lista.map(([nome, p]) => `${nome}: ${p.n}`).join(', '))}">${lista
+        .map(([nome, p]) => `<span style="flex-grow:${p.n};background:${p.cor}" title="${esc(nome)}: ${p.n}"></span>`).join('')}</span>`;
+    };
+    switch (c.tipo) {
+      case 'numero': return soma(lista.map((t) => valor(c, t)));
+      case 'hh': return soma(lista.map(horasPlanejadas), ' h');
+      case 'realizado': return soma(lista.map((t) => horasApontadas(t) || null), ' h');
+      case 'peso': return soma(lista.map((t) => t.peso));
+      case 'check':
+        return lista.length ? `<span class="qd-sum-num"><span><strong>${lista.filter((t) => valor(c, t)).length}</strong> / ${lista.length}</span></span>` : '';
+      case 'farol':
+        return bateria(Object.keys(FAROL).flatMap((k) => lista.filter((t) => farolDe(t)?.[0] === k).map(() => [FAROL[k][0], FAROL[k][2]])));
+      case 'status':
+      case 'prioridade': {
+        const cor = (id) => (c.tipo === 'status' ? ST[id].cor : CORES_PRIORIDADE[id]);
+        return bateria(etiquetas(c).flatMap(([id, nome]) => lista.filter((t) => valor(c, t) === id).map(() => [nome, cor(id)])));
+      }
+      case 'prazo':
+      case 'crono': {
+        const datas = lista.flatMap((t) => valor(c, t).split('/')).filter(dataValida).sort();
+        return datas.length ? `<span class="qd-sum-${c.tipo}">${esc(ctx.intervalo(datas[0], datas[datas.length - 1]))}</span>` : '';
+      }
+      default: return '';
+    }
+  }
+  /** Código da OS e farol, para reconhecer o cartão sem abrir. */
+  function cartao(t) {
+    const cols = layout().colunas, chave = cols.find((c) => c.chave);
+    const codigo = chave ? textoCelula(chave, t) : '', farol = cols.some((c) => c.tipo === 'farol') && farolDe(t);
+    if (!codigo && !farol) return '';
+    return `<p class="qd-card__extra">${codigo ? `<span class="qm-chip-valor">${esc(codigo)}</span>` : ''}${
+      farol ? `<span class="qd-card__farol${FAROL[farol[0]][3] ? ' is-escuro' : ''}" style="--cor:${FAROL[farol[0]][2]}">${esc(FAROL[farol[0]][1](farol[1]))}</span>` : ''}</p>`;
+  }
+  /** Quantos ajustes de cada tipo a visualização tem, para a barra mostrar "Filtro / 2". */
+  function ajustes(tipo) {
+    const a = aba();
+    if (tipo === 'filtros') return Object.values(a.filtros || {}).filter(Boolean).length;
+    if (tipo === 'ordenar') return a.ordens?.length || (a.ordenar ? 1 : 0);
+    if (tipo === 'agrupar') return a.agrupar ? 1 : 0;
+    const cols = [...layout().colunas, ...(ctx.colunasPlano?.() || [])];
+    const ocultas = new Set(a.ocultas ?? cols.filter((c) => c.oculta).map((c) => c.id));
+    return cols.filter((c) => ocultas.has(c.id)).length;
+  }
   /** Valor em texto simples, para copiar, exportar e saber se a célula está vazia. */
   function textoCelula(c, t) {
     const n = (x) => (x == null || x === '' ? '' : String(x).replace('.', ','));
@@ -1299,7 +1355,10 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'pessoa') return [['', 'Sem responsável'], ...dados().pessoas.map((p) => [p.id, p.nome])];
     if (id === 'status') return Object.entries(ST).map(([key, item]) => [key, item.rotulo]);
     const c = coluna(id);
-    if (c?.tipo === 'prioridade') return [['', 'Sem prioridade'], ...etiquetas(c)];
+    if (c?.tipo === 'prioridade' || c?.tipo === 'status') return [['', c.tipo === 'status' ? 'Em branco' : 'Sem prioridade'], ...etiquetas(c)];
+    if (c?.tipo === 'pessoa') return [['', 'Em branco'], ...dados().pessoas.map((p) => [p.id, p.nome])];
+    if (c?.tipo === 'quadro') return [['', 'Em branco'], ...quadros.map((q) => [q.id, q.documento__titulo])];
+    if (c?.tipo === 'check') return [['', 'Desmarcado'], ['sim', 'Marcado']];
     if (id === 'farol') return Object.entries(FAROL).map(([k, [nome]]) => [k, nome]);
     if (id === 'reprogramacao') return [['', 'Nunca mudou'], ['pendente', 'Falta o motivo'], ['informado', 'Com motivo informado']];
     if (c?.tipo === 'lista') return [['', 'Em branco'], ...(c.opcoes || []).map((n) => [n, n])];
@@ -1316,27 +1375,78 @@ window.criarModulosQuadro = function (ctx) {
     return id === 'crono' ? t.inicio : String(t[id] ?? t.campos?.[id] ?? '');
   }
   function rotuloCampo(id, v) {
-    return opcoesCampo(id).find(([key]) => key === v)?.[1] || v || 'Em branco';
+    const opcao = opcoesCampo(id).find(([key]) => key === v)?.[1];
+    if (opcao || !v) return opcao || 'Em branco';
+    if (dataValida(v)) return ctx.curta(v);
+    if (id === 'avanco') return `${v}%`;
+    if (id === 'hh' || id === 'realizado') return hora(Number(v));
+    const c = coluna(id);
+    return (c && textoValor(c, v)) || v;
+  }
+  const valoresCampo = (t, id) => (id === 'pessoa' ? ctx.responsaveis(t) : [valorCampo(t, id)].filter(Boolean));
+  /** Várias escolhas na mesma coluna ficam uma por linha e valem como "ou". */
+  const escolhasDe = (v) => (v ? v.split(/\n(?=valor:|vazio:|prazo:)/) : []);
+  function combina(t, id, v) {
+    const atuais = valoresCampo(t, id);
+    if (v === 'vazio:') return !atuais.length;
+    if (id === 'prazo' && v.startsWith('prazo:')) {
+      const falta = t.prazo ? Math.round((new Date(t.prazo + 'T12:00') - new Date(ctx.hoje() + 'T12:00')) / 864e5) : null;
+      if (falta === null) return false;
+      if (v === 'prazo:hoje') return falta === 0;
+      if (v === 'prazo:semana') return falta >= 0 && falta <= 7;
+      return falta < 0 && !['feito', 'cancelado'].includes(t.status);
+    }
+    return atuais.some((x) => 'valor:' + x === v);
   }
   function filtrada(t) {
     if (aba().tipo !== 'tabela') return true;
-    return Object.entries(aba().filtros || {}).every(([key, v]) => {
-      const atual = valorCampo(t, key);
-      if (v === 'vazio:') return !atual;
-      if (key === 'prazo' && v === 'prazo:atrasado')
-        return Boolean(atual && atual < ctx.hoje() && !['feito', 'cancelado'].includes(t.status));
-      if (key === 'prazo' && v === 'prazo:hoje') return atual === ctx.hoje();
-      return 'valor:' + atual === v;
-    });
+    return Object.entries(aba().filtros || {}).every(([id, v]) => escolhasDe(v).some((x) => combina(t, id, x)));
+  }
+  /** Um bloco por coluna, com as opções e quantas tarefas têm cada uma. */
+  function facetas(campos, filtros) {
+    const escolha = ['pessoa', 'status', 'prioridade', 'lista', 'farol', 'reprogramacao', 'check', 'quadro'];
+    const cores = (id, c) => (v) =>
+      id === 'farol' ? FAROL[v]?.[2] : id === 'status' || c?.tipo === 'status' ? ST[v]?.cor : c?.tipo === 'prioridade' ? CORES_PRIORIDADE[v] : '';
+    return campos.filter(([id]) => id !== 'arquivos').map(([id, nome]) => {
+      const c = coluna(id), marcadas = new Set(escolhasDe(filtros[id])), contagem = new Map();
+      for (const t of dados().tarefas) {
+        const vs = valoresCampo(t, id);
+        for (const v of vs.length ? vs.map((x) => 'valor:' + x) : ['vazio:']) contagem.set(v, (contagem.get(v) || 0) + 1);
+      }
+      const eEscolha = escolha.includes(id) || escolha.includes(c?.tipo);
+      let itens;
+      if (id === 'prazo') {
+        itens = [['prazo:atrasado', 'Atrasado'], ['prazo:hoje', 'Hoje'], ['prazo:semana', 'Próximos 7 dias']]
+          .map(([v, rotulo]) => [v, rotulo, dados().tarefas.filter((t) => combina(t, id, v)).length]);
+        if (contagem.has('vazio:')) itens.push(['vazio:', 'Sem prazo', contagem.get('vazio:')]);
+        for (const v of marcadas) if (v.startsWith('valor:')) itens.push([v, rotuloCampo(id, v.slice(6)), contagem.get(v) || 0]);
+      } else {
+        const chaves = new Set([...(eEscolha ? opcoesCampo(id).filter(([v]) => v).map(([v]) => 'valor:' + v) : []), ...contagem.keys(), ...marcadas]);
+        // texto e número só viram filtro rápido quando os valores se repetem; para o resto existe a pesquisa
+        if (!eEscolha && !marcadas.size && (chaves.size > 15 || Math.max(0, ...contagem.values()) < 2)) return '';
+        const cor = cores(id, c);
+        itens = [...chaves].map((v) => [v, rotuloCampo(id, v.startsWith('valor:') ? v.slice(6) : ''), contagem.get(v) || 0, cor(v.slice(6))]);
+        if (!eEscolha) itens.sort((x, y) => x[1].localeCompare(y[1], 'pt-BR', { numeric: true }));
+        itens = itens.filter(([v, , n]) => n || marcadas.has(v)).sort(([x], [y]) => (x === 'vazio:') - (y === 'vazio:'));
+      }
+      if (!itens.length) return '';
+      return `<fieldset class="qm-faceta"><legend title="${esc(nome)}">${esc(nome)}</legend><div>${itens
+        .map(([v, rotulo, n, cor]) => `<label class="qm-faceta__op"><input type="checkbox" name="${esc(id)}" value="${esc(v)}"${marcadas.has(v) ? ' checked' : ''}>${cor ? `<i style="background:${cor}"></i>` : ''}<span title="${esc(rotulo)}">${esc(rotulo)}</span><small>${n}</small></label>`)
+        .join('')}</div></fieldset>`;
+    }).join('') || '<p class="qm-nota">Preencha as colunas para filtrar por elas.</p>';
   }
   const valorAgrupado = (t) => valorCampo(t, aba().agrupar);
   function gruposDaVisao(tarefas) {
     const a = aba(),
       presentes = new Set(tarefas.map(valorAgrupado));
     if (a.vazios) for (const [v] of opcoesCampo(a.agrupar)) presentes.add(v);
+    // etiquetas seguem a ordem em que foram definidas; datas, a do calendário; o que está em branco fica no fim
+    const ordem = new Map(['lista', 'pessoa', 'quadro'].includes(coluna(a.agrupar)?.tipo) ? [] : opcoesCampo(a.agrupar).map(([v], i) => [v, i]));
+    const comparar = ([x, nx], [y, ny]) =>
+      ordem.has(x) && ordem.has(y) ? ordem.get(x) - ordem.get(y) : dataValida(x) && dataValida(y) ? x.localeCompare(y) : nx.localeCompare(ny, 'pt-BR', { numeric: true });
     return [...presentes]
       .map((v) => [v, rotuloCampo(a.agrupar, v)])
-      .sort((x, y) => x[1].localeCompare(y[1], 'pt-BR', { numeric: true }) * (a.grupo_desc ? -1 : 1));
+      .sort((x, y) => !x[0] - !y[0] || comparar(x, y) * (a.grupo_desc ? -1 : 1));
   }
   function ordenar(ts) {
     const a = aba(),
@@ -1373,6 +1483,7 @@ window.criarModulosQuadro = function (ctx) {
   function opcoesTabela(b) {
     const modo = b.dataset.mod,
       atual = aba(),
+      original = structuredClone(atual),
       config = structuredClone(atual),
       cols = layout().colunas;
     const campos = [
@@ -1407,7 +1518,6 @@ window.criarModulosQuadro = function (ctx) {
         .join('');
     const filtros = (config.filtros ||= {});
     const ocultas = new Set(config.ocultas ?? cols.filter((c) => c.oculta).map((c) => c.id));
-    const selecao = (campo, opcoes) => escolha(campo[1], campo[0], opcoes, filtros[campo[0]]);
     const corpo = {
       ordenar: () =>
         `<div data-regras>${ordemHTML()}</div><button type="button" data-nova-regra>＋ Nova classificação</button>`,
@@ -1423,20 +1533,7 @@ window.criarModulosQuadro = function (ctx) {
           ],
           config.grupo_desc ? 'desc' : 'asc',
         )}</div><label class="qm-check"><input type="checkbox" name="vazios" ${config.vazios ? 'checked' : ''}> Mostrar grupos vazios</label>`,
-      filtros: () =>
-        `<div class="qm-facet">${campos
-          .filter(([id]) => id !== 'arquivos')
-          .map((c) => {
-            const itens = new Map(opcoesCampo(c[0]));
-            for (const t of dados().tarefas) {
-              const v = valorCampo(t, c[0]);
-              if (v && itens.size < 120) itens.set(v, rotuloCampo(c[0], v));
-            }
-            const opcoes = [...itens].filter(([k]) => k).map(([k, v]) => ['valor:' + k, v]);
-            if (c[0] === 'prazo') opcoes.unshift(['prazo:atrasado', 'Atrasado'], ['prazo:hoje', 'Hoje']);
-            return selecao(c, [['vazio:', rotuloCampo(c[0], '')], ...opcoes]);
-          })
-          .join('')}</div><button type="button" data-limpar-filtros>Limpar filtros</button>`,
+      filtros: () => `<div class="qm-facetas">${facetas(campos, filtros)}</div>`,
       'busca-opcoes': () =>
         escolha(
           'Pesquisar em',
@@ -1452,9 +1549,9 @@ window.criarModulosQuadro = function (ctx) {
     const el = abrirPop(b, {
       tipo: 'dialog',
       rotulo: titulos[modo],
-      classe: 'qm-ajustes',
+      classe: `qm-ajustes${modo === 'filtros' ? ' qm-ajustes--filtros' : ''}`,
       alinhar: 'inicio',
-      html: `<form class="qm-form"><h3>${titulos[modo]}</h3>${corpo()}<footer><button class="qd-btn qd-btn--primario" type="submit">Aplicar</button>${modo !== 'busca-opcoes' ? '<button class="qd-btn qd-btn--contorno" type="submit" value="nova">Salvar como nova visualização</button>' : ''}</footer></form>`,
+      html: `<form class="qm-form"><h3>${titulos[modo]}${modo === 'filtros' ? '<button type="button" class="qd-link" data-limpar-filtros>Limpar tudo</button>' : ''}</h3>${corpo()}<footer><button class="qd-btn qd-btn--primario" type="submit">Concluir</button>${modo !== 'busca-opcoes' ? '<button class="qd-btn qd-btn--contorno" type="submit" value="nova">Salvar como nova visualização</button>' : ''}</footer></form>`,
     });
     const form = el.querySelector('form');
     const valoresOrdem = () =>
@@ -1471,6 +1568,41 @@ window.criarModulosQuadro = function (ctx) {
       }
     }
     atualizarTodas();
+    /** Cada escolha aparece no quadro na hora; "Concluir" só fecha. */
+    function aplicar() {
+      const f = new FormData(form);
+      if (modo === 'busca-opcoes') ui.escopoBusca = f.get('escopo');
+      else {
+        if (modo === 'agrupar')
+          Object.assign(config, {
+            agrupar: f.get('agrupar'),
+            grupo_desc: f.get('classificacao') === 'desc',
+            vazios: f.has('vazios'),
+          });
+        if (modo === 'ordenar') {
+          delete config.ordenar;
+          delete config.desc;
+          delete atual.ordenar;
+          delete atual.desc;
+          config.ordens = valoresOrdem().filter((r) => r.coluna);
+        }
+        if (modo === 'filtros') {
+          config.filtros = {};
+          for (const [id, v] of f) {
+            const junto = config.filtros[id] ? `${config.filtros[id]}\n${v}` : v;
+            if (junto.length <= 4000) config.filtros[id] = junto;
+          }
+        }
+        if (modo === 'visibilidade')
+          config.ocultas = caixas()
+            .filter((x) => !x.checked)
+            .map((x) => x.value);
+        if (JSON.stringify(config) === JSON.stringify(atual)) return;
+        Object.assign(atual, structuredClone(config));
+        salvar();
+      }
+      render();
+    }
     form.oninput = (e) => {
       if (e.target === todas)
         caixas().forEach((x) => {
@@ -1481,10 +1613,13 @@ window.criarModulosQuadro = function (ctx) {
           l.hidden = !l.textContent.toLowerCase().includes(e.target.value.toLowerCase());
       atualizarTodas();
     };
+    form.onchange = (e) => {
+      if (!e.target.matches('[data-acha-coluna]')) aplicar();
+    };
     form.onclick = (e) => {
       if (e.target.matches('[data-limpar-filtros]'))
-        form.querySelectorAll('select').forEach((s) => {
-          s.value = '';
+        form.querySelectorAll('.qm-faceta input').forEach((x) => {
+          x.checked = false;
         });
       if (e.target.matches('[data-nova-regra],[data-remover-regra]')) {
         ordens.splice(0, ordens.length, ...valoresOrdem());
@@ -1493,33 +1628,12 @@ window.criarModulosQuadro = function (ctx) {
         else if (ordens.length < 10) ordens.push({ coluna: '', desc: false });
         form.querySelector('[data-regras]').innerHTML = ordemHTML();
       }
+      if (e.target.matches('[data-limpar-filtros],[data-remover-regra]')) aplicar();
     };
     form.onsubmit = (e) => {
       e.preventDefault();
-      const f = new FormData(form);
-      if (modo === 'agrupar')
-        Object.assign(config, {
-          agrupar: f.get('agrupar'),
-          grupo_desc: f.get('classificacao') === 'desc',
-          vazios: f.has('vazios'),
-        });
-      if (modo === 'ordenar') {
-        delete config.ordenar;
-        delete config.desc;
-        config.ordens = valoresOrdem().filter((r) => r.coluna);
-      }
-      if (modo === 'filtros') config.filtros = Object.fromEntries([...f].filter(([, v]) => v));
-      if (modo === 'visibilidade')
-        config.ocultas = caixas()
-          .filter((x) => !x.checked)
-          .map((x) => x.value);
-      if (modo === 'busca-opcoes') {
-        ui.escopoBusca = f.get('escopo');
-        fecharPop(true);
-        render();
-        return;
-      }
-      if (e.submitter.value === 'nova') {
+      aplicar();
+      if (e.submitter?.value === 'nova') {
         if (layout().abas.length >= 80) {
           anunciar('Limite de visualizações atingido.');
           return;
@@ -1532,18 +1646,14 @@ window.criarModulosQuadro = function (ctx) {
             const nome = fd.get('nome').trim();
             if (!nome) return;
             const nova = { ...config, id: uid('v'), nome };
+            // os ajustes ficam na visualização nova; a de origem volta a ser como era
+            for (const k of Object.keys(atual)) delete atual[k];
+            Object.assign(atual, original);
             layout().abas.push(nova);
             trocarVisao(nova.id, true);
           },
         );
-      } else {
-        Object.assign(atual, config);
-        if (modo === 'ordenar') {
-          delete atual.ordenar;
-          delete atual.desc;
-        }
-        concluir();
-      }
+      } else fecharPop(true);
     };
   }
   function menuAbas(b) {
@@ -1784,6 +1894,9 @@ window.criarModulosQuadro = function (ctx) {
     eap,
     temSubitens: (t) => subitens(t).length > 0,
     folhasDe,
+    resumo,
+    cartao,
+    ajustes,
     textoCelula,
     linkValido,
     ligadoDe,

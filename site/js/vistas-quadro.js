@@ -98,15 +98,21 @@ window.criarVistasQuadro = function (ctx) {
   const ganttUi = new Map(); // por aba: { base, criticas, escala }
   function gantt(ts) {
     const a = aba();
-    const cfg = ganttUi.get(a.id) || { base: true, criticas: false, escala: 'dia' };
+    const cfg = ganttUi.get(a.id) || { base: true, criticas: false, escala: '' };
     ganttUi.set(a.id, cfg);
     const d = P(), base = d?.linha_base?.itens || {}, nos = d?.cpm?.tarefas || {};
     let tarefas = ts
       .map((t) => ({ t, i: t.inicio || t.prazo, f: t.fim || t.prazo, b: base[t.id], n: nos[t.id] }))
       .filter((x) => x.i && x.f);
     if (cfg.criticas) tarefas = tarefas.filter((x) => x.n?.critica);
+    const extremos = tarefas.flatMap((x) => [x.i, x.f, ...(cfg.base && x.b?.inicio ? [x.b.inicio, x.b.fim] : [])]);
+    const minimo = Math.min(...extremos.map((s) => +momento(s))) - DIA,
+      maximo = Math.max(...extremos.map((s) => +momento(s))) + DIA;
+    const total = maximo - minimo + DIA, nDias = tarefas.length ? Math.round(total / DIA) : 0;
+    // enquanto ninguém escolhe, a escala acompanha o tamanho do projeto
+    const escala = cfg.escala || (nDias <= 45 ? 'dia' : nDias <= 200 ? 'semana' : 'mes');
     const barra = `<div class="qm-gantt-barra">
-      <div class="qm-segmentos" role="group" aria-label="Escala">${[['dia', 'Dias'], ['semana', 'Semanas']].map(([v, n]) => `<button type="button" data-mod="gantt-escala" data-v="${v}" aria-pressed="${cfg.escala === v}">${n}</button>`).join('')}</div>
+      <div class="qm-segmentos" role="group" aria-label="Escala">${[['dia', 'Dias'], ['semana', 'Semanas'], ['mes', 'Meses']].map(([v, n]) => `<button type="button" data-mod="gantt-escala" data-k="gantt-escala:${v}" data-v="${v}" aria-pressed="${escala === v}">${n}</button>`).join('')}</div>
       <button type="button" class="qm-chip" data-mod="gantt-base" aria-pressed="${cfg.base}"${d?.linha_base ? '' : ' disabled title="Salve uma linha de base na aba Avanço e saúde"'}><i class="qm-legenda-base" aria-hidden="true"></i>Linha de base${d?.linha_base ? ' v' + d.linha_base.versao : ''}</button>
       <button type="button" class="qm-chip" data-mod="gantt-criticas" aria-pressed="${cfg.criticas}"${plano.disponivel ? '' : ' disabled'}><i class="qm-legenda-critica" aria-hidden="true"></i>Só caminho crítico</button>
       ${plano.disponivel ? `<button type="button" class="qm-chip" data-mod="feriados" data-k="gantt-feriados" aria-haspopup="dialog" aria-expanded="false"${d ? '' : ' disabled'}><i class="qm-legenda-feriado" aria-hidden="true"></i>Feriados${d?.feriados.length ? ` (${d.feriados.length})` : ''}</button>` : ''}
@@ -115,25 +121,35 @@ window.criarVistasQuadro = function (ctx) {
     </div>`;
     if (!tarefas.length)
       return barra + `<p class="qm-vazio">${cfg.criticas ? 'Nenhuma tarefa aberta no caminho crítico.' : 'Defina um prazo ou cronograma para ver as tarefas no Gantt.'}</p>`;
-    const extremos = tarefas.flatMap((x) => [x.i, x.f, ...(cfg.base && x.b?.inicio ? [x.b.inicio, x.b.fim] : [])]);
-    const minimo = Math.min(...extremos.map((s) => +momento(s))) - DIA,
-      maximo = Math.max(...extremos.map((s) => +momento(s))) + DIA;
-    const total = maximo - minimo + DIA;
     const x = (s) => (100 * (momento(s) - minimo)) / total;
     const larg = (i, f) => (100 * (momento(f) - momento(i) + DIA)) / total;
     const feriadoEm = (iso) => d?.feriados.find((f) => f.inicio <= iso && iso <= f.fim);
-    // régua: dias (com fins de semana sombreados) ou semanas
-    const marcas = [];
-    for (let t = minimo; t <= maximo; t += DIA) {
-      const dt = new Date(t), dow = dt.getDay(), fer = feriadoEm(dataISO(dt));
-      if (cfg.escala === 'dia' || dow === 1)
-        marcas.push(`<span class="${cfg.escala === 'dia' && fer ? 'is-feriado' : dow === 0 || dow === 6 ? 'is-fds' : ''}"${cfg.escala === 'dia' && fer ? ` title="${esc(fer.nome)}"` : ''} style="left:${(100 * (t - minimo)) / total}%;width:${(100 * (cfg.escala === 'dia' ? DIA : 7 * DIA)) / total}%">${cfg.escala === 'dia' ? dt.getDate() : curta(dataISO(dt))}</span>`);
-    }
-    const fds = [];
-    for (let t = minimo; t <= maximo; t += DIA) {
-      const dow = new Date(t).getDay(), fer = feriadoEm(dataISO(new Date(t)));
-      if (fer || dow === 0 || dow === 6) fds.push(`<i${fer ? ' class="is-feriado"' : ''} style="left:${(100 * (t - minimo)) / total}%;width:${(100 * DIA) / total}%"></i>`);
-    }
+    // régua em duas faixas: mês (ou ano) em cima; dias, semanas ou meses embaixo
+    const dias = Array.from({ length: nDias }, (_, k) => new Date(minimo + k * DIA));
+    const lugar = (k, n) => `left:${(100 * k) / nDias}%;width:${(100 * n) / nDias}%`;
+    const trechos = (chave) => dias.reduce((l, dt, k) => {
+      const c = chave(dt), ultimo = l[l.length - 1];
+      if (ultimo?.c === c) ultimo.n += 1;
+      else l.push({ c, dt, k, n: 1 });
+      return l;
+    }, []);
+    const mesDe = (dt) => dt.getFullYear() * 12 + dt.getMonth(), nomeMes = (dt) => dt.toLocaleDateString('pt-BR', { month: 'long' });
+    const faixa = trechos(escala === 'mes' ? (dt) => dt.getFullYear() : mesDe)
+      .map(({ dt, k, n }) => `<b style="${lugar(k, n)}"><span>${escala === 'mes' ? dt.getFullYear() : `${nomeMes(dt)} ${dt.getFullYear()}`}</span></b>`);
+    const marcas = escala === 'mes'
+      ? trechos(mesDe).map(({ dt, k, n }) => `<span style="${lugar(k, n)}">${n > 9 ? nomeMes(dt).slice(0, 3) : ''}</span>`)
+      : dias.flatMap((dt, k) => {
+          const dow = dt.getDay(), fer = feriadoEm(dataISO(dt));
+          if (escala === 'dia') return `<span class="${fer ? 'is-feriado' : dow === 0 || dow === 6 ? 'is-fds' : ''}"${fer ? ` title="${esc(fer.nome)}"` : ''} style="${lugar(k, 1)}">${dt.getDate()}</span>`;
+          return dow === 1 ? `<span style="${lugar(k, Math.min(7, nDias - k))}">${nDias - k > 3 ? curta(dataISO(dt)) : ''}</span>` : [];
+        });
+    const largura = Math.round(nDias * { dia: 26, semana: 8, mes: 2 }[escala]);
+    // em meses, os fins de semana virariam só ruído
+    const fds = escala === 'mes' ? trechos(mesDe).filter((_, k) => k % 2).map(({ k, n }) => `<i style="${lugar(k, n)}"></i>`)
+      : dias.flatMap((dt, k) => {
+          const dow = dt.getDay(), fer = feriadoEm(dataISO(dt));
+          return fer || dow === 0 || dow === 6 ? `<i${fer ? ' class="is-feriado"' : ''} style="${lugar(k, 1)}"></i>` : [];
+        });
     const hoje = ctx.hoje ? ctx.hoje() : dataISO(new Date());
     const linhaHoje = momento(hoje) >= minimo && momento(hoje) <= maximo ? `<b class="qm-g-hoje" style="left:${x(hoje) + (50 * DIA) / total}%" title="Hoje"></b>` : '';
     const linhas = tarefas.map(({ t, i, f, b, n }, k) => {
@@ -166,8 +182,8 @@ window.criarVistasQuadro = function (ctx) {
       }
     }
     const altura = tarefas.length * 40;
-    return `${barra}<div class="qm-g" style="--linhas:${tarefas.length}">
-      <div class="qm-g-cab"><span>Tarefa</span><div class="qm-g-regua">${marcas.join('')}</div></div>
+    return `${barra}<div class="qm-g" style="--linhas:${tarefas.length};--g-largura:${largura}px">
+      <div class="qm-g-cab"><span>Tarefa</span><div class="qm-g-regua"><div>${faixa.join('')}</div><div>${marcas.join('')}</div></div></div>
       <div class="qm-g-corpo"><div class="qm-g-fundo" aria-hidden="true">${fds.join('')}${linhaHoje}</div>
         ${setas.length ? `<svg class="qm-g-setas" viewBox="0 0 100 ${altura}" preserveAspectRatio="none" aria-hidden="true">${setas.join('')}</svg>` : ''}
         ${linhas.join('')}</div></div>
@@ -507,12 +523,12 @@ window.criarVistasQuadro = function (ctx) {
       case 'gantt-escala':
       case 'gantt-base':
       case 'gantt-criticas': {
-        const cfg = ganttUi.get(a.id) || { base: true, criticas: false, escala: 'dia' };
+        const cfg = ganttUi.get(a.id) || { base: true, criticas: false, escala: '' };
         if (b.dataset.mod === 'gantt-escala') cfg.escala = b.dataset.v;
         if (b.dataset.mod === 'gantt-base') cfg.base = !cfg.base;
         if (b.dataset.mod === 'gantt-criticas') cfg.criticas = !cfg.criticas;
         ganttUi.set(a.id, cfg);
-        ctx.render({ foco: null });
+        ctx.render({ foco: b.dataset.k || null });
         break;
       }
       case 'farol-filtro':
