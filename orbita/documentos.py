@@ -4,6 +4,7 @@ from datetime import date
 from django.core.exceptions import ValidationError
 
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
+from .excluidas import devolver_vinculos
 from .status import STATUS
 
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
@@ -193,7 +194,19 @@ def validar_tipos_vinculo(tipos, predecessoras):
     return validos
 
 
-def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None):
+def ligar(registros, vinculos, tipos):
+    """Regrava as predecessoras de cada tarefa, só com as que existem no quadro."""
+    ids = {registro["id"] for registro in registros}
+    for registro in registros:
+        registro.pop("predecessoras", None)
+        registro.pop("tipos_vinculo", None)
+        if mantidas := [chave for chave in vinculos.get(registro["id"], ()) if chave in ids]:
+            registro["predecessoras"] = mantidas
+            if dados := {k: v for k, v in tipos.get(registro["id"], {}).items() if k in mantidas}:
+                registro["tipos_vinculo"] = dados
+
+
+def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None, excluidas=()):
     if not isinstance(documento, dict):
         raise ValidationError("O quadro precisa conter título, grupos e tarefas.")
     titulo = texto(documento.get("titulo"), 80, "Título")
@@ -204,6 +217,7 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         layout = validar_modulos(layout)
     colunas = {col["id"] for col in layout["colunas"]} if layout else set()
     antigas = {t["id"]: t for t in anterior.get("tarefas", [])}
+    lembradas = {item["tarefa"]["id"]: item for item in excluidas if item["tarefa"]["id"] not in antigas}
     grupos = documento.get("grupos")
     tarefas = documento.get("tarefas")
     if not isinstance(grupos, list) or not grupos or not isinstance(tarefas, list):
@@ -274,7 +288,8 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         if pai:
             registro["pai"] = ident(pai, set())
         cargo = tarefa.get("cargo", "")
-        antiga = antigas.get(registro["id"], {})
+        voltou = lembradas.get(registro["id"])
+        antiga = voltou["tarefa"] if voltou else antigas.get(registro["id"], {})
         conversa = tarefa.get("conversa", antiga.get("conversa", []))
         if not isinstance(conversa, list) or len(conversa) > 500:
             raise ValidationError("Histórico de tarefa inválido.")
@@ -295,7 +310,10 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             anteriores = [m for m in antiga.get("conversa", []) if m["tipo"] == "nota"]
             notas = [m for m in registro.get("conversa", []) if m["tipo"] == "nota"]
             if notas[:len(anteriores)] != anteriores:
-                raise ValidationError("As atualizações publicadas devem ser preservadas.")
+                if not voltou:
+                    raise ValidationError("As atualizações publicadas devem ser preservadas.")
+                # a cópia do navegador estava desatualizada: vale a conversa do momento da exclusão
+                registro["conversa"], notas = antiga["conversa"], anteriores
             for nota in notas[len(anteriores):]:
                 nota["autor"] = autor_atual
                 nota.pop("chave_email", None)
@@ -375,13 +393,13 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
                     registro["tipos_vinculo"] = tipos
         tarefas_validas.append(registro)
     if vinculos_existentes is not None:
-        for registro in tarefas_validas:
-            mantidas = [chave for chave in vinculos_existentes.get(registro["id"], ()) if chave in ids_tarefas]
-            if mantidas:
-                registro["predecessoras"] = mantidas
-                tipos = {k: v for k, v in tipos_existentes.get(registro["id"], {}).items() if k in mantidas}
-                if tipos:
-                    registro["tipos_vinculo"] = tipos
+        ligar(tarefas_validas, vinculos_existentes, tipos_existentes)
+        if voltam := {chave: item for chave, item in lembradas.items() if chave in ids_tarefas}:
+            ligar(tarefas_validas, *devolver_vinculos(voltam, vinculos_existentes, tipos_existentes))
+            try:
+                ordenar_dependencias(tarefas_validas)
+            except ValidationError:  # um vínculo feito depois da exclusão fecharia um ciclo: os antigos ficam de fora
+                ligar(tarefas_validas, vinculos_existentes, tipos_existentes)
     validar_hierarquia(tarefas_validas)
     pais = {registro.get("pai") for registro in tarefas_validas}
     for registro in tarefas_validas:

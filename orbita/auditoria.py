@@ -99,7 +99,7 @@ def ordem_com_nomes(itens, registros):
     return [{"id": item, "nome": registros[item]["nome"]} for item in itens]
 
 
-def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False):
+def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False, restauradas=()):
     atual = quadro.documento
     novo = anterior is None
     anterior = anterior or {"grupos": [], "tarefas": []}
@@ -233,6 +233,8 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False)
             "responsavel_anterior": referencia(antigo["pessoa"], nomes_pessoas) if antigo else None,
             "novos_responsaveis": [p for p in extras_depois if p not in extras_antes],
         }
+        if tid in restauradas:
+            contexto["restaurada"] = True
         if tarefa and depois["status"] == "feito" and antes.get("status") != "feito":
             contexto["prazo"] = tarefa["prazo"]
         acao = criacao if not antigo else Acao.EXCLUSAO if not tarefa else Acao.ALTERACAO

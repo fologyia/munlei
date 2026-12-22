@@ -23,6 +23,7 @@ def avisar_mudancas(quadro, eventos):
         evento for evento in eventos
         if evento.objeto == EventoAuditoria.Objeto.TAREFA
         and evento.acao in (EventoAuditoria.Acao.ALTERACAO, EventoAuditoria.Acao.CRIACAO)
+        and not evento.contexto.get("restaurada")  # desfazer uma exclusão não avisa de novo
         and ("pessoa" in evento.mudancas or "pessoas" in evento.mudancas
              or evento.mudancas.get("status", {}).get("depois") == "parado")
     ]

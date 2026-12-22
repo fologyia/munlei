@@ -16,7 +16,7 @@
         <li>
           <div class="orb-evento">
             <div>
-              <p class="orb-evento__tipo orb-nota"><span class="orb-tag orb-tag--{{ evento.acao }}">{{ evento.get_acao_display }}</span>{{ evento.get_objeto_display }}{% if evento.quadro_id and evento.objeto != 'quadro' %} · {{ evento.quadro_nome }}{% endif %}</p>
+              <p class="orb-evento__tipo orb-nota"><span class="orb-tag orb-tag--{{ evento.acao }}">{% if evento.contexto.restaurada %}Exclusão desfeita{% else %}{{ evento.get_acao_display }}{% endif %}</span>{{ evento.get_objeto_display }}{% if evento.quadro_id and evento.objeto != 'quadro' %} · {{ evento.quadro_nome }}{% endif %}</p>
               <h3>{{ evento.alvo_nome }}</h3>
             </div>
             <div class="orb-evento__autor">

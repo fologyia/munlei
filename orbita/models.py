@@ -133,6 +133,7 @@ class Quadro(models.Model):
     equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="quadros")
     projeto = models.ForeignKey(Projeto, null=True, blank=True, on_delete=models.SET_NULL, related_name="quadros")
     documento = models.JSONField()
+    excluidas = models.JSONField(default=list, blank=True, editable=False)  # ver orbita.excluidas
     revisao = models.PositiveBigIntegerField(default=1)
     arquivos_revisao = models.PositiveBigIntegerField(default=0, editable=False)
     ultima_operacao = models.UUIDField(null=True, editable=False)

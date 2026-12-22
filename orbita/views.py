@@ -530,6 +530,7 @@ def api_quadro(request, quadro_id):
         try:
             documento = validar_documento(
                 dados.get("documento"), {pessoa["id"] for pessoa in pessoas}, preservar_vinculos_de=anterior, autor_atual=request.user.first_name or "Membro",
+                excluidas=quadro.excluidas,
             )
         except ValidationError as erro:
             return JsonResponse({"erro": erro.messages[0]}, status=400)
@@ -580,7 +581,7 @@ def api_operacoes(request, quadro_id):
             alterado = aplicar_operacoes(anterior, operacoes)
             documento = validar_documento(
                 alterado, {pessoa["id"] for pessoa in pessoas}, preservar_vinculos_de=anterior,
-                autor_atual=request.user.first_name or "Membro",
+                autor_atual=request.user.first_name or "Membro", excluidas=quadro.excluidas,
             )
         except ConflitoOperacao:
             return resposta_quadro(quadro, pessoas, status=409)
