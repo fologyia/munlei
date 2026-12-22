@@ -107,10 +107,11 @@ def calcular_capacidade(equipe, semana, disciplina=""):
     for documento in equipe.quadros.values_list("documento", flat=True).iterator():
         pais = {tarefa.get("pai") for tarefa in documento["tarefas"]}
         for tarefa in documento["tarefas"]:
-            if tarefa["status"] == "feito":
+            # o trabalho está nos subitens: contar também a tarefa principal duplicaria a carga
+            if tarefa["status"] == "feito" or tarefa["id"] in pais:
                 continue
             # HH planejadas são divididas entre os responsáveis; sem HH, vale a estimativa em dias do primeiro
-            hh = tarefa.get("hh") if tarefa["id"] not in pais else None
+            hh = tarefa.get("hh")
             chaves = [c for c in (responsaveis_da_tarefa(tarefa) if hh else [tarefa["pessoa"]]) if c in pessoas]
             if not chaves:
                 sem_responsavel += 1

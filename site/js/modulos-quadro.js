@@ -41,22 +41,56 @@ window.criarModulosQuadro = function (ctx) {
     folga: ['Caminho crítico', '⚑', '#d83a52'],
     hh: ['Horas planejadas', '◷', '#3371bc'],
     realizado: ['Horas apontadas', '◴', '#0f7f8c'],
+    eap: ['Código EAP', '№', '#5b6b8c'],
   };
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
-  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado'];
+  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap'];
   const plano = ctx.plano || { disponivel: false, estado: {} };
   /** Mesma regra do servidor: concluída = 100, não iniciada = 0, em andamento sem % = N/D. */
-  const avancoDe = (t) =>
+  const avancoProprio = (t) =>
     t.status === 'feito' ? 100 : Number.isInteger(t.avanco) ? t.avanco : t.status === 'nao' ? 0 : null;
-  const subitens = (t) => dados().tarefas.filter((f) => f.pai === t.id);
-  /** Com subitens, as horas da tarefa principal são a soma deles. */
-  const horasPlanejadas = (t) => {
-    const filhos = subitens(t);
-    return filhos.length ? filhos.reduce((a, f) => a + (f.hh || 0), 0) || null : t.hh ?? null;
+  /* Índice da hierarquia: vale até o próximo desenho da tabela ou o fim da tarefa atual do navegador. */
+  let arvoreAtual = null;
+  function arvore() {
+    if (arvoreAtual) return arvoreAtual;
+    const filhos = new Map(), codigos = new Map(), porGrupo = new Map();
+    for (const t of dados().tarefas) {
+      const mapa = t.pai ? filhos : porGrupo, chave = t.pai || t.grupo;
+      if (!mapa.has(chave)) mapa.set(chave, []);
+      mapa.get(chave).push(t);
+    }
+    // o código segue a ordem do quadro; serve só para leitura, nunca como identificador
+    const numerar = (lista, prefixo) => (lista || []).forEach((t, i) => {
+      codigos.set(t.id, prefixo + (i + 1));
+      numerar(filhos.get(t.id), `${prefixo}${i + 1}.`);
+    });
+    numerar(dados().grupos.flatMap((g) => porGrupo.get(g.id) || []), '');
+    queueMicrotask(() => { arvoreAtual = null; });
+    return (arvoreAtual = { filhos, codigos });
+  }
+  const subitens = (t) => arvore().filhos.get(t.id) || [];
+  const abaixo = (t) => subitens(t).flatMap((f) => [f, ...abaixo(f)]);
+  const folhasDe = (t) => abaixo(t).filter((f) => !subitens(f).length);
+  const eap = (t) => arvore().codigos.get(t.id) || '';
+  /** Pacote (tarefa com subitens): o servidor consolida as folhas; na demonstração, média simples. */
+  function pacoteDe(t) {
+    if (plano.disponivel) return plano.estado.dados?.pacotes?.[t.id] || { valor: null, motivo: 'Calculando…' };
+    const valores = folhasDe(t).map(avancoProprio);
+    return valores.includes(null)
+      ? { valor: null, motivo: 'Há subitens em andamento sem % informado.' }
+      : { valor: valores.reduce((a, v) => a + v, 0) / valores.length, base: 'simples' };
+  }
+  const avancoDe = (t) => {
+    if (!subitens(t).length) return avancoProprio(t);
+    const { valor } = pacoteDe(t);
+    return valor == null ? null : Math.round(valor * 10) / 10;
   };
+  /** Com subitens, as horas da tarefa são a soma das folhas. */
+  const horasPlanejadas = (t) =>
+    subitens(t).length ? folhasDe(t).reduce((a, f) => a + (f.hh || 0), 0) || null : t.hh ?? null;
   const horasApontadas = (t) => {
     const mapa = plano.estado.dados?.hh?.tarefas;
-    return mapa ? [t, ...subitens(t)].reduce((a, x) => a + (mapa[x.id] || 0), 0) : null;
+    return mapa ? [t, ...abaixo(t)].reduce((a, x) => a + (mapa[x.id] || 0), 0) : null;
   };
   const hora = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' h';
   const noCpm = (t) => plano.estado.dados?.cpm?.tarefas?.[t.id];
@@ -731,11 +765,15 @@ window.criarModulosQuadro = function (ctx) {
     const base = `data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
     if (c.tipo === 'avanco') {
       const pct = avancoDe(t);
-      const rotulo = pct === null ? 'sem avanço informado' : `${pct}%`;
+      const pacote = subitens(t).length ? pacoteDe(t) : null;
+      const rotulo = pct === null ? 'sem avanço informado' : `${pct.toLocaleString('pt-BR')}%`;
+      const bases = { peso: 'peso', hh: 'horas planejadas', dias: 'duração', simples: 'média simples' };
+      const dica = pacote ? (pct === null ? `N/D: ${pacote.motivo}` : `${rotulo}, calculado pelos subitens (base: ${bases[pacote.base]})`) : pct === null ? 'Em andamento sem % informado (N/D)' : rotulo;
       const cor = pct === 100 ? 'var(--s-done)' : pct ? 'var(--s-working)' : 'transparent';
-      return `<button class="qm-cel qm-avanco${pct === null ? ' is-nd' : ''}" ${base} aria-label="Avanço de ${esc(t.nome)}: ${rotulo}" title="${pct === null ? 'Em andamento sem % informado (N/D)' : rotulo}">
-        <span class="qm-avanco__trilho" aria-hidden="true"><i style="width:${pct ?? 0}%;background:${cor}"></i></span><b>${pct === null ? 'N/D' : pct + '%'}</b></button>`;
+      return `<button class="qm-cel qm-avanco${pct === null ? ' is-nd' : ''}" ${base} aria-label="Avanço de ${esc(t.nome)}: ${rotulo}" title="${esc(dica)}">
+        <span class="qm-avanco__trilho" aria-hidden="true"><i style="width:${pct ?? 0}%;background:${cor}"></i></span><b>${pct === null ? 'N/D' : rotulo}</b></button>`;
     }
+    if (c.tipo === 'eap') return `<span class="qm-eap">${eap(t)}</span>`;
     if (c.tipo === 'peso') {
       return `<button class="qm-cel qm-peso" ${base} aria-label="Peso de ${esc(t.nome)}: ${t.peso ?? 'sem peso'}">${t.peso != null ? esc(t.peso.toLocaleString('pt-BR')) : ''}</button>`;
     }
@@ -759,6 +797,7 @@ window.criarModulosQuadro = function (ctx) {
     return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ' <span aria-hidden="true">⚠</span>' : ''}</button>`;
   }
   function editarAvanco(b, t) {
+    if (subitens(t).length) return anunciar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
     if (t.status === 'feito') return anunciar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
     const atual = Number.isInteger(t.avanco) ? t.avanco : avancoDe(t) ?? 0;
     const marcos = [[0, 'Não iniciado'], [10, 'Requisitos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
@@ -832,7 +871,7 @@ window.criarModulosQuadro = function (ctx) {
     });
   }
   function celula(c, t) {
-    if (['avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c.tipo)) return celulaPlano(c, t);
+    if (['avanco', 'peso', 'folga', 'hh', 'realizado', 'eap'].includes(c.tipo)) return celulaPlano(c, t);
     let v = valor(c, t),
       cor = '';
     if (c.tipo === 'info') {
@@ -978,6 +1017,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   function valorCampo(t, id) {
     if (id === 'avanco') return String(avancoDe(t) ?? '');
+    if (id === 'eap') return eap(t);
     if (id === 'hh') return String(horasPlanejadas(t) ?? '');
     if (id === 'realizado') return String(horasApontadas(t) || '');
     if (id === 'folga') return String(noCpm(t)?.folga ?? '');
@@ -1442,6 +1482,8 @@ window.criarModulosQuadro = function (ctx) {
     vista: vis.html,
     abrirTipo,
     avancoDe,
+    eap,
+    recalcularArvore: () => { arvoreAtual = null; },
     arrastando: () => !!arraste,
   };
 };

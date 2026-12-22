@@ -255,7 +255,12 @@
   let redim = null;
 
   const grupo = (id) => dados.grupos.find((g) => g.id === id);
+  const MAX_NIVEIS = 6;
   const filhos = (id) => dados.tarefas.filter((t) => t.pai === id);
+  /** Tudo o que está abaixo da tarefa, em qualquer nível. */
+  const descendentes = (id) => filhos(id).flatMap((f) => [f, ...descendentes(f.id)]);
+  const ancestrais = (t) => { const lista = []; for (let p = tarefa(t.pai); p; p = tarefa(p.pai)) lista.push(p); return lista; };
+  const altura = (id) => 1 + Math.max(0, ...filhos(id).map((f) => altura(f.id)));
   const tarefa = (id) => dados.tarefas.find((t) => t.id === id);
   const pessoa = (id) => dados.pessoas.find((p) => p.id === id);
   const tarefasDo = (gid) => dados.tarefas.filter((t) => t.grupo === gid);
@@ -418,15 +423,19 @@
   }
 
   const painelItem = window.criarPainelItem({raiz, dados:()=>dados, tarefa, esc, salvar, render, modulos, arquivos});
-  function linhasDaTarefa(t, itens, colunas, temFiltro) {
-    const linhas = [[`tarefa:${t.id}`, htmlLinha(t, colunas, itens.length)]];
-    if (!ui.expandidos.has(t.id) && !(temFiltro && itens.some(passa))) return linhas;
-    linhas.push([`legenda:${t.id}`, '<tr class="qd-sublegenda"><td class="qd-c-alca"></td><th scope="col" class="qd-c-tarefa">Subitem</th>' +
+  /** Aparece no filtro quem passa ou tem alguém abaixo que passa. */
+  const passaRamo = (t, subitens) => passa(t) || (subitens.get(t.id) || []).some((f) => passaRamo(f, subitens));
+  function linhasDaTarefa(t, subitens, colunas, temFiltro, nivel = 0) {
+    const itens = subitens.get(t.id) || [];
+    const linhas = [[`tarefa:${t.id}`, htmlLinha(t, colunas, itens.length, nivel)]];
+    if (nivel >= MAX_NIVEIS - 1) return linhas;
+    const visiveis = temFiltro ? itens.filter((f) => passaRamo(f, subitens)) : [...itens];
+    if (!ui.expandidos.has(t.id) && !(temFiltro && visiveis.length)) return linhas;
+    if (!nivel) linhas.push([`legenda:${t.id}`, '<tr class="qd-sublegenda"><td class="qd-c-alca"></td><th scope="col" class="qd-c-tarefa">Subitem</th>' +
       colunas.map(c => `<td>${esc(c.nome)}</td>`).join('') + '<td></td></tr>']);
-    const visiveis = temFiltro ? itens.filter(passa) : [...itens];
-    for (const item of modulos.ordenar(visiveis)) linhas.push([`tarefa:${item.id}`, htmlLinha(item, colunas)]);
+    for (const item of modulos.ordenar(visiveis)) linhas.push(...linhasDaTarefa(item, subitens, colunas, temFiltro, nivel + 1));
     if (podePlanejar) {
-      linhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd"><td></td><td colspan="${colunas.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem" placeholder="Adicionar subitem"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button></form></td></tr>`]);
+      linhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd" style="--nivel:${nivel + 1}"><td></td><td colspan="${colunas.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem de ${esc(t.nome)}" placeholder="${nivel ? `Adicionar em ${esc(t.nome)}` : 'Adicionar subitem'}"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button></form></td></tr>`]);
     }
     return linhas;
   }
@@ -442,11 +451,12 @@
     e.preventDefault();
     const pai = tarefa(form.dataset.subform);
     const nome = form.elements.nome.value.trim();
-    if (!podePlanejar || !pai || pai.pai || !nome) return;
+    if (!podePlanejar || !pai || !nome || ancestrais(pai).length + 2 > MAX_NIVEIS) return;
     dados.tarefas.push(novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:'', status:'nao'}));
     salvar();
     render();
-    $(`[data-subform="${CSS.escape(pai.id)}"] input`)?.focus();
+    const campo = $(`[data-subform="${CSS.escape(pai.id)}"] input`);
+    if (campo) { campo.value = ''; campo.focus(); }
     anunciar('Subitem criado.');
   });
   /** Balão de atualizações: abre o painel da tarefa; mostra quantas notas há. */
@@ -456,11 +466,11 @@
     return `<button type="button" class="qd-conversa${n ? ' tem-notas' : ''}" data-acao="conversa" data-id="${t.id}" data-k="conversa:${t.id}" aria-label="${esc(rotulo)}" title="${n ? esc(plural(n, 'atualização', 'atualizações')) : 'Adicionar atualização'}">${ico('balao')}${n ? `<span class="qd-conversa__n">${n}</span>` : `<span class="qd-conversa__mais" aria-hidden="true">+</span>`}</button>`;
   }
 
-  function htmlLinha(t, colunas, totalFilhos = 0) {
+  function htmlLinha(t, colunas, totalFilhos = 0, nivel = 0) {
     const nome = esc(t.nome);
-    return `<tr data-id="${t.id}" class="${t.pai ? 'qd-subitem' : ''}" draggable="true">
+    return `<tr data-id="${t.id}" class="${t.pai ? 'qd-subitem' : ''}"${nivel ? ` style="--nivel:${nivel}"` : ''} draggable="true">
       <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button><input type="checkbox" class="qd-sel" data-sel="${t.id}" data-k="sel:${t.id}" aria-label="Selecionar ${nome}"${ui.selecionados.has(t.id) ? ' checked' : ''}></div></td>
-      <th scope="row" class="qd-c-tarefa"><div class="qd-nome-linha">${!t.pai && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
+      <th scope="row" class="qd-c-tarefa"><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
       ${colunas.map((c) => `<td class="qd-c-${c.tipo}">${Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t)}</td>`).join('')}
       <td class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn qd-excluir" data-acao="excluir" data-id="${t.id}" data-k="excluir:${t.id}" aria-label="Excluir ${nome}" title="Excluir tarefa">${ico('lixeira')}</button>` : ''}</td>
     </tr>`;
@@ -576,6 +586,7 @@
   }
 
   function atualizarTabela() {
+    modulos.recalcularArvore();
     const agrupar = modulos.aba().agrupar;
     const temFiltro = filtrando();
     const colunas = ordemColunas();
@@ -597,7 +608,7 @@
       .map(([valor,nome], i) => ({ id:'v'+i, nome, valor, cor:Object.keys(CORES)[i % 6] })) : dados.grupos;
     const visiveis = grupos.map(g => {
       const todas = porGrupo.get(agrupar ? g.valor : g.id) || [];
-      const lista = modulos.ordenar(temFiltro ? todas.filter(t => passa(t) || (subitens.get(t.id) || []).some(passa)) : [...todas]);
+      const lista = modulos.ordenar(temFiltro ? todas.filter(t => passaRamo(t, subitens)) : [...todas]);
       return {g, todas, lista};
     }).filter(({lista}) => !temFiltro || lista.length);
 
@@ -633,7 +644,7 @@
       }
       if (item.no !== cursor) trilho.insertBefore(item.no, cursor);
       cursor = item.no.nextElementSibling;
-      const linhas = g.recolhido ? [] : lista.flatMap(t => linhasDaTarefa(t, subitens.get(t.id) || [], colunas, temFiltro));
+      const linhas = g.recolhido ? [] : lista.flatMap(t => linhasDaTarefa(t, subitens, colunas, temFiltro));
       if (!g.recolhido && vazio) linhas.push(['vazio', vazio]);
       if (!g.recolhido && adicionar) linhas.push(['adicionar', adicionar]);
       atualizarLinhas(item.no.querySelector('tbody'), item.linhas, linhas);
@@ -1186,7 +1197,10 @@
         .map((g) => `<button type="button" role="menuitem" tabindex="-1" class="qd-menu-item" data-op="grupo:${esc(g.id)}" style="${estiloGrupo(g)}" aria-label="Mover para o grupo ${esc(g.nome)}"><span class="qd-ponto" aria-hidden="true"></span><span>${esc(g.nome)}</span></button>`)
         .join('')}</div>`;
     }
-    if (podePlanejar && !t.pai) html += itemMenu('subitem', 'Adicionar subitem', 'mais');
+    const nivel = ancestrais(t).length + 1;
+    if (podePlanejar && nivel < MAX_NIVEIS) html += itemMenu('subitem', 'Adicionar subitem', 'mais');
+    if (podePlanejar && i > 0) html += itemMenu('rebaixar', `Colocar dentro de “${irmas[i - 1].nome}”`, 'seta', { desativado: nivel + altura(id) > MAX_NIVEIS });
+    if (podePlanejar && t.pai) html += itemMenu('promover', 'Subir um nível', 'subir');
     if (podePlanejar) html += SEP + itemMenu('excluir', 'Excluir tarefa', 'lixeira', { perigo: true });
     abrirPop(gatilho, {
       html,
@@ -1199,6 +1213,8 @@
         else if (op === 'renomear') { const b = porChave(`nome:${id}`); if (b) editarNome(b, id); }
         else if (op === 'cima' || op === 'baixo') moverRelativo(id, op === 'cima' ? -1 : 1);
         else if (op.startsWith('grupo:')) moverTarefa(id, op.slice(6), {}, `alca:${id}`);
+        else if (op === 'rebaixar') mudarNivel(id, irmas[i - 1]);
+        else if (op === 'promover') mudarNivel(id, tarefa(tarefa(t.pai)?.pai), tarefa(t.pai));
         else if (op === 'excluir') excluirTarefa(id, 'alca');
       },
     });
@@ -1446,8 +1462,9 @@
     const pos = irmas.indexOf(t);
     const lugar = { antes: irmas[pos - 1] && irmas[pos - 1].id, depois: irmas[pos + 1] && irmas[pos + 1].id };
     const copia = clonar(t);
-    const subitens = clonar(filhos(id));
-    dados.tarefas = dados.tarefas.filter((x) => x !== t && x.pai !== id);
+    const subitens = clonar(descendentes(id));
+    const fora = new Set([id, ...subitens.map((s) => s.id)]);
+    dados.tarefas = dados.tarefas.filter((x) => !fora.has(x.id));
     salvar();
     render({ foco: vizinhos[0] ? `${origem}:${vizinhos[0]}` : `add:${t.grupo}`, reserva: [vizinhos[1] && `${origem}:${vizinhos[1]}`, `add:${t.grupo}`].filter(Boolean) });
     registrarDesfazer({
@@ -1456,12 +1473,38 @@
         if (tarefa(copia.id)) return { foco: `nome:${copia.id}`, msg: `tarefa “${copia.nome}” já estava no quadro` };
         const volta = clonar(copia);
         if (!grupo(volta.grupo)) volta.grupo = dados.grupos[0].id;
+        if (volta.pai && tarefa(volta.pai)?.grupo !== volta.grupo) delete volta.pai; // a principal saiu ou mudou de grupo
         if (volta.pessoa && !pessoa(volta.pessoa)) volta.pessoa = '';
         inserirNoGrupo(volta, lugar);
         dados.tarefas.push(...subitens.map(item => ({...item, grupo:volta.grupo, pessoa:pessoa(item.pessoa) ? item.pessoa : ''})));
         grupo(volta.grupo).recolhido = false;
         const limpou = garantirVisivel(volta);
         return { foco: `nome:${volta.id}`, msg: `tarefa “${volta.nome}” restaurada${limpou ? '; filtros limpos para exibi-la' : ''}` };
+      },
+    });
+  }
+
+  /** Põe a tarefa (com tudo abaixo dela) sob `pai`, ou na raiz sem ele; `apos` define a posição ao subir de nível. */
+  function mudarNivel(id, pai, apos) {
+    const t = tarefa(id);
+    if (!t || !podePlanejar || pai === t || (pai && descendentes(id).includes(pai))) return;
+    if ((pai ? ancestrais(pai).length + 1 : 0) + altura(id) > MAX_NIVEIS) { anunciar(`Use até ${MAX_NIVEIS} níveis de tarefas.`); return; }
+    const antes = { pai: t.pai, ordem: dados.tarefas.map((x) => x.id) };
+    const irma = apos || filhos(pai.id).pop() || pai;
+    dados.tarefas.splice(dados.tarefas.indexOf(t), 1);
+    dados.tarefas.splice(dados.tarefas.indexOf(irma) + 1, 0, t);
+    if (pai) { t.pai = pai.id; ui.expandidos.add(pai.id); } else delete t.pai;
+    salvar();
+    render({ foco: `alca:${id}` });
+    registrarDesfazer({
+      msg: pai ? `“${t.nome}” agora fica dentro de “${pai.nome}”.` : `“${t.nome}” agora é uma tarefa principal.`,
+      desfazer: () => {
+        const x = tarefa(id);
+        if (!x || (antes.pai && tarefa(antes.pai)?.grupo !== x.grupo)) return { msg: 'a tarefa mudou e ficou onde estava' };
+        if (antes.pai) x.pai = antes.pai; else delete x.pai;
+        const lugar = new Map(antes.ordem.map((chave, i) => [chave, i]));
+        dados.tarefas.sort((a, b) => (lugar.get(a.id) ?? Infinity) - (lugar.get(b.id) ?? Infinity) || 0);
+        return { foco: `alca:${id}`, msg: 'nível anterior restaurado' };
       },
     });
   }
@@ -1500,7 +1543,7 @@
     }
     if (t.pai && (t.grupo !== gid || tarefa(pos.antes || pos.depois)?.pai !== t.pai)) return;
     t.grupo = gid;
-    filhos(id).forEach(item => { item.grupo = gid; });
+    descendentes(id).forEach(item => { item.grupo = gid; });
     lista.splice(idx, 0, t);
     dados.tarefas = lista;
     g.recolhido = false;
@@ -1984,8 +2027,8 @@
     limparSelecao();
   });
 
-  /** Tarefas principais selecionadas mais os subitens cujo pai não foi selecionado. */
-  const raizesDaSelecao = (lista) => lista.filter((t) => !t.pai || !ui.selecionados.has(t.pai));
+  /** Tarefas selecionadas que não estão abaixo de outra também selecionada. */
+  const raizesDaSelecao = (lista) => lista.filter((t) => !ancestrais(t).some((p) => ui.selecionados.has(p.id)));
 
   function acaoEmLote(b, op) {
     if (op === 'limpar') { limparSelecao('busca'); return; }
@@ -2028,7 +2071,8 @@
 
   /** Tira a tarefa (e os subitens) da lista e devolve o bloco, na ordem. */
   function retirarBloco(t) {
-    const bloco = dados.tarefas.filter((x) => x === t || x.pai === t.id);
+    const ids = new Set([t.id, ...descendentes(t.id).map((x) => x.id)]);
+    const bloco = dados.tarefas.filter((x) => ids.has(x.id));
     dados.tarefas = dados.tarefas.filter((x) => !bloco.includes(x));
     return bloco;
   }
@@ -2074,14 +2118,14 @@
   function duplicarEmLote(lista) {
     const copias = [];
     for (const t of raizesDaSelecao(lista)) {
-      const bloco = dados.tarefas.filter((x) => x === t || (!t.pai && x.pai === t.id));
-      const novoId = uid('t');
+      const ids = new Map([t, ...descendentes(t.id)].map((x) => [x.id, uid('t')]));
+      const bloco = dados.tarefas.filter((x) => ids.has(x.id));
       const clones = bloco.map((x) => {
         const c = clonar(x);
         delete c.conversa;
-        c.id = x === t ? novoId : uid('t');
+        c.id = ids.get(x.id);
         if (x === t) c.nome = `${t.nome} (cópia)`.slice(0, MAX_NOME);
-        else c.pai = novoId;
+        else c.pai = ids.get(x.pai);
         return c;
       });
       const ultimo = dados.tarefas.indexOf(bloco[bloco.length - 1]);
@@ -2103,7 +2147,7 @@
 
   function excluirEmLote(lista) {
     const ids = new Set(lista.map((t) => t.id));
-    lista.forEach((t) => filhos(t.id).forEach((f) => ids.add(f.id)));
+    lista.forEach((t) => descendentes(t.id).forEach((f) => ids.add(f.id)));
     const removidas = dados.tarefas
       .map((t, i) => ({ t, antes: i > 0 ? dados.tarefas[i - 1].id : null }))
       .filter(({ t }) => ids.has(t.id))
@@ -2115,11 +2159,12 @@
     registrarDesfazer({
       msg: `${plural(removidas.length, 'tarefa excluída', 'tarefas excluídas')}.`,
       desfazer: () => {
+        const voltam = new Set(removidas.map((r) => r.t.id));
         for (const r of removidas) {
           if (tarefa(r.t.id)) continue;
           const volta = clonar(r.t);
           if (!grupo(volta.grupo)) volta.grupo = dados.grupos[0].id;
-          if (volta.pai && !tarefa(volta.pai)) continue;
+          if (volta.pai && !tarefa(volta.pai) && !voltam.has(volta.pai)) continue;
           definirResponsaveis(volta, responsaveis(volta).filter(pessoa));
           const i = r.antes ? dados.tarefas.findIndex((x) => x.id === r.antes) : -1;
           if (r.antes === null) dados.tarefas.unshift(volta);
@@ -2134,9 +2179,9 @@
   /** Planilha CSV (separada por ponto e vírgula, como o Excel em português espera). */
   function exportarEmLote(lista) {
     const celula = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const cabecalho = ['Tarefa', 'Grupo', 'Responsáveis', 'Status', 'Início', 'Fim', 'Prazo', 'Cargo', 'Duração (dias úteis)', 'Atualizações'];
+    const cabecalho = ['EAP', 'Tarefa', 'Grupo', 'Responsáveis', 'Status', 'Início', 'Fim', 'Prazo', 'Cargo', 'Duração (dias úteis)', 'Atualizações'];
     const linhas = lista.map((t) => [
-      t.pai ? `↳ ${t.nome}` : t.nome, grupo(t.grupo)?.nome, responsaveis(t).map((id) => pessoa(id)?.nome).filter(Boolean).join(', '),
+      modulos.eap(t), t.nome, grupo(t.grupo)?.nome, responsaveis(t).map((id) => pessoa(id)?.nome).filter(Boolean).join(', '),
       ST[t.status].rotulo, t.inicio, t.fim, t.prazo, CARGOS[t.cargo] || '', t.dias || '',
       (t.conversa || []).filter((m) => m.tipo === 'nota').length,
     ]);

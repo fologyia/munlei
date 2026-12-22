@@ -20,6 +20,32 @@ def folhas(tarefas):
     return [t for t in tarefas if t["id"] not in pais]
 
 
+def descendentes(tarefas, chave):
+    """Todas as tarefas abaixo de `chave`, em qualquer nível."""
+    filhos = {}
+    for t in tarefas:
+        filhos.setdefault(t.get("pai"), []).append(t)
+    achadas, vistos, pilha = [], {chave}, [chave]
+    while pilha:
+        for filho in filhos.get(pilha.pop(), ()):
+            if filho["id"] not in vistos:
+                vistos.add(filho["id"])
+                achadas.append(filho)
+                pilha.append(filho["id"])
+    return achadas
+
+
+def pacotes(tarefas, base=None, calendario=SEG_A_SEX):
+    """Avanço consolidado de cada tarefa com subitens, só com as folhas dela (id → Rollup)."""
+    leves = {t["id"] for t in folhas(tarefas)}
+    resultado = {}
+    for t in tarefas:
+        if t["id"] not in leves:
+            suas = [f for f in descendentes(tarefas, t["id"]) if f["id"] in leves]
+            resultado[t["id"]] = rollup(suas, {f["id"]: avanco_da_tarefa(f) for f in suas}, base, calendario)
+    return resultado
+
+
 def avanco_da_tarefa(tarefa):
     """Percentual 0-100 informado; concluída = 100, não iniciada = 0; senão None (N/D)."""
     if tarefa["status"] == "feito":

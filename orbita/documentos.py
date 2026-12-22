@@ -19,6 +19,7 @@ CARGOS = {
 }
 MAX_DIAS = 366
 MAX_RESPONSAVEIS = 10
+MAX_NIVEIS = 6  # tarefa principal + 5 níveis de subitens (EAP)
 LARGURA_COLUNA = (60, 800)
 LARGURA_TAREFA = (160, 900)
 
@@ -68,8 +69,8 @@ def data_opcional(valor):
 
 
 TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",
-                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado"}
-COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
+                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado", "eap"}
+COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado", "eap"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
 TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude"}
 TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero"}
 
@@ -93,7 +94,7 @@ def validar_modulos(layout):
         if coluna["id"] in {"status", "pessoa", "crono", "prazo", "arquivos"} and coluna["tipo"] != coluna["id"]:
             raise ValidationError("Tipo de coluna original inválido.")
         if (coluna["tipo"] in COLUNAS_UNICAS or coluna["id"] in COLUNAS_UNICAS) and coluna["tipo"] != coluna["id"]:
-            raise ValidationError("As colunas de avanço, peso, horas e caminho crítico usam o próprio tipo como identificador.")
+            raise ValidationError("As colunas de avanço, peso, horas, EAP e caminho crítico usam o próprio tipo como identificador.")
         if original.get("oculta") is True:
             coluna["oculta"] = True
         if coluna["tipo"] == "lista" or (coluna["tipo"] in ("status", "prioridade") and "opcoes" in original):
@@ -153,6 +154,24 @@ def validar_modulos(layout):
     if not any(aba["id"] == "tabela" and aba["tipo"] == "tabela" for aba in abas):
         raise ValidationError("Mantenha a aba do quadro principal.")
     return {"colunas": colunas, "abas": abas}
+
+
+def validar_hierarquia(tarefas):
+    """Pai existente, no mesmo grupo, sem ciclos e até MAX_NIVEIS níveis."""
+    por_id = {tarefa["id"]: tarefa for tarefa in tarefas}
+    for tarefa in tarefas:
+        atual, nivel, vistos = tarefa, 1, {tarefa["id"]}
+        while pai_id := atual.get("pai"):
+            pai = por_id.get(pai_id)
+            if not pai or pai["grupo"] != tarefa["grupo"]:
+                raise ValidationError("O subitem precisa pertencer a uma tarefa do mesmo grupo.")
+            if pai_id in vistos:
+                raise ValidationError("Uma tarefa não pode ficar dentro dela mesma.")
+            vistos.add(pai_id)
+            nivel += 1
+            if nivel > MAX_NIVEIS:
+                raise ValidationError(f"Use até {MAX_NIVEIS} níveis de tarefas.")
+            atual = pai
 
 
 def validar_tipos_vinculo(tipos, predecessoras):
@@ -345,12 +364,7 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
                 tipos = {k: v for k, v in tipos_existentes.get(registro["id"], {}).items() if k in mantidas}
                 if tipos:
                     registro["tipos_vinculo"] = tipos
-    por_id = {tarefa["id"]: tarefa for tarefa in tarefas_validas}
-    for tarefa in tarefas_validas:
-        if pai_id := tarefa.get("pai"):
-            pai = por_id.get(pai_id)
-            if not pai or pai.get("pai") or pai["grupo"] != tarefa["grupo"]:
-                raise ValidationError("O subitem precisa pertencer a uma tarefa principal do mesmo grupo.")
+    validar_hierarquia(tarefas_validas)
     ordenar_dependencias(tarefas_validas)
     resultado = {"titulo": titulo, "grupos": grupos_validos, "tarefas": tarefas_validas}
     if layout is not None:

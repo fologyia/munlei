@@ -79,6 +79,7 @@ def montar(quadro, status, base=None, versao=None):
             "saude": {"rotulo": resumo["saude"][0], "motivo": resumo["saude"][1]},
         },
         "avancos": {t["id"]: numero(calculo.avanco_da_tarefa(t)) for t in tarefas},
+        "pacotes": {k: rollup_json(v) for k, v in calculo.pacotes(tarefas, resumo["real"].base, calendario).items()},
         "vinculos": {t["id"]: t["predecessoras"] for t in tarefas if t.get("predecessoras")},
         "cpm": {
             "erro": r.erro, "avisos": r.avisos, "caminhos": r.caminhos,

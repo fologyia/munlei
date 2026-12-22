@@ -188,6 +188,20 @@ Gantt exibe o tipo e a defasagem e o histórico registra as mudanças.
 Limites: a semana é sempre de segunda a sexta; não há restrições de data fixa;
 a defasagem é sempre em dias úteis.
 
+### EAP em vários níveis
+
+Uma tarefa pode ter subitens dentro de subitens, até 6 níveis. No menu da linha
+(alça à esquerda) o planejamento usa **Adicionar subitem**, **Colocar dentro
+de…** (a tarefa logo acima) e **Subir um nível**; tudo o que está abaixo vai
+junto e dá para desfazer. O servidor recusa ciclos, pais de outro grupo e níveis
+demais. A coluna **Código EAP** numera as tarefas (1, 1.1, 1.1.1) pela ordem do
+quadro: é só leitura, muda ao reordenar e nunca identifica a tarefa.
+
+Uma tarefa com subitens é um pacote: avanço e horas são calculados pelas folhas
+dela, na mesma base de peso do quadro, e os valores próprios deixam de contar.
+Ela também não entra na carga da Capacidade, para não somar o trabalho duas
+vezes. Limite: as datas do pacote ainda são informadas à mão.
+
 ### Feriados
 
 No Gantt do quadro, o botão **Feriados** lista os feriados da equipe; o
@@ -254,8 +268,7 @@ entram no histórico de alterações. Aplique `python manage.py migrate`.
 
 Limites: não há carteiras personalizadas (um projeto em várias carteiras), nem
 calendário, baseline ou EAP no nível do projeto (continuam por quadro), nem filtro
-por área ou empresa; a hierarquia de profundidade variável continua limitada a
-tarefa e subitem.
+por área ou empresa.
 
 ### Carteira e Minhas atividades
 
@@ -272,7 +285,7 @@ e impedimentos, usando a linha de base mais recente; filtre por saúde,
 prioridade e estado com chips, sem recarregar. Não há
 média global entre quadros, pois os escopos diferem. Quadros podem ser agrupados em projetos (seção seguinte).
 
-Ainda **não implementados** da especificação: carteiras personalizadas e EAP em vários níveis, campos
+Ainda **não implementados** da especificação: carteiras personalizadas, campos
 configuráveis, restrições de data fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos,
 lista de documentos e revisões, importação CSV/XLSX, papéis de convidado.
 

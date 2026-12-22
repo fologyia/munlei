@@ -181,8 +181,8 @@
 .qd-sub-toggle[aria-expanded=false] svg { transform:rotate(-90deg); }
 .quadro .qd-sublegenda td,.quadro .qd-sublegenda th { height:32px; background:var(--qd-superficie); color:var(--qd-mudo); font-size:13px; }
 .quadro .qd-subitem td,.quadro .qd-subitem .qd-c-tarefa,.quadro .qd-subadd td { background:#fbfcff; }
-.quadro .qd-subitem .qd-c-tarefa,.quadro .qd-sublegenda th { padding-inline-start:28px; }
-.qd-subadd form { display:flex; align-items:center; gap:8px; height:35px; padding:0 12px 0 36px; }
+.quadro .qd-subitem .qd-c-tarefa,.quadro .qd-sublegenda th { padding-inline-start:calc(28px + (var(--nivel, 1) - 1)*22px); }
+.qd-subadd form { display:flex; align-items:center; gap:8px; height:35px; padding:0 12px 0 calc(36px + (var(--nivel, 1) - 1)*22px); }
 .qd-subadd input { width:min(360px,80%); height:28px; border:1px solid transparent; border-radius:4px; background:transparent; padding:0 8px; font:inherit; color:var(--qd-texto); }
 .qd-subadd input:hover { border-color:var(--qd-linha-2); }
 .qd-subadd input:focus { outline:none; border-color:var(--c-primary); background:#fff; }

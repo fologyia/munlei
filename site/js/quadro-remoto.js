@@ -194,8 +194,12 @@
       const grupos = new Set(documento.grupos.map((g) => g.id));
       const tarefas = new Map(documento.tarefas.map((t) => [t.id, t]));
       for (const t of tarefas.values()) {
-        const pai = tarefas.get(t.pai);
-        if (!grupos.has(t.grupo) || (t.pai && (!pai || pai.pai || pai.grupo !== t.grupo))) return null;
+        if (!grupos.has(t.grupo)) return null;
+        // a hierarquia combinada precisa continuar válida (pai existente, mesmo grupo, sem ciclo)
+        let nivel = 1;
+        for (let x = t; x.pai; x = tarefas.get(x.pai)) {
+          if (tarefas.get(x.pai)?.grupo !== t.grupo || ++nivel > 6) return null;
+        }
         if (Boolean(t.inicio) !== Boolean(t.fim) || t.inicio > t.fim) return null;
       }
       return documento;

@@ -10,6 +10,7 @@ from copy import deepcopy
 
 from django.core.exceptions import ValidationError
 
+from .avanco import descendentes
 from .documentos import IDENTIFICADOR, responsaveis_da_tarefa
 
 CAMPOS = {"nome", "status", "inicio", "fim", "prazo", "pessoas", "referencias", "avanco", "peso", "hh"}
@@ -107,7 +108,8 @@ def aplicar_operacoes(documento, operacoes):
             _posicionar(tarefas, deepcopy(tarefa), None if depois is None else _ident(depois))
         elif tipo == "excluir":
             chave = _ident(op.get("tarefa"))
-            tarefas[:] = [t for t in tarefas if t["id"] != chave and t.get("pai") != chave]
+            fora = {chave} | {t["id"] for t in descendentes(tarefas, chave)}
+            tarefas[:] = [t for t in tarefas if t["id"] not in fora]
         elif tipo == "mover":
             tarefa = achar(_ident(op.get("tarefa")))
             if tarefa is None:
