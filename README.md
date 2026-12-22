@@ -211,6 +211,21 @@ Limites: 5 MB, 2.000 linhas, uma aba por vez; `.xls` antigo e `.mpp` não são
 lidos. Duração zero vira marco. No Excel, formate a
 coluna de EAP como texto: como número, `1.10` vira `1.1`.
 
+### Status
+
+Além de Não iniciado, Em andamento, Parado e Feito, há **Em verificação**,
+**Em aprovação**, **Em correção** e **Cancelado**. No Kanban, a coluna
+desses quatro aparece quando alguma tarefa os usa; para levar o primeiro cartão,
+use o menu dele. Os nomes podem ser trocados por quadro em **Editar etiquetas**.
+
+As regras seguem categorias internas (`orbita/status.py`): aberto, ativo,
+bloqueado e encerrado. Verificação, aprovação e correção contam como trabalho em
+andamento e não mudam o avanço sozinhas. **Cancelado** sai do escopo: não conta
+em avanço, previsto, horas planejadas, capacidade, atrasos, caminho crítico nem
+nas datas do pacote, e aparece em **Mudança de escopo** quando estava na linha de
+base. A linha de base salva e a curva S prevista não mudam. No quadro, cancelar
+uma tarefa com subitens cancela também os subitens abertos, com desfazer.
+
 ### Marcos e datas do pacote
 
 No menu da linha, o planejamento usa **Converter em marco**: a tarefa passa a ter

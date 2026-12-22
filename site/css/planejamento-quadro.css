@@ -20,6 +20,8 @@
 .qm-eap { display:block; text-align:center; color:var(--qd-mudo); font-variant-numeric:tabular-nums; }
 
 /* ---------- marcos e pacotes ---------- */
+.qm-g-barra.is-cancelada { opacity:.55; }
+.qm-g-barra.is-cancelada .qm-g-rotulo { text-decoration:line-through; }
 .quadro .qd-crono.is-marco { justify-content:center; gap:8px; }
 .qd-crono__losango,.qm-g-marco i { flex:none; width:13px; height:13px; border-radius:2px; background:var(--g,#333); transform:rotate(45deg); }
 .qd-crono__data { font-size:13px; color:var(--qd-texto); }

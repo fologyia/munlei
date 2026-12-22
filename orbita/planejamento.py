@@ -22,6 +22,7 @@ from .feriados import calendario_da_equipe
 from .forms import NomeForm, ResponsavelField
 from .models import MoldeProjeto, Pessoa, Quadro
 from .quadros import salvar_documento
+from .status import encerrada
 from .views import contexto_equipe, equipe_do_usuario
 
 CARGOS_CHOICES = [("", "Qualquer cargo"), *CARGOS.items()]
@@ -202,7 +203,7 @@ def replanejar(request, quadro_id):
         # pacotes seguem os subitens e marcos não têm duração: nenhum dos dois recebe dias
         pais = {tarefa.get("pai") for tarefa in em_ordem}
         abertas = [tarefa for tarefa in em_ordem
-                   if tarefa["status"] != "feito" and tarefa["id"] not in pais and not tarefa.get("marco")]
+                   if not encerrada(tarefa) and tarefa["id"] not in pais and not tarefa.get("marco")]
         inicial = [
             {"tarefa_id": t["id"], "cargo": t.get("cargo", ""), "dias": t.get("dias") or calendario.dias_uteis(t["inicio"], t["fim"])}
             for t in abertas

@@ -1,6 +1,7 @@
 from bisect import bisect_right
 from datetime import date, timedelta
 from uuid import uuid4
+from .status import cancelada
 
 
 MOLDES_INICIAIS = {
@@ -106,7 +107,7 @@ def em_ordem_planejada(tarefas):
 def distribuir_datas(tarefas, inicio, calendario=SEG_A_SEX):
     cursor = calendario.dia_util(inicio)
     for tarefa in tarefas:
-        if tarefa.get("marco"):
+        if tarefa.get("marco") or cancelada(tarefa):
             continue  # não ocupa dias; só os vínculos movem um marco
         if tarefa["status"] == "feito" or not tarefa.get("dias"):
             if tarefa["fim"]:

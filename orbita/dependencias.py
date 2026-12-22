@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 
 from .avanco import consolidar_datas
 from .cronogramas import SEG_A_SEX
+from .status import cancelada
 
 CAMPOS_DATA = ("inicio", "fim", "prazo")
 
@@ -59,6 +60,8 @@ def limite(predecessora, tarefa, tipo, defasagem, calendario=SEG_A_SEX):
 
 
 def violada(predecessora, tarefa, tipo="TI", defasagem=0, calendario=SEG_A_SEX):
+    if cancelada(predecessora) or cancelada(tarefa):
+        return False
     if not (predecessora.get("inicio") and predecessora.get("fim") and tarefa.get("inicio") and tarefa.get("fim")):
         return False
     campo, minimo = limite(predecessora, tarefa, tipo, defasagem, calendario)
@@ -72,8 +75,8 @@ def ajustar_dependencias(tarefas, calendario=SEG_A_SEX):
     pendencias = []
     for identificador in ordenar_dependencias(tarefas):
         tarefa = por_id[identificador]
-        chaves = tarefa.get("predecessoras", ())
-        if not chaves:
+        chaves = [chave for chave in tarefa.get("predecessoras", ()) if not cancelada(por_id[chave])]
+        if not chaves or cancelada(tarefa):
             continue
         predecessoras = [(por_id[chave], *vinculo_de(tarefa, chave)) for chave in chaves]
         if not tarefa["inicio"] or any(not (ant["inicio"] and ant["fim"]) for ant, _, _ in predecessoras):

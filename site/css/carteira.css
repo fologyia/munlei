@@ -85,6 +85,10 @@
 [data-status=andamento] { --cor:var(--s-andamento); }
 [data-status=parado] { --cor:var(--s-parado); }
 [data-status=feito] { --cor:var(--s-feito); }
+[data-status=verificacao] { --cor:#5559df; }
+[data-status=aprovacao] { --cor:#9346c9; }
+[data-status=correcao] { --cor:#c4500f; }
+[data-status=cancelado] { --cor:#66707f; }
 [data-saude="Atrasado"] { --cor:#df2f4a; }
 [data-saude="Em risco"] { --cor:#fdab3d; }
 [data-saude="No prazo"] { --cor:#00c875; }

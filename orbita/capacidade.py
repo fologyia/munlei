@@ -17,6 +17,7 @@ from .documentos import responsaveis_da_tarefa
 from .feriados import calendario_da_equipe
 from .models import Apontamento, Indisponibilidade, Membro
 from .views import contexto_equipe, equipe_do_usuario
+from .status import encerrada
 
 HORAS_POR_DIA_ESTIMADO = 8
 DISCIPLINAS = dict(Membro.Disciplina.choices) | {"": "Sem disciplina"}
@@ -108,7 +109,7 @@ def calcular_capacidade(equipe, semana, disciplina=""):
         pais = {tarefa.get("pai") for tarefa in documento["tarefas"]}
         for tarefa in documento["tarefas"]:
             # o trabalho está nos subitens: contar também a tarefa principal duplicaria a carga
-            if tarefa["status"] == "feito" or tarefa["id"] in pais or tarefa.get("marco"):
+            if encerrada(tarefa) or tarefa["id"] in pais or tarefa.get("marco"):
                 continue
             # HH planejadas são divididas entre os responsáveis; sem HH, vale a estimativa em dias do primeiro
             hh = tarefa.get("hh")

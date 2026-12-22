@@ -76,7 +76,7 @@ def serie_da_metrica(metrica, painel):
             for semana in painel["semanas"]
         ]
     if metrica == "status":
-        cores = ("#8595b2", "#cf852f", "#c45177", "#279a84")
+        cores = ("#8595b2", "#cf852f", "#5559df", "#9346c9", "#c4500f", "#c45177", "#279a84", "#66707f")  # na ordem de STATUS
         return [(rotulo, valor, cor) for (rotulo, valor), cor in zip(painel["situacoes"], cores, strict=True)]
     if metrica == "pontualidade":
         a_tempo = painel["entregas_no_prazo"]

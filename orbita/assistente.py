@@ -16,6 +16,7 @@ from .ia import ErroAssistente, responder
 from .models import Equipe
 from .relatorios import FiltroQuadro
 from .views import contexto_equipe, equipe_do_usuario
+from .status import encerrada
 
 MODOS = (("local", "Local · Ollama"), ("online", "Online · OpenAI"))
 
@@ -56,11 +57,11 @@ def montar_contexto(equipe, quadro):
         documento = quadro.documento
         nomes = {str(pessoa): nome for pessoa, nome in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
         status = Counter(tarefa["status"] for tarefa in documento["tarefas"])
-        atrasadas = sum(tarefa["status"] != "feito" and bool(tarefa["prazo"]) and tarefa["prazo"] < hoje
+        atrasadas = sum(not encerrada(tarefa) and bool(tarefa["prazo"]) and tarefa["prazo"] < hoje
                        for tarefa in documento["tarefas"])
         resumo = ", ".join(f"{rotulo}: {status[codigo]}" for codigo, rotulo in STATUS.items())
         partes.append(f"Quadro: {documento['titulo']}\nData de referência: {hoje}\n{resumo}. Atrasadas: {atrasadas}.")
-        ordenadas = sorted(documento["tarefas"], key=lambda tarefa: (tarefa["status"] == "feito", tarefa["prazo"] or "9999", tarefa["nome"]))
+        ordenadas = sorted(documento["tarefas"], key=lambda tarefa: (encerrada(tarefa), tarefa["prazo"] or "9999", tarefa["nome"]))
         detalhes = []
         for tarefa in islice(ordenadas, 30):
             detalhes.append(

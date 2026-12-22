@@ -18,6 +18,7 @@ from .metricas import inicio_do_dia
 from .models import Quadro
 from .relatorios import FiltroQuadro, opcoes_de_pessoas, pessoas_da_atividade
 from .views import contexto_equipe, equipe_do_usuario
+from .status import ativo, cancelada
 
 MESES = ("janeiro", "fevereiro", "março", "abril", "maio", "junho",
          "julho", "agosto", "setembro", "outubro", "novembro", "dezembro")
@@ -84,7 +85,8 @@ def tarefas_filtradas(quadros, nomes, pessoa, status, calendario, *, mostrar_vin
         fases = {grupo["id"]: grupo["nome"] for grupo in documento["grupos"]}
         por_id = {tarefa["id"]: tarefa for tarefa in documento["tarefas"]} if mostrar_vinculos else {}
         for tarefa in documento["tarefas"]:
-            if (pessoa and tarefa["pessoa"] != pessoa) or (status and tarefa["status"] != status):
+            # canceladas só aparecem quando o filtro pede por elas
+            if (pessoa and tarefa["pessoa"] != pessoa) or tarefa["status"] != (status or tarefa["status"]) or (not status and cancelada(tarefa)):
                 continue
             item = item_agenda(identificador, documento["titulo"], tarefa, nomes, fases.get(tarefa["grupo"], ""))
             if mostrar_vinculos:
@@ -152,11 +154,11 @@ def montar_calendario(tarefas, eventos, mes, proximo, selecionado, hoje, pessoa,
     dias = {mes + timedelta(days=i): {"cronograma": [], "conclusoes": []} for i in range((proximo - mes).days)}
     andamento, sem_datas = [], []
     for item in tarefas:
-        if item["codigo"] == "andamento":
+        if ativo(item["codigo"]):
             andamento.append(item)
         inicio, fim, prazo = item["inicio"], item["fim"], item["prazo"]
         if not (inicio or prazo):
-            if item["codigo"] != "feito":
+            if item["codigo"] not in ("feito", "cancelado"):
                 sem_datas.append(item)
             continue
         for dia, atividades in dias.items():

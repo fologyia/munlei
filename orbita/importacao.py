@@ -26,6 +26,7 @@ from .models import LinhaBase, Quadro
 from .planilhas import MAX_BYTES, MAX_LINHAS, ler_data, ler_numero, ler_planilha, normalizar
 from .quadros import salvar_documento
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
+from .status import cancelada
 
 # campo: (rótulo, títulos de coluna reconhecidos, já normalizados)
 CAMPOS = {
@@ -51,6 +52,10 @@ STATUS = {
     "andamento": ("em andamento", "andamento", "iniciado", "iniciada", "em execucao", "in progress"),
     "parado": ("parado", "parada", "impedido", "impedida", "bloqueado", "bloqueada", "aguardando"),
     "feito": ("feito", "feita", "concluido", "concluida", "finalizado", "finalizada", "done", "completed"),
+    "verificacao": ("em verificacao", "verificacao", "em revisao"),
+    "aprovacao": ("aguardando aprovacao", "em aprovacao", "aprovacao"),
+    "correcao": ("em correcao", "correcao"),
+    "cancelado": ("cancelado", "cancelada", "cancelled", "canceled"),
 }
 STATUS_POR_NOME = {nome: chave for chave, nomes in STATUS.items() for nome in nomes}
 TIPOS = {"FS": "TI", "SS": "II", "FF": "TT", "SF": "IT"}
@@ -152,7 +157,7 @@ def ler_linha(valores, atual, pessoas, calendario):
             campos["status"] = status
         else:
             erros.append(f"Status desconhecido: “{valores['status'][:40]}”.")
-    elif avanco == 100:
+    elif avanco == 100 and not cancelada(atual or {}):
         campos["status"] = "feito"
     elif avanco and (atual or {}).get("status", "nao") == "nao":
         campos["status"] = "andamento"

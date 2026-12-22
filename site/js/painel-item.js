@@ -224,7 +224,8 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     const p = dados().pessoas.find((p) => p.id === t.pessoa);
     const campos = {
       Tarefa: t.nome,
-      Status: { feito: 'Feito', parado: 'Parado', andamento: 'Em andamento', nao: 'Não iniciado' }[t.status],
+      Status: { feito: 'Feito', parado: 'Parado', andamento: 'Em andamento', nao: 'Não iniciado', verificacao: 'Em verificação',
+        aprovacao: 'Em aprovação', correcao: 'Em correção', cancelado: 'Cancelado' }[t.status],
       Responsável: p?.nome || '',
       Prazo: t.prazo,
       Cronograma: [t.inicio, t.fim].filter(Boolean).join(' – '),

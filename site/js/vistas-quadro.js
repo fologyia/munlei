@@ -141,7 +141,7 @@ window.criarVistasQuadro = function (ctx) {
       const atual = t.marco && !pacote ? `<button type="button" class="qm-g-marco${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${esc(t.id)}"
           style="left:${x(f) + larg(f, f) / 2}%;--cor:${ST[t.status].cor}" title="${esc(t.nome)} · marco em ${curta(f)}${n ? ` · folga ${n.folga} d` : ''}${n?.critica ? ' · crítico' : ''}"
           aria-label="${esc(t.nome)}, marco em ${dataBR(f)}, ${ST[t.status].rotulo}${n?.critica ? ', no caminho crítico' : ''}"><i aria-hidden="true"></i><span>${esc(t.nome)}</span></button>`
-        : `<button type="button" class="qm-g-barra${pacote ? ' is-pacote' : ''}${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${esc(t.id)}"
+        : `<button type="button" class="qm-g-barra${pacote ? ' is-pacote' : ''}${t.status === 'cancelado' ? ' is-cancelada' : ''}${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${esc(t.id)}"
           style="left:${x(i)}%;width:${larg(i, f)}%;--cor:${ST[t.status].cor}"
           title="${esc(t.nome)} · ${curta(i)} a ${curta(f)}${n ? ` · folga ${n.folga} d` : ''}${n?.critica ? ' · crítica' : ''}"
           aria-label="${esc(t.nome)}, ${ST[t.status].rotulo}, de ${dataBR(i)} a ${dataBR(f)}${n?.critica ? ', no caminho crítico' : ''}">
@@ -243,7 +243,7 @@ window.criarVistasQuadro = function (ctx) {
     const paradas = ts.filter((t) => t.status === 'parado');
     // avanço por grupo (média ponderada local, só para leitura rápida; o total oficial vem do servidor)
     const grupos = ctx.dados().grupos.map((g) => {
-      const fs = ts.filter((t) => t.grupo === g.id && !ts.some((f) => f.pai === t.id));
+      const fs = ts.filter((t) => t.grupo === g.id && t.status !== 'cancelado' && !ts.some((f) => f.pai === t.id));
       const peso = (t) => t.peso || 1, comValor = fs.filter((t) => ctx.avancoDe(t) != null);
       const total = comValor.reduce((a, t) => a + peso(t), 0);
       const pct = total && comValor.length === fs.length ? comValor.reduce((a, t) => a + peso(t) * ctx.avancoDe(t), 0) / total : null;
@@ -262,9 +262,9 @@ window.criarVistasQuadro = function (ctx) {
     ${horas(d)}
     <div class="qm-saude-listas">
       <section class="qm-widget"><header><h4>Caminho crítico</h4><button type="button" class="qd-link" data-mod="ir-gantt">Ver no Gantt</button></header><div class="qm-conteudo-widget">${criticas.length ? `<ul class="qm-lista-tarefas">${criticas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula(ST[t.status].rotulo, ST[t.status].cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa aberta crítica.</p>'}</div></section>
-      <section class="qm-widget"><header><h4>Impedimentos</h4></header><div class="qm-conteudo-widget">${paradas.length ? `<ul class="qm-lista-tarefas">${paradas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula('Parado', ST.parado.cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa parada.</p>'}</div></section>
+      <section class="qm-widget"><header><h4>Impedimentos</h4></header><div class="qm-conteudo-widget">${paradas.length ? `<ul class="qm-lista-tarefas">${paradas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula(ST.parado.rotulo, ST.parado.cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa parada.</p>'}</div></section>
       <section class="qm-widget"><header><h4>Avanço por grupo</h4></header><div class="qm-conteudo-widget"><div class="qm-barras">${grupos.map(({ g, pct }) => `<div><span>${esc(g.nome)}</span><i style="width:${pct ?? 0}%;background:var(--s-done)"></i><b>${pct == null ? 'N/D' : Math.round(pct) + '%'}</b></div>`).join('')}</div></div></section>
-      ${r.escopo && (r.escopo.novas.length || r.escopo.removidas.length) ? `<section class="qm-widget"><header><h4>Mudança de escopo</h4></header><div class="qm-conteudo-widget">${r.escopo.novas.length ? `<p><strong>Novas:</strong> ${esc(r.escopo.novas.join(', '))}</p>` : ''}${r.escopo.removidas.length ? `<p><strong>Removidas:</strong> ${esc(r.escopo.removidas.join(', '))}</p>` : ''}</div></section>` : ''}
+      ${r.escopo && (r.escopo.novas.length || r.escopo.removidas.length || r.escopo.canceladas.length) ? `<section class="qm-widget"><header><h4>Mudança de escopo</h4></header><div class="qm-conteudo-widget">${r.escopo.novas.length ? `<p><strong>Novas:</strong> ${esc(r.escopo.novas.join(', '))}</p>` : ''}${r.escopo.removidas.length ? `<p><strong>Removidas:</strong> ${esc(r.escopo.removidas.join(', '))}</p>` : ''}${r.escopo.canceladas.length ? `<p><strong>Canceladas:</strong> ${esc(r.escopo.canceladas.join(', '))}</p>` : ''}</div></section>` : ''}
     </div>
     ${d.cpm.avisos.length ? `<details class="qm-avisos"><summary>${d.cpm.avisos.length} aviso${d.cpm.avisos.length === 1 ? '' : 's'} do cálculo</summary><ul>${d.cpm.avisos.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></details>` : ''}`;
   }
@@ -317,8 +317,9 @@ window.criarVistasQuadro = function (ctx) {
       conteudo = `<div class="qm-contagem">${w.tipo === 'total' ? ts.length : ts.filter((t) => t.status === w.tipo).length}</div>`;
     else if (w.tipo === 'status') conteudo = pizza(ts);
     else if (w.tipo === 'bateria') {
-      const pct = ts.length
-        ? Math.round((100 * ts.filter((t) => t.status === 'feito').length) / ts.length)
+      const escopo = ts.filter((t) => t.status !== 'cancelado').length;
+      const pct = escopo
+        ? Math.round((100 * ts.filter((t) => t.status === 'feito').length) / escopo)
         : 0;
       conteudo = `<div class="qm-progresso"><strong>${pct}% concluído</strong><progress max="100" value="${pct}"></progress></div>`;
     } else if (w.tipo === 'gantt') conteudo = gantt(ts);

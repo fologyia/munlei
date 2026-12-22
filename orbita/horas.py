@@ -20,6 +20,7 @@ from .auditoria import Acao, Objeto, registrar
 from .avanco import avanco_da_tarefa, folhas
 from .models import Apontamento, Pessoa, Quadro
 from .views import contexto_equipe, equipe_do_usuario, ler_json
+from .status import cancelada
 
 HORAS_POR_DIA = 24
 
@@ -52,7 +53,7 @@ def resumo_horas(quadro):
     apontamentos = quadro.apontamentos.order_by()
     por_tarefa = dict(apontamentos.values("tarefa_id").annotate(total=Sum("horas")).values_list("tarefa_id", "total"))
     por_pessoa = apontamentos.values("pessoa_id", "pessoa_nome").annotate(total=Sum("horas")).order_by("-total", "pessoa_nome")
-    leves = [t for t in folhas(tarefas) if not t.get("marco")]
+    leves = [t for t in folhas(tarefas) if not t.get("marco") and not cancelada(t)]
     com_hh = [(Decimal(str(t["hh"])), avanco_da_tarefa(t)) for t in leves if t.get("hh")]
     sem_avanco = sum(1 for _, avanco in com_hh if avanco is None)
     planejado = sum(hh for hh, _ in com_hh) if com_hh else None

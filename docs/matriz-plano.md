@@ -13,7 +13,7 @@ no servidor, com permissão e coberto por teste.
 | 1 | Carteira e Minhas atividades | Parcial | Carteiras com nome próprio (um projeto em várias), filtro por área e empresa |
 | 1 | Hierarquia (EAP) em vários níveis | Feito | |
 | 1 | Campos configuráveis | Parcial | Moeda, percentual, período, múltipla seleção, campo obrigatório, intervalo |
-| 1 | Status configurável com categorias internas | Parcial | O status principal só tem quatro valores; faltam verificação, aprovação, correção e cancelado |
+| 1 | Status configurável com categorias internas | Parcial | Há oito status com nome editável por quadro; faltam cores e transições configuráveis |
 | 1 | Modelos | Parcial | Salvar um quadro como modelo; hoje o molde guarda etapa, cargo e duração |
 | 2 Planejamento | Dias úteis e feriados | Feito | Jornada em horas e calendário por projeto ou tarefa |
 | 2 | Linha de base versionada | Feito | |
@@ -50,7 +50,7 @@ no servidor, com permissão e coberto por teste.
 ## Ordem proposta
 
 1. ~~Marcos de duração zero e datas do pacote~~ (feito em 22/12/2026).
-2. Status por categoria (verificação, aprovação, correção), usado também pelos documentos.
+2. ~~Status por categoria (verificação, aprovação, correção, cancelado)~~ (feito em 22/12/2026).
 3. Lista de documentos, revisões e aprovações (T09).
 4. Pendências, interfaces e perfil de convidado externo (T11).
 5. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
@@ -60,7 +60,8 @@ no servidor, com permissão e coberto por teste.
 
 - **Quadro em um único documento JSON, com limite de 2 MB.** Serve para o uso atual;
   1.000 tarefas com muito histórico podem chegar ao limite. Medir antes de mudar.
-- **Novos valores de status** atingem métricas, avisos, automações, Kanban e
-  importação. Precisam de categorias internas estáveis antes de qualquer valor novo.
+- **Novos valores de status** atingem métricas, avisos, Kanban e importação. As regras
+  usam as categorias de `orbita/status.py`. Voltar a uma versão anterior a elas exige
+  antes trocar os status novos, que ela não reconhece.
 - **Migrações:** a versão atual exige a `0017_apontamentos`. Ela só acrescenta; os
   quadros existentes continuam válidos sem conversão.

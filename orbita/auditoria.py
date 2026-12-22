@@ -3,10 +3,10 @@ from django.utils import timezone
 from .avisos import avisar_mudancas
 from .documentos import CARGOS
 from .models import EventoAuditoria
+from .status import STATUS
 
 Acao = EventoAuditoria.Acao
 Objeto = EventoAuditoria.Objeto
-STATUS = {"nao": "Não iniciado", "andamento": "Em andamento", "parado": "Parado", "feito": "Feito"}
 CAMPOS = {
     "titulo": "Título",
     "nome": "Nome",

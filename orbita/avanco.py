@@ -8,6 +8,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from .cronogramas import SEG_A_SEX
+from .status import cancelada
 
 BASES = ("peso", "hh", "dias", "simples")
 LIMIAR_RISCO = Decimal(-5)
@@ -55,7 +56,7 @@ def consolidar_datas(tarefas):
     resultado = []
     for t in tarefas:
         if t["id"] not in leves:
-            datadas = [f for f in descendentes(tarefas, t["id"]) if f["id"] in leves and f.get("inicio") and f.get("fim")]
+            datadas = [f for f in descendentes(tarefas, t["id"]) if f["id"] in leves and f.get("inicio") and f.get("fim") and not cancelada(f)]
             if datadas:
                 inicio, fim = min(f["inicio"] for f in datadas), max(f["fim"] for f in datadas)
                 if (t["inicio"], t["fim"]) != (inicio, fim):
@@ -67,7 +68,9 @@ def consolidar_datas(tarefas):
 
 
 def avanco_da_tarefa(tarefa):
-    """Percentual 0-100 informado; concluída = 100, não iniciada = 0; senão None (N/D)."""
+    """Percentual 0-100 informado; concluída = 100, não iniciada = 0; cancelada ou sem informação = None (N/D)."""
+    if cancelada(tarefa):
+        return None
     if tarefa["status"] == "feito":
         return Decimal(100)
     if "avanco" in tarefa:
@@ -109,7 +112,8 @@ class Rollup:
 
 
 def rollup(tarefas, valores, base=None, calendario=SEG_A_SEX):
-    """Σ(peso × avanço) / Σ peso sobre as folhas; valores: id → Decimal|None."""
+    """Σ(peso × avanço) / Σ peso sobre as folhas não canceladas; valores: id → Decimal|None."""
+    tarefas = [t for t in tarefas if not cancelada(t)]
     base = escolher_base(tarefas, base, calendario)
     if not tarefas:
         return Rollup(None, base, "Sem tarefas.")
@@ -153,14 +157,14 @@ def instantaneo(tarefas):
     """Itens gravados na linha de base."""
     return [
         {chave: t[chave] for chave in ("id", "nome", "grupo", "pai", "inicio", "fim", "prazo", "dias", "peso", "hh", "marco") if t.get(chave)}
-        for t in tarefas
+        for t in tarefas if not cancelada(t)
     ]
 
 
 def desvio_de_prazo(atuais, itens_base):
     """Término atual − término da baseline, em dias corridos (None sem datas)."""
     fim_base = max((i["fim"] for i in itens_base if i.get("fim")), default=None)
-    fim_atual = max((t["fim"] for t in atuais if t.get("fim")), default=None)
+    fim_atual = max((t["fim"] for t in atuais if t.get("fim") and not cancelada(t)), default=None)
     if not fim_base or not fim_atual:
         return None, fim_atual, fim_base
     return (date.fromisoformat(fim_atual) - date.fromisoformat(fim_base)).days, fim_atual, fim_base
@@ -169,7 +173,7 @@ def desvio_de_prazo(atuais, itens_base):
 def mudancas_de_escopo(atuais, itens_base):
     ids_atuais, ids_base = {t["id"] for t in atuais}, {i["id"] for i in itens_base}
     return {
-        "novas": [t["nome"] for t in atuais if t["id"] not in ids_base],
+        "novas": [t["nome"] for t in atuais if t["id"] not in ids_base and not cancelada(t)],
         "removidas": [i["nome"] for i in itens_base if i["id"] not in ids_atuais],
     }
 
@@ -209,7 +213,8 @@ def resumo(tarefas, linha_base, status, base=None, calendario=SEG_A_SEX):
             resultado["desvio"] = comparavel.valor - resultado["previsto"].valor
         dias, atual, original = desvio_de_prazo(tarefas, linha_base)
         resultado["prazo"] = {"dias": dias, "atual": atual, "base": original}
-        resultado["escopo"] = mudancas_de_escopo(tarefas, linha_base)
+        resultado["escopo"] = mudancas_de_escopo(tarefas, linha_base) | {
+            "canceladas": [t["nome"] for t in tarefas if t["id"] in itens and cancelada(t)]}
     resultado["saude"] = saude(
         resultado["desvio"] + resultado["previsto"].valor if resultado["desvio"] is not None else None,
         resultado["previsto"].valor if resultado["previsto"] else None,

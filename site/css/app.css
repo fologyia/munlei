@@ -297,8 +297,12 @@
 .orb-situacao { display: flex; align-items: center; gap: 7px; }
 .orb-situacao i { width: 8px; height: 8px; border-radius: 50%; background: #8393ae; }
 .orb-situacao--2 i { background: var(--s-working); }
-.orb-situacao--3 i { background: var(--s-stuck); }
-.orb-situacao--4 i { background: var(--s-done); }
+.orb-situacao--3 i { background: #5559df; }
+.orb-situacao--4 i { background: #9346c9; }
+.orb-situacao--5 i { background: #c4500f; }
+.orb-situacao--6 i { background: var(--s-stuck); }
+.orb-situacao--7 i { background: var(--s-done); }
+.orb-situacao--8 i { background: #66707f; }
 
 .orb-moldes { margin-top: 20px; }
 .orb-moldes h2 { margin-bottom: 12px; }
@@ -383,6 +387,10 @@ a.orb-agenda__dia:hover, .orb-agenda__dia.is-selecionado { border-color: var(--o
 .orb-agenda__item { padding: 9px 11px; border: 1px solid var(--orb-line); border-radius: 9px; overflow-wrap: anywhere; }
 .orb-agenda__item-meta { margin-top: 5px; }
 .orb-tag--agenda-andamento { background: #fff2de; color: #73480d; }
+.orb-tag--agenda-verificacao { background: #e9eaff; color: #34379c; }
+.orb-tag--agenda-aprovacao { background: #f3e8fb; color: #6a2d95; }
+.orb-tag--agenda-correcao { background: #fdebe0; color: #8a370a; }
+.orb-tag--agenda-cancelado { background: #eceef1; color: #4a525e; }
 .orb-tag--agenda-parado { background: #fae7ef; color: #812847; }
 .orb-tag--agenda-feito { background: #e1f4ed; color: #105d4d; }
 #programacao { scroll-margin-top: calc(var(--orb-topo-altura) + 12px); }

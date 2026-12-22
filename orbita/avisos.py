@@ -7,6 +7,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import Equipe, EventoAuditoria, Membro, Notificacao, Quadro
+from .status import encerrada
 
 Tipo = Notificacao.Tipo
 LOTE_AVISOS = 200
@@ -85,7 +86,7 @@ def avisar_mencoes(quadro, anterior, autor):
 def tarefas_com_prazo(documento, hoje, antecedencia):
     ate = (hoje + timedelta(days=antecedencia)).isoformat()
     for tarefa in documento["tarefas"]:
-        if tarefa["status"] != "feito" and tarefa["pessoa"] and tarefa["prazo"] and tarefa["prazo"] <= ate:
+        if not encerrada(tarefa) and tarefa["pessoa"] and tarefa["prazo"] and tarefa["prazo"] <= ate:
             yield tarefa
 
 

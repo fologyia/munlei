@@ -4,8 +4,8 @@ from datetime import date
 from django.core.exceptions import ValidationError
 
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
+from .status import STATUS
 
-STATUS = {"nao", "andamento", "parado", "feito"}
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
 IDENTIFICADOR = re.compile(r"[a-zA-Z0-9_-]{1,40}")
 CARACTERE_INVALIDO = re.compile(r"[\x00\ud800-\udfff]")

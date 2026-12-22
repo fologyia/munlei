@@ -54,12 +54,19 @@
   const STATUS = [
     { id: 'nao', rotulo: 'Não iniciado', cor: 'var(--qd-nao)', texto: 'var(--qd-st-txt, #fff)' },
     { id: 'andamento', rotulo: 'Em andamento', cor: 'var(--s-working)', texto: 'var(--qd-st-txt, #fff)' },
+    { id: 'verificacao', rotulo: 'Em verificação', cor: '#5559df', texto: '#fff' },
+    { id: 'aprovacao', rotulo: 'Em aprovação', cor: '#9346c9', texto: '#fff' },
+    { id: 'correcao', rotulo: 'Em correção', cor: '#c4500f', texto: '#fff' },
     { id: 'parado', rotulo: 'Parado', cor: 'var(--s-stuck)', texto: 'var(--qd-st-txt, #fff)' },
     { id: 'feito', rotulo: 'Feito', cor: 'var(--s-done)', texto: 'var(--qd-st-txt, #fff)' },
+    { id: 'cancelado', rotulo: 'Cancelado', cor: '#66707f', texto: '#fff' },
   ];
   const ST = Object.fromEntries(STATUS.map((s) => [s.id, s]));
   const estiloStatus = (s) => `--st:${s.cor};--st-txt:${s.texto}`;
-  const ORDEM_BATERIA = ['feito', 'andamento', 'parado', 'nao'];
+  const ORDEM_BATERIA = ['feito', 'aprovacao', 'verificacao', 'andamento', 'correcao', 'parado', 'nao', 'cancelado'];
+  // os quatro de sempre; os demais viram coluna no Kanban quando alguma tarefa os usa
+  const STATUS_BASE = ['nao', 'andamento', 'parado', 'feito'];
+  const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
   // cor: faixa, pontos e barras; texto: tom escuro da mesma cor, com 4,5:1 ou mais sobre o branco
   // paleta vívida dos grupos; o nome usa um tom mais fechado da mesma cor
   const CORES = {
@@ -284,7 +291,7 @@
   const tarefasDo = (gid) => dados.tarefas.filter((t) => t.grupo === gid);
   const corGrupo = (g) => CORES[g && g.cor] || CORES.azul;
   const estiloGrupo = (g) => { const c = corGrupo(g); return `--g:${c.cor};--g-txt:${c.texto}`; };
-  const atrasada = (t) => !!t.prazo && t.status !== 'feito' && t.prazo < hoje();
+  const atrasada = (t) => !!t.prazo && !encerrada(t) && t.prazo < hoje();
 
   const filtrando = () => !!(ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
   function passa(t) {
@@ -701,10 +708,12 @@
     </li>`;
   }
 
+  const colunasKanban = () => STATUS.filter((s) => STATUS_BASE.includes(s.id) || dados.tarefas.some((t) => t.status === s.id));
+
   function htmlKanban() {
     const lista = dados.tarefas.filter(passa);
     if (filtrando() && !lista.length) return htmlVazio();
-    const colunas = STATUS.map((s) => {
+    const colunas = colunasKanban().map((s) => {
       const cards = lista.filter((t) => t.status === s.id);
       return `<div class="qd-coluna" role="group" aria-labelledby="qd-kc-${s.id}" data-drop-status="${s.id}" style="${estiloStatus(s)}">
         <div class="qd-coluna__cab"><h4 class="qd-coluna__titulo" id="qd-kc-${s.id}">${esc(s.rotulo)}</h4><span class="qd-coluna__qtd">${cards.length}<span class="sr-only"> ${cards.length === 1 ? 'tarefa' : 'tarefas'}</span></span></div>
@@ -1048,7 +1057,7 @@
     const t = tarefa(id);
     if (!t) return;
     const coluna=modulos.layout().colunas.find(c=>c.id==='status');
-    const html = ['feito','andamento','parado','nao'].map(id=>ST[id]).map((s) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${s.id === t.status}" class="qd-op-status" style="${estiloStatus(s)}" data-op="${s.id}">${esc(s.rotulo)}${ico('check', 'qd-check')}</button>`).join('');
+    const html = STATUS.map((s) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${s.id === t.status}" class="qd-op-status" style="${estiloStatus(s)}" data-op="${s.id}">${esc(s.rotulo)}${ico('check', 'qd-check')}</button>`).join('');
     const sugestao = t.status === 'nao' && t.inicio && t.inicio <= hoje() && t.fim >= hoje() ? 'andamento' : '';
     const atalho = sugestao ? itemMenu('sugerido:'+sugestao, 'Sugerir '+ST[sugestao].rotulo.toLowerCase()+' pelo cronograma', 'calendario') : '';
     abrirPop(gatilho, {
@@ -1059,11 +1068,18 @@
     });
   }
 
+  /** Cancelar um pacote cancela o que ainda está aberto dentro dele; os outros status valem só para a própria tarefa. */
+  function aplicarStatus(t, st) {
+    t.status = st;
+    if (st === 'cancelado') descendentes(t.id).filter((x) => !encerrada(x)).forEach((x) => { x.status = st; });
+  }
+
   function definirStatus(id, st) {
     const t = tarefa(id);
     if (!t || !ST[st]) return;
     const mudou = t.status !== st;
-    t.status = st;
+    if (mudou && st === 'cancelado' && descendentes(id).some((x) => !encerrada(x))) { statusEmLote([t], st); return; } // com desfazer
+    aplicarStatus(t, st);
     if (mudou) salvar();
     render({ foco: ui.visao === 'kanban' ? `mover:${id}` : `status:${id}` });
     anunciar(mudou ? `Status alterado para ${ST[st].rotulo}` : `Status mantido: ${ST[st].rotulo}`);
@@ -1798,9 +1814,10 @@
       e.preventDefault();
       const t = tarefa(alvo.dataset.id);
       if (!t) return;
-      const i = STATUS.findIndex((s) => s.id === t.status) + (e.key === 'ArrowLeft' ? -1 : 1);
-      if (i < 0 || i >= STATUS.length) { anunciar('Não há coluna nessa direção'); return; }
-      definirStatus(t.id, STATUS[i].id);
+      const colunas = colunasKanban();
+      const i = colunas.findIndex((s) => s.id === t.status) + (e.key === 'ArrowLeft' ? -1 : 1);
+      if (i < 0 || i >= colunas.length) { anunciar('Não há coluna nessa direção'); return; }
+      definirStatus(t.id, colunas[i].id);
       return;
     }
 
@@ -1993,10 +2010,7 @@
     if (!col) return;
     const t = tarefa(id);
     if (t && t.status !== col.dataset.dropStatus) {
-      t.status = col.dataset.dropStatus;
-      salvar();
-      render({});
-      anunciar(`Status alterado para ${ST[t.status].rotulo}`);
+      definirStatus(id, col.dataset.dropStatus);
     }
   });
   painelKanban.addEventListener('dragend', encerrarArraste);
@@ -2115,12 +2129,13 @@
   }
 
   function statusEmLote(lista, st) {
-    const antes = new Map(lista.map((t) => [t.id, t.status]));
-    lista.forEach((t) => { t.status = st; });
+    const antes = new Map(dados.tarefas.map((t) => [t.id, t.status]));
+    lista.forEach((t) => aplicarStatus(t, st));
+    for (const [id, valor] of antes) if (tarefa(id).status === valor) antes.delete(id);
     salvar();
     render();
     registrarDesfazer({
-      msg: `Status “${ST[st].rotulo}” aplicado a ${plural(lista.length, 'tarefa', 'tarefas')}.`,
+      msg: `Status “${ST[st].rotulo}” aplicado a ${plural(antes.size, 'tarefa', 'tarefas')}.`,
       desfazer: () => {
         antes.forEach((valor, id) => { const t = tarefa(id); if (t) t.status = valor; });
         return { msg: 'status anteriores restaurados' };

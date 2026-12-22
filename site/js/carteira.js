@@ -91,7 +91,8 @@
   }
 
   // ------------------------------------------------------------ status na linha
-  const STATUS = [['nao', 'Não iniciado'], ['andamento', 'Em andamento'], ['parado', 'Parado'], ['feito', 'Feito']];
+  const STATUS = [['nao', 'Não iniciado'], ['andamento', 'Em andamento'], ['verificacao', 'Em verificação'],
+    ['aprovacao', 'Em aprovação'], ['correcao', 'Em correção'], ['parado', 'Parado'], ['feito', 'Feito'], ['cancelado', 'Cancelado']];
   let menu = null;
   function fecharMenu() { menu?.remove(); menu = null; }
   document.addEventListener('click', (e) => { if (menu && !menu.contains(e.target) && !e.target.closest('[data-mudar-status]')) fecharMenu(); });
@@ -132,7 +133,7 @@
       for (const b of $$(`[data-mudar-status][data-quadro="${botao.dataset.quadro}"]`)) b.dataset.revisao = dados.revisao;
       botao.dataset.atual = valor;
       botao.setAttribute('aria-label', `Status de ${botao.closest('tr').querySelector('th').textContent.trim()}: ${nome}. Alterar`);
-      if (valor === 'feito') {
+      if (valor === 'feito' || valor === 'cancelado') {
         const tr = botao.closest('tr');
         tr.classList.add('is-concluida');
         setTimeout(() => { tr.dataset.filtros = ''; aplicar(); }, 900);

@@ -14,6 +14,7 @@ from .feriados import calendario_da_equipe
 from .models import Equipe, Projeto, Quadro
 from .projetos import resumo_do_projeto
 from .views import contexto_equipe, equipe_do_usuario
+from .status import STATUS, cancelada, encerrada
 
 FILTROS_ATIVIDADES = (
     ("abertas", "Abertas"), ("semana", "Esta semana"), ("atrasadas", "Atrasadas"),
@@ -31,7 +32,7 @@ def data_ou_none(valor):
 
 def atividade_filtrada(tarefa, filtro, hoje):
     """Verdadeiro se a tarefa aberta passa no filtro; encerradas nunca aparecem."""
-    if tarefa["status"] == "feito":
+    if encerrada(tarefa):
         return False
     prazo = data_ou_none(tarefa.get("prazo") or tarefa.get("fim"))
     if filtro == "bloqueadas":
@@ -65,6 +66,10 @@ def balde(prazo, hoje):
     return "proxima" if prazo <= domingo + timedelta(days=7) else "depois"
 
 
+# o que pede ação aparece primeiro
+ORDEM_STATUS = ("parado", "correcao", "andamento", "verificacao", "aprovacao", "nao", "feito", "cancelado")
+
+
 def minhas_atividades(quadros, pessoa_id, filtro, hoje):
     """quadros: iterável de Quadro (com equipe). Mesmo registro de cada tarefa, sem cópia de cadastro."""
     linhas = []
@@ -74,6 +79,7 @@ def minhas_atividades(quadros, pessoa_id, filtro, hoje):
                 prazo = data_ou_none(tarefa.get("prazo") or tarefa.get("fim"))
                 linhas.append({
                     "tarefa": tarefa, "quadro": quadro, "prazo": prazo,
+                    "status_nome": STATUS[tarefa["status"]], "ordem_status": ORDEM_STATUS.index(tarefa["status"]),
                     "atrasada": bool(prazo and prazo < hoje), "bloqueada": tarefa["status"] == "parado",
                     "filtros": " ".join(f for f, _ in FILTROS_ATIVIDADES if atividade_filtrada(tarefa, f, hoje)),
                     "balde": balde(prazo, hoje), "avanco": calculo.avanco_da_tarefa(tarefa),
@@ -84,14 +90,14 @@ def minhas_atividades(quadros, pessoa_id, filtro, hoje):
 
 def linha_da_carteira(quadro, linha_base, status, calendario):
     tarefas = quadro.documento["tarefas"]
-    abertas = [t for t in tarefas if t["status"] != "feito"]
+    abertas = [t for t in tarefas if not encerrada(t)]
     resumo = calculo.resumo(tarefas, linha_base.itens if linha_base else None, status, calendario=calendario)
     entregas = sorted(
         (data_ou_none(t.get("prazo")), t["nome"]) for t in abertas
         if (data_ou_none(t.get("prazo")) or date.min) >= status
     )
     return {
-        "quadro": quadro, "total": len(tarefas), "abertas": len(abertas), "resumo": resumo,
+        "quadro": quadro, "total": sum(not cancelada(t) for t in tarefas), "abertas": len(abertas), "resumo": resumo,
         "bloqueadas": [t["nome"] for t in tarefas if t["status"] == "parado"],
         "proxima": entregas[0] if entregas else None,
         "atrasadas": sum(1 for t in abertas if (p := data_ou_none(t.get("prazo"))) and p < status),

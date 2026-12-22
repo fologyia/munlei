@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from .auditoria import Acao, Objeto, STATUS
+from .status import ativo, encerrada
 
 
 def inicio_do_dia(data):
@@ -46,14 +47,14 @@ def ultimas_conclusoes(linhas, primeiro):
     conclusoes = {}
     for quadro, tarefa, acao, instante, status, contexto in linhas:
         chave = (quadro, tarefa)
-        if acao in (Acao.IMPORTACAO, Acao.EXCLUSAO) or status == "feito":
+        if acao in (Acao.IMPORTACAO, Acao.EXCLUSAO) or status in ("feito", "cancelado"):
             iniciou = inicios.pop(chave, None)
             if acao == Acao.ALTERACAO and status == "feito" and instante >= primeiro:
                 conclusoes[chave] = (
                     timezone.localtime(instante).date(), contexto,
                     (instante - iniciou).total_seconds() / 60 if iniciou else None,
                 )
-        elif status == "andamento":
+        elif ativo(status):
             inicios.setdefault(chave, instante)
     return conclusoes.values()
 
@@ -99,11 +100,12 @@ def painel_da_equipe(equipe, quadro, inicio, fim, hoje):
         for tarefa in documento["tarefas"]:
             status = tarefa["status"]
             totais[status] += 1
-            if status == "feito":
+            if encerrada(tarefa):
                 continue
             pessoa = linha(tarefa["pessoa"])
             pessoa["abertas"] += 1
-            if status == "andamento":
+            if ativo(status):
+                totais["ativas"] += 1
                 pessoa["andamento"] += 1
             if tarefa["prazo"] and tarefa["prazo"] < data_atual:
                 totais["atrasadas"] += 1
@@ -124,7 +126,7 @@ def painel_da_equipe(equipe, quadro, inicio, fim, hoje):
 
     return {
         "concluidas": len(entregas),
-        "andamento": totais["andamento"],
+        "andamento": totais["ativas"],
         "atrasadas": totais["atrasadas"],
         "no_prazo": round(100 * no_prazo / com_prazo) if com_prazo else None,
         "entregas_no_prazo": no_prazo,

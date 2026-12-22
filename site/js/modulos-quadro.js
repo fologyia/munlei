@@ -48,7 +48,7 @@ window.criarModulosQuadro = function (ctx) {
   const plano = ctx.plano || { disponivel: false, estado: {} };
   /** Mesma regra do servidor: concluída = 100, não iniciada = 0, em andamento sem % = N/D. */
   const avancoProprio = (t) =>
-    t.status === 'feito' ? 100 : Number.isInteger(t.avanco) ? t.avanco : t.status === 'nao' ? 0 : null;
+    t.status === 'cancelado' ? null : t.status === 'feito' ? 100 : Number.isInteger(t.avanco) ? t.avanco : t.status === 'nao' ? 0 : null;
   /* Índice da hierarquia: vale até o próximo desenho da tabela ou o fim da tarefa atual do navegador. */
   let arvoreAtual = null;
   function arvore() {
@@ -70,12 +70,13 @@ window.criarModulosQuadro = function (ctx) {
   }
   const subitens = (t) => arvore().filhos.get(t.id) || [];
   const abaixo = (t) => subitens(t).flatMap((f) => [f, ...abaixo(f)]);
-  const folhasDe = (t) => abaixo(t).filter((f) => !subitens(f).length);
+  const folhasDe = (t) => abaixo(t).filter((f) => !subitens(f).length && f.status !== 'cancelado');
   const eap = (t) => arvore().codigos.get(t.id) || '';
   /** Pacote (tarefa com subitens): o servidor consolida as folhas; na demonstração, média simples. */
   function pacoteDe(t) {
     if (plano.disponivel) return plano.estado.dados?.pacotes?.[t.id] || { valor: null, motivo: 'Calculando…' };
     const valores = folhasDe(t).map(avancoProprio);
+    if (!valores.length) return { valor: null, motivo: 'Todos os subitens foram cancelados.' };
     return valores.includes(null)
       ? { valor: null, motivo: 'Há subitens em andamento sem % informado.' }
       : { valor: valores.reduce((a, v) => a + v, 0) / valores.length, base: 'simples' };
@@ -563,9 +564,10 @@ window.criarModulosQuadro = function (ctx) {
       }
     });
   }
-  const statusIds = ['feito', 'andamento', 'parado', 'nao'];
+  // a ordem é a das etiquetas já salvas (c.opcoes): só acrescente no fim
+  const statusIds = ['feito', 'andamento', 'parado', 'nao', 'verificacao', 'aprovacao', 'correcao', 'cancelado'];
   const prioridades = ['Urgente', 'Alta', 'Média', 'Baixa'];
-  const statusNomes = ['Feito', 'Em andamento', 'Parado', 'Não iniciado'];
+  const statusNomes = ['Feito', 'Em andamento', 'Parado', 'Não iniciado', 'Em verificação', 'Em aprovação', 'Em correção', 'Cancelado'];
   function etiquetas(c) {
     const ids = c.tipo === 'status' ? statusIds : prioridades;
     return ids.map((id, i) => [id, c.opcoes?.[i] || (c.tipo === 'status' ? statusNomes[i] : id)]);
@@ -769,7 +771,7 @@ window.criarModulosQuadro = function (ctx) {
       const pacote = subitens(t).length ? pacoteDe(t) : null;
       const rotulo = pct === null ? 'sem avanço informado' : `${pct.toLocaleString('pt-BR')}%`;
       const bases = { peso: 'peso', hh: 'horas planejadas', dias: 'duração', simples: 'média simples' };
-      const dica = pacote ? (pct === null ? `N/D: ${pacote.motivo}` : `${rotulo}, calculado pelos subitens (base: ${bases[pacote.base]})`) : pct === null ? 'Em andamento sem % informado (N/D)' : rotulo;
+      const dica = pacote ? (pct === null ? `N/D: ${pacote.motivo}` : `${rotulo}, calculado pelos subitens (base: ${bases[pacote.base]})`) : t.status === 'cancelado' ? 'Cancelada: fora do cálculo do avanço' : pct === null ? 'Em andamento sem % informado (N/D)' : rotulo;
       const cor = pct === 100 ? 'var(--s-done)' : pct ? 'var(--s-working)' : 'transparent';
       return `<button class="qm-cel qm-avanco${pct === null ? ' is-nd' : ''}" ${base} aria-label="Avanço de ${esc(t.nome)}: ${rotulo}" title="${esc(dica)}">
         <span class="qm-avanco__trilho" aria-hidden="true"><i style="width:${pct ?? 0}%;background:${cor}"></i></span><b>${pct === null ? 'N/D' : rotulo}</b></button>`;
@@ -792,7 +794,8 @@ window.criarModulosQuadro = function (ctx) {
     if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
     const n = noCpm(t);
     let classe = 'is-vazia', texto = plano.estado.dados ? '—' : '…', dica = 'Sem cronograma: fora do cálculo';
-    if (n && t.status === 'feito') [classe, texto, dica] = ['is-feita', 'Concluída', 'Tarefa concluída'];
+    if (t.status === 'cancelado') dica = 'Tarefa cancelada: fora do cálculo';
+    else if (n && t.status === 'feito') [classe, texto, dica] = ['is-feita', 'Concluída', 'Tarefa concluída'];
     else if (n?.critica) [classe, texto, dica] = ['is-critica', 'Crítica', 'Sem folga: atrasar esta tarefa atrasa o quadro'];
     else if (n) [classe, texto, dica] = ['is-folga', `${n.folga} d folga`, `Pode atrasar ${n.folga} dia(s) útil(eis) sem atrasar o quadro`];
     if (n?.violada) dica += '. As datas atuais violam um vínculo.';
@@ -801,6 +804,7 @@ window.criarModulosQuadro = function (ctx) {
   function editarAvanco(b, t) {
     if (subitens(t).length) return anunciar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
     if (t.status === 'feito') return anunciar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
+    if (t.status === 'cancelado') return anunciar('Tarefa cancelada fica fora do avanço. Mude o status para editar.');
     const atual = Number.isInteger(t.avanco) ? t.avanco : avancoDe(t) ?? 0;
     const marcos = [[0, 'Não iniciado'], [10, 'Requisitos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
       [80, 'Detalhamento concluído'], [90, 'Verificado'], [95, 'Emitido para aprovação'], [100, 'Aprovado']];
@@ -1034,7 +1038,7 @@ window.criarModulosQuadro = function (ctx) {
       const atual = valorCampo(t, key);
       if (v === 'vazio:') return !atual;
       if (key === 'prazo' && v === 'prazo:atrasado')
-        return Boolean(atual && atual < ctx.hoje() && t.status !== 'feito');
+        return Boolean(atual && atual < ctx.hoje() && !['feito', 'cancelado'].includes(t.status));
       if (key === 'prazo' && v === 'prazo:hoje') return atual === ctx.hoje();
       return 'valor:' + atual === v;
     });

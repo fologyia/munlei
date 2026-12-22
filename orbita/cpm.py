@@ -9,6 +9,7 @@ from datetime import date
 
 from .cronogramas import SEG_A_SEX
 from .dependencias import ordenar_dependencias, vinculo_de
+from .status import cancelada
 
 
 @dataclass
@@ -61,7 +62,7 @@ def limite_final_da_predecessora(pred, suc, tipo, lag):
 def calcular(tarefas, calendario=SEG_A_SEX):
     avisos = []
     pais = {t.get("pai") for t in tarefas if t.get("pai")}
-    folhas = [t for t in tarefas if t["id"] not in pais]
+    folhas = [t for t in tarefas if t["id"] not in pais and not cancelada(t)]
     nos = {}
     for t in folhas:
         if not (t.get("inicio") and t.get("fim")):
@@ -90,7 +91,7 @@ def calcular(tarefas, calendario=SEG_A_SEX):
                 sucessoras[origem].append((chave, tipo, lag))
             else:
                 nome = next((t["nome"] for t in tarefas if t["id"] == origem), origem)
-                avisos.append(f"O vínculo de “{tarefa['nome']}” com “{nome}” foi ignorado (sem cronograma ou com subitens).")
+                avisos.append(f"O vínculo de “{tarefa['nome']}” com “{nome}” foi ignorado (sem cronograma, cancelada ou com subitens).")
 
     for chave in ordem:  # passagem direta
         no = nos[chave]
