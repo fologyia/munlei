@@ -24,6 +24,7 @@
           avanco,
           peso,
           hh,
+          ref_externa,
           campos,
           referencias,
           conversa,
@@ -45,6 +46,7 @@
           avanco: avanco ?? null,
           peso: peso ?? null,
           hh: hh ?? null,
+          ref_externa,
           campos: campos && Object.keys(campos).length ? { ...campos } : undefined,
           referencias: referencias?.length ? structuredClone(referencias) : undefined,
           conversa: conversa?.length ? structuredClone(conversa) : undefined,
@@ -546,6 +548,7 @@
         /* Presença é só informativa. */
       }
     }
+    raiz.addEventListener('qd-recarregar', () => marcarAtualizacao(0));
     let timerFoco = 0;
     raiz.addEventListener('focusin', () => {
       clearTimeout(timerFoco);

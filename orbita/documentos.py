@@ -330,6 +330,9 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
                 if type(valor) is not int or not 1 <= valor <= limite:
                     raise ValidationError("A duração ou a posição planejada da tarefa é inválida.")
                 registro[campo] = valor
+        # chave da planilha de origem: reimportar atualiza a tarefa em vez de duplicar
+        if ref_externa := tarefa.get("ref_externa") or antiga.get("ref_externa"):
+            registro["ref_externa"] = texto(ref_externa, 200, "Identificador externo")
         peso = tarefa.get("peso", antiga.get("peso"))
         if peso is not None:
             if type(peso) not in (int, float) or not 0 < peso <= 100000:

@@ -209,6 +209,7 @@
           avanco: Number.isInteger(t.avanco) && t.avanco >= 0 && t.avanco <= 100 ? t.avanco : undefined,
           peso: typeof t.peso === 'number' && t.peso > 0 && t.peso <= 100000 ? t.peso : undefined,
           hh: typeof t.hh === 'number' && t.hh > 0 && t.hh <= 100000 ? t.hh : undefined,
+          ref_externa: typeof t.ref_externa === 'string' ? t.ref_externa : undefined,
         };
       });
     const titulo = typeof d.titulo === 'string' && d.titulo.trim() ? d.titulo.slice(0, MAX_TITULO) : TITULO_EXEMPLO;
@@ -1221,9 +1222,11 @@
   }
 
   // ---- seta ao lado de "Criar tarefa": as outras formas de criar
+  const importador = window.criarImportador?.({ raiz, esc, anunciar });
   function abrirMenuCriar(gatilho) {
     const html = itemMenu('tarefa', 'Nova tarefa', 'mais')
-      + itemMenu('grupo', 'Novo grupo de tarefas', 'grupo');
+      + itemMenu('grupo', 'Novo grupo de tarefas', 'grupo')
+      + (importador ? itemMenu('importar', 'Importar planilha (CSV ou XLSX)', 'subir') : '');
     abrirPop(gatilho, {
       html,
       rotulo: 'Criar',
@@ -1231,7 +1234,8 @@
       alinhar: 'inicio',
       aoAcao: (op) => {
         fecharPop(false);
-        if (op === 'grupo') {
+        if (op === 'importar') importador.abrir();
+        else if (op === 'grupo') {
           if (modulos.aba().tipo !== 'tabela') trocarVisao('tabela');
           novoGrupo();
         } else novaTarefa();
@@ -2123,6 +2127,7 @@
       const clones = bloco.map((x) => {
         const c = clonar(x);
         delete c.conversa;
+        delete c.ref_externa; // a cópia não é a linha da planilha
         c.id = ids.get(x.id);
         if (x === t) c.nome = `${t.nome} (cópia)`.slice(0, MAX_NOME);
         else c.pai = ids.get(x.pai);

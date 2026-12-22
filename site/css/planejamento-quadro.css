@@ -19,6 +19,26 @@
 
 .qm-eap { display:block; text-align:center; color:var(--qd-mudo); font-variant-numeric:tabular-nums; }
 
+/* ---------- importar planilha ---------- */
+.qi-importar { width:min(760px,100vw); overflow:auto; }
+.qi-importar>footer { position:sticky; bottom:-20px; margin:16px -20px -20px; padding:12px 20px; border-top:1px solid var(--qd-linha); background:#fff; }
+.qi-arquivo { display:grid; gap:5px; margin:12px 0; font-size:13px; }
+.qi-importar select { min-width:0; width:100%; height:34px; padding:0 8px; border:1px solid var(--qd-linha-2); border-radius:4px; background:#fff; font:inherit; }
+.qi-mapa { margin:12px 0; border:1px solid var(--qd-linha); border-radius:8px; }
+.qi-mapa summary { padding:10px 12px; font-size:14px; cursor:pointer; }
+.qi-mapa>div { display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:10px; padding:4px 12px 12px; }
+.qi-mapa label { display:grid; gap:4px; font-size:13px; }
+.qi-totais { margin:12px 0 8px; font-size:14px; }
+.qi-totais .is-erro { color:#b3203f; }
+.qi-tabela { overflow-x:auto; border:1px solid var(--qd-linha); border-radius:8px; }
+.qi-tabela table { width:100%; border-collapse:collapse; font-size:13px; }
+.qi-tabela :is(th,td) { padding:8px 10px; border-bottom:1px solid var(--qd-linha); text-align:start; vertical-align:top; overflow-wrap:anywhere; }
+.qi-tabela tr:last-child td { border-bottom:0; }
+.qi-tabela :is(th,td):first-child { font-variant-numeric:tabular-nums; }
+.qi-tabela small { display:block; color:var(--qd-mudo); }
+.qi-tabela .is-erro td:last-child { color:#b3203f; }
+.qi-tabela .is-erro small { color:inherit; }
+
 /* ---------- horas ---------- */
 .qm-horas { width:100%; height:100%; justify-content:center; font-variant-numeric:tabular-nums; }
 .qm-horas>span { color:var(--qd-mudo); }

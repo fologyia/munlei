@@ -188,6 +188,29 @@ Gantt exibe o tipo e a defasagem e o histórico registra as mudanças.
 Limites: a semana é sempre de segunda a sexta; não há restrições de data fixa;
 a defasagem é sempre em dias úteis.
 
+### Importar planilha
+
+Na seta de **Criar tarefa**, o planejamento usa **Importar planilha (CSV ou
+XLSX)**: escolhe o arquivo, confere as colunas reconhecidas (dá para trocar cada
+uma), vê a prévia linha a linha e só então grava. Aceita nome, ID externo,
+código EAP, grupo, responsáveis, status, início, término, prazo, duração,
+avanço, horas, peso, predecessoras (`10TI+2d; 12II`) e datas da linha de base.
+Datas e decimais seguem o padrão brasileiro.
+
+- **Reimportar não duplica.** A linha é reconhecida pelo ID externo, senão pelo
+  código EAP, senão por grupo e nome. Prefira o ID: o EAP muda quando o
+  cronograma é renumerado. Célula vazia não apaga o valor atual, e tarefa que
+  saiu da planilha não é excluída do quadro.
+- **Linha com erro fica de fora** (data inválida, chave repetida, sem nome) e as
+  demais entram. Predecessora, pessoa ou nível não encontrados viram aviso;
+  nenhum vínculo é inventado. Um ciclo impede a importação inteira.
+- **Linha de base:** com as colunas de início e término da base, cria uma nova
+  versão só com as tarefas da planilha que têm essas datas.
+
+Limites: 5 MB, 2.000 linhas, uma aba por vez; `.xls` antigo e `.mpp` não são
+lidos. Marcos (duração zero) entram como tarefa comum. No Excel, formate a
+coluna de EAP como texto: como número, `1.10` vira `1.1`.
+
 ### EAP em vários níveis
 
 Uma tarefa pode ter subitens dentro de subitens, até 6 níveis. No menu da linha
@@ -287,7 +310,7 @@ média global entre quadros, pois os escopos diferem. Quadros podem ser agrupado
 
 Ainda **não implementados** da especificação: carteiras personalizadas, campos
 configuráveis, restrições de data fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos,
-lista de documentos e revisões, importação CSV/XLSX, papéis de convidado.
+lista de documentos e revisões, papéis de convidado.
 
 ### Auditoria e métricas
 

@@ -44,7 +44,7 @@ def registrar_medicao(quadro, autor_nome, data=None):
 
 def avanco_mudou(anterior, atual):
     def mapa(doc):
-        return {t["id"]: (t["status"], t.get("avanco"), t.get("peso")) for t in (doc or {}).get("tarefas", [])}
+        return {t["id"]: (t["status"], t.get("avanco"), t.get("peso"), t.get("pai")) for t in (doc or {}).get("tarefas", [])}
     return mapa(anterior) != mapa(atual)
 
 
@@ -79,7 +79,8 @@ def montar(quadro, status, base=None, versao=None):
             "saude": {"rotulo": resumo["saude"][0], "motivo": resumo["saude"][1]},
         },
         "avancos": {t["id"]: numero(calculo.avanco_da_tarefa(t)) for t in tarefas},
-        "pacotes": {k: rollup_json(v) for k, v in calculo.pacotes(tarefas, resumo["real"].base, calendario).items()},
+        "pacotes": {k: rollup_json(v) | {"valor": None if v.valor is None else float(round(v.valor, 1))}
+                    for k, v in calculo.pacotes(tarefas, resumo["real"].base, calendario).items()},
         "vinculos": {t["id"]: t["predecessoras"] for t in tarefas if t.get("predecessoras")},
         "cpm": {
             "erro": r.erro, "avisos": r.avisos, "caminhos": r.caminhos,
