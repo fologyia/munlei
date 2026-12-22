@@ -1,4 +1,5 @@
 {% extends "orbita/base_operacao.html" %}
+{% load formatos %}
 {% block titulo %}Planejar etapas · {{ quadro.documento.titulo }}{% endblock %}
 {% block largura %}container--m{% endblock %}
 {% block conteudo %}
@@ -22,7 +23,7 @@
           <legend>{{ tarefa.nome }}</legend>
           {{ passo.non_field_errors }}
           {% for campo in passo.hidden_fields %}{{ campo }}{{ campo.errors }}{% endfor %}
-          {% if tarefa.inicio %}<p class="orb-nota">Cronograma atual · {{ tarefa.inicio }} a {{ tarefa.fim }}</p>{% endif %}
+          {% if tarefa.inicio %}<p class="orb-nota">Cronograma atual · {{ tarefa.inicio|data_br }} a {{ tarefa.fim|data_br }}</p>{% endif %}
           <div class="orb-passo__campos orb-form">
             {% for campo in passo.visible_fields %}
               <div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>

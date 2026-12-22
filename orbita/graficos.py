@@ -25,7 +25,7 @@ GRAFICOS_INICIAIS = [
     {"id": "pontualidade", "metrica": "pontualidade", "formato": "colunas"},
 ]
 LIMITE_GRAFICOS = 12
-AZUL = "#5571e9"
+AZUL = "#0073ea"
 
 
 def alterar_graficos(graficos, dados):
@@ -76,14 +76,14 @@ def serie_da_metrica(metrica, painel):
             for semana in painel["semanas"]
         ]
     if metrica == "status":
-        cores = ("#8595b2", "#cf852f", "#5559df", "#9346c9", "#c4500f", "#c45177", "#279a84", "#66707f")  # na ordem de STATUS
+        cores = ("#c4c4c4", "#fdab3d", "#5559df", "#9346c9", "#c4500f", "#df2f4a", "#00c875", "#66707f")  # na ordem de STATUS
         return [(rotulo, valor, cor) for (rotulo, valor), cor in zip(painel["situacoes"], cores, strict=True)]
     if metrica == "pontualidade":
         a_tempo = painel["entregas_no_prazo"]
-        return [("No prazo", a_tempo, "#279a84"), ("Fora do prazo", painel["contagem_prazo"] - a_tempo, "#c45177")]
+        return [("No prazo", a_tempo, "#00c875"), ("Fora do prazo", painel["contagem_prazo"] - a_tempo, "#df2f4a")]
 
     campo = {"carga": "abertas", "concluidas": "concluidas", "atrasos": "atrasadas"}[metrica]
-    cor = "#c45177" if metrica == "atrasos" else AZUL
+    cor = "#df2f4a" if metrica == "atrasos" else AZUL
     pessoas = [pessoa for pessoa in painel["pessoas"] if pessoa[campo]]
     pessoas.sort(key=lambda pessoa: -pessoa[campo])
     return [(pessoa["nome"], pessoa[campo], cor) for pessoa in pessoas]

@@ -1,10 +1,26 @@
 (() => {
+  /** Mesma forma que o servidor devolve: um ajuste vazio não vai na gravação, para a resposta não parecer mudança de outra pessoa. */
+  function layoutCompartilhado(layout) {
+    const copia = structuredClone(layout);
+    for (const c of copia.colunas) for (const k of ['oculta', 'chave', 'formula']) if (!c[k]) delete c[k];
+    for (const a of copia.abas) {
+      if (a.agrupar) Object.assign(a, { vazios: !!a.vazios, grupo_desc: !!a.grupo_desc });
+      else for (const k of ['agrupar', 'vazios', 'grupo_desc']) delete a[k];
+      if (a.ordenar) a.desc = !!a.desc;
+      else for (const k of ['ordenar', 'desc']) delete a[k];
+      if (!a.ordens?.length) delete a.ordens;
+      if (!Object.keys(a.filtros || {}).length) delete a.filtros;
+      if (!a.conteudo) delete a.conteudo;
+    }
+    return copia;
+  }
+
   function documentoCompartilhado(dados) {
     return {
       titulo: dados.titulo,
       inicio_planejado: dados.inicio_planejado,
       molde: dados.molde,
-      layout: dados.layout && structuredClone(dados.layout),
+      layout: dados.layout && layoutCompartilhado(dados.layout),
       grupos: dados.grupos.map(({ id, nome, cor }) => ({ id, nome, cor })),
       tarefas: dados.tarefas.map(
         ({
@@ -51,7 +67,8 @@
           marco: marco || null,
           conclusao: conclusao || null,
           ref_externa,
-          campos: campos && Object.keys(campos).length ? { ...campos } : undefined,
+          // célula vazia não é guardada; enviar {} (e não omitir) é o que apaga o último valor da tarefa
+          campos: Object.fromEntries(Object.entries(campos || {}).filter(([, v]) => v !== '')),
           referencias: referencias?.length ? structuredClone(referencias) : undefined,
           conversa: conversa?.length ? structuredClone(conversa) : undefined,
         }),

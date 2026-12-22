@@ -10,7 +10,7 @@
   <div class="orb-paineis orb-paineis--atribuicao">
     <section class="orb-card orb-card--acao" aria-labelledby="atribuicao-quadro">
       <h2 id="atribuicao-quadro"><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="quadro" only %}</span>Quadro do projeto</h2>
-      <form method="get" action="{% url 'planejar_tarefas' equipe.id %}" class="orb-form orb-form--atribuicao">
+      <form method="get" action="{% url 'planejar_tarefas' equipe.id %}" class="orb-form orb-form--atribuicao" data-auto>
         <div>
           <label for="atribuicao-projeto">Projeto</label>
           <select id="atribuicao-projeto" name="quadro">

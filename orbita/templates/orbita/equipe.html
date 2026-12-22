@@ -6,6 +6,7 @@
   <h1>{{ equipe.nome }}</h1>
 </div>
 <div class="orb-paineis orb-paineis--principal">
+<div class="orb-coluna">
   <section class="orb-card">
     <h2>Quadros</h2>
     <ul class="orb-recursos">
@@ -23,47 +24,13 @@
       {% endfor %}
     </ul>
   </section>
-  {% if planejador %}
-    <section class="orb-card orb-card--acao" id="criar-quadro">
-      <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="mais" only %}</span>Criar quadro</h2>
-      <a class="orb-botao orb-botao--secundario" href="{% url 'moldes' equipe.id %}">Criar projeto com um molde</a>
-      <form action="{% url 'criar_quadro' equipe.id %}" method="post" class="orb-form">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <p><label>Tipo de quadro <select name="modelo"><option value="">Em branco</option><option value="os">Carteira de OS</option></select></label></p>
-        <button type="submit" class="orb-botao">Criar quadro</button>
-      </form>
-      <details class="orb-importar" data-importar="{% url 'importar_quadro' equipe.id %}">
-        <summary>Importar quadro deste navegador</summary>
-        <p class="orb-nota" data-previa></p>
-        <p class="orb-nota" data-feedback role="status"></p>
-        <button type="button" class="orb-botao orb-botao--secundario" hidden>Importar quadro</button>
-      </details>
-    </section>
-  {% else %}
-    <section class="orb-card orb-card--acao">
-      <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="planejamento" only %}</span>Minhas tarefas</h2>
-      <p class="orb-nota">Veja no calendário as tarefas atribuídas a você.</p>
-      <a class="orb-botao orb-botao--secundario" href="{% url 'calendario' equipe.id %}?pessoa={{ request.user.id }}">Abrir minha agenda</a>
-    </section>
-  {% endif %}
-  {% if planejador %}
-    <section class="orb-card" id="responsaveis">
-      <h2>Adicionar responsável sem e-mail</h2>
-      <p class="orb-nota">Use só o nome para atribuir tarefas a uma pessoa sem acesso ao Órbita.</p>
-      <form action="{% url 'criar_responsavel' equipe.id %}" method="post" class="orb-form">
-        {% csrf_token %}
-        {{ responsavel_form.as_p }}
-        <button type="submit" class="orb-botao">Adicionar pessoa</button>
-      </form>
-    </section>
-  {% endif %}
   {% if dono %}
     <section class="orb-card">
       <h2><span class="orb-icone-caixa orb-icone-caixa--menta">{% include "orbita/icone.html" with nome="equipes" only %}</span>Membros</h2>
       <ul class="orb-lista">
         {% for membro in membros %}
           <li>
+            <span class="orb-avatar" aria-hidden="true">{{ membro.pessoa.first_name|slice:":1"|upper }}</span>
             <div class="orb-identidade">
               <strong>{{ membro.pessoa.first_name }}</strong>
               {% if membro.pessoa.email %}
@@ -96,7 +63,46 @@
         {% endfor %}
       </ul>
     </section>
-    <section class="orb-card">
+  {% endif %}
+</div>
+<div class="orb-coluna">
+  {% if planejador %}
+    <section class="orb-card orb-card--acao" id="criar-quadro">
+      <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="mais" only %}</span>Criar quadro</h2>
+      <a class="orb-botao orb-botao--secundario" href="{% url 'moldes' equipe.id %}">Criar projeto com um molde</a>
+      <form action="{% url 'criar_quadro' equipe.id %}" method="post" class="orb-form">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <p><label>Tipo de quadro <select name="modelo"><option value="">Em branco</option><option value="os">Carteira de OS</option></select></label></p>
+        <button type="submit" class="orb-botao">Criar quadro</button>
+      </form>
+      <details class="orb-importar" data-importar="{% url 'importar_quadro' equipe.id %}">
+        <summary>Importar quadro deste navegador</summary>
+        <p class="orb-nota" data-previa></p>
+        <p class="orb-nota" data-feedback role="status"></p>
+        <button type="button" class="orb-botao orb-botao--secundario" hidden>Importar quadro</button>
+      </details>
+    </section>
+  {% else %}
+    <section class="orb-card orb-card--acao">
+      <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="planejamento" only %}</span>Minhas tarefas</h2>
+      <p class="orb-nota">Veja no calendário as tarefas atribuídas a você.</p>
+      <a class="orb-botao orb-botao--secundario" href="{% url 'calendario' equipe.id %}?pessoa={{ request.user.id }}">Abrir minha agenda</a>
+    </section>
+  {% endif %}
+  {% if planejador %}
+    <section class="orb-card orb-card--acao" id="responsaveis">
+      <h2>Adicionar responsável sem e-mail</h2>
+      <p class="orb-nota">Use só o nome para atribuir tarefas a uma pessoa sem acesso ao Órbita.</p>
+      <form action="{% url 'criar_responsavel' equipe.id %}" method="post" class="orb-form">
+        {% csrf_token %}
+        {{ responsavel_form.as_p }}
+        <button type="submit" class="orb-botao">Adicionar pessoa</button>
+      </form>
+    </section>
+  {% endif %}
+  {% if dono %}
+    <section class="orb-card orb-card--acao">
       <h2><span class="orb-icone-caixa orb-icone-caixa--lilas">{% include "orbita/icone.html" with nome="convite" only %}</span>Convites</h2>
       <form action="{% url 'criar_convite' equipe.id %}" method="post" class="orb-form">
         {% csrf_token %}
@@ -131,5 +137,6 @@
       {% endif %}
     </section>
   {% endif %}
+</div>
 </div>
 {% endblock %}

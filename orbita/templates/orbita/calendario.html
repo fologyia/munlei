@@ -22,7 +22,7 @@
       <span>{% include "orbita/icone.html" with nome="filtro" only %}Filtros{% if total_filtros %} ({{ total_filtros }}){% endif %}</span>
       {% include "orbita/icone.html" with nome="baixar" only %}
     </summary>
-    <form method="get" class="orb-filtros" aria-label="Filtros do planejamento">
+    <form method="get" class="orb-filtros" aria-label="Filtros do planejamento" data-auto>
       {{ form.non_field_errors }}
       {% for campo in form.hidden_fields %}{{ campo }}{{ campo.errors }}{% endfor %}
       {% if dia %}<input type="hidden" name="dia" value="{{ dia|date:'Y-m-d' }}">{% endif %}

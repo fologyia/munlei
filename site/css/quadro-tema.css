@@ -63,11 +63,11 @@
   border: 0; border-radius: 8px; background: #fff;
   box-shadow: 0 6px 20px rgb(0 0 0 / .2);
 }
-.quadro .orb-acoes-quadro .orb-relatorio-nav a {
+.quadro .orb-acoes-quadro .orb-relatorio-nav :is(a, button) {
   display: block; padding: 7px 10px; border-radius: 4px;
-  color: var(--qd-texto); font-weight: 400; text-decoration: none;
+  color: var(--qd-texto); font-weight: 400; text-align: left; text-decoration: none;
 }
-.quadro .orb-acoes-quadro .orb-relatorio-nav a:hover { background: var(--qd-hover); }
+.quadro .orb-acoes-quadro .orb-relatorio-nav :is(a, button):hover { background: var(--qd-hover); }
 
 /* ---------- abas de visualização ---------- */
 .quadro .qd-abas { gap: 2px; margin-top: 2px; padding-bottom: 0; border-bottom: 1px solid var(--qd-linha); }
@@ -212,6 +212,8 @@
 .quadro .qd-tabela tbody th { height: 36px; border-right: 1px solid var(--qd-linha); border-bottom: 1px solid var(--qd-linha); }
 .quadro .qd-tabela tbody tr:first-child > :not(.qd-c-alca) { border-top: 0; }
 .quadro .qd-tabela tbody .qd-c-tarefa { border-left: 0; }
+/* com a escala do Windows em 125% ou 150% sobra meio pixel entre as linhas; a sombra tampa o que passa por baixo da coluna fixa */
+.quadro .qd-tabela tbody :is(.qd-c-alca, .qd-c-tarefa) { box-shadow: 0 1px 0 var(--qd-linha); }
 .quadro .qd-tabela tbody tr:first-child .qd-c-tarefa,
 .quadro .qd-tabela tbody tr:last-child .qd-c-tarefa,
 .quadro .qd-tabela tbody tr:first-child > :last-child,
@@ -728,3 +730,22 @@
 .qm-faceta__op i { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .qm-faceta__op span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quadro .qm-faceta__op small { color: var(--qd-mudo); font-size: 12px; }
+.quadro .qm-depois { justify-self: start; margin-top: 10px; }
+.quadro .qi-campo .qd-plano.is-vazio::before { content: "–"; color: var(--qd-mudo); }
+/* no painel, um campo vazio que pode ser preenchido diz isso (o nome acessível vem do aria-label) */
+.quadro .qi-campo .qm-cel:is(:empty, .is-vazia:not(:has(*)))::before { content: "Adicionar"; color: var(--qd-mudo); }
+.quadro .qi-campo .qm-cel:is(:empty, .is-vazia:not(:has(*))):is(:hover, :focus-visible)::before { color: var(--c-primary); }
+.quadro .qm-editor > strong { display: block; margin-bottom: 10px; }
+.quadro .qm-editor > .qm-form + .qm-nota { margin-top: 10px; }
+
+/* ---------- celular: abas e ferramentas ficam cada uma em uma linha, que desliza de lado ---------- */
+@media (max-width: 767px) {
+  .quadro :is(.qd-abas, .qd-ferramentas) { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .quadro :is(.qd-abas, .qd-ferramentas)::-webkit-scrollbar { display: none; }
+  .quadro :is(.qd-abas, .qd-ferramentas) > * { flex: none; }
+  .quadro .qd-abas { padding-bottom: 1px; }
+  .quadro .qd-ferramentas { padding-bottom: 4px; }
+  .quadro .qd-ferramentas .qd-busca { order: 0; flex: none; width: 150px; }
+  .quadro :is(.qd-busca-opcoes, .qd-filtro) { order: 0; }
+  .quadro .qd-conversa:not(.tem-notas) { display: none; }
+}

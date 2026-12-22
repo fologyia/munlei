@@ -25,7 +25,9 @@
 .quadro .qm-farol.is-escuro,.qm-pilula.is-escuro { color:#323443; }
 .qm-peso.is-pendente { background:#fff0d9; color:#8a4b00; font-weight:600; }
 .qm-dica { color:var(--qd-mudo); }
-.qm-avanco__elo { flex:none; font-size:12px; color:var(--c-primary); }
+.qm-avanco__elo { flex:none; display:grid; color:#0060b9; }
+.quadro .qm-avanco__elo .qd-ico { width:15px; height:15px; }
+.quadro .qm-peso .qd-ico { display:inline-block; width:15px; height:15px; margin-left:2px; vertical-align:-3px; }
 .qm-datas { display:grid; gap:4px; margin:10px 0; font-size:14px; }
 .qm-datas div { display:flex; justify-content:space-between; gap:16px; }
 .qm-datas dt { color:var(--qd-mudo); }
@@ -51,6 +53,12 @@
 .qm-motivos .qm-barras>div { grid-template-columns:minmax(80px,130px) 1fr auto; }
 .qm-motivos .qm-barras b { white-space:nowrap; }
 @media (max-width:900px) { .qm-farol-baixo { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:600px) {
+  .qm-farol-lista table { min-width:620px; }
+  .qm-farol-baixo table { min-width:500px; }
+  .qm-farol-baixo :is(th,td):first-child { width:130px; }
+  .qm-farol-lista :is(th,td):first-child { width:170px; }
+}
 
 /* ---------- marcos e pacotes ---------- */
 .qm-g-barra.is-cancelada { opacity:.55; }

@@ -61,6 +61,7 @@
       <iframe title="Recurso do Órbita"></iframe>
     </dialog>
   {% endif %}
+  {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/lista-quadros.js' %}" defer></script>{% endif %}
   <script src="{% estatico 'js/app.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

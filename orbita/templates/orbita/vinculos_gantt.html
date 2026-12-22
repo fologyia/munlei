@@ -1,4 +1,5 @@
 {% extends "orbita/base_operacao.html" %}
+{% load formatos %}
 {% block titulo %}Dependências no Gantt · {{ quadro.documento.titulo }}{% endblock %}
 {% block conteudo %}
 <div class="orb-titulo">
@@ -10,7 +11,7 @@
   <div class="orb-paineis">
     <section class="orb-card orb-card--acao">
       <h2>Tarefa dependente</h2>
-      <form method="get" action="{% url 'vinculos_gantt' quadro.id %}" class="orb-form orb-operacao__form">
+      <form method="get" action="{% url 'vinculos_gantt' quadro.id %}" class="orb-form orb-operacao__form" data-auto>
         <input type="hidden" name="mes" value="{{ mes }}">
         {% if filtro_pessoa %}<input type="hidden" name="pessoa" value="{{ filtro_pessoa }}">{% endif %}
         {% if filtro_status %}<input type="hidden" name="status" value="{{ filtro_status }}">{% endif %}
@@ -22,7 +23,7 @@
         </div>
         <button type="submit" class="orb-botao orb-botao--secundario">Selecionar tarefa</button>
       </form>
-      {% if tarefa.inicio %}<p class="orb-nota">Cronograma atual · {{ tarefa.inicio }} a {{ tarefa.fim }}</p>{% endif %}
+      {% if tarefa.inicio %}<p class="orb-nota">Cronograma atual · {{ tarefa.inicio|data_br }} a {{ tarefa.fim|data_br }}</p>{% endif %}
     </section>
     <section class="orb-card">
       <h2>Tarefas predecessoras</h2>

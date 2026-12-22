@@ -5,7 +5,7 @@
   <div class="orb-titulo">
     <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
     <h1>Notificações</h1>
-    <p>{{ avisos_pendentes }} {{ avisos_pendentes|pluralize:"aviso não lido,avisos não lidos" }}</p>
+    <p>{% if avisos_pendentes == 0 %}Nenhum aviso por ler{% elif avisos_pendentes == 1 %}1 aviso não lido{% else %}{{ avisos_pendentes }} avisos não lidos{% endif %}</p>
   </div>
   {% if avisos_pendentes %}
     <form method="post" action="{% url 'marcar_todas_notificacoes' equipe.id %}">

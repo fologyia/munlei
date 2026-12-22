@@ -31,7 +31,7 @@
       <h2 id="biblioteca-arquivos">Biblioteca</h2>
       <span class="orb-nota">{{ pagina.paginator.count }} {{ pagina.paginator.count|pluralize:"arquivo,arquivos" }}</span>
     </div>
-    <form method="get" class="orb-form orb-arquivos__filtros" aria-label="Filtrar arquivos">
+    <form method="get" class="orb-form orb-arquivos__filtros" aria-label="Filtrar arquivos" data-auto>
       {% for campo in filtros %}<div>{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>{% endfor %}
       <button class="orb-botao orb-botao--secundario" type="submit">Filtrar</button>
       {% if filtros_ativos %}<a class="orb-link" href="{% url 'arquivos_quadro' quadro.id %}">Limpar filtros</a>{% endif %}

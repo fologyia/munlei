@@ -11,16 +11,17 @@
   {% csrf_token %}
   <div class="orb-card orb-form orb-editor__cab">
     {{ form.as_div }}
-    <p class="orb-nota">A ordem abaixo define a sequência das tarefas. O cronograma conta de segunda a sexta-feira.</p>
+    <p class="orb-nota">A ordem abaixo define a sequência das tarefas. O cronograma conta de segunda a sexta-feira, sem os feriados da equipe. Enter vai para a linha de baixo, e uma lista colada em “Tarefa” vira uma linha por item.</p>
   </div>
   {{ passos.management_form }}
   {{ passos.non_form_errors }}
   <div class="orb-editor__lista" data-passos>
     {% for passo in passos %}{% include "orbita/passo.html" %}{% endfor %}
   </div>
+  <p class="orb-nota" role="status" data-aviso-passos></p>
   <template data-novo-passo>{% include "orbita/passo.html" with passo=passos.empty_form %}</template>
   <div class="orb-projeto__acoes">
-    <button type="button" class="orb-botao orb-botao--secundario" data-adicionar-passo>Adicionar tarefa</button>
+    <button type="button" class="orb-botao orb-botao--secundario" data-adicionar-passo>+ Adicionar tarefa</button>
     <button type="submit" class="orb-botao">{% if projeto %}Criar projeto{% else %}Salvar molde{% endif %}</button>
   </div>
 </form>

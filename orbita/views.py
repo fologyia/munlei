@@ -97,6 +97,10 @@ def equipe_do_usuario(pessoa, equipe_id, *, dono=False, administrador=False, pla
     return equipe
 
 
+def quadros_da_equipe(equipe):
+    return list(equipe.quadros.order_by("documento__titulo").values("id", "documento__titulo"))
+
+
 def contexto_equipe(request, equipe):
     dono = equipe.dono_id == request.user.id
     papel = None if dono else equipe.membros.filter(pessoa=request.user).values_list("papel", flat=True).first()
@@ -105,7 +109,12 @@ def contexto_equipe(request, equipe):
         "dono": dono,
         "administrador": dono or papel == Membro.Papel.ADMIN,
         "planejador": dono or papel in PAPEIS_PLANEJAMENTO,
+        # preguiçosos: as APIs usam este contexto só para conferir o papel, sem desenhar a barra lateral
         "avisos_pendentes": SimpleLazyObject(lambda: avisos_pendentes(equipe, request.user)),
+        "quadros_equipe": SimpleLazyObject(lambda: quadros_da_equipe(equipe)),
+        "areas_de_trabalho": SimpleLazyObject(
+            lambda: list(Equipe.objects.filter(membros__pessoa=request.user).order_by("nome"))
+        ),
     }
 
 
@@ -279,8 +288,7 @@ def quadro(request, quadro_id):
         "resumo_arquivos": resumo_arquivos(quadro),
         "eventos_ativos": isinstance(request, ASGIRequest),
         "email_atualizacoes": bool(settings.ORB_EMAIL_ATUALIZACOES),
-        "areas_de_trabalho": Equipe.objects.filter(membros__pessoa=request.user).order_by("nome"),
-        "quadros_equipe": list(quadro.equipe.quadros.order_by("documento__titulo").values("id", "documento__titulo")),
+        "quadros_equipe": quadros_da_equipe(quadro.equipe),
         "limite_arquivo_mb": settings.LIMITE_ARQUIVO_BYTES // (1024 * 1024),
         "etag": etag_quadro(quadro, pessoas),
         "cargos": CARGOS,

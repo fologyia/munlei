@@ -9,24 +9,15 @@
       </a>
       {% if equipe %}
         <div class="orb-lateral__equipe">
-          {% if areas_de_trabalho %}
           <details class="orb-seletor-area">
-            <summary><span class="orb-nav-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span>{{ equipe.nome }}</span><span aria-hidden="true">⌄</span></summary>
+            <summary><span class="orb-nav-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span>{{ equipe.nome }}</span>{% include "orbita/icone.html" with nome="baixar" only %}</summary>
             <div class="orb-seletor-area__opcoes">
               <label><span>Área de trabalho</span><input type="search" placeholder="Procurar por nome" data-busca-areas></label>
               {% for area in areas_de_trabalho %}<a href="{% url 'equipe' area.id %}" data-area{% if area.id == equipe.id %} aria-current="true"{% endif %}>{{ area.nome }}</a>{% endfor %}
               <a href="{% url 'app' %}">Gerenciar áreas de trabalho</a>
             </div>
           </details>
-          {% else %}
-          <a class="orb-nav-link orb-nav-link--equipe" href="{% url 'equipe' equipe.id %}" title="{{ equipe.nome }}"
-             {% if atual == 'equipe' %}aria-current="page"{% endif %}>
-            <span class="orb-nav-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span>{{ equipe.nome }}</span>
-          </a>
-          {% endif %}
           <div class="orb-lateral__atalhos">
-            {% if quadro %}
-              {% if quadros_equipe %}
               <div class="orb-nav-conteudo"><strong>Quadros</strong>{% if planejador %}
                 <details class="orb-novo-quadro"><summary aria-label="Adicionar quadro" title="Adicionar quadro">+</summary>
                   <form method="post" action="{% url 'criar_quadro' equipe.id %}" class="orb-form">{% csrf_token %}
@@ -37,7 +28,7 @@
               <div class="orb-lista-quadros" data-ordem-quadros="{{ request.user.id }}-{{ equipe.id }}">
               {% for item in quadros_equipe %}
                 <div data-quadro-id="{{ item.id }}" draggable="true" class="orb-quadro-nav">
-                  <a class="orb-nav-link orb-nav-link--quadro" href="{% url 'quadro' item.id %}"{% if item.id == quadro.id %} aria-current="page"{% endif %}>
+                  <a class="orb-nav-link orb-nav-link--quadro" href="{% url 'quadro' item.id %}"{% if item.id == quadro.id %} aria-current="{% if atual == 'quadro' %}page{% else %}true{% endif %}"{% endif %}>
                     {% include "orbita/icone.html" with nome="quadro" only %}<span{% if item.id == quadro.id %} data-titulo-quadro{% endif %}>{{ item.documento__titulo }}</span>
                   </a>
                   <details class="orb-quadro-nav__acoes">
@@ -48,14 +39,10 @@
                     </div>
                   </details>
                 </div>
+              {% empty %}<p class="orb-nota">Nenhum quadro ainda.</p>
               {% endfor %}</div>
-              <button class="orb-nav-link" type="button" data-painel-quadro>{% include "orbita/icone.html" with nome="metricas" only %}<span>Painéis e relatórios</span></button>
-              {% else %}
-              <a class="orb-nav-link orb-nav-link--quadro" href="{% url 'quadro' quadro.id %}"{% if atual == 'quadro' %} aria-current="page"{% endif %}>
-                {% include "orbita/icone.html" with nome="quadro" only %}
-                <span data-titulo-quadro>{{ quadro.documento.titulo }}</span>
-              </a>
-              {% endif %}
+            {% if quadro %}
+              {% if atual == 'quadro' %}<button class="orb-nav-link" type="button" data-painel-quadro>{% include "orbita/icone.html" with nome="metricas" only %}<span>Painéis e relatórios</span></button>{% endif %}
               <a class="orb-nav-link" href="{% url 'arquivos_quadro' quadro.id %}"{% if atual == 'arquivos_quadro' %} aria-current="page"{% endif %}>
                 {% include "orbita/icone.html" with nome="arquivo" only %}<span>Arquivos</span>
               </a>

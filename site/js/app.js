@@ -6,6 +6,21 @@
       try { window.frameElement?.closest('dialog[open]')?.close(); }
       catch { /* sem acesso ao contexto que incorporou a página */ }
     });
+    // quadro e página da equipe não cabem no painel lateral: abrem na janela inteira
+    try {
+      if (document.querySelector('.orb-quadro')) window.top.location.replace(window.location.href);
+      const titulo = window.frameElement?.closest('dialog')?.querySelector('header h2');
+      const h1 = document.querySelector('.orb-conteudo h1');
+      if (titulo && h1) {
+        titulo.textContent = h1.textContent;
+        h1.classList.add('sr-only');
+      }
+    } catch { /* idem */ }
+    document.addEventListener('click', evento => {
+      const link = evento.target.closest('a[href]');
+      if (link && !link.target && link.origin === window.location.origin
+          && /^\/app\/((equipes|quadros)\/[0-9a-f-]{36}\/)?$/.test(link.pathname)) link.target = '_top';
+    }, true);
   }
   const menuMobile = document.querySelector('.orb-menu-mobile');
   menuMobile?.addEventListener('click', () => {
@@ -29,6 +44,53 @@
     painelExtra.querySelector('[data-fechar-extra]').addEventListener('click', () => painelExtra.close());
     painelExtra.addEventListener('close', () => { quadro.src = 'about:blank'; });
   }
+  const mais = document.querySelector('.orb-mais');
+  if (mais?.querySelector('[aria-current="page"]')) mais.open = true;
+
+  // menus suspensos: fecham com um clique fora ou com Esc, que devolve o foco ao botão
+  const MENUS = ':is(.orb-conta, .orb-seletor-area, .orb-novo-quadro, .orb-quadro-nav__acoes, .orb-graficos__menu, .orb-acoes-quadro)[open]';
+  document.addEventListener('pointerdown', evento => {
+    for (const menu of document.querySelectorAll(MENUS)) if (!menu.contains(evento.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', evento => {
+    const menu = evento.key === 'Escape' && evento.target.closest?.(MENUS);
+    if (!menu) return;
+    menu.open = false;
+    menu.querySelector('summary').focus();
+  });
+  document.querySelector('.orb-acoes-quadro .orb-relatorio-nav')?.addEventListener('click', evento => {
+    if (evento.target.closest('a, button')) evento.currentTarget.parentElement.open = false;
+  });
+
+  // filtros valem na hora: a página recarrega e o foco volta ao campo que mudou
+  const FOCO_FILTRO = 'orbita-foco-filtro';
+  try {
+    const [pagina, id] = (sessionStorage.getItem(FOCO_FILTRO) || '').split('#');
+    sessionStorage.removeItem(FOCO_FILTRO);
+    if (id && pagina === window.location.pathname) document.getElementById(id)?.focus({ preventScroll: true });
+  } catch { /* sem armazenamento, o foco começa no início da página */ }
+  const conteudo = document.querySelector('.orb-conteudo');
+  window.addEventListener('pageshow', () => conteudo?.removeAttribute('aria-busy'));
+  for (const form of document.querySelectorAll('form[data-auto]')) {
+    form.querySelector('button[type="submit"]').hidden = true;
+    let espera;
+    const enviar = campo => {
+      try { sessionStorage.setItem(FOCO_FILTRO, `${window.location.pathname}#${campo.id}`); } catch { /* idem */ }
+      form.requestSubmit();
+    };
+    form.addEventListener('submit', () => {
+      clearTimeout(espera);
+      conteudo?.setAttribute('aria-busy', 'true');
+    });
+    form.addEventListener('change', evento => {
+      const campo = evento.target;
+      clearTimeout(espera);
+      if (!['date', 'month'].includes(campo.type)) enviar(campo);
+      // digitada, a data muda a cada parte: espera o ano ficar completo
+      else if (!campo.value || campo.value >= '1990') espera = setTimeout(enviar, 700, campo);
+    });
+  }
+
   const contador = document.querySelector('[data-contador-avisos]');
   if (contador) {
     async function atualizarContador() {
@@ -57,19 +119,6 @@
       const botao = form.querySelector('button[type="submit"]');
       botao.textContent = 'Consultando…';
       botao.disabled = true;
-    });
-  }
-
-  const conta = document.querySelector('.orb-conta');
-  if (conta) {
-    document.addEventListener('click', (evento) => {
-      if (conta.open && !conta.contains(evento.target)) conta.open = false;
-    });
-    conta.addEventListener('keydown', (evento) => {
-      if (conta.open && evento.key === 'Escape') {
-        conta.open = false;
-        conta.querySelector('summary').focus();
-      }
     });
   }
 

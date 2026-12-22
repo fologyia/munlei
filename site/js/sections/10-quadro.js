@@ -104,6 +104,7 @@
     balao: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3h0A1.5 1.5 0 0 1 4 11.5z"/>',
     copiar: '<rect x="7" y="7" width="9" height="9" rx="1.5"/><path d="M13 7V5.5A1.5 1.5 0 0 0 11.5 4h-6A1.5 1.5 0 0 0 4 5.5v6A1.5 1.5 0 0 0 5.5 13H7"/>',
     exportar: '<path d="M10 3.5v9M6.5 9 10 12.5 13.5 9M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1"/>',
+    elo: '<path d="M8.4 11.6a3.1 3.1 0 0 0 4.4 0l2.7-2.7a3.1 3.1 0 0 0-4.4-4.4l-1 1M11.6 8.4a3.1 3.1 0 0 0-4.4 0l-2.7 2.7a3.1 3.1 0 0 0 4.4 4.4l1-1"/>',
     grupo: '<rect x="3.5" y="4" width="13" height="4.5" rx="1.2"/><rect x="3.5" y="11.5" width="13" height="4.5" rx="1.2"/>',
   };
   const ico = (nome, classe = '') =>
@@ -284,7 +285,7 @@
     return;
   }
   // rascunhos: texto digitado em "+ Adicionar tarefa" (por grupo), que sobrevive às re-renderizações
-  const ui = { visao: dados.visao, busca: '', pessoa: '', status: '', rascunhos: Object.create(null), expandidos: new Set(), selecionados: new Set(), presenca: [] };
+  const ui = { visao: dados.visao, busca: '', pessoa: '', status: '', rascunhos: Object.create(null), expandidos: new Set(), recolhidosVisao: new Set(), selecionados: new Set(), presenca: [] };
   // seleção em lote e redimensionamento de colunas
   let barraLote = null;
   let barraHtml = '';
@@ -301,8 +302,13 @@
   const tarefa = (id) => dados.tarefas.find((t) => t.id === id);
   const pessoa = (id) => dados.pessoas.find((p) => p.id === id);
   const tarefasDo = (gid) => dados.tarefas.filter((t) => t.grupo === gid);
+  let gruposNaTela = new Map(); // os do quadro ou, em "Agrupar por", os da visualização
   const corGrupo = (g) => CORES[g && g.cor] || CORES.azul;
-  const estiloGrupo = (g) => { const c = corGrupo(g); return `--g:${c.cor};--g-txt:${c.texto}`; };
+  const estiloGrupo = (g) => {
+    if (g?.tom) return `--g:${g.tom};--g-txt:color-mix(in srgb, ${g.tom} 50%, #000)`;
+    const c = corGrupo(g);
+    return `--g:${c.cor};--g-txt:${c.texto}`;
+  };
   const atrasada = (t) => !!t.prazo && !encerrada(t) && t.prazo < hoje();
 
   const filtrando = () => !!(ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
@@ -584,12 +590,12 @@
       ? ''
       : `<tr class="qd-linha-vazia"><td class="qd-c-alca"></td><td class="qd-c-tarefa" colspan="${cols.length + 2}">Nenhuma tarefa neste grupo.${podePlanejar ? ' Adicione abaixo ou arraste uma linha para cá.' : ''}</td></tr>`;
     const estrutura = `<div class="qd-grupo${g.recolhido ? ' is-recolhido' : ''}" style="${estiloGrupo(g)}" data-grupo="${g.id}" ${virtual ? `data-agrupado="${esc(g.valor)}"` : ''}>
-      ${virtual ? `<div class="qd-grupo__cab"><strong id="${idT}">${nome}</strong><span class="qd-grupo__qtd">${qtd}</span></div>` : `<div class="qd-grupo__cab" data-arrastar="grupo" data-chave="${g.id}" draggable="true">
+      <div class="qd-grupo__cab"${virtual ? '' : ` data-arrastar="grupo" data-chave="${g.id}" draggable="true"`}>
               <button type="button" class="qd-ibtn qd-recolher" data-acao="recolher" data-id="${g.id}" data-k="recolher:${g.id}" aria-expanded="${!g.recolhido}" aria-controls="${idB}" aria-label="${g.recolhido ? 'Expandir' : 'Recolher'} grupo ${nome}">${ico('seta')}</button>
-              <button type="button" class="qd-grupo__nome" data-acao="editar-grupo" data-id="${g.id}" data-k="gnome:${g.id}" aria-label="${nome}, renomear grupo"><span id="${idT}" data-txt>${nome}</span></button>
+              ${virtual ? `<strong id="${idT}">${nome}</strong>` : `<button type="button" class="qd-grupo__nome" data-acao="editar-grupo" data-id="${g.id}" data-k="gnome:${g.id}" aria-label="${nome}, renomear grupo"><span id="${idT}" data-txt>${nome}</span></button>`}
               <span class="qd-grupo__qtd">${qtd}</span>
               <button type="button" class="qd-ibtn qd-grupo__menu" data-acao="menu-grupo" data-id="${g.id}" data-k="gmenu:${g.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções do grupo ${nome}">${ico('pontos')}</button>
-      </div>`}
+      </div>
       <table class="qd-tabela" style="--qd-cols:${cols.length}" aria-labelledby="${idT}" ${g.recolhido ? 'hidden' : ''}>
         <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa" data-col="tarefa"${modulos.aba().largura_tarefa ? ` style="width:${modulos.aba().largura_tarefa}px"` : ''}>${cols.map((c) => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${c.largura ? ` style="width:${c.largura}px"` : ''}>`).join('')}<col class="qd-col-fim"></colgroup>
         <thead><tr>
@@ -671,7 +677,9 @@
       }
     }
     const grupos = agrupar ? modulos.gruposDaVisao(principais)
-      .map(([valor,nome], i) => ({ id:'v'+i, nome, valor, cor:Object.keys(CORES)[i % 6] })) : dados.grupos;
+      .map(([valor,nome], i) => ({ id:'v'+i, nome, valor, cor:Object.keys(CORES)[i % 6], tom:modulos.corDaOpcao(agrupar, valor),
+        recolhido:ui.recolhidosVisao.has(chaveVirtual(valor)) })) : dados.grupos;
+    gruposNaTela = new Map(grupos.map(g => [g.id, g]));
     const visiveis = grupos.map(g => {
       const todas = porGrupo.get(agrupar ? g.valor : g.id) || [];
       const lista = modulos.ordenar(temFiltro ? todas.filter(t => passaRamo(t, subitens)) : [...todas]);
@@ -961,6 +969,11 @@
       ordem: ordem.some((id, i) => id !== ordemNova[i]) ? ordem : null,
     };
   }
+  /** Criar, excluir ou converter colunas e renomear opções também mexe em tarefas, mas não é preencher uma célula. */
+  const colunasMudaram = (a, b) => a.colunas.length !== b.colunas.length || a.colunas.some((c, i) => {
+    const nova = b.colunas[i];
+    return nova.id !== c.id || nova.tipo !== c.tipo || c.opcoes.some((o) => !nova.opcoes.includes(o));
+  });
   const colunaDoCampo = (chave) => {
     const id = { datas: 'crono', pessoas: 'pessoa' }[chave] || chave.replace(/^campos\./, '');
     return modulos.layout().colunas.find((c) => c.id === id)?.nome || { nome: 'Nome', lugar: 'Posição' }[chave] || 'Campo';
@@ -973,11 +986,7 @@
     const m = diferencas(foto, agora);
     const id = m.campos[0]?.id;
     if (!id || !ui.selecionados.has(id) || m.criadas.length || m.excluidas || m.campos.some((c) => c.id !== id)) return '';
-    // criar, excluir ou converter colunas e renomear opções também mexe em tarefas, mas não é preencher uma célula
-    if (agora.colunas.length !== foto.colunas.length || foto.colunas.some((c, i) => {
-      const nova = agora.colunas[i];
-      return nova.id !== c.id || nova.tipo !== c.tipo || c.opcoes.some((o) => !nova.opcoes.includes(o));
-    })) return '';
+    if (colunasMudaram(foto, agora)) return '';
     const datas = m.campos.find((c) => c.chave === 'datas');
     if (datas && JSON.parse(datas.antes)[2] !== JSON.parse(datas.depois)[2]) return ''; // converter em marco vale só para ela
     const origem = tarefa(id);
@@ -1030,7 +1039,7 @@
     automatica = null;
     if (!antes || desfazendo) return;
     const m = diferencas(antes, foto);
-    if (m.excluidas || !(m.campos.length || m.criadas.length || m.ordem)) return; // toda exclusão tem o próprio desfazer
+    if (m.excluidas || colunasMudaram(antes, foto) || !(m.campos.length || m.criadas.length || m.ordem)) return; // exclusões e colunas têm o próprio desfazer
     const esta = { manter: true, msg: '', lote: -1, desfazer: () => reverterEdicao(m) };
     empilhar(esta);
     automatica = esta;
@@ -1044,9 +1053,11 @@
   /** O que identifica o valor: a data de conclusão e a duração podem ter sido completadas pelo servidor. */
   const essencial = (chave, v) => (v && chave === 'status' ? JSON.parse(v)[0] : v && chave === 'datas' ? JSON.parse(v).slice(0, 3).join() : v);
   function reverterEdicao({ campos, criadas, ordem }) {
-    let feitas = 0, primeira = null;
+    const voltas = [];
+    const colunas = new Set(modulos.layout().colunas.map((c) => `campos.${c.id}`));
     for (const { id, chave, antes, depois } of campos) {
       const t = tarefa(id);
+      if (chave.startsWith('campos.') && !colunas.has(chave)) continue; // a coluna foi excluída depois
       if (!t || essencial(chave, retratar(t)[chave] ?? '') !== essencial(chave, depois)) continue; // mudou de novo: fica o mais recente
       if (chave === 'lugar') {
         const [g, pai] = JSON.parse(antes);
@@ -1054,8 +1065,7 @@
           || ancestrais(tarefa(pai)).length + 1 + altura(id) > MAX_NIVEIS))) continue;
       }
       devolver(t, chave, antes);
-      feitas += 1;
-      primeira ||= { id, chave };
+      voltas.push({ id, chave });
     }
     // tarefas criadas nesse passo saem, a menos que já tenham conteúdo de outras pessoas
     const novas = new Set(criadas);
@@ -1075,14 +1085,22 @@
       dados.tarefas.sort((a, b) => posicao.get(a.id) - posicao.get(b.id));
     }
     for (const t of dados.tarefas) if (t.pai) t.grupo = ancestrais(t).pop()?.grupo || t.grupo; // subitem acompanha o grupo da principal
-    if (!feitas && !saem.size && !ordem) return { msg: 'nada mudou, porque o conteúdo foi alterado depois' };
-    if (!primeira) return { msg: saem.size ? plural(saem.size, 'tarefa retirada', 'tarefas retiradas') : 'ordem anterior restaurada' };
-    const { id, chave } = primeira;
-    const quantas = new Set(campos.map((c) => c.id)).size;
+    if (!voltas.length && !saem.size && !ordem) return { msg: 'nada mudou, porque o conteúdo foi alterado depois' };
+    if (!voltas.length) return { msg: saem.size ? plural(saem.size, 'tarefa retirada', 'tarefas retiradas') : 'ordem anterior restaurada' };
+    const { id, chave } = voltas[0];
+    const quantas = new Set(voltas.map((v) => v.id)).size;
     return {
       foco: `${FOCO_DO_CAMPO[chave] || `campo:${chave.replace(/^campos\./, '')}`}:${id}`,
-      msg: quantas > 1 ? `${quantas} tarefas voltaram ao valor anterior` : `${colunaDoCampo(chave)} de “${tarefa(id).nome}” voltou ao valor anterior`,
+      msg: quantas > 1 ? `${quantas} tarefas voltaram ao valor anterior`
+        : voltas.length > 1 ? `${voltas.length} células de “${tarefa(id).nome}” voltaram ao valor anterior`
+        : `${colunaDoCampo(chave)} de “${tarefa(id).nome}” voltou ao valor anterior`,
     };
+  }
+  /** Cópia de uma tarefa excluída, só com os responsáveis que ainda estão na equipe. */
+  function paraDevolver(t) {
+    const volta = clonar(t);
+    definirResponsaveis(volta, responsaveis(volta).filter(pessoa));
+    return volta;
   }
   let lote = 0; // ações feitas com o mesmo aviso aberto
   let toastTimer = 0;
@@ -1530,13 +1548,15 @@
 
   // ---- menu do grupo
   function abrirMenuGrupo(gatilho, gid) {
-    const g = grupo(gid);
+    const g = grupoNaTela(gid);
     if (!g) return;
-    const unico = dados.grupos.length <= 1;
-    let html = itemMenu('renomear', 'Renomear grupo', 'lapis')
-      + itemMenu('recolher', g.recolhido ? 'Expandir grupo' : 'Recolher grupo', 'seta');
-    if (podePlanejar) html += itemMenu('adicionar', 'Adicionar tarefa', 'mais');
-    if (podePlanejar || !tarefasDo(gid).length) {
+    const virtual = g.valor !== undefined, unico = dados.grupos.length <= 1;
+    const recolher = [...gruposNaTela.values()].some((x) => !x.recolhido);
+    let html = (virtual ? '' : itemMenu('renomear', 'Renomear grupo', 'lapis'))
+      + itemMenu('recolher', g.recolhido ? 'Expandir grupo' : 'Recolher grupo', 'seta')
+      + (gruposNaTela.size > 1 ? itemMenu('recolher-todos', recolher ? 'Recolher todos os grupos' : 'Expandir todos os grupos', 'seta') : '');
+    if (podePlanejar && !virtual) html += itemMenu('adicionar', 'Adicionar tarefa', 'mais');
+    if (!virtual && (podePlanejar || !tarefasDo(gid).length)) {
       html += SEP + itemMenu('excluir', unico ? 'Excluir grupo (é o único)' : 'Excluir grupo…', 'lixeira', { desativado: unico, perigo: true });
     }
     abrirPop(gatilho, {
@@ -1549,6 +1569,11 @@
         fecharPop(false);
         if (op === 'renomear') { const b = porChave(`gnome:${gid}`); if (b) editarGrupo(b, gid); }
         else if (op === 'recolher') alternarGrupo(gid, `gmenu:${gid}`);
+        else if (op === 'recolher-todos') {
+          dobrar([...gruposNaTela.values()], recolher);
+          render({ foco: `gmenu:${gid}` });
+          anunciar(recolher ? 'Todos os grupos recolhidos' : 'Todos os grupos expandidos');
+        }
         else if (op === 'adicionar') { g.recolhido = false; salvar(); render({ foco: `add:${gid}` }); }
       },
     });
@@ -1759,12 +1784,11 @@
       msg: `Tarefa “${t.nome}” excluída${subitens.length ? ` com ${plural(subitens.length, 'subitem', 'subitens')}` : ''}.`,
       desfazer: () => {
         if (tarefa(copia.id)) return { foco: `nome:${copia.id}`, msg: `tarefa “${copia.nome}” já estava no quadro` };
-        const volta = clonar(copia);
+        const volta = paraDevolver(copia);
         if (!grupo(volta.grupo)) volta.grupo = dados.grupos[0].id;
         if (volta.pai && tarefa(volta.pai)?.grupo !== volta.grupo) delete volta.pai; // a principal saiu ou mudou de grupo
-        if (volta.pessoa && !pessoa(volta.pessoa)) volta.pessoa = '';
         inserirNoGrupo(volta, lugar);
-        dados.tarefas.push(...subitens.map(item => ({...item, grupo:volta.grupo, pessoa:pessoa(item.pessoa) ? item.pessoa : ''})));
+        dados.tarefas.push(...subitens.map((item) => ({ ...paraDevolver(item), grupo: volta.grupo })));
         grupo(volta.grupo).recolhido = false;
         const limpou = garantirVisivel(volta);
         return { foco: `nome:${volta.id}`, msg: `tarefa “${volta.nome}” restaurada${limpou ? '; filtros limpos para exibi-la' : ''}` };
@@ -1831,13 +1855,23 @@
     anunciar(origem === gid ? `“${t.nome}” reordenada em ${g.nome}` : `“${t.nome}” movida para ${g.nome}`);
   }
 
+  const grupoNaTela = (gid) => grupo(gid) || gruposNaTela.get(gid);
+  const chaveVirtual = (valor) => [modulos.aba().id, modulos.aba().agrupar, valor].join('\n');
+  /** O grupo do quadro guarda se está recolhido; o de "Agrupar por", só enquanto a página está aberta. */
+  function dobrar(lista, fechar) {
+    for (const g of lista) {
+      if (g.valor === undefined) g.recolhido = fechar;
+      else ui.recolhidosVisao[fechar ? 'add' : 'delete'](chaveVirtual(g.valor));
+    }
+    if (lista.some((g) => g.valor === undefined)) salvar();
+  }
   function alternarGrupo(gid, foco) {
-    const g = grupo(gid);
+    const g = grupoNaTela(gid);
     if (!g) return;
-    g.recolhido = !g.recolhido;
-    salvar();
+    const fechar = !g.recolhido;
+    dobrar([g], fechar);
     render({ foco: foco || `recolher:${gid}` });
-    anunciar(`Grupo ${g.nome} ${g.recolhido ? 'recolhido' : 'expandido'}`);
+    anunciar(`Grupo ${g.nome} ${fechar ? 'recolhido' : 'expandido'}`);
   }
 
   function novoGrupo() {
@@ -1884,6 +1918,7 @@
     const viz = dados.grupos[idx] || dados.grupos[idx - 1];
     render({ foco: `gnome:${viz.id}`, reserva: ['novo-grupo'] });
     registrarDesfazer({
+      manter: true,
       msg,
       // devolve o grupo e as tarefas dele, mantendo o que foi editado nelas depois
       desfazer: () => {
@@ -1894,7 +1929,7 @@
           voltam = ids.map(tarefa).filter(Boolean);
           dados.tarefas = dados.tarefas.filter((t) => !voltam.includes(t));
         } else {
-          voltam = copias.filter((c) => !tarefa(c.id)).map((c) => ({ ...c, pessoa: pessoa(c.pessoa) ? c.pessoa : '' }));
+          voltam = copias.filter((c) => !tarefa(c.id)).map(paraDevolver);
         }
         voltam.forEach((t) => { t.grupo = copiaG.id; });
         dados.tarefas.push(...voltam);
@@ -2422,10 +2457,9 @@
         const voltam = new Set(removidas.map((r) => r.t.id));
         for (const r of removidas) {
           if (tarefa(r.t.id)) continue;
-          const volta = clonar(r.t);
+          const volta = paraDevolver(r.t);
           if (!grupo(volta.grupo)) volta.grupo = dados.grupos[0].id;
           if (volta.pai && !tarefa(volta.pai) && !voltam.has(volta.pai)) continue;
-          definirResponsaveis(volta, responsaveis(volta).filter(pessoa));
           const i = r.antes ? dados.tarefas.findIndex((x) => x.id === r.antes) : -1;
           if (r.antes === null) dados.tarefas.unshift(volta);
           else if (i === -1) inserirNoFimDoGrupo([volta], volta.grupo);

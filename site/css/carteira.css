@@ -3,7 +3,7 @@
 .cx { --linha:#d0d4e4; --texto:#323338; --mudo:#676879; --azul:#0073ea;
   --s-nao:#c4c4c4; --s-andamento:#fdab3d; --s-parado:#df2f4a; --s-feito:#00c875; }
 .cx-topo { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
-.cx-topo h1 { margin:4px 0 6px; font-size:28px; font-weight:650; }
+.cx-topo h1 { margin:0 0 4px; }
 .cx-sub { max-width:760px; margin:0; color:var(--mudo); font-size:14px; }
 .cx-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border:1px solid var(--linha); border-radius:4px; background:#fff; color:var(--texto); font:inherit; font-size:14px; cursor:pointer; }
 .cx-btn:hover { background:#f0f3fa; }
