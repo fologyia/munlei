@@ -293,9 +293,10 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         pai = tarefa.get("pai", antigas.get(registro["id"], {}).get("pai", ""))
         if pai:
             registro["pai"] = ident(pai, set())
-        cargo = tarefa.get("cargo", "")
         voltou = lembradas.get(registro["id"])
         antiga = voltou["tarefa"] if voltou else antigas.get(registro["id"], {})
+        lembrada = antiga if voltou else {}  # quem devolve uma tarefa excluída pode não conhecer todos os campos dela
+        cargo = tarefa.get("cargo", lembrada.get("cargo", ""))
         conversa = tarefa.get("conversa", antiga.get("conversa", []))
         if not isinstance(conversa, list) or len(conversa) > 500:
             raise ValidationError("Histórico de tarefa inválido.")
@@ -352,7 +353,7 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         if cargo:
             registro["cargo"] = cargo
         for campo, limite in (("dias", MAX_DIAS), ("ordem_planejada", 2_147_483_647)):
-            valor = tarefa.get(campo)
+            valor = tarefa.get(campo, lembrada.get(campo))
             if valor is not None:
                 if type(valor) is not int or not 1 <= valor <= limite:
                     raise ValidationError("A duração ou a posição planejada da tarefa é inválida.")

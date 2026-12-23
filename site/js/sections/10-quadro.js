@@ -1478,10 +1478,12 @@
   }
 
   // ---- datas (cronograma e prazo)
+  /** Dia de trabalho da equipe: nem fim de semana, nem feriado cadastrado. */
+  const diaUtil = (dia) => !window.orbitaDatas.fimDeSemana(dia) && !(plano.estado.dados?.feriados || []).some((f) => f.inicio <= dia && dia <= f.fim);
   function abrirCrono(b,id) {
     const t=tarefa(id);
     if (ehMarco(t)) window.calendarioItem(b,t.fim,null,a=>definirCrono(id,a,a),abrirPop,fecharPop,'','Data do marco');
-    else window.calendarioItem(b,t.inicio,t.fim,(a,f)=>definirCrono(id,a,f),abrirPop,fecharPop);
+    else window.calendarioItem(b,t.inicio,t.fim,(a,f)=>definirCrono(id,a,f),abrirPop,fecharPop,t.dias&&{dias:t.dias,util:diaUtil});
   }
   function definirCrono(id, inicio, fim) {
     const t = tarefa(id);

@@ -294,10 +294,9 @@ def aceitar_convite(request, token):
 
 
 def planejamento_alterado(anterior, documento):
-    """Perfis sem planejamento não criam, excluem, reatribuem nem mudam o peso, as horas planejadas, o nível ou o tipo (marco) das tarefas."""
+    """Perfis sem planejamento não criam, excluem, reatribuem nem mudam o que é decisão de planejamento; status, datas e avanço, sim."""
     def mapa(doc):
-        # peso e horas planejadas também são decisão de planejamento; o avanço pode ser atualizado por qualquer membro
-        return {tarefa["id"]: (responsaveis_da_tarefa(tarefa), tarefa.get("peso"), tarefa.get("hh"), tarefa.get("pai"), tarefa.get("marco")) for tarefa in doc["tarefas"]}
+        return {t["id"]: (responsaveis_da_tarefa(t), *(t.get(campo) for campo in ("cargo", "dias", "peso", "hh", "pai", "marco"))) for t in doc["tarefas"]}
     return mapa(anterior) != mapa(documento)
 
 

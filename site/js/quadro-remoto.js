@@ -82,9 +82,9 @@
     return t.pessoa ? [t.pessoa] : [];
   }
 
-  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh', 'marco', 'conclusao'];
+  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh', 'cargo', 'dias', 'marco', 'conclusao'];
   const ESTRUTURA = ['titulo', 'inicio_planejado', 'molde', 'layout', 'grupos'];
-  const SO_NA_CRIACAO = ['pai', 'cargo', 'dias', 'ordem_planejada'];
+  const SO_NA_CRIACAO = ['pai', 'ordem_planejada'];
 
   /** Traduz base → local em operações pequenas, que o servidor aplica sobre a versão
       atual do quadro. Devolve null quando a mudança só cabe no documento inteiro

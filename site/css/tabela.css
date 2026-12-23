@@ -89,9 +89,14 @@ button.td-cel:not(.is-vazia):is(:hover, :focus-visible) > .td-cor::after { opaci
   @keyframes td-chegou { 0%, 40% { background: #cce5ff; } }
 }
 
+.td-marca { display: grid; place-items: center; border-right: 1px solid var(--td-linha); cursor: pointer; user-select: none; }
+.td-marca > input { width: 16px; height: 16px; margin: 0; accent-color: #0073ea; cursor: pointer; }
+.td-linha.is-marcada { --td-mudo: #50525f; background: #cce5ff; }
+
 /* no celular, cada linha vira um cartão */
 @container td (max-width: 700px) {
   .td-cab, .td-soma { display: none; }
+  .td-marca { width: 36px; height: 42px; border-right: 0; }
   .td-grupo > header { flex-wrap: wrap; padding-block: 4px; }
   .td-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 4px 10px 14px; }
   .td-cel, .td-nome { flex: none; border-right: 0; }
@@ -107,6 +112,35 @@ button.td-cel:not(.is-vazia):is(:hover, :focus-visible) > .td-cor::after { opaci
   .td-cel.is-vazia > .td-cor::before { content: attr(data-vazia); }
   .td-cel.is-vazia { box-shadow: inset 0 0 0 1px #c3c6d4; }
   .td-novo > input { height: 44px; font-size: 16px; }
+}
+
+/* ---------- a barra que muda de uma vez todas as linhas marcadas ---------- */
+.tem-marcadas { padding-bottom: 96px; }
+.td-lote { position: fixed; z-index: 60; bottom: 24px; left: 50%; display: flex; align-items: stretch; max-width: calc(100vw - 32px); min-height: 64px; overflow: hidden; border-radius: 8px; background: #fff; box-shadow: 0 8px 30px rgb(0 0 0 / .22); transform: translateX(-50%); }
+.td-lote[hidden] { display: none; }
+.td-lote > b { display: grid; flex: none; place-items: center; min-width: 64px; padding: 0 12px; background: #0073ea; color: #fff; font-size: 28px; font-weight: 300; }
+.td-lote > strong { align-self: center; flex: none; padding: 0 20px; font-size: 17px; font-weight: 400; white-space: nowrap; }
+.td-lote > div { display: flex; overflow-x: auto; border-left: 1px solid var(--td-linha); }
+.td-lote button { display: grid; flex: none; justify-items: center; align-content: center; gap: 3px; min-width: 72px; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+.td-lote .orb-icone { width: 20px; height: 20px; color: var(--td-mudo); }
+.td-lote button:is(:hover, [aria-expanded=true]):not(:disabled), .td-lote button:is(:hover, [aria-expanded=true]):not(:disabled) > .orb-icone { background: #f0f7ff; color: #0060b9; }
+.td-lote button.is-perigo:hover, .td-lote button.is-perigo:hover > .orb-icone { background: #fdf0f2; color: #b2132e; }
+.td-lote button:disabled { color: #9699a6; cursor: default; }
+.td-lote button:focus-visible { outline: 2px solid #0073ea; outline-offset: -2px; }
+.td-lote > button { min-width: 52px; border-left: 1px solid var(--td-linha); }
+body:has(.td-lote:not([hidden])) .orb-toast { bottom: 104px; }
+@media (prefers-reduced-motion: no-preference) {
+  .td-lote { animation: td-lote-surgiu .2s ease-out; }
+  @keyframes td-lote-surgiu { from { opacity: 0; transform: translate(-50%, 12px); } }
+}
+@media (min-width: 861px) { .td-lote { --menu: clamp(192px, 17vw, 238px); left: calc(50% + var(--menu) / 2); max-width: calc(100vw - var(--menu) - 32px); } } /* no meio do conteúdo, ao lado do menu */
+@media (max-width: 1200px) { .td-lote > strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+@media (max-width: 640px) {
+  .td-lote { bottom: 10px; max-width: calc(100vw - 16px); min-height: 58px; }
+  .td-lote > b { min-width: 46px; padding: 0 8px; font-size: 20px; }
+  .td-lote button { min-width: 64px; padding: 6px 8px; font-size: 12px; }
+  .td-lote > button { min-width: 44px; }
+  body:has(.td-lote:not([hidden])) .orb-toast { bottom: 80px; }
 }
 
 /* ---------- escolhas das células ---------- */

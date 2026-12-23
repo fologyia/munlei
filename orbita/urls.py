@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -44,7 +44,7 @@ urlpatterns = [
     path("app/equipes/<uuid:equipe_id>/assistente/", assistente.assistente, name="assistente"),
     path("app/equipes/<uuid:equipe_id>/assistente/orientacoes/", assistente.orientar_assistente, name="orientar_assistente"),
     path("app/equipes/<uuid:equipe_id>/calendario/", agenda.calendario, name="calendario"),
-    path("app/equipes/<uuid:equipe_id>/planejamento/", atribuicoes.planejar_tarefas, name="planejar_tarefas"),
+    path("app/equipes/<uuid:equipe_id>/planejamento/", agenda.planejar_tarefas, name="planejar_tarefas"),
     path("app/equipes/<uuid:equipe_id>/moldes/", planejamento.catalogo, name="moldes"),
     path("app/equipes/<uuid:equipe_id>/moldes/novo/", planejamento.editar_molde, name="novo_molde"),
     path("app/equipes/<uuid:equipe_id>/moldes/<slug:chave>/editar/", planejamento.editar_molde, name="editar_molde"),

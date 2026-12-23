@@ -28,6 +28,12 @@ def gravar(cliente, quadro, documento, revisao=1, operacao=None):
     )
 
 
+def operar(cliente, quadro, *operacoes, operacao=None):
+    """Uma edição como as telas mandam: só o que mudou em cada tarefa."""
+    return cliente.post(reverse("api_operacoes", args=[quadro.id]), json.dumps({"operacao": str(operacao or uuid.uuid4()), "operacoes": operacoes}),
+                        content_type="application/json")
+
+
 def mudar_equipe(cliente, equipe, acao, **dados):
     """Uma mudança da tela Pessoas e quadros."""
     return cliente.post(reverse("api_pessoas", args=[equipe.id]), json.dumps({"acao": acao} | dados), content_type="application/json")
@@ -228,27 +234,27 @@ class AplicativoTestes(TestCase):
         Membro.objects.create(pessoa=planejadora, equipe=self.equipe)
         cliente = Client()
         cliente.force_login(planejadora)
-        rota = reverse("planejar_tarefas", args=[self.equipe.id], query={"quadro": self.quadro.id})
+        rota = reverse("planejar_tarefas", args=[self.equipe.id])
         self.assertEqual(cliente.get(rota).status_code, 404)
         self.assertEqual(mudar_equipe(self.client, self.equipe, "papel", id=str(planejadora.id), papel="planejador").status_code, 200)
-        self.assertContains(cliente.get(rota), "Cadastrar e atribuir")
+        self.assertEqual(cliente.get(rota).status_code, 200)
         self.assertEqual(cliente.get(reverse("auditoria", args=[self.equipe.id])).status_code, 404)
         self.assertEqual(cliente.get(reverse("metricas", args=[self.equipe.id])).status_code, 404)
         self.assertEqual(executor.get(rota).status_code, 404)
 
-        dados = {
-            "operacao": uuid.uuid4(), "nome": "Detalhar ligações", "grupo": "g1", "pessoa": pessoa.id,
-            "prazo": "2026-11-27", "dias": 2, "cargo": "projetista_civil",
-        }
-        self.assertEqual(executor.post(rota, dados).status_code, 404)
-        resposta = cliente.post(rota, dados, follow=True)
-        self.assertContains(resposta, "foi atribuída a")
-        self.assertEqual(cliente.post(rota, dados).status_code, 302)
+        criar = {"tipo": "criar", "depois": "fim", "tarefa": {
+            "id": "n1", "nome": "Detalhar ligações", "grupo": "g1", "status": "nao", "pessoa": str(pessoa.id),
+            "inicio": "", "fim": "", "prazo": "2026-11-27", "dias": 2, "cargo": "projetista_civil",
+        }}
+        self.assertEqual(operar(executor, self.quadro, criar).status_code, 403)
+        operacao = uuid.uuid4()
+        for _ in range(2):  # a segunda é o navegador insistindo, sem ter visto a resposta
+            self.assertEqual(operar(cliente, self.quadro, criar, operacao=operacao).status_code, 200)
         estado = executor.get(self.api).json()
         self.assertEqual(estado["revisao"], 2)
         self.assertEqual(len(estado["documento"]["tarefas"]), 1)
         registro = estado["documento"]["tarefas"][0]
-        self.assertEqual((registro["pessoa"], registro["dias"], registro["status"]), (str(pessoa.id), 2, "nao"))
+        self.assertEqual((registro["pessoa"], registro["dias"], registro["cargo"]), (str(pessoa.id), 2, "projetista_civil"))
         evento = self.equipe.eventos.get(objeto=Objeto.TAREFA, acao=Acao.CRIACAO, alvo_id=registro["id"])
         self.assertEqual(evento.autor_id, planejadora.id)
         self.assertEqual(evento.contexto["responsavel"]["id"], str(pessoa.id))
@@ -257,7 +263,8 @@ class AplicativoTestes(TestCase):
         agenda = executor.get(reverse("api_agenda", args=[self.equipe.id])).json()
         self.assertEqual([t["nome"] for t in agenda["quadros"][0]["tarefas"]], ["Detalhar ligações"])
         self.assertEqual(mudar_equipe(self.client, self.equipe, "papel", id=str(planejadora.id), papel="membro").status_code, 200)
-        self.assertEqual(cliente.post(rota, dados).status_code, 404)
+        outra = criar | {"tarefa": criar["tarefa"] | {"id": "n2"}}
+        self.assertEqual(operar(cliente, self.quadro, outra).status_code, 403)
 
     def test_cadastro_valida_quadro_etapa_e_responsavel_da_equipe(self):
         membro, _ = self.novo_membro()
@@ -265,14 +272,12 @@ class AplicativoTestes(TestCase):
         outra_equipe = Equipe.objects.create(nome="Outro time", dono=visitante)
         Membro.objects.create(equipe=outra_equipe, pessoa=visitante)
         outro_quadro = Quadro.objects.create(equipe=outra_equipe, documento=quadro_vazio("Outro projeto"))
-        rota = reverse("planejar_tarefas", args=[self.equipe.id])
-        dados = {"operacao": uuid.uuid4(), "nome": "Visitar obra", "grupo": "g1", "pessoa": membro.id}
-        self.assertEqual(self.client.post(f"{rota}?quadro={outro_quadro.id}", dados).status_code, 404)
-        rota = f"{rota}?quadro={self.quadro.id}"
-        for campo, valor in (("grupo", "ausente"), ("pessoa", visitante.id)):
-            with self.subTest(campo=campo):
-                resposta = self.client.post(rota, dados | {campo: valor})
-                self.assertTrue(resposta.context["form"].errors[campo])
+        nova = {"id": "n1", "nome": "Visitar obra", "grupo": "g1", "status": "nao", "pessoa": str(membro.id), "inicio": "", "fim": "", "prazo": ""}
+        criar = lambda **campos: {"tipo": "criar", "depois": "fim", "tarefa": nova | campos}
+        self.assertEqual(operar(self.client, outro_quadro, criar()).status_code, 404)
+        for campo, valor in (("grupo", "ausente"), ("pessoa", str(visitante.id)), ("cargo", "chefe"), ("dias", 0), ("dias", 367)):
+            with self.subTest(campo=campo, valor=valor):
+                self.assertEqual(operar(self.client, self.quadro, criar(**{campo: valor})).status_code, 400)
         self.quadro.refresh_from_db()
         self.assertEqual(self.quadro.revisao, 1)
         self.assertEqual(self.quadro.documento["tarefas"], [])

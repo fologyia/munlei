@@ -103,6 +103,24 @@ class OperacoesApiTestes(TestCase):
         return cliente.post(self.url, json.dumps({"operacao": str(operacao or uuid.uuid4()), "operacoes": operacoes}),
                             content_type="application/json")
 
+    def test_cargo_e_duracao_sao_celulas_de_quem_planeja(self):
+        def campo(nome, antes, valor):
+            return {"tipo": "campo", "tarefa": "t1", "campo": nome, "antes": antes, "valor": valor}
+
+        resposta = self.enviar(self.client, [campo("cargo", "", "engenheiro_civil"), campo("dias", "", 5)])
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        self.quadro.refresh_from_db()
+        salva = self.quadro.documento["tarefas"][0]
+        self.assertEqual((salva["cargo"], salva["dias"]), ("engenheiro_civil", 5))
+        for mudanca in (campo("cargo", "engenheiro_civil", ""), campo("dias", 5, 8)):
+            with self.subTest(campo=mudanca["campo"]):
+                self.assertEqual(self.enviar(self.outro, [mudanca]).status_code, 403)
+        self.assertEqual(self.enviar(self.client, [campo("dias", 3, 8)]).status_code, 409)  # outra pessoa já mudou
+        self.assertEqual(self.enviar(self.client, [campo("dias", 5, ""), campo("cargo", "engenheiro_civil", "")]).status_code, 200)
+        self.quadro.refresh_from_db()
+        salva = self.quadro.documento["tarefas"][0]
+        self.assertFalse(salva.get("dias") or salva.get("cargo"))
+
     def test_duas_pessoas_editam_celulas_diferentes_sem_conflito(self):
         primeira = self.enviar(self.client, [{"tipo": "campo", "tarefa": "t1", "campo": "status",
                                               "antes": "nao", "valor": "feito"}])

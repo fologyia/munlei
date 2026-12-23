@@ -1,8 +1,9 @@
-"""Calendário da equipe: as tarefas de todos os quadros numa tela só, em calendário ou Gantt.
+"""As tarefas de todos os quadros da equipe numa tela só: no Calendário (com o Gantt) e no Planejamento.
 
-A página recebe o estado inicial e o navegador filtra, desenha e edita (site/js/agenda.js). Cada
-mudança é gravada pela mesma API de operações do quadro, com as mesmas regras e permissões; aqui
-ficam só as leituras: tudo, um quadro, ou a marca de versão de cada um, para saber o que mudou.
+A página recebe o estado inicial e o navegador filtra, desenha e edita (site/js/tarefas-equipe.js, com
+agenda.js e planejar.js). Cada mudança é gravada pela mesma API de operações do quadro, com as mesmas
+regras e permissões; aqui ficam só as leituras: tudo, um quadro, ou a marca de versão de cada um, para
+saber o que mudou.
 """
 import hashlib
 import json
@@ -19,7 +20,7 @@ from django.views.decorators.http import require_GET
 
 from . import cpm, reprogramacoes
 from .avanco import avanco_da_tarefa, escolher_base, folhas, pacotes
-from .documentos import responsaveis_da_tarefa
+from .documentos import CARGOS, responsaveis_da_tarefa
 from .feriados import calendario_da_equipe, feriados_json
 from .models import LinhaBase, VinculoAvanco
 from .status import STATUS, cancelada, rotulos
@@ -41,7 +42,7 @@ def com_datas_dos_subitens(tarefas, leves):
 
 
 def tarefas_json(documento, base, calendario, ligadas):
-    """O que o calendário e o Gantt mostram de cada tarefa. Campo ausente é "não tem": avanço ausente é N/D, não zero."""
+    """O que as telas da equipe mostram de cada tarefa. Campo ausente é "não tem": avanço ausente é N/D, não zero."""
     tarefas = documento["tarefas"]
     leves = {t["id"] for t in folhas(tarefas)}
     no_escopo = [t for t in tarefas if t["id"] in leves and not cancelada(t)]
@@ -54,7 +55,7 @@ def tarefas_json(documento, base, calendario, ligadas):
         item = {
             "id": chave, "nome": t["nome"], "grupo": t["grupo"], "status": t["status"], "pai": t.get("pai"),
             "pessoas": responsaveis_da_tarefa(t), "inicio": t["inicio"], "fim": t["fim"], "prazo": t["prazo"],
-            "conclusao": t.get("conclusao"), "informado": t.get("avanco"),
+            "conclusao": t.get("conclusao"), "informado": t.get("avanco"), "cargo": t.get("cargo"), "dias": t.get("dias"), "hh": t.get("hh"),
             "avanco": inteiro(consolidados[chave].valor if chave in consolidados else avanco_da_tarefa(t)),
             "marco": t.get("marco"), "pacote": chave not in leves, "dos_subitens": chave in dos_subitens,
             "ligada": chave in ligadas, "critica": no and no.critica, "folga": no and no.folga,
@@ -89,7 +90,7 @@ def quadros_json(equipe, quadros):
         "id": str(q.id), "titulo": q.documento["titulo"], "versao": versoes.get(str(q.id)), "url": reverse("quadro", args=[q.id]),
         "operacoes": reverse("api_operacoes", args=[q.id]), "vinculos": reverse("api_vinculos", args=[q.id, "_"]),
         "motivos": reverse("api_reprogramacoes", args=[q.id, "_"]) if reprogramacoes.ativa(q.documento) else "",
-        "status": rotulos(q.documento), "grupos": [{"id": g["id"], "nome": g["nome"]} for g in q.documento["grupos"]],
+        "status": rotulos(q.documento), "grupos": q.documento["grupos"],
         "tarefas": tarefas_json(q.documento, bases.get(q.id, {}), calendario, ligadas.get(q.id, ())),
     } for q in quadros]
 
@@ -113,6 +114,15 @@ def calendario(request, equipe_id):
     equipe = equipe_do_usuario(request.user, equipe_id)
     contexto = contexto_equipe(request, equipe)
     return render(request, "orbita/calendario.html", contexto | {"dados": montar(equipe, request.user, contexto["planejador"])})
+
+
+@never_cache
+@login_required
+@require_GET
+def planejar_tarefas(request, equipe_id):
+    equipe = equipe_do_usuario(request.user, equipe_id, planejador=True)
+    dados = montar(equipe, request.user, True) | {"cargos": list(CARGOS.items())}
+    return render(request, "orbita/planejar_tarefas.html", contexto_equipe(request, equipe) | {"dados": dados})
 
 
 @never_cache

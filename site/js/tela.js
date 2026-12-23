@@ -53,7 +53,7 @@ window.orbitaTela = (() => {
       for (const c of palco.querySelectorAll('[data-novo]')) c.value = rascunhos.get(c.dataset.k) || '';
       const el = k && porChave(k);
       el?.focus({ preventScroll: true });
-      if (el && escrevendo?.k === k) {
+      if (escrevendo?.k === k && el?.matches('input, textarea')) { // o campo pode ter voltado a ser um botão
         if (escrevendo.mudou) el.value = escrevendo.valor;
         if (escrevendo.cursor[0] !== null) el.setSelectionRange(...escrevendo.cursor);
       }
@@ -128,7 +128,11 @@ window.orbitaTela = (() => {
         const c = e.target;
         if (pintando || !c.matches('.td-campo')) return;
         const valor = c.value.trim().replace(/\s+/g, ' ');
-        setTimeout(() => { if (aoMudar(c, valor) === false) c.value = c.defaultValue; }); // depois que o foco já foi para a próxima célula
+        setTimeout(() => { // depois que o foco já foi para a próxima célula
+          const antes = c.defaultValue;
+          c.defaultValue = c.value; // já não é rascunho: se o foco ficou aqui, vale o que a tela refeita mostrar
+          if (aoMudar(c, valor) === false) c.value = c.defaultValue = antes;
+        });
       });
     }
     return { porChave, pintar, abrir, etiquetas, menu, novos, campos };

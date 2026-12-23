@@ -57,6 +57,16 @@ class DesfazerExclusaoTestes(TestCase):
         self.quadro.refresh_from_db()
         return resposta
 
+    def test_tarefa_que_volta_sem_cargo_e_duracao_recupera_os_que_tinha(self):
+        antiga = self.quadro.documento["tarefas"][0]
+        antiga |= {"cargo": "projetista_civil", "dias": 4, "ordem_planejada": 2}
+        self.quadro.save(update_fields=["documento"])
+        self.assertEqual(self.operar({"tipo": "excluir", "tarefa": "a"}).status_code, 200)
+        resposta = self.operar({"tipo": "criar", "tarefa": t("a"), "depois": None})
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        volta = self.quadro.documento["tarefas"][0]
+        self.assertEqual((volta["id"], volta["cargo"], volta["dias"], volta["ordem_planejada"]), ("a", "projetista_civil", 4, 2))
+
     def test_vinculos_voltam_nos_dois_sentidos_e_o_autor_da_atualizacao_continua(self):
         antes = deepcopy(self.quadro.documento["tarefas"])
         copia = {k: v for k, v in antes[1].items() if k != "predecessoras"}

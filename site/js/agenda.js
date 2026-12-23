@@ -1,280 +1,41 @@
-/* Calendário da equipe: as tarefas de todos os quadros em calendário ou Gantt. Tudo acontece nesta tela:
-   filtrar, criar, arrastar e editar. Cada mudança aparece na hora e é gravada pela API de operações do
-   quadro da tarefa, com as mesmas regras e permissões dele; se o servidor recusar, a tela volta atrás. */
+/* Calendário da equipe: as tarefas de todos os quadros em calendário ou Gantt. Tudo acontece nesta tela: filtrar, criar,
+   arrastar e editar. O estado, os filtros e a gravação vêm de tarefas-equipe.js; aqui ficam o desenho e os vínculos. */
 (() => {
   'use strict';
   const raiz = document.querySelector('[data-agenda]');
   if (!raiz) return;
-  const { esc, normal, plural, pedir, avisar, confirmar, popover, fecharPopover, listar, escolher, avatar } = window.orbita;
+  const { esc, plural, pedir, avisar, confirmar, popover, fecharPopover, listar, avatar } = window.orbita;
   const D = window.orbitaDatas;
-  const { api, agenda: equipe } = raiz.dataset;
-  const palco = raiz.querySelector('[data-palco]'), abas = raiz.querySelector('.orb-abas'), barra = raiz.querySelector('.orb-barra');
-  const CHAVE = 'equipe', NINGUEM = 'ninguem', MAX_RESPONSAVEIS = 10, LINHAS_ABERTAS = 150, CONFERIR = 30000;
-  const PALETA = ['#579bfc', '#a25ddc', '#ff642e', '#037f4c', '#ff158a', '#0086c0', '#cab641', '#784bd1', '#bb3354', '#4eccc6', '#7f5347', '#9cd326'];
-  const COR_PESSOA = { a: '#385ac8', b: '#98541f', c: '#196d59', d: '#7849ae', e: '#3d547d', f: '#a33a66' };
+  const palco = raiz.querySelector('[data-palco]'), abas = raiz.querySelector('.orb-abas');
+  const CHAVE = 'equipe', LINHAS_ABERTAS = 150;
   const VOLTAR = '<button type="button" class="ag-voltar" data-c="voltar" aria-label="Voltar para a tarefa" title="Voltar">‹</button>';
   const DOS_SUBITENS = 'As datas desta tarefa vêm dos subitens. Mude as datas deles.';
 
-  // ------------------------------------------------------------ estado
-  let E = null; // o que veio do servidor, com as mudanças desta tela já aplicadas
-  const indice = new Map(); // "quadro:tarefa" → tarefa
-  const chaveDe = (t) => `${t.q.id}:${t.id}`;
-  const quadroDe = (id) => E.quadros.find((q) => q.id === id);
-  const pessoaDe = (id) => E.pessoas.find((p) => p.id === id);
-  const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
-  const nomeStatus = (t) => t.q.status[t.status] || t.status;
-  const feriado = (dia) => E.feriados.find((f) => f.inicio <= dia && dia <= f.fim)?.nome || '';
-  function indexar() {
-    indice.clear();
-    for (const q of E.quadros) {
-      for (const t of q.tarefas) {
-        t.q = q;
-        t.pessoas ||= [];
-        t.vinculos ||= [];
-        indice.set(chaveDe(t), t);
-      }
-    }
-  }
-  function receber(dados) {
-    const cores = new Map(E?.quadros.map((q) => [q.id, q.cor])); // um quadro novo não troca a cor dos outros
-    E = dados;
-    E.quadros.forEach((q, i) => { q.cor = cores.get(q.id) || PALETA[(cores.size ? cores.size + i : i) % PALETA.length]; });
-    indexar();
-  }
-  function descendentes(t) {
-    const achadas = [], fila = [t.id];
-    while (fila.length) {
-      const pai = fila.pop();
-      for (const x of t.q.tarefas) if (x.pai === pai && !achadas.includes(x)) { achadas.push(x); fila.push(x.id); }
-    }
-    return achadas;
-  }
+  const T = window.criarTarefasDaEquipe({
+    raiz, dados: JSON.parse(document.getElementById('agenda-dados').textContent), desenhar: (op) => desenhar(op), botaoDe: (chave) => botaoDe(chave),
+    endereco: () => ({ visao: V.visao === 'gantt' ? 'gantt' : '', mes: '', dia: '' }), ocupada: () => calendario.arrastando() || gantt.arrastando(),
+  });
+  const { NINGUEM, COR_PESSOA, E, F, indice, chaveDe, pessoaDe, encerrada, nomeStatus, corStatus, feriado, passa, opcoes, ponto, semPessoa } = T;
+  const { mudanca, aplicar, lerQuadro, urlDe, mudarDatas, mudarStatus, mudarCampo } = T;
 
-  // ------------------------------------------------------------ filtros (no endereço) e preferências (no navegador)
-  const F = { busca: '', pessoa: new Set(), quadro: new Set(), status: new Set() };
+  // ------------------------------------------------------------ preferências, no navegador
   const V = { visao: 'calendario', modo: 'mes', datas: '', cor: 'status', agrupar: 'quadro', base: true, criticas: false, concluidas: false, ultimo: {} };
-  const GAVETA = `orbita:agenda:${equipe}`;
+  const GAVETA = `orbita:agenda:${raiz.dataset.agenda}`;
   try { Object.assign(V, JSON.parse(localStorage.getItem(GAVETA)) || {}); } catch { /* sem preferências guardadas */ }
   V.ultimo ||= {};
   const guardar = () => { try { localStorage.setItem(GAVETA, JSON.stringify(V)); } catch { /* navegação privada */ } };
-  function lerEndereco() {
-    const p = new URL(location.href).searchParams, valores = (nome) => (p.get(nome) || '').split(',').filter(Boolean);
-    const validos = { pessoa: (id) => id === NINGUEM || pessoaDe(id), quadro: quadroDe, status: (id) => id in E.status };
-    for (const [nome, vale] of Object.entries(validos)) F[nome] = new Set(valores(nome).filter(vale));
-    F.busca = p.get('busca') || '';
-    if (['calendario', 'gantt'].includes(p.get('visao'))) V.visao = p.get('visao');
-    const dia = p.get('dia') || (p.get('mes') ? `${p.get('mes')}-01` : '');
-    calendario.ir(CHAVE, /^\d{4}-\d{2}-\d{2}$/.test(dia) && Number.isFinite(+D.em(dia)) ? dia : E.hoje, V.modo);
-  }
-  function gravarEndereco() {
-    const url = new URL(location.href), p = url.searchParams;
-    const por = (nome, valor) => (valor ? p.set(nome, valor) : p.delete(nome));
-    for (const nome of ['pessoa', 'quadro', 'status']) por(nome, [...F[nome]].join(','));
-    por('busca', F.busca.trim());
-    por('visao', V.visao === 'gantt' ? 'gantt' : '');
-    por('mes', '');
-    por('dia', '');
-    history.replaceState(null, '', url);
-  }
-  /** `menos`: um filtro que não conta, para a legenda mostrar também o que ele esconde. */
-  function passa(t, menos = '') {
-    if (menos !== 'quadro' && F.quadro.size && !F.quadro.has(t.q.id)) return false;
-    // canceladas só aparecem quando alguém pede por elas
-    if (F.status.size && menos !== 'status' ? !F.status.has(t.status) : t.status === 'cancelado' && !F.status.has('cancelado')) return false;
-    if (menos !== 'pessoa' && F.pessoa.size && !(t.pessoas.length ? t.pessoas.some((p) => F.pessoa.has(p)) : F.pessoa.has(NINGUEM))) return false;
-    const termos = normal(F.busca).split(/\s+/).filter(Boolean);
-    if (!termos.length) return true;
-    const texto = normal([t.nome, t.q.titulo, nomeStatus(t), ...t.pessoas.map((p) => pessoaDe(p)?.nome || '')].join(' '));
-    return termos.every((termo) => texto.includes(termo));
-  }
-  const filtrando = () => Boolean(F.busca.trim() || F.pessoa.size || F.quadro.size || F.status.size);
-  function mudarFiltro(nome, valores) {
-    F[nome] = valores;
-    gravarEndereco();
-    desenhar();
-  }
-  function limparFiltros() {
-    Object.assign(F, { busca: '', pessoa: new Set(), quadro: new Set(), status: new Set() });
-    campoBusca.value = '';
-    gravarEndereco();
-    desenhar();
-  }
-
-  // ------------------------------------------------------------ gravação
-  /* As mudanças de um quadro vão uma de cada vez, na ordem em que foram feitas; quando a fila dele esvazia, ele é
-     lido de novo, porque o servidor recalcula pacotes, caminho crítico e conflitos. */
-  const filas = new Map();
-  function enviar(quadro, operacoes, depois) {
-    if (!filas.has(quadro)) filas.set(quadro, { itens: [], depois: [], ocupada: false, fim: Promise.resolve() });
-    const fila = filas.get(quadro);
-    fila.itens.push(operacoes);
-    if (depois) fila.depois.push(depois);
-    if (!fila.ocupada) fila.fim = esvaziar(quadro, fila);
-  }
-  async function esvaziar(quadro, fila) {
-    fila.ocupada = true;
-    while (fila.itens.length && quadroDe(quadro)) {
-      try {
-        await pedir(quadroDe(quadro).operacoes, { operacao: crypto.randomUUID(), operacoes: fila.itens[0] });
-        fila.itens.shift();
-      } catch (erro) {
-        fila.itens.length = fila.depois.length = 0; // o que veio depois partia desta mudança
-        avisar(erro.status === 409 ? 'Outra pessoa mudou esta tarefa agora há pouco. Esta é a versão atual.' : erro.message, { erro: true });
-      }
-    }
-    fila.ocupada = false;
-    const depois = fila.depois.splice(0);
-    await lerQuadro(quadro);
-    for (const acao of depois) acao();
-  }
-  const gravando = () => [...filas.values()].some((f) => f.ocupada);
-
-  /** Uma mudança de campo, ou nada quando o valor já é esse. */
-  function mudanca(t, campo, valor) {
-    const antes = campo === 'pessoas' ? t.pessoas : campo === 'avanco' ? t.informado ?? '' : t[campo] ?? '';
-    return JSON.stringify(antes) === JSON.stringify(valor) ? null : { tipo: 'campo', tarefa: t.id, campo, antes, valor };
-  }
-  function aplicarAqui(q, operacoes) {
-    for (const o of operacoes) {
-      if (o.tipo === 'criar') { q.tarefas.push({ ...o.tarefa }); continue; }
-      const t = q.tarefas.find((x) => x.id === o.tarefa);
-      if (!t) continue;
-      if (o.tipo === 'excluir') {
-        const fora = new Set([t, ...descendentes(t)]);
-        q.tarefas = q.tarefas.filter((x) => !fora.has(x));
-      } else if (o.campo === 'avanco') t.informado = t.avanco = o.valor === '' ? undefined : o.valor;
-      else {
-        t[o.campo] = o.valor;
-        if (o.campo === 'status' && !t.pacote) t.avanco = o.valor === 'feito' ? 100 : o.valor === 'cancelado' ? undefined : t.informado ?? (o.valor === 'nao' ? 0 : undefined);
-      }
-    }
-    indexar();
-  }
-  /** Mostra a mudança na hora, grava e oferece desfazer. `volta`: as operações contrárias, ou null para não oferecer;
-      `aoDesfazer`: o que mais precisa voltar com elas. */
-  function aplicar(quadro, operacoes, { msg = '', foco, volta, depois, aoDesfazer } = {}) {
-    const q = quadroDe(quadro);
-    if (!q || !operacoes.length) { desenhar({ foco }); return; }
-    if (volta === undefined) volta = operacoes.map((o) => ({ ...o, antes: o.valor, valor: o.antes })).reverse();
-    aplicarAqui(q, operacoes);
-    desenhar({ foco });
-    enviar(quadro, operacoes, depois);
-    if (msg) avisar(msg, volta ? { desfazer: () => aplicar(quadro, volta, { msg: 'Alteração desfeita.', volta: null, depois: aoDesfazer }) } : {});
-  }
-
-  // ------------------------------------------------------------ leitura e atualização
-  async function lerQuadro(id) {
-    let novo = null;
-    try {
-      ({ quadro: novo } = await pedir(`${api}?quadro=${id}`));
-    } catch (erro) {
-      if (erro.status !== 404) { avisar(erro.message, { erro: true }); return; }
-    }
-    if (filas.get(id)?.ocupada) return; // já há outra mudança a caminho: a leitura dela vem depois
-    const i = E.quadros.findIndex((q) => q.id === id);
-    if (!novo) E.quadros = E.quadros.filter((q) => q.id !== id);
-    else {
-      novo.cor = E.quadros[i]?.cor || PALETA[E.quadros.length % PALETA.length];
-      if (i === -1) E.quadros.push(novo);
-      else E.quadros[i] = novo;
-    }
-    indexar();
-    desenhar();
-  }
-  async function lerTudo() {
-    const dados = await pedir(api);
-    if (gravando()) return;
-    receber(dados);
-    desenhar();
-  }
-  let conferindo = false, sessao = true;
-  /** O que outras pessoas mudaram chega sem recarregar a página; só os quadros que mudaram são lidos. */
-  async function conferir() {
-    // enquanto alguém arrasta, escreve ou escolhe algo, a tela não muda debaixo do ponteiro
-    if (document.hidden || conferindo || !sessao || gravando() || calendario.arrastando() || gantt.arrastando() || document.querySelector('.orb-pop, dialog[open]')) return;
-    conferindo = true;
-    try {
-      const { marca, quadros } = await pedir(`${api}?versoes=1`);
-      const mudaram = Object.keys(quadros).filter((id) => quadroDe(id)?.versao !== quadros[id]);
-      const sairam = E.quadros.some((q) => !(q.id in quadros));
-      if (marca !== E.marca || sairam || mudaram.length > 3) await lerTudo();
-      else for (const id of mudaram) await lerQuadro(id);
-    } catch (erro) {
-      if (erro.status === 401) { sessao = false; avisar(erro.message, { erro: true }); }
-    } finally { conferindo = false; }
-  }
-
-  // ------------------------------------------------------------ mudanças que a tela faz
-  const corStatus = (t) => `var(--st-${t.status})`;
   /** Quem trabalha em vários lugares aparece na cor e no grupo da pessoa filtrada, quando há uma. */
   const principal = (t) => pessoaDe(t.pessoas.find((p) => F.pessoa.has(p)) || t.pessoas[0]);
   const corDe = (t) => (V.cor === 'quadro' ? t.q.cor : V.cor === 'pessoa' ? COR_PESSOA[principal(t)?.avatar] || '#c5c7d0' : corStatus(t));
-  const acompanhaDatas = (t, datas) => Boolean(t.q.motivos && 'fim' in datas && t.fim && t.fim !== datas.fim && !encerrada(t) && !t.pacote);
-  /** O primeiro subitem com data passa a dizer as datas dos pacotes acima dele; desfazer devolve as que eles tinham. */
-  function devolverPacotes(t) {
-    const tinham = [], acima = (x) => indice.get(`${x.q.id}:${x.pai}`);
-    for (let p = acima(t); p && !p.dos_subitens; p = acima(p)) tinham.push([chaveDe(p), { inicio: p.inicio || '', fim: p.fim || '', prazo: p.prazo || '' }]);
-    return tinham.length ? () => aplicar(t.q.id, tinham.flatMap(([chave, datas]) => {
-      const p = indice.get(chave);
-      return p && !p.dos_subitens ? Object.entries(datas).map(([campo, valor]) => mudanca(p, campo, valor)).filter(Boolean) : [];
-    }), { volta: null }) : null;
-  }
-  function mudarDatas(t, datas, foco) {
-    const operacoes = Object.entries(datas).map(([campo, valor]) => mudanca(t, campo, valor)).filter(Boolean);
-    const [i, f] = 'prazo' in datas ? [datas.prazo, datas.prazo] : [datas.inicio, datas.fim], chave = chaveDe(t);
-    aplicar(t.q.id, operacoes, {
-      msg: i ? `${t.nome}: ${D.periodo(i, f)}.` : `${t.nome} ${t.prazo && !('prazo' in datas) ? 'ficou só com o prazo' : 'ficou sem data'}.`, foco,
-      depois: acompanhaDatas(t, datas) ? () => pedirMotivo(chave) : null, aoDesfazer: devolverPacotes(t),
-    });
-  }
-  function mudarStatus(t, status) {
-    // cancelar um pacote cancela o que ainda estava aberto dentro dele
-    const junto = status === 'cancelado' ? descendentes(t).filter((x) => !encerrada(x)) : [];
-    const operacoes = [t, ...junto].map((x) => mudanca(x, 'status', status)).filter(Boolean);
-    if (!operacoes.length) return;
-    aplicar(t.q.id, operacoes, { msg: `${t.nome}${junto.length ? ` e ${plural(junto.length, 'subitem', 'subitens')}` : ''}: ${t.q.status[status]}.` });
-  }
-  function mudarCampo(t, campo, valor, msg) {
-    const operacao = mudanca(t, campo, valor);
-    if (operacao) aplicar(t.q.id, [operacao], { msg });
-  }
-  const urlDe = (modelo, t) => modelo.replace('/_/', `/${encodeURIComponent(t.id)}/`);
 
-  /** Nos quadros que acompanham reprogramações, pergunta por que a previsão mudou, sem obrigar a responder. */
-  function pedirMotivo(chave) {
-    const t = indice.get(chave), b = botaoDe(chave);
-    if (!t || !b || document.querySelector('.orb-pop, dialog[open]')) return;
-    const pop = popover(b, {
-      classe: 'ag-motivo', rotulo: 'Por que a previsão mudou?',
-      html: `<strong>Por que a previsão mudou?</strong><p>${esc(t.nome)} · ${t.fim ? `novo término ${esc(D.curto(t.fim, true))}` : 'ficou sem data'}</p>
-        <div class="ag-motivos">${E.motivos.map(([id, nome]) => `<button type="button" data-motivo="${esc(id)}">${esc(nome)}</button>`).join('')}</div>
-        <input type="text" maxlength="200" autocomplete="off" placeholder="Observação (opcional)" aria-label="Observação (opcional)">
-        <button type="button" class="orb-link" data-depois>Informar depois</button>`,
-    });
-    pop.el.addEventListener('click', async (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      if (b.hasAttribute('data-depois')) { pop.fechar(true); return; }
-      const botoes = [...pop.el.querySelectorAll('button')];
-      botoes.forEach((x) => { x.disabled = true; });
-      try {
-        await pedir(urlDe(t.q.motivos, t), { motivo: b.dataset.motivo, observacao: pop.el.querySelector('input').value });
-        pop.fechar(true);
-        avisar('Motivo registrado.');
-      } catch (erro) {
-        botoes.forEach((x) => { x.disabled = false; });
-        avisar(erro.message, { erro: true });
-      }
-    });
-  }
-
+  // ------------------------------------------------------------ vínculos
   async function ligar(de, para) {
     const antes = indice.get(de), t = indice.get(para);
     if (!antes || !t) return;
     if (antes.q !== t.q) { avisar('Só dá para vincular tarefas do mesmo quadro.'); return; }
     if (t.vinculos.some((v) => v.id === antes.id)) { avisar(`“${t.nome}” já depende de “${antes.nome}”.`); return; }
     const quadro = t.q.id, url = urlDe(t.q.vinculos, t);
-    await filas.get(quadro)?.fim; // o ajuste parte do que já está gravado
+    await T.gravado(quadro); // o ajuste parte do que já está gravado
     try {
       const resposta = await pedir(url, { id: antes.id });
       await lerQuadro(quadro);
@@ -451,7 +212,7 @@
   function recado(total) {
     if (!E.quadros.length) return `<div class="ag-vazio"><strong>Esta equipe ainda não tem quadros</strong><p>Crie um quadro no menu ao lado para começar a planejar.</p></div>`;
     if (!indice.size) return `<div class="ag-vazio"><strong>Nenhuma tarefa ainda</strong><p>${E.planejador ? 'Clique num dia do calendário para criar a primeira.' : 'As tarefas dos quadros da equipe vão aparecer aqui.'}</p></div>`;
-    if (!total) return '<div class="ag-vazio"><strong>Nenhuma tarefa com estes filtros</strong><p><button type="button" class="orb-link" data-ag="limpar">Limpar filtros</button></p></div>';
+    if (!total) return '<div class="ag-vazio"><strong>Nenhuma tarefa com estes filtros</strong><p><button type="button" class="orb-link" data-filtro="limpar">Limpar filtros</button></p></div>';
     return '';
   }
   function desenhar({ foco } = {}) {
@@ -471,56 +232,17 @@
     }
   }
 
-  // ------------------------------------------------------------ barra de filtros
-  const campoBusca = barra.querySelector('[data-ag-busca]');
-  const ponto = (status) => `<i class="orb-ponto" data-status="${status}" aria-hidden="true"></i>`;
-  const cor = (valor) => `<i class="orb-cor" style="--cor:${valor}" aria-hidden="true"></i>`;
-  const semPessoa = (tamanho) => `<span class="orb-sem-pessoa" style="width:${tamanho}px;height:${tamanho}px" aria-hidden="true"></span>`;
-  function opcoes(nome, tamanho = 18) {
-    if (nome === 'status') return Object.entries(E.status).map(([id, texto]) => ({ id, nome: texto, sinal: ponto(id) }));
-    if (nome === 'quadro') return E.quadros.map((q) => ({ id: q.id, nome: q.titulo, sinal: cor(q.cor) }));
-    return [...E.pessoas.map((p) => ({ id: p.id, nome: p.id === E.eu ? `${p.nome} (você)` : p.nome, sinal: avatar(p, tamanho) })), { id: NINGUEM, nome: 'Sem responsável', sinal: semPessoa(tamanho) }];
-  }
-  const ROTULOS = { pessoa: 'Pessoa', quadro: 'Quadro', status: 'Status' };
+  // ------------------------------------------------------------ abas, ajustes e legenda
   function pintarBarra(total) {
-    for (const [nome, rotulo] of Object.entries(ROTULOS)) {
-      const b = barra.querySelector(`[data-ag="${nome}"]`), escolhidos = opcoes(nome).filter((o) => F[nome].has(o.id));
-      b.classList.toggle('is-ativo', escolhidos.length > 0);
-      b.querySelector('span').textContent = !escolhidos.length ? rotulo : escolhidos.length === 1 ? `${rotulo}: ${escolhidos[0].nome}` : `${rotulo} (${escolhidos.length})`;
-    }
-    const minhas = F.pessoa.size === 1 && F.pessoa.has(E.eu);
-    barra.querySelector('[data-ag="minhas"]').setAttribute('aria-pressed', String(minhas));
-    barra.querySelector('[data-ag="limpar"]').hidden = !filtrando();
-    barra.querySelector('[data-ag-info]').textContent = filtrando() ? plural(total, 'tarefa', 'tarefas') : '';
+    T.pintarBarra(total);
     for (const b of abas.children) b.setAttribute('aria-selected', String(b.dataset.visao === V.visao));
   }
-  raiz.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-ag]');
-    if (!b) return;
-    const { ag } = b.dataset;
-    if (ag === 'criar') abrirCriar(b, E.hoje);
-    else if (ag === 'limpar') { limparFiltros(); campoBusca.focus(); }
-    else if (ag === 'minhas') mudarFiltro('pessoa', b.getAttribute('aria-pressed') === 'true' ? new Set() : new Set([E.eu]));
-    else escolher(b, { rotulo: ROTULOS[ag], itens: opcoes(ag, 24), marcadas: F[ag], aoMudar: (marcas) => mudarFiltro(ag, marcas) });
-  });
-  let relogioBusca = 0;
-  campoBusca.addEventListener('input', () => {
-    clearTimeout(relogioBusca);
-    relogioBusca = setTimeout(() => { F.busca = campoBusca.value; gravarEndereco(); desenhar(); }, 140);
-  });
-  campoBusca.addEventListener('keydown', (e) => { if (e.key === 'Escape' && campoBusca.value) { e.preventDefault(); campoBusca.value = ''; campoBusca.dispatchEvent(new Event('input')); } });
-  function trocarVisao(visao) {
+  raiz.querySelector('[data-ag-criar]')?.addEventListener('click', (e) => abrirCriar(e.currentTarget, E.hoje));
+  window.orbitaTela.ligarAbas(abas, (visao) => {
     fecharPopover();
     V.visao = visao;
-    gravarEndereco();
+    T.gravarEndereco();
     desenhar();
-  }
-  abas.addEventListener('click', (e) => { const b = e.target.closest('[data-visao]'); if (b) trocarVisao(b.dataset.visao); });
-  abas.addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    const lista = [...abas.children], outra = lista[(lista.indexOf(document.activeElement) + 1) % lista.length];
-    outra.focus();
-    trocarVisao(outra.dataset.visao);
   });
   palco.addEventListener('change', (e) => {
     const campo = e.target.dataset?.agAjuste;
@@ -534,7 +256,7 @@
     if (valor) {
       const marcas = new Set(F[V.cor]);
       if (!marcas.delete(valor.dataset.agFiltro)) marcas.add(valor.dataset.agFiltro);
-      mudarFiltro(V.cor, marcas);
+      T.mudarFiltro(V.cor, marcas);
     }
   });
 
@@ -602,19 +324,13 @@
     pessoas(t) {
       const chave = chaveDe(t);
       listar(painel('orb-lista-opcoes'), {
-        rotulo: 'Responsáveis', antes: VOLTAR, marcadas: t.pessoas, limite: MAX_RESPONSAVEIS,
-        itens: E.pessoas.map((p) => ({ id: p.id, nome: p.nome, sinal: avatar(p, 24), nota: p.sem_acesso ? 'Sem acesso ao programa' : '' })),
-        aoMudar(marcas) {
-          const atual = indice.get(chave);
-          if (!atual) return;
-          const novos = [...atual.pessoas.filter((p) => marcas.has(p)), ...[...marcas].filter((p) => !atual.pessoas.includes(p))];
-          mudarCampo(atual, 'pessoas', novos, novos.length ? `${atual.nome}: ${novos.map((p) => pessoaDe(p)?.nome).join(', ')}.` : `${atual.nome} ficou sem responsável.`);
-        },
+        rotulo: 'Responsáveis', antes: VOLTAR, marcadas: t.pessoas, limite: T.MAX_RESPONSAVEIS, itens: T.opcoesResponsaveis(),
+        aoMudar: (marcas) => { const atual = indice.get(chave); if (atual) T.mudarPessoas(atual, marcas); },
       });
     },
     crono(t) {
       const gravar = (i, f) => { const atual = indice.get(chaveDe(t)); if (atual) mudarDatas(atual, { inicio: i, fim: atual.marco ? i : f }); };
-      escolherData(t.marco ? 'Data do marco' : 'Cronograma', t.inicio || '', t.marco ? null : t.fim || '', gravar);
+      escolherData(t.marco ? 'Data do marco' : 'Cronograma', t.inicio || '', t.marco ? null : t.fim || '', gravar, t.dias && { dias: t.dias, util: T.util });
     },
     prazo(t) {
       escolherData('Prazo', t.prazo || '', null, (prazo) => { const atual = indice.get(chaveDe(t)); if (atual) mudarDatas(atual, { prazo }); }, t.fim || '');
@@ -678,53 +394,23 @@
 
   // ------------------------------------------------------------ criar
   function abrirCriar(b, dia) {
-    const quadros = E.quadros.filter((q) => !F.quadro.size || F.quadro.has(q.id)), lista = quadros.length ? quadros : E.quadros;
-    if (!lista.length) { avisar('Crie um quadro antes de criar tarefas.'); return; }
     if (!b.offsetParent) b = palco.querySelector(`[data-k="cal-dia:${dia}"]`) || b; // no celular, o "+" do dia fica escondido
-    const inicial = lista.find((q) => q.id === V.ultimo.quadro) || lista[0], unica = F.pessoa.size === 1 ? [...F.pessoa][0] : '';
-    const opcao = (id, nome, atual) => `<option value="${esc(id)}"${id === atual ? ' selected' : ''}>${esc(nome)}</option>`;
-    const pop = popover(b, {
-      classe: 'ag-criar', rotulo: 'Nova tarefa',
-      html: `<form><strong>Nova tarefa</strong>
-        <input name="nome" type="text" maxlength="120" required autocomplete="off" placeholder="O que precisa ser feito?" aria-label="Nome da tarefa" autofocus>
-        <label>${V.datas === 'prazo' ? 'Prazo' : 'Data'}<input name="dia" type="date" required value="${dia}" min="1900-01-01" max="9999-12-31"></label>
-        <label${lista.length === 1 ? ' hidden' : ''}>Quadro<select name="quadro">${lista.map((q) => opcao(q.id, q.titulo, inicial.id)).join('')}</select></label>
-        <label data-grupos>Grupo<select name="grupo"></select></label>
-        <label>Responsável<select name="pessoa">${opcao('', 'Ninguém ainda', unica)}${E.pessoas.map((p) => opcao(p.id, p.nome, unica)).join('')}</select></label>
-        <footer><button type="button" class="orb-botao orb-botao--secundario" data-fechar>Cancelar</button><button class="orb-botao">Criar tarefa</button></footer></form>`,
-    });
-    if (!pop) return;
-    const form = pop.el.querySelector('form'), { nome, dia: data, quadro, grupo, pessoa } = form.elements;
-    const pintarGrupos = () => {
-      const { grupos } = quadroDe(quadro.value);
-      grupo.innerHTML = grupos.map((g) => opcao(g.id, g.nome, V.ultimo.grupo)).join('');
-      pop.el.querySelector('[data-grupos]').hidden = grupos.length < 2;
-    };
-    pintarGrupos();
-    quadro.addEventListener('change', pintarGrupos);
-    form.querySelector('[data-fechar]').addEventListener('click', () => pop.fechar(true));
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      if (!nome.value.trim()) { nome.focus(); return; }
-      const q = quadroDe(quadro.value), datas = V.datas === 'prazo' ? { inicio: '', fim: '', prazo: data.value } : { inicio: data.value, fim: data.value, prazo: '' };
-      const tarefa = { id: crypto.randomUUID(), grupo: grupo.value, nome: nome.value.trim(), status: 'nao', pessoa: pessoa.value, ...(pessoa.value && { pessoas: [pessoa.value] }), ...datas };
-      const chave = `${q.id}:${tarefa.id}`, irmas = q.tarefas.filter((t) => t.grupo === tarefa.grupo);
-      V.ultimo = { quadro: q.id, grupo: tarefa.grupo };
-      pop.fechar();
-      aplicar(q.id, [{ tipo: 'criar', tarefa, depois: irmas.at(-1)?.id || 'fim' }], {
-        foco: `${V.visao === 'gantt' ? 'gantt' : 'cal'}:${chave}`, volta: [{ tipo: 'excluir', tarefa: tarefa.id }],
-        msg: `Tarefa criada em ${q.titulo}.${passa(indice.get(chave) || { ...tarefa, q, pessoas: tarefa.pessoas || [] }) ? '' : ' Os filtros atuais escondem ela.'}`,
-      });
+    const prazo = V.datas === 'prazo';
+    T.abrirCriar(b, {
+      ultimo: V.ultimo, antes: `<label>${prazo ? 'Prazo' : 'Data'}<input name="dia" type="date" required value="${dia}" min="1900-01-01" max="9999-12-31"></label>`,
+      ler: (c) => (prazo ? { prazo: c.dia.value } : { inicio: c.dia.value, fim: c.dia.value }),
+      aoCriar(q, campos) {
+        V.ultimo = { quadro: q.id, grupo: campos.grupo };
+        T.criar(q, campos, { foco: (chave) => `${V.visao === 'gantt' ? 'gantt' : 'cal'}:${chave}` });
+      },
     });
   }
 
   // ------------------------------------------------------------ começo
-  receber(JSON.parse(document.getElementById('agenda-dados').textContent));
   if (!(V.datas in DATAS)) V.datas = datasIniciais();
-  lerEndereco();
-  campoBusca.value = F.busca;
-  gravarEndereco();
+  const pedido = T.lerEndereco(), dia = pedido.get('dia') || (pedido.get('mes') ? `${pedido.get('mes')}-01` : '');
+  if (['calendario', 'gantt'].includes(pedido.get('visao'))) V.visao = pedido.get('visao');
+  calendario.ir(CHAVE, /^\d{4}-\d{2}-\d{2}$/.test(dia) && Number.isFinite(+D.em(dia)) ? dia : E.hoje, V.modo);
+  T.gravarEndereco();
   desenhar();
-  setInterval(conferir, CONFERIR);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); });
 })();

@@ -17,16 +17,19 @@ window.orbitaDatas = (() => {
     for (let d = i, k = 0; d <= f && k < 4000; d = somar(d, 1), k += 1) if (util(d)) n += 1;
     return n;
   }
-  /** Leva o período para outro começo sem mudar quantos dias de trabalho ele tem. */
-  function deslocar(i, f, novo, util) {
-    const igual = somar(novo, entre(i, f)), n = uteis(i, f, util);
-    if (!n || uteis(novo, igual, util) === n) return [novo, igual];
-    let d = novo, falta = n - (util(novo) ? 1 : 0);
+  /** O último dia de um período que começa em `i` e tem `n` dias de trabalho. */
+  function terminar(i, n, util) {
+    let d = i, falta = n - (util(i) ? 1 : 0);
     for (let k = 0; falta > 0 && k < 4000; k += 1) {
       d = somar(d, 1);
       if (util(d)) falta -= 1;
     }
-    return [novo, d];
+    return d;
+  }
+  /** Leva o período para outro começo sem mudar quantos dias de trabalho ele tem. */
+  function deslocar(i, f, novo, util) {
+    const igual = somar(novo, entre(i, f)), n = uteis(i, f, util);
+    return [novo, !n || uteis(novo, igual, util) === n ? igual : terminar(novo, n, util)];
   }
   const curto = (s, comAno) => em(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(comAno && { year: 'numeric' }) }).replace(/\./g, '').replace(/ de /g, ' ');
   const longo = (s) => em(s).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -39,7 +42,7 @@ window.orbitaDatas = (() => {
     const n = uteis(i, f, util);
     return i === f ? longo(i) : `${periodo(i, f)} · ${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`;
   }
-  return { em, iso, somar, entre, segunda, fimDeSemana, uteis, deslocar, curto, longo, periodo, descrever };
+  return { em, iso, somar, entre, segunda, fimDeSemana, uteis, terminar, deslocar, curto, longo, periodo, descrever };
 })();
 
 /** Arrastar com mouse, caneta ou toque. No toque, segurar começa o arraste, para a página continuar rolando.
@@ -372,8 +375,11 @@ window.criarCalendario = function (op) {
 
 /** Seletor de datas: um dia (`fim` nulo) ou um período. `abrir(botao, { tipo, rotulo, classe, html })` devolve o elemento
     já na tela e `fechar(true)` o fecha; `gravar(inicio, fim)` só é chamado quando a pessoa confirma. */
+/** `sugestao`: numa data só, a que o botão oferece; num período, { dias, util }: escolhido o começo, a estimativa em dias
+    de trabalho diz onde terminar. */
 window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugestao, titulo) {
-  const intervalo = fim !== null;
+  const { curto, terminar } = window.orbitaDatas;
+  const intervalo = fim !== null, estimativa = intervalo && sugestao;
   const iso = (d) =>
     [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
       '-',
@@ -392,8 +398,10 @@ window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugesta
       (titulo || (intervalo ? 'Definir datas' : 'Prazo')) +
       '</strong><div><button data-hoje>Hoje</button> <button data-amanha>Amanhã</button></div></header><form><div class="qi-datas"><input aria-label="Data inicial" name="inicio" type="date" required min="1900-01-01" max="9999-12-31">' +
       (intervalo ? '<input aria-label="Data final" name="fim" type="date" required max="9999-12-31">' : '') +
-      '</div><header><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><select aria-label="Mês" data-mes-select></select><select aria-label="Ano" data-ano-select></select><button type="button" data-mes="1" aria-label="Próximo mês">›</button></header><div class="qi-dias"></div><footer>' +
-      (sugestao ? '<button type="button" data-sugestao>Usar fim do cronograma</button>' : '') +
+      '</div><header><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><select aria-label="Mês" data-mes-select></select><select aria-label="Ano" data-ano-select></select><button type="button" data-mes="1" aria-label="Próximo mês">›</button></header><div class="qi-dias"></div>' +
+      (estimativa ? '<button type="button" class="qi-estimativa" data-sugestao></button>' : '') +
+      '<footer>' +
+      (sugestao && !estimativa ? '<button type="button" data-sugestao>Usar fim do cronograma</button>' : '') +
       '<button type="button" data-limpar>Limpar</button><button class="qd-btn qd-btn--primario">Aplicar</button></footer></form></div>',
   });
   const form = el.querySelector('form'),
@@ -407,6 +415,11 @@ window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugesta
   }
   function pintar() {
     if (f) f.min = a.value || '1900-01-01';
+    if (estimativa) {
+      const { dias, util } = estimativa, duracao = dias === 1 ? '1 dia útil' : `${dias} dias úteis`, botao = el.querySelector('[data-sugestao]');
+      botao.disabled = !primeiro;
+      botao.textContent = primeiro ? `Terminar em ${curto(terminar(primeiro, dias, util))} (${duracao})` : `Estimativa de ${duracao}: escolha o primeiro`;
+    }
     const meses = Array.from({ length: 12 }, (_, i) =>
       new Date(2020, i, 1).toLocaleDateString('pt-BR', { month: 'long' }),
     );
@@ -473,7 +486,7 @@ window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugesta
     const btn = e.target.closest('button');
     if (!btn) return;
     if (btn.hasAttribute('data-limpar')) return aplicar('', '');
-    if (btn.hasAttribute('data-sugestao')) return aplicar(sugestao);
+    if (btn.hasAttribute('data-sugestao')) return estimativa ? aplicar(primeiro, terminar(primeiro, estimativa.dias, estimativa.util)) : aplicar(sugestao);
     if (btn.dataset.mes) {
       const destino = new Date(mes);
       destino.setMonth(destino.getMonth() + Number(btn.dataset.mes));

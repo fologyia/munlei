@@ -38,10 +38,23 @@ class AgendaTestes(TestCase):
 
     def test_pagina_so_oferece_criar_a_quem_planeja(self):
         pagina = reverse("calendario", args=[self.equipe.id])
-        self.assertContains(self.client.get(pagina), 'data-ag="criar"')
+        self.assertContains(self.client.get(pagina), "data-ag-criar")
         resposta = self.membro.get(pagina)
-        self.assertNotContains(resposta, 'data-ag="criar"')
+        self.assertNotContains(resposta, "data-ag-criar")
         self.assertFalse(resposta.context["dados"]["planejador"])
+
+    def test_planejamento_mostra_cargo_duracao_e_horas_so_a_quem_planeja(self):
+        self.quadro.documento["tarefas"][5] |= {"cargo": "projetista_civil", "dias": 3, "hh": 12.5}
+        self.quadro.save(update_fields=["documento"])
+        pagina = reverse("planejar_tarefas", args=[self.equipe.id])
+        resposta = self.client.get(pagina)
+        self.assertContains(resposta, 'data-pj="criar"')
+        dados = resposta.context["dados"]
+        tarefas = {item["id"]: item for item in dados["quadros"][0]["tarefas"]}
+        self.assertEqual((tarefas["s"]["cargo"], tarefas["s"]["dias"], tarefas["s"]["hh"]), ("projetista_civil", 3, 12.5))
+        self.assertIn(("projetista_civil", "Projetista civil"), dados["cargos"])
+        self.assertEqual(self.client.post(pagina, {"nome": "Medir"}).status_code, 405)
+        self.assertEqual(self.membro.get(pagina).status_code, 404)
 
     def test_tarefas_trazem_vinculos_folga_pacotes_e_zero(self):
         tarefas = self.tarefas()

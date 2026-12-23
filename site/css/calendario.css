@@ -63,7 +63,7 @@
 .qc-ev__nome small { display:none; font-size:11px; font-weight:400; color:var(--qc-mudo); overflow:hidden; text-overflow:ellipsis; }
 .is-semana .qc-ev__nome small,.qc-solto .qc-ev__nome small,.qc-pop .qc-ev__nome small { display:block; }
 /* na semana há espaço: o nome ocupa até três linhas */
-.is-semana .qc-ev .qc-ev__nome { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:normal; overflow-wrap:anywhere; }
+.is-semana .qc-ev .qc-ev__nome { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:normal; overflow-wrap:anywhere; hyphens:auto; }
 .is-semana .qc-ev__nome small { white-space:nowrap; }
 .qc .avatar { flex:none; }
 .qc-alca { position:absolute; top:0; bottom:0; width:9px; cursor:ew-resize; }
@@ -134,3 +134,6 @@
 .qi-dias .faixa { background:#d4eaff; }
 .qi-dias .hoje { box-shadow:inset 0 0 0 1px #0073ea; font-weight:600; }
 .qi-dias :is(.sel,.sel:hover) { background:#0073ea; color:#fff; }
+.qi-cal .qi-estimativa { width:100%; margin-top:8px; padding-block:7px; background:#e3efff; color:#0060b9; font-weight:500; }
+.qi-cal .qi-estimativa:hover { background:#cce5ff; }
+.qi-cal .qi-estimativa:disabled { background:#f0f1f5; color:#636a7d; font-weight:400; cursor:default; }
