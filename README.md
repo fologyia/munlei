@@ -162,6 +162,29 @@ No celular, a tabela, o Kanban, o Gantt e o painel da tarefa se ajustam à
 largura da tela. Limite: a busca do topo (**Ctrl+K**) procura quadros da equipe e
 tarefas do quadro aberto, não as tarefas dos outros quadros.
 
+### Calendário e Gantt do quadro
+
+As duas visualizações mudam datas com o mouse, com o dedo (segure e arraste) ou
+com o teclado, e cada mudança tem **Desfazer**:
+
+- **Mover:** arraste a tarefa. Ela mantém a quantidade de dias úteis e pula fim
+  de semana e feriado; o texto ao lado do ponteiro mostra as datas novas.
+- **Esticar:** puxe uma das pontas para mudar só o começo ou só o fim.
+- **Sem data:** no Calendário, arraste da lista **Sem data** para um dia, ou de
+  volta para ela para tirar a data. No Gantt, clique ou desenhe o período na linha
+  da tarefa.
+- **Criar:** no Calendário, clique num dia vazio (só quem planeja).
+- **Vincular:** no Gantt, puxe o ponto no fim da barra até a tarefa que vem
+  depois. Se as datas não respeitarem o vínculo, a janela oferece **Ajustar datas**.
+- **Teclado:** **Alt** com as setas move a tarefa em foco; com **Shift**, muda só o
+  fim. **Esc** desiste do arraste.
+
+No Calendário, **Datas** escolhe a coluna que posiciona as tarefas (o cronograma
+inteiro, só o término, o prazo ou uma coluna de data própria) e **Cor** alterna
+entre status e grupo; a escolha fica guardada na visualização. Num quadro de
+tarefas longas, ele já começa pelo término. Tarefas cujas datas vêm dos subitens
+não são arrastadas: mudam pelos subitens.
+
 ### Planejamento dentro do quadro (avanço, linha de base, CPM, curva S)
 
 Tudo acontece no próprio quadro, sem telas à parte:

@@ -143,6 +143,12 @@ def validar_modulos(layout):
                 if not isinstance(ocultas, list) or len(ocultas) > 80:
                     raise ValidationError("Visibilidade de colunas inválida.")
                 aba["ocultas"] = [k for k in ocultas if k in chaves]
+        if aba["tipo"] == "calendario":  # de que coluna vêm as datas e o que a cor mostra
+            periodos = ["crono", *(c["id"] for c in colunas if c["tipo"] == "crono")]
+            if original.get("data") in [*periodos, *(f"{p}:fim" for p in periodos), *(c["id"] for c in colunas if c["tipo"] == "prazo")]:
+                aba["data"] = original["data"]
+            if original.get("cor") == "grupo":
+                aba["cor"] = "grupo"
         if aba["tipo"] == "painel":
             widgets = []
             for config, widget in itens(original.get("widgets", []), TIPOS_WIDGET):

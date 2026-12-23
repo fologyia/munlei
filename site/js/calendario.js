@@ -1,0 +1,350 @@
+/* Calendário interativo e o gesto de arrastar datas, usados no quadro e no calendário da equipe.
+   Quem chama entrega os eventos prontos e diz o que fazer quando algo muda; aqui ficam o desenho e os gestos. */
+
+/** Contas com datas AAAA-MM-DD, sem fuso. `util` diz se um dia é de trabalho. */
+window.orbitaDatas = (() => {
+  'use strict';
+  const DIA = 86400000;
+  const em = (s) => new Date(s + 'T12:00:00');
+  const iso = (d) =>
+    `${String(d.getFullYear()).padStart(4, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const somar = (s, n) => { const d = em(s); d.setDate(d.getDate() + n); return iso(d); };
+  const entre = (a, b) => Math.round((em(b) - em(a)) / DIA);
+  const segunda = (s) => somar(s, -((em(s).getDay() + 6) % 7));
+  const fimDeSemana = (s) => [0, 6].includes(em(s).getDay());
+  function uteis(i, f, util) {
+    let n = 0;
+    for (let d = i, k = 0; d <= f && k < 4000; d = somar(d, 1), k += 1) if (util(d)) n += 1;
+    return n;
+  }
+  /** Leva o período para outro começo sem mudar quantos dias de trabalho ele tem. */
+  function deslocar(i, f, novo, util) {
+    const igual = somar(novo, entre(i, f)), n = uteis(i, f, util);
+    if (!n || uteis(novo, igual, util) === n) return [novo, igual];
+    let d = novo, falta = n - (util(novo) ? 1 : 0);
+    for (let k = 0; falta > 0 && k < 4000; k += 1) {
+      d = somar(d, 1);
+      if (util(d)) falta -= 1;
+    }
+    return [novo, d];
+  }
+  const curto = (s, comAno) => em(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', ...(comAno && { year: 'numeric' }) }).replace(/\./g, '').replace(/ de /g, ' ');
+  const longo = (s) => em(s).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  function periodo(i, f) {
+    const ano = new Date().getFullYear(), fora = [i, f].some((s) => em(s).getFullYear() !== ano);
+    return i === f ? curto(i, fora) : `${curto(i, fora && i.slice(0, 4) !== f.slice(0, 4))} – ${curto(f, fora)}`;
+  }
+  /** Texto que acompanha o ponteiro: as datas e quantos dias úteis elas têm. */
+  function descrever(i, f, util) {
+    const n = uteis(i, f, util);
+    return i === f ? longo(i) : `${periodo(i, f)} · ${n} ${n === 1 ? 'dia útil' : 'dias úteis'}`;
+  }
+  return { em, iso, somar, entre, segunda, fimDeSemana, uteis, deslocar, curto, longo, periodo, descrever };
+})();
+
+/** Arrastar com mouse, caneta ou toque. No toque, segurar começa o arraste, para a página continuar rolando.
+    `pegar(evento)` devolve o que foi agarrado (ou nada); `comecar`, `seguir` e `soltar` recebem esse objeto.
+    Esc desiste. `soltar(a, valeu)` sempre fecha um arraste que começou. */
+window.criarGesto = function (raiz, acoes) {
+  'use strict';
+  const { pegar, comecar, seguir, soltar } = acoes;
+  let a = null, engolir = false;
+  function encerrar(valeu) {
+    const x = a;
+    if (!x) return;
+    a = null;
+    clearTimeout(x.espera);
+    if (!x.ativo) return;
+    x.rotulo.remove();
+    document.documentElement.classList.remove('is-arrastando-datas');
+    // o clique que vem depois de soltar não pode abrir a tarefa
+    engolir = true;
+    setTimeout(() => { engolir = false; }, 0);
+    soltar(x, valeu);
+  }
+  function ativar() {
+    if (comecar(a) === false) { clearTimeout(a.espera); a = null; return; }
+    a.ativo = true;
+    a.rotulo = document.createElement('div');
+    a.rotulo.className = 'qc-rotulo';
+    a.rotulo.setAttribute('aria-hidden', 'true');
+    document.body.append(a.rotulo);
+    a.rolaveis = rolaveis(a.alvo);
+    document.documentElement.classList.add('is-arrastando-datas');
+    requestAnimationFrame(rolar);
+  }
+  /** O texto acompanha o ponteiro sem sair da janela. */
+  function dizer(titulo, texto) {
+    const r = a.rotulo;
+    r.replaceChildren(Object.assign(document.createElement('b'), { textContent: titulo }), Object.assign(document.createElement('span'), { textContent: texto }));
+    posicionar();
+  }
+  function posicionar() {
+    const { rotulo: r, x, y } = a;
+    r.style.left = `${Math.max(8, Math.min(x + 14, window.innerWidth - r.offsetWidth - 8))}px`;
+    r.style.top = `${y + 20 + r.offsetHeight > window.innerHeight ? y - r.offsetHeight - 12 : y + 20}px`;
+  }
+  function rolaveis(alvo) {
+    const lista = [], pagina = document.scrollingElement;
+    for (let el = alvo; el && el !== document.body; el = el.parentElement) {
+      const { overflowX, overflowY } = getComputedStyle(el), rola = /auto|scroll/;
+      const x = rola.test(overflowX) && el.scrollWidth > el.clientWidth + 1, y = rola.test(overflowY) && el.scrollHeight > el.clientHeight + 1;
+      if (x || y) lista.push({ el, x, y });
+    }
+    return [...lista, { el: pagina, y: pagina.scrollHeight > pagina.clientHeight + 1 }];
+  }
+  /** Perto da borda, as áreas roláveis andam sozinhas. */
+  function rolar() {
+    if (!a?.ativo) return;
+    const passo = (v, menor, maior) => (v < menor + 36 ? -10 : v > maior - 36 ? 10 : 0);
+    let andou = false;
+    for (const { el, x, y } of a.rolaveis) {
+      const r = el === document.scrollingElement ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } : el.getBoundingClientRect();
+      const antes = [el.scrollLeft, el.scrollTop];
+      if (x) el.scrollLeft += passo(a.x, r.left + (a.margem || 0), Math.min(r.right, window.innerWidth));
+      if (y) el.scrollTop += passo(a.y, Math.max(r.top, 0), Math.min(r.bottom, window.innerHeight));
+      andou ||= antes[0] !== el.scrollLeft || antes[1] !== el.scrollTop;
+    }
+    if (andou) seguir(a, dizer);
+    requestAnimationFrame(rolar);
+  }
+  raiz.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || a || !(e.target instanceof Element)) return;
+    const pego = pegar(e);
+    if (!pego) return;
+    a = { ...pego, alvo: e.target, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, ponteiro: e.pointerId, toque: e.pointerType === 'touch', ativo: false };
+    if (a.toque) {
+      a.espera = setTimeout(() => {
+        if (!a) return;
+        ativar();
+        if (a) { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12); seguir(a, dizer); }
+      }, 380);
+    }
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!a || e.pointerId !== a.ponteiro) return;
+    a.x = e.clientX;
+    a.y = e.clientY;
+    if (!a.ativo) {
+      if (Math.hypot(a.x - a.x0, a.y - a.y0) < (a.toque ? 10 : 4)) return;
+      if (a.toque) { clearTimeout(a.espera); a = null; return; } // era rolagem
+      ativar();
+      if (!a) return;
+    }
+    seguir(a, dizer);
+    if (a) posicionar();
+  });
+  document.addEventListener('pointerup', (e) => { if (a && e.pointerId === a.ponteiro) encerrar(true); });
+  document.addEventListener('pointercancel', (e) => { if (a && e.pointerId === a.ponteiro) encerrar(false); });
+  window.addEventListener('blur', () => encerrar(false));
+  raiz.addEventListener('touchmove', (e) => { if (a?.ativo) e.preventDefault(); }, { passive: false });
+  raiz.addEventListener('contextmenu', (e) => { if (a?.toque) e.preventDefault(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !a?.ativo) return;
+    e.preventDefault();
+    e.stopPropagation();
+    encerrar(false);
+  }, true);
+  raiz.addEventListener('click', (e) => { if (engolir) { e.preventDefault(); e.stopPropagation(); } }, true);
+  return { ativo: () => !!a?.ativo, atual: () => a };
+};
+
+/** op: { raiz, esc, hoje(), feriado(dia), desenhar({ foco }), abrirPop, fecharPop, abrir(id), avisar(texto),
+          mover(id, inicio, fim, foco), criar(dia, botao) }
+    Evento: { id, nome, inicio, fim, cor, detalhe, extra (HTML pronto), fixo (motivo), ponto, estica, presa (não perde a data), leve, riscado } */
+window.criarCalendario = function (op) {
+  'use strict';
+  const { raiz, esc } = op;
+  const D = window.orbitaDatas;
+  const NOMES = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+  const FAIXAS = 4, LIMITE_SOLTOS = 60;
+  const estreito = window.matchMedia('(max-width: 720px)');
+  const util = (d) => !D.fimDeSemana(d) && !op.feriado(d);
+  const estados = new Map(); // por chave: { ref, modo, soltos (null: abre quando há alguma), eventos, cria }
+  function estado(chave) {
+    if (!estados.has(chave)) estados.set(chave, { ref: op.hoje(), modo: 'mes', soltos: null, eventos: new Map() });
+    return estados.get(chave);
+  }
+  /** Primeiro e último dia na tela. */
+  function janela(e) {
+    if (e.modo === 'semana') { const i = D.segunda(e.ref); return [i, D.somar(i, 6)]; }
+    const mes = e.ref.slice(0, 8) + '01', d = D.em(mes);
+    d.setMonth(d.getMonth() + 1, 0);
+    return [D.segunda(mes), D.somar(D.segunda(D.iso(d)), 6)];
+  }
+  const doDia = (e, dia) => [...e.eventos.values()].filter((ev) => ev.inicio && ev.inicio <= dia && dia <= ev.fim);
+  const rotulo = (ev) => `${ev.nome}, ${ev.inicio ? (ev.inicio === ev.fim ? D.longo(ev.inicio) : `de ${D.longo(ev.inicio)} a ${D.longo(ev.fim)}`) : 'sem data'}${ev.detalhe ? `, ${ev.detalhe}` : ''}`;
+  const alca = (lado) => `<i class="qc-alca is-${lado}" data-alca="${lado}" aria-hidden="true"></i>`;
+
+  function barra(ev, a, b, faixa, antes, depois) {
+    const classes = `qc-ev${ev.ponto ? ' is-marco' : ''}${ev.fixo ? ' is-fixo' : ''}${ev.riscado ? ' is-riscado' : ''}${ev.leve ? ' is-leve' : ''}${antes ? ' is-antes' : ''}${depois ? ' is-depois' : ''}`;
+    return `<button type="button" class="${classes}" data-cal-ev="${esc(ev.id)}" data-k="cal:${esc(ev.id)}" style="grid-column:${a + 1} / ${b + 2};grid-row:${faixa + 2};--cor:${ev.cor}"
+      title="${esc(ev.nome)} · ${esc(D.periodo(ev.inicio, ev.fim))}${ev.detalhe ? ` · ${esc(ev.detalhe)}` : ''}" aria-label="${esc(rotulo(ev))}">${ev.estica && !ev.fixo && !antes ? alca('inicio') : ''}<span class="qc-ev__nome">${esc(ev.nome)}<small>${esc(ev.detalhe || '')}</small></span>${ev.extra || ''}${ev.estica && !ev.fixo && !depois ? alca('fim') : ''}</button>`;
+  }
+  function semana(e, inicio, mes, cria) {
+    const fim = D.somar(inicio, 6), limite = e.modo === 'semana' ? Infinity : estreito.matches ? 3 : FAIXAS;
+    const daSemana = [...e.eventos.values()].filter((ev) => ev.inicio && ev.inicio <= fim && ev.fim >= inicio)
+      .sort((x, y) => x.inicio.localeCompare(y.inicio) || y.fim.localeCompare(x.fim) || x.nome.localeCompare(y.nome, 'pt-BR'));
+    const faixas = [], ocultos = Array(7).fill(0), barras = [];
+    for (const ev of daSemana) {
+      const a = Math.max(0, D.entre(inicio, ev.inicio)), b = Math.min(6, D.entre(inicio, ev.fim));
+      let f = faixas.findIndex((x) => x < a);
+      if (f === -1) f = faixas.push(-1) - 1;
+      faixas[f] = b;
+      if (f < limite) barras.push(barra(ev, a, b, f, ev.inicio < inicio, ev.fim > fim));
+      else for (let k = a; k <= b; k += 1) ocultos[k] += 1;
+    }
+    const usadas = Math.min(faixas.length, limite), hoje = op.hoje();
+    const dias = NOMES.map((_, k) => {
+      const dia = D.somar(inicio, k), feriado = op.feriado(dia), n = doDia(e, dia).length;
+      const classes = `qc-dia${mes && dia.slice(0, 7) !== mes ? ' is-fora' : ''}${feriado ? ' is-feriado' : D.fimDeSemana(dia) ? ' is-fds' : ''}${dia === hoje ? ' is-hoje' : ''}`;
+      const numero = Number(dia.slice(8));
+      return `<div class="${classes}" data-dia="${dia}" style="grid-column:${k + 1}"><div class="qc-dia__topo">
+        <button type="button" class="qc-num" data-cal-op="dia" data-v="${dia}" data-k="cal-dia:${dia}" aria-haspopup="dialog" aria-label="${D.longo(dia)}${dia === hoje ? ', hoje' : ''}${feriado ? `, ${esc(feriado)}` : ''}. ${n === 1 ? '1 tarefa' : `${n} tarefas`}">${numero === 1 || e.modo === 'semana' ? esc(D.curto(dia)) : numero}</button>
+        ${feriado ? `<small title="${esc(feriado)}">${esc(feriado)}</small>` : ''}
+        ${cria ? `<button type="button" class="qc-mais" data-cal-op="criar" data-v="${dia}" data-k="cal-criar:${dia}" aria-haspopup="dialog" aria-label="Criar tarefa em ${D.longo(dia)}" title="Criar tarefa neste dia">+</button>` : ''}</div></div>`;
+    });
+    const sobras = ocultos.map((n, k) => (n ? `<button type="button" class="qc-sobra" data-cal-op="dia" data-v="${D.somar(inicio, k)}" aria-haspopup="dialog" style="grid-column:${k + 1};grid-row:${usadas + 2}">+${n}<span> mais</span></button>` : ''));
+    return `<div class="qc-semana" style="--faixas:${usadas}">${dias.join('')}${barras.join('')}${sobras.join('')}</div>`;
+  }
+  /** `soltos`: tarefas ainda sem data, que podem ser arrastadas para um dia. `controles`: HTML extra do topo. */
+  function html(chave, { eventos, soltos = [], controles = '', cria = false }) {
+    const e = estado(chave);
+    e.eventos = new Map([...eventos, ...soltos].map((ev) => [ev.id, ev]));
+    e.cria = cria;
+    e.aberto = e.soltos ?? (soltos.length > 0 && !estreito.matches);
+    const [primeiro, ultimo] = janela(e), semanas = [];
+    for (let s = primeiro; s <= ultimo; s = D.somar(s, 7)) semanas.push(semana(e, s, e.modo === 'mes' ? e.ref.slice(0, 7) : '', cria));
+    const titulo = e.modo === 'mes' ? D.em(e.ref).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : D.periodo(primeiro, ultimo);
+    const unidade = e.modo === 'mes' ? ['Mês anterior', 'Próximo mês'] : ['Semana anterior', 'Próxima semana'];
+    const chip = (ev) => `<button type="button" class="qc-solto${ev.fixo ? ' is-fixo' : ''}" data-cal-ev="${esc(ev.id)}" data-k="cal:${esc(ev.id)}" style="--cor:${ev.cor}" aria-label="${esc(rotulo(ev))}"><span class="qc-ev__nome">${esc(ev.nome)}<small>${esc(ev.detalhe || '')}</small></span>${ev.extra || ''}</button>`;
+    return `<div class="qc${cria ? ' is-cria' : ''} is-${e.modo}" data-cal="${esc(chave)}">
+      <div class="qc-topo">
+        <div class="qc-nav"><button type="button" data-cal-op="andar" data-v="0" data-k="cal-hoje">Hoje</button><button type="button" class="qc-seta" data-cal-op="andar" data-v="-1" data-k="cal-antes" aria-label="${unidade[0]}" title="${unidade[0]}">‹</button><button type="button" class="qc-seta" data-cal-op="andar" data-v="1" data-k="cal-depois" aria-label="${unidade[1]}" title="${unidade[1]}">›</button></div>
+        <h3 aria-live="polite">${esc(titulo)}</h3>
+        <div class="qc-ajustes">${controles}
+          <div class="qc-segmentos" role="group" aria-label="Período">${[['mes', 'Mês'], ['semana', 'Semana']].map(([v, n]) => `<button type="button" data-cal-op="modo" data-v="${v}" data-k="cal-modo:${v}" aria-pressed="${e.modo === v}">${n}</button>`).join('')}</div>
+          <button type="button" class="qc-chip" data-cal-op="soltos" data-k="cal-soltos" aria-pressed="${e.aberto}">Sem data${soltos.length ? ` (${soltos.length})` : ''}</button></div>
+      </div>
+      <div class="qc-corpo${e.aberto ? ' com-soltos' : ''}">
+        <div class="qc-grade"${e.modo === 'semana' ? ` data-rolagem-m="cal:${esc(chave)}:${primeiro}"` : ''}><div class="qc-nomes" aria-hidden="true">${NOMES.map((n) => `<b>${n}</b>`).join('')}</div>${semanas.join('')}</div>
+        ${e.aberto ? `<aside class="qc-soltos" data-cal-soltos aria-label="Tarefas sem data"><h4>Sem data</h4><p>${soltos.length ? 'Arraste uma tarefa para o dia certo. Para tirar a data de uma tarefa, arraste-a para cá.' : 'Todas as tarefas têm data. Para tirar a data de uma, arraste-a para cá.'}</p>${soltos.slice(0, LIMITE_SOLTOS).map(chip).join('')}${soltos.length > LIMITE_SOLTOS ? `<p>E mais ${soltos.length - LIMITE_SOLTOS}. Use a busca ou os filtros para encontrá-las.</p>` : ''}</aside>` : ''}
+      </div></div>`;
+  }
+
+  // ------------------------------------------------------------ navegação e cliques
+  function andar(chave, n, foco) {
+    const e = estado(chave);
+    if (!n) e.ref = op.hoje();
+    else if (e.modo === 'semana') e.ref = D.somar(e.ref, 7 * n);
+    else { const d = D.em(e.ref.slice(0, 8) + '01'); d.setMonth(d.getMonth() + n); e.ref = D.iso(d); }
+    op.desenhar({ foco });
+  }
+  function abrirDia(chave, dia, b) {
+    const e = estado(chave), lista = doDia(e, dia).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')), feriado = op.feriado(dia);
+    op.abrirPop(b, {
+      tipo: 'dialog', rotulo: `Tarefas de ${D.longo(dia)}`, classe: 'qc-pop', focar: 'button',
+      html: `<strong>${esc(D.longo(dia))}</strong>${feriado ? `<p>${esc(feriado)}</p>` : ''}
+        ${lista.length ? `<ul>${lista.map((ev) => `<li><button type="button" data-op="abrir" data-id="${esc(ev.id)}" style="--cor:${ev.cor}"><span class="qc-ev__nome">${esc(ev.nome)}<small>${esc([ev.inicio === ev.fim ? '' : D.periodo(ev.inicio, ev.fim), ev.detalhe].filter(Boolean).join(' · '))}</small></span></button></li>`).join('')}</ul>` : '<p>Nenhuma tarefa neste dia.</p>'}
+        ${e.cria ? '<button type="button" class="qc-pop__criar" data-op="criar">+ Criar tarefa neste dia</button>' : ''}`,
+      aoAcao: (acao, alvo) => {
+        op.fecharPop(false);
+        if (acao === 'criar') op.criar(dia, raiz.querySelector(`[data-k="cal-criar:${dia}"]`) || b);
+        else op.abrir(alvo.dataset.id);
+      },
+    });
+  }
+  raiz.addEventListener('click', (ev) => {
+    if (!(ev.target instanceof Element)) return;
+    const casa = ev.target.closest('[data-cal]');
+    if (!casa) return;
+    const chave = casa.dataset.cal, e = estado(chave);
+    const tarefa = ev.target.closest('[data-cal-ev]');
+    if (tarefa) { op.abrir(tarefa.dataset.calEv); return; }
+    const b = ev.target.closest('[data-cal-op]');
+    if (!b) {
+      // o espaço vazio do dia também cria
+      const dia = ev.target.closest('[data-dia]');
+      if (dia && e.cria) op.criar(dia.dataset.dia, dia.querySelector('.qc-mais'));
+      return;
+    }
+    const { calOp, v } = b.dataset;
+    if (calOp === 'andar') andar(chave, Number(v), b.dataset.k);
+    else if (calOp === 'dia') abrirDia(chave, v, b);
+    else if (calOp === 'criar') op.criar(v, b);
+    else {
+      if (calOp === 'modo') e.modo = v;
+      if (calOp === 'soltos') e.soltos = !e.aberto;
+      op.desenhar({ foco: b.dataset.k });
+    }
+  });
+
+  // ------------------------------------------------------------ arrastar
+  const segmentos = (id) => raiz.querySelectorAll(`[data-cal-ev="${CSS.escape(id)}"]`);
+  const diaSob = (x, y) => document.elementsFromPoint(x, y).find((el) => el.matches('[data-dia]') && raiz.contains(el))?.dataset.dia;
+  function calcular(a, dia) {
+    const { ev, modo } = a;
+    if (!ev.inicio) return [dia, dia];
+    if (modo === 'inicio') return [dia < ev.fim ? dia : ev.fim, ev.fim];
+    if (modo === 'fim') return [ev.inicio, dia > ev.inicio ? dia : ev.inicio];
+    return D.deslocar(ev.inicio, ev.fim, D.somar(ev.inicio, D.entre(a.dia, dia)), util);
+  }
+  function pintar(a) {
+    for (const el of raiz.querySelectorAll('[data-dia]')) el.classList.toggle('is-alvo', !!a.novo?.[0] && el.dataset.dia >= a.novo[0] && el.dataset.dia <= a.novo[1]);
+    raiz.querySelector('[data-cal-soltos]')?.classList.toggle('is-alvo', a.novo?.[0] === '');
+    for (const el of segmentos(a.ev.id)) el.classList.add('is-arrastando');
+  }
+  const gesto = window.criarGesto(raiz, {
+    pegar(e) {
+      const b = e.target.closest('[data-cal-ev]'), chave = b?.closest('[data-cal]')?.dataset.cal;
+      const ev = chave && estado(chave).eventos.get(b.dataset.calEv);
+      return ev ? { ev, chave, modo: e.target.closest('[data-alca]')?.dataset.alca || 'mover', dia: diaSob(e.clientX, e.clientY) || ev.inicio } : null;
+    },
+    comecar(a) {
+      if (a.ev.fixo) { op.avisar(a.ev.fixo); return false; }
+      op.fecharPop(false);
+      return true;
+    },
+    seguir(a, dizer) {
+      const sob = document.elementsFromPoint(a.x, a.y);
+      const seta = sob.find((el) => el.matches('.qc-seta') && raiz.contains(el));
+      // parado sobre a seta, o período muda sem soltar a tarefa
+      if (seta?.dataset.v !== a.seta) {
+        clearInterval(a.virar);
+        a.seta = seta?.dataset.v;
+        if (seta) a.virar = setInterval(() => { andar(a.chave, Number(a.seta), null); pintar(a); }, 700);
+      }
+      const dia = sob.find((el) => el.matches('[data-dia]') && raiz.contains(el))?.dataset.dia;
+      const fora = !dia && a.ev.inicio && !a.ev.presa && a.modo === 'mover' && sob.some((el) => el.matches('[data-cal-soltos]'));
+      a.novo = dia ? calcular(a, dia) : fora ? ['', ''] : null;
+      pintar(a);
+      dizer(a.ev.nome, a.novo ? (a.novo[0] ? D.descrever(a.novo[0], a.novo[1], util) : 'Tirar a data') : seta ? 'Mudando o período…' : 'Solte em um dia');
+    },
+    soltar(a, valeu) {
+      clearInterval(a.virar);
+      const { ev, novo } = a;
+      if (valeu && novo && (novo[0] !== (ev.inicio || '') || novo[1] !== (ev.fim || ''))) return op.mover(ev.id, novo[0], novo[1], `cal:${ev.id}`);
+      a.novo = null;
+      pintar(a);
+      for (const el of segmentos(ev.id)) el.classList.remove('is-arrastando');
+    },
+  });
+  // no teclado: Alt + setas movem; com Shift, mudam só o fim
+  raiz.addEventListener('keydown', (e) => {
+    const b = e.target instanceof Element && e.target.closest('[data-cal-ev]');
+    const n = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+    if (!b || !n || !e.altKey) return;
+    e.preventDefault();
+    const est = estado(b.closest('[data-cal]').dataset.cal), ev = est.eventos.get(b.dataset.calEv);
+    if (ev.fixo) { op.avisar(ev.fixo); return; }
+    if (!ev.inicio || (e.shiftKey && !ev.estica)) return;
+    const fim = D.somar(ev.fim, n);
+    const novo = e.shiftKey ? [ev.inicio, fim > ev.inicio ? fim : ev.inicio] : D.deslocar(ev.inicio, ev.fim, D.somar(ev.inicio, n), util);
+    if (novo[0] === ev.inicio && novo[1] === ev.fim) return;
+    const [primeiro, ultimo] = janela(est);
+    if (novo[1] < primeiro || novo[0] > ultimo) est.ref = novo[0]; // a tela acompanha a tarefa
+    op.mover(ev.id, novo[0], novo[1], `cal:${ev.id}`);
+  });
+  estreito.addEventListener('change', () => { if (raiz.querySelector('[data-cal]')) op.desenhar({}); });
+  return { html, arrastando: gesto.ativo, janela: (chave) => janela(estado(chave)), ir: (chave, dia) => { estado(chave).ref = dia; } };
+};

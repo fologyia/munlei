@@ -107,6 +107,20 @@
     exportar: '<path d="M10 3.5v9M6.5 9 10 12.5 13.5 9M4 14.5v1A1.5 1.5 0 0 0 5.5 17h9a1.5 1.5 0 0 0 1.5-1.5v-1"/>',
     elo: '<path d="M8.4 11.6a3.1 3.1 0 0 0 4.4 0l2.7-2.7a3.1 3.1 0 0 0-4.4-4.4l-1 1M11.6 8.4a3.1 3.1 0 0 0-4.4 0l-2.7 2.7a3.1 3.1 0 0 0 4.4 4.4l1-1"/>',
     grupo: '<rect x="3.5" y="4" width="13" height="4.5" rx="1.2"/><rect x="3.5" y="11.5" width="13" height="4.5" rx="1.2"/>',
+    // visualizações e blocos do painel
+    tabela: '<rect x="3" y="4" width="14" height="12" rx="1.6"/><path d="M3 8h14M3 12h14M8 4v12"/>',
+    gantt: '<path stroke-width="2.6" d="M3.5 5.5h6M7 10h7M10.5 14.5h6"/>',
+    grafico: '<path d="M3.5 3.5V15A1.5 1.5 0 0 0 5 16.5h11.5M7.2 13.5V10M10.7 13.5V6M14.2 13.5V8.5"/>',
+    kanban: '<rect x="3" y="4" width="3.8" height="12" rx="1"/><rect x="8.1" y="4" width="3.8" height="7.5" rx="1"/><rect x="13.2" y="4" width="3.8" height="10" rx="1"/>',
+    documento: '<path d="M5 3h6.5L15 6.5V17H5zM11.5 3v3.5H15M7.6 10.2h4.8M7.6 13.2h4.8"/>',
+    galeria: '<rect x="3" y="4" width="14" height="12" rx="1.6"/><circle cx="7" cy="8" r="1.3"/><path d="m3.6 14.4 4-3.6 3 2.6 2.7-2.6 3.4 3.2"/>',
+    formulario: '<rect x="3.5" y="3.5" width="13" height="13" rx="1.6"/><path d="M6.6 7.2h6.8M6.6 10.3h6.8M6.6 13.4h3.4"/>',
+    painel: '<rect x="3" y="3.5" width="6" height="7" rx="1"/><rect x="11" y="3.5" width="6" height="4" rx="1"/><rect x="11" y="9.5" width="6" height="7" rx="1"/><rect x="3" y="12.5" width="6" height="4" rx="1"/>',
+    saude: '<path d="M3 10.5h3l2-5 3.4 9 2-4H17"/>',
+    curva: '<path d="M3.5 3.5V15A1.5 1.5 0 0 0 5 16.5h11.5M6.2 13.8c4.6 0 4.2-8.3 9.8-8.3"/>',
+    farol: '<rect x="6.3" y="2.5" width="7.4" height="15" rx="3.4"/><g fill="currentColor" stroke="none"><circle cx="10" cy="6.3" r="1.3"/><circle cx="10" cy="10" r="1.3"/><circle cx="10" cy="13.7" r="1.3"/></g>',
+    soma: '<path d="M14.5 6.5v-2h-9l5 5.5-5 5.5h9v-2"/>',
+    bateria: '<rect x="2.5" y="6.5" width="13" height="7" rx="1.6"/><path d="M17.5 9v2"/><path stroke-width="3.4" stroke-linecap="butt" d="M4.6 10h5.6"/>',
   };
   const ico = (nome, classe = '') =>
     `<svg class="qd-ico${classe ? ` ${classe}` : ''}" viewBox="0 0 20 20" aria-hidden="true" focusable="false">${ICONES[nome]}</svg>`;
@@ -455,7 +469,8 @@
   const modulos = window.criarModulosQuadro({
     raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
-    agendarRender, htmlAvatar, curta, intervalo, normalizar,
+    agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens,
+    corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
     abrirTarefa(id) {
       const t = tarefa(id);
@@ -820,8 +835,9 @@
   }
 
   /** Onde estão as áreas roláveis das visualizações. No Gantt a conta parte da linha de hoje:
-      se o período crescer, as datas na tela ficam paradas. Na primeira vez, ele abre em hoje. */
-  const hojeNa = (el) => $('.qm-g-hoje', el)?.offsetLeft || 0;
+      se o período crescer, as datas na tela ficam paradas. Na primeira vez, ele abre em hoje,
+      e a semana do calendário também, quando não cabe na tela. */
+  const hojeNa = (el) => $('.qm-g-hoje, .qc-dia.is-hoje', el)?.offsetLeft || 0;
   const lerRolagens = () => new Map($$('[data-rolagem-m]', painelModular).map((el) => [el.dataset.rolagemM, [el.scrollLeft - hojeNa(el), el.scrollTop]]));
   function devolverRolagens(antes) {
     for (const el of $$('[data-rolagem-m]', painelModular)) {
@@ -882,6 +898,7 @@
     const kan2 = $('[data-rolagem-k]');
     if (kan2) kan2.scrollLeft = kanX;
     devolverRolagens(rolagens);
+    if (painelModular === painelAtual()) modulos.vistaDesenhada();
     renderInfo();
     painelItem.repintar();
 
@@ -1055,6 +1072,10 @@
     if (!antes || desfazendo) return;
     const m = diferencas(antes, foto);
     if (m.excluidas || colunasMudaram(antes, foto) || !(m.campos.length || m.criadas.length || m.ordem)) return; // exclusões e colunas têm o próprio desfazer
+    // com um subitem datado, o servidor troca as datas dos pacotes acima dele: guarda as que eles tinham
+    const mexidas = [...m.criadas, ...m.campos.filter((c) => ['datas', 'lugar'].includes(c.chave)).map((c) => c.id)];
+    m.pacotes = [...new Set(mexidas.flatMap((id) => ancestrais(tarefa(id)).map((p) => p.id)))]
+      .filter((id) => antes.itens.has(id)).map((id) => [id, antes.itens.get(id)]);
     const esta = { manter: true, msg: '', lote: -1, desfazer: () => reverterEdicao(m) };
     empilhar(esta);
     automatica = esta;
@@ -1067,7 +1088,7 @@
   const FOCO_DO_CAMPO = { nome: 'nome', status: 'status', datas: 'crono', prazo: 'prazo', pessoas: 'pessoa', lugar: 'alca' };
   /** O que identifica o valor: a data de conclusão e a duração podem ter sido completadas pelo servidor. */
   const essencial = (chave, v) => (v && chave === 'status' ? JSON.parse(v)[0] : v && chave === 'datas' ? JSON.parse(v).slice(0, 3).join() : v);
-  function reverterEdicao({ campos, criadas, ordem }) {
+  function reverterEdicao({ campos, criadas, ordem, pacotes }) {
     const voltas = [];
     const colunas = new Set(modulos.layout().colunas.map((c) => `campos.${c.id}`));
     for (const { id, chave, antes, depois } of campos) {
@@ -1090,6 +1111,13 @@
         && !arquivos?.rotulo(id, t.nome).quantidade && descendentes(id).every((f) => novas.has(f.id));
     }));
     dados.tarefas = dados.tarefas.filter((t) => !saem.has(t.id));
+    modulos.recalcularArvore();
+    for (const [id, tinha] of pacotes) {
+      const p = tarefa(id);
+      if (!p || datasDosSubitens(p)) continue; // outros subitens ainda dizem as datas dele
+      if (p.prazo && p.prazo === p.fim) devolver(p, 'prazo', tinha.prazo);
+      devolver(p, 'datas', tinha.datas);
+    }
     if (ordem) {
       const lugar = new Map(ordem.map((id, i) => [id, i]));
       let ultimo = -1;
@@ -1473,6 +1501,20 @@
     if (anterior && anterior !== fim && !encerrada(t)) modulos.pedirMotivo(porChave(`crono:${id}`), t);
   }
 
+  /** Datas mudadas arrastando no Calendário ou no Gantt: valem só para a tarefa arrastada, com o Desfazer à mão. */
+  function mudarDatas(id, { campos, ...datas }, foco) {
+    const t = tarefa(id);
+    if (!t) return;
+    const previsao = t.fim;
+    Object.assign(t, datas);
+    if (campos) Object.assign(t.campos ||= {}, campos);
+    const [i, f] = campos ? Object.values(campos)[0].split('/') : 'prazo' in datas ? [datas.prazo] : [datas.inicio, datas.fim];
+    salvar();
+    render({ foco });
+    registrarDesfazer({ msg: i ? `${t.nome}: ${intervalo(i, f || i)}.` : `${t.nome} ficou sem data.` });
+    if ('fim' in datas && previsao && previsao !== t.fim && !encerrada(t)) modulos.pedirMotivo(porChave(foco), t);
+  }
+
   function abrirPrazo(b,id) {
     window.calendarioItem(b,tarefa(id).prazo,null,a=>definirPrazo(id,a),abrirPop,fecharPop,tarefa(id).fim);
   }
@@ -1754,17 +1796,17 @@
     if (b) editarNome(b, t.id);
   }
 
-  function criarNoGrupo(gid, nome) {
+  function criarNoGrupo(gid, nome, extras = {}, foco = `add:${gid}`) {
     const g = grupo(gid);
     if (!g) return;
-    const t = novaTarefaBase(g, { nome: nome.slice(0, MAX_NOME) });
+    const t = novaTarefaBase(g, { nome: nome.slice(0, MAX_NOME), ...extras });
     let ult = -1;
     dados.tarefas.forEach((x, i) => { if (x.grupo === gid) ult = i; });
     dados.tarefas.splice(ult === -1 ? dados.tarefas.length : ult + 1, 0, t);
     delete ui.rascunhos[gid];
     const limpou = garantirVisivel(t);
     salvar();
-    render({ foco: `add:${gid}` });
+    render({ foco });
     anunciar(`Tarefa “${t.nome}” adicionada em ${g.nome}${limpou ? '; filtros limpos para exibi-la' : ''}`);
   }
 
@@ -2100,7 +2142,7 @@
   document.addEventListener('keydown', (e) => {
     const alvo = e.target;
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z' || pop || !pilha.length || !(alvo instanceof Element)) return;
-    if (alvo !== document.body && !raiz.contains(alvo)) return;
+    if (!alvo.contains(raiz) && !raiz.contains(alvo)) return; // um clique no espaço vazio leva o foco ao contêiner da página
     // num campo de texto o Ctrl+Z é do próprio campo; em "+ Adicionar tarefa" vazio não há o que desfazer nele
     if (alvo.matches('input:not([type="checkbox"]), textarea, select') && !(alvo.matches('.qd-add') && !alvo.value)) return;
     e.preventDefault();

@@ -137,6 +137,21 @@ window.criarModulosQuadro = function (ctx) {
     curva: 'Curva S',
     farol: 'Farol de prazos',
   };
+  /* Ícone e resumo de cada visualização no menu "+". */
+  const SOBRE_VISTAS = {
+    tabela: ['tabela', 'Linhas e colunas para preencher'],
+    gantt: ['gantt', 'Barras no tempo: arraste, estique e vincule'],
+    grafico: ['grafico', 'Tarefas por status, pessoa e prazo'],
+    calendario: ['calendario', 'Tarefas no mês: arraste para mudar o dia'],
+    kanban: ['kanban', 'Cartões por status'],
+    doc: ['documento', 'Texto livre junto do quadro'],
+    galeria: ['galeria', 'Todos os anexos em um lugar'],
+    formulario: ['formulario', 'Criar tarefas por um formulário'],
+    painel: ['painel', 'Números e gráficos à sua escolha'],
+    saude: ['saude', 'Avanço, desvio e caminho crítico'],
+    curva: ['curva', 'Previsto e real acumulados'],
+    farol: ['farol', 'O que venceu, o que vence e por quê'],
+  };
   const CORES_PRIORIDADE = { Urgente: '#333', Alta: '#482098', Média: '#565bce', Baixa: '#377bc9' };
   const quadros = JSON.parse(document.getElementById('qd-quadros')?.textContent || '[]');
   const catalogo = (tipo, nome, id = uid('m')) => ({ id, tipo, nome });
@@ -166,10 +181,10 @@ window.criarModulosQuadro = function (ctx) {
   }
   const op = (id, nome, icone = 'mais') =>
     `<button type="button" class="qd-menu-item" role="menuitem" data-op="${esc(id)}">${ico(icone)}<span>${esc(nome)}</span></button>`;
-  function menu(b, nome, itens, acao) {
+  function menu(b, nome, itens, acao, classe = '') {
     abrirPop(b, {
       rotulo: nome,
-      classe: 'qd-pop--menu',
+      classe: `qd-pop--menu ${classe}`,
       html: itens.join(''),
       aoAcao: acao,
       alinhar: 'inicio',
@@ -240,6 +255,7 @@ window.criarModulosQuadro = function (ctx) {
     vinculosDe,
     nomeVinculo,
     editarVinculos: (b, t) => editarVinculos(b, t),
+    ligarTarefas: (de, para) => ligarTarefas(de, para),
     dataBR,
     valorCampo: (t, id) => valorCampo(t, id),
     rotuloCampo: (id, v) => rotuloCampo(id, v),
@@ -1024,6 +1040,21 @@ window.criarModulosQuadro = function (ctx) {
       else pintarAviso();
     });
   }
+  /** Vínculo criado puxando o fio no Gantt: `para` passa a começar depois de `de`. */
+  async function ligarTarefas(de, para) {
+    const abrir = () => editarVinculos(raiz.querySelector(`[data-k="${CSS.escape(`gantt-elo:${para.id}`)}"]`), tarefa(para.id));
+    if (vinculosDe(para).some((v) => v.id === de.id)) return abrir();
+    const r = await plano.vinculos(para.id, { id: de.id });
+    if (!r.ok) return avisar(r.erro);
+    registrarDesfazer({
+      msg: `“${para.nome}” agora depende de “${de.nome}”.`, manter: true,
+      desfazer: () => {
+        plano.vinculos(para.id, { id: de.id, remover: true }).then((x) => { if (!x.ok) avisar(x.erro); });
+        return { msg: 'o vínculo foi retirado' };
+      },
+    });
+    if (r.ajuste.length) abrir(); // as datas atuais não respeitam o vínculo: a janela oferece o ajuste
+  }
   function explicarFarol(b, t) {
     const f = farolDe(t);
     if (!f) return;
@@ -1765,7 +1796,7 @@ window.criarModulosQuadro = function (ctx) {
       'Visualizações de quadro',
       Object.entries(vistas)
         .filter(([id]) => id !== 'formulario' || ctx.podePlanejar)
-        .map(([id, n]) => op(id, n, 'mais')),
+        .map(([id, n]) => `<button type="button" class="qd-menu-item qm-widget-op" role="menuitem" data-op="${id}"><i>${ico(SOBRE_VISTAS[id][0])}</i><span><strong>${esc(n)}</strong><small>${SOBRE_VISTAS[id][1]}</small></span></button>`),
       (tipo) => {
         if (layout().abas.length >= 80) {
           anunciar('Limite de visualizações atingido.');
@@ -1773,9 +1804,11 @@ window.criarModulosQuadro = function (ctx) {
         }
         const a = catalogo(tipo, vistas[tipo]);
         if (tipo === 'painel') a.widgets = vis.padrao();
+        if (tipo === 'calendario') a.data = vis.dataInicial();
         layout().abas.push(a);
         trocarVisao(a.id, true);
       },
+      'qm-vistas',
     );
   }
   function menuAba(b) {
@@ -1992,6 +2025,7 @@ window.criarModulosQuadro = function (ctx) {
     anexarBinario,
     navegacaoDemo,
     vista: vis.html,
+    vistaDesenhada: vis.desenhada,
     abrirTipo,
     avancoDe,
     pedirMotivo,

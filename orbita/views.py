@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 import secrets
 import uuid
 from datetime import timedelta
@@ -15,6 +16,7 @@ from django.db.models import Count
 from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.cache import get_conditional_response
@@ -30,7 +32,9 @@ from .forms import ContaConvidadaForm, ConviteForm, EntrarForm, NomeForm, Primei
 from .models import Convite, Equipe, Membro, Notificacao, Pessoa, PresencaQuadro, Quadro
 from .quadros import RevisaoDesatualizada, resumo_arquivos, salvar_documento
 from .tempo_real import avisar_quadro
+from .templatetags.estaticos import estatico
 
+RECURSO_LOCAL = re.compile(r'\b(href|src)="((?:css|js|img)/[^"?#]+)"')
 PAPEIS_PLANEJAMENTO = {Membro.Papel.PLANEJADOR, Membro.Papel.ADMIN}
 
 
@@ -70,6 +74,9 @@ def primeira_conta(request):
 @require_GET
 def inicio(request):
     html = (settings.SITE / "index.html").read_text(encoding="utf-8")
+    # com a versão no endereço, quem já visitou a página não mistura arquivos novos com antigos;
+    # a fonte fica sem ela para a pré-carga bater com o endereço usado no CSS
+    html = RECURSO_LOCAL.sub(lambda m: f'{m[1]}="{(estatico if m[2].endswith((".css", ".js")) else static)(m[2])}"', html)
     return HttpResponse(html.replace("<!-- @app-link -->", render_to_string("orbita/link_app.html")))
 
 

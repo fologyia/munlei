@@ -48,7 +48,8 @@ no servidor, com permissão e coberto por teste.
 | Preencher pelo teclado, colar da planilha e editar várias tarefas | Feito | |
 | Desfazer edições, exclusões e vínculos | Feito | A pilha vale enquanto a página está aberta |
 | Filtros com contagem, ordem, ocultar e agrupar sem recarregar | Feito | |
-| Uso no celular | Feito | Arrastar com o dedo não foi testado num aparelho |
+| Mudar datas arrastando no Calendário e no Gantt, e vincular puxando a barra | Feito | |
+| Uso no celular | Feito | Arrastar com o dedo só foi simulado, não testado num aparelho |
 | Busca em toda a equipe | Parcial | Acha quadros e tarefas do quadro aberto; faltam as tarefas dos outros quadros |
 
 ## Testes de aceite (seção 15)

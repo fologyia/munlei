@@ -28,6 +28,8 @@
 }
 .quadro .qd-app { color: var(--qd-texto); font-size: 14px; line-height: 1.4; }
 .quadro .qd-app :focus-visible { outline: 2px solid var(--c-primary); outline-offset: -2px; }
+/* o painel só guarda o foco quando o item focado some; não é um controle */
+.quadro .qd-app .qd-painel:focus-visible { outline: none; }
 
 /* ---------- topo do quadro ---------- */
 .quadro .qd-topo { min-height: 48px; gap: 16px; }

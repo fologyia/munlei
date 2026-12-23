@@ -436,6 +436,12 @@
         [['Colar'], 'Uma lista em “+ Adicionar tarefa” cria uma tarefa por linha'],
         [['Alt', '↑ ↓'], 'Mover a linha, com o foco na alça'],
       ]],
+      ['Calendário e Gantt', [
+        [['Arrastar'], 'Mudar as datas; pelas pontas da barra, esticar'],
+        [['Alt', '← →'], 'Mover a tarefa um dia (no Calendário, ↑ ↓ movem uma semana)'],
+        [['Alt', 'Shift', '← →'], 'Mudar só o fim'],
+        [['Esc'], 'Desistir enquanto arrasta'],
+      ]],
     ];
     let dialogo = null;
     function abrirAtalhos() {

@@ -52,6 +52,20 @@ class ModulosDoQuadroTestes(SimpleTestCase):
         salvo = validar_documento(self.documento, set())
         self.assertEqual(salvo["layout"]["abas"][0]["ocultas"], ["cargo", "dias", "c1"])
 
+    def test_calendario_guarda_de_onde_vem_a_data_e_a_cor(self):
+        self.documento["layout"]["colunas"] += [
+            {"id": "c2", "tipo": "prazo", "nome": "Entrega"}, {"id": "c3", "tipo": "crono", "nome": "Obra"},
+        ]
+        aba = {"id": "cal", "tipo": "calendario", "nome": "Calendário"}
+        self.documento["layout"]["abas"].append(aba)
+        for data in ("crono", "crono:fim", "c2", "c3", "c3:fim"):
+            aba |= {"data": data, "cor": "grupo"}
+            self.assertEqual(validar_documento(self.documento, set())["layout"]["abas"][2], aba)
+        for data in ("c1", "c2:fim", "inexistente", ["c2"], None):
+            aba |= {"data": data, "cor": "#fff"}
+            salvo = validar_documento(self.documento, set())["layout"]["abas"][2]
+            self.assertEqual(salvo, {"id": "cal", "tipo": "calendario", "nome": "Calendário"})
+
     def test_recusa_ids_duplicados_e_links_invalidos(self):
         repetido = deepcopy(self.documento)
         repetido["layout"]["abas"] *= 2
@@ -70,10 +84,18 @@ class ModulosDoQuadroTestes(SimpleTestCase):
         with self.assertRaises(ValidationError):
             validar_documento(self.documento, set())
 
-    def test_demonstracao_publica_carrega_os_estilos_do_quadro(self):
+    def test_demonstracao_publica_carrega_os_arquivos_do_quadro(self):
         pagina = (settings.SITE / "index.html").read_text(encoding="utf-8")
-        for folha in ("modulos-quadro", "quadro-tema", "planejamento-quadro"):
+        for folha in ("modulos-quadro", "quadro-tema", "planejamento-quadro", "calendario"):
             self.assertIn(f'href="css/{folha}.css"', pagina)
+        for roteiro in ("calendario", "vistas-quadro", "modulos-quadro", "painel-item", "edicao-quadro", "sections/10-quadro"):
+            self.assertIn(f'src="js/{roteiro}.js"', pagina)
+
+    def test_pagina_publica_versiona_os_arquivos(self):
+        pagina = self.client.get(reverse("inicio")).content.decode()
+        self.assertRegex(pagina, r'src="/static/js/calendario\.js\?v=[0-9a-f]+"')
+        self.assertRegex(pagina, r'href="/static/css/calendario\.css\?v=[0-9a-f]+"')
+        self.assertNotRegex(pagina, r'(?:href|src)="(?:css|js|img)/')
 
 
 @override_settings(ORB_EMAIL_ATUALIZACOES="atualizacoes@example.org")
