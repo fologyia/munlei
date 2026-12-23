@@ -12,7 +12,12 @@ window.orbitaTela = (() => {
     pontos: '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
     pessoa: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
     quadro: '<rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M3 10h18m-11 0v9.5"/>',
+    equipe: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0m1.2-12.8a3 3 0 0 1 0 5.6m1.8 2a5.5 5.5 0 0 1 3 5.2"/>',
+    lixeira: '<path d="M5 7h14M10 4h4M7 7l.8 12.2a1 1 0 0 0 1 .8h6.4a1 1 0 0 0 1-.8L17 7m-7 4v5m4-5v5"/>',
+    trocar: '<path d="M4 9h14m-4-4 4 4-4 4M20 16H6m4-4-4 4 4 4"/>',
   };
+  /** As mesmas cores de disciplina em Equipe, Capacidade e Planejamento. */
+  const DISCIPLINAS = { civil: '#0b7ca8', eletrica: '#b86b00', mecanica: '#7e3b8a', outra: '#66707f' };
   /** Os status na ordem em que as faixas coloridas mostram, do concluído ao que não começou. */
   const STATUS = ['feito', 'aprovacao', 'verificacao', 'andamento', 'correcao', 'parado', 'nao'];
 
@@ -215,5 +220,5 @@ window.orbitaTela = (() => {
     window.addEventListener('focus', conferir);
   }
 
-  return { DESENHOS, STATUS, cor, bateria, bateriaStatus, criarTela, criarFila, ligarBusca, ligarAbas, manterAtual };
+  return { DESENHOS, DISCIPLINAS, STATUS, cor, bateria, bateriaStatus, criarTela, criarFila, ligarBusca, ligarAbas, manterAtual };
 })();

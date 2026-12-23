@@ -1,67 +1,60 @@
-{% extends "orbita/base_operacao.html" %}
+{% extends "orbita/base.html" %}
+{% load estaticos %}
 {% block titulo %}Capacidade · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--capacidade{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/calendario.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/capacidade.css' %}">
+{% endblock %}
 {% block conteudo %}
-<div class="orb-operacao__cabecalho">
+<section class="td" data-capacidade="{% url 'api_capacidade' equipe.id %}" data-pessoas="{% url 'api_pessoas' equipe.id %}" data-calendario="{% url 'calendario' equipe.id %}"
+         data-planejamento="{% url 'planejar_tarefas' equipe.id %}" data-carga="{% url 'capacidade' equipe.id %}" data-ausencias="{% url 'configurar_capacidade' equipe.id %}" aria-label="Capacidade da equipe">
   <div class="orb-titulo">
     <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
-    <h1>Capacidade da equipe</h1>
-    <p>Compare a carga planejada com as horas disponíveis na semana.</p>
+    <h1>Capacidade</h1>
+    <p>Quem tem espaço, quem passou do limite e quem está de folga.</p>
   </div>
-  <a class="orb-botao orb-botao--secundario" href="{% url 'configurar_capacidade' equipe.id %}">Configurar disponibilidade</a>
-</div>
-{% include "orbita/filtros_relatorio.html" %}
-{% if semana %}
-  <div class="orb-operacao__cabecalho orb-capacidade__periodo">
-    <h2>Semana de {{ semana|date:"d/m/Y" }} a {{ fim_semana|date:"d/m/Y" }}</h2>
-    <nav class="orb-relatorio-nav" aria-label="Navegação por semana">
-      {% if semana_anterior %}<a class="orb-botao orb-botao--secundario" href="{{ semana_anterior }}" aria-label="Semana anterior">Anterior</a>{% endif %}
-      <a class="orb-link" href="{% url 'capacidade' equipe.id %}">Semana atual</a>
-      {% if semana_seguinte %}<a class="orb-botao orb-botao--secundario" href="{{ semana_seguinte }}" aria-label="Semana seguinte">Seguinte</a>{% endif %}
-    </nav>
+  <div class="orb-abas" role="tablist" aria-label="Visualizações">
+    <button type="button" role="tab" data-visao="carga" aria-selected="false">{% include "orbita/icone.html" with nome="capacidade" only %}Carga</button>
+    <button type="button" role="tab" data-visao="ausencias" aria-selected="false">{% include "orbita/icone.html" with nome="calendario" only %}Feriados e folgas</button>
   </div>
-  {% if disciplinas %}
-    <section class="orb-capacidade__grid" aria-label="Carga por disciplina">
-      {% for disciplina in disciplinas %}
-        <article class="orb-card orb-capacidade__cartao{% if disciplina.excesso %} is-excesso{% endif %}">
-          <h3>{{ disciplina.nome }}</h3>
-          <p><strong>{{ disciplina.planejadas|floatformat:"-1" }} h</strong> <span class="orb-nota">de {{ disciplina.capacidade|floatformat:"-1" }} h disponíveis</span></p>
-          <div class="orb-capacidade__barra" aria-hidden="true"><span style="--carga:{{ disciplina.barra }}%"></span></div>
-          {% if disciplina.excesso %}<p class="orb-capacidade__alerta">{{ disciplina.excesso|floatformat:"-1" }} h acima da capacidade</p>{% endif %}
-        </article>
-      {% endfor %}
-    </section>
-  {% endif %}
-  <section class="orb-card orb-operacao__secao">
-    <h2>Capacidade por pessoa</h2>
-    {% if pessoas %}
-      <ul class="orb-capacidade__pessoas">
-        {% for pessoa in pessoas %}
-          <li class="orb-capacidade__pessoa{% if pessoa.excesso %} is-excesso{% endif %}">
-            <div>
-              <strong>{{ pessoa.nome }}</strong>
-              <p class="orb-nota">{{ pessoa.nome_disciplina }} · {{ pessoa.tarefas }} {{ pessoa.tarefas|pluralize:"tarefa na semana,tarefas na semana" }}</p>
-            </div>
-            <div class="orb-capacidade__volume">
-              <span><strong>{{ pessoa.planejadas|floatformat:"-1" }} h</strong> de {{ pessoa.capacidade|floatformat:"-1" }} h</span>
-              <div class="orb-capacidade__barra" aria-hidden="true"><span style="--carga:{{ pessoa.barra }}%"></span></div>
-              <span class="orb-nota">{{ pessoa.apontadas|floatformat:"-2" }} h apontadas de segunda a domingo</span>
-              {% if pessoa.excesso %}<span class="orb-capacidade__alerta">{{ pessoa.excesso|floatformat:"-1" }} h acima da capacidade</span>{% endif %}
-              {% if pessoa.conflitos %}<span class="orb-capacidade__alerta">{{ pessoa.conflitos }} {{ pessoa.conflitos|pluralize:"tarefa coincide,tarefas coincidem" }} com dias indisponíveis</span>{% endif %}
-              {% if pessoa.sem_cronograma %}<span class="orb-nota">{{ pessoa.sem_cronograma }} {{ pessoa.sem_cronograma|pluralize:"tarefa sem cronograma,tarefas sem cronograma" }}</span>{% endif %}
-            </div>
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="orb-nota">Nenhuma pessoa nesta disciplina.</p>
-    {% endif %}
-    {% if not filtrando_disciplina and sem_responsavel %}
-      <p class="orb-nota">{{ sem_responsavel }} {{ sem_responsavel|pluralize:"tarefa aberta sem responsável,tarefas abertas sem responsável" }} nesta equipe.</p>
-    {% endif %}
-    <details class="orb-metodologia">
-      <summary>Como a carga é calculada</summary>
-      <p>Valem as horas planejadas da tarefa, divididas por igual entre os responsáveis e distribuídas pelos dias úteis do cronograma. Sem horas planejadas, são 8 horas por dia útil estimado, para o primeiro responsável. Sem estimativa, o período do cronograma é usado como referência. Tarefas abertas sem cronograma aparecem à parte. Ausências e feriados cadastrados reduzem as horas disponíveis.</p>
-    </details>
-  </section>
-{% endif %}
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    <button type="button" class="orb-botao" data-cp="criar" aria-haspopup="dialog" aria-expanded="false">Adicionar folga</button>
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" aria-label="Pesquisar pessoas, tarefas e folgas" autocomplete="off" spellcheck="false"></label>
+    <button type="button" class="orb-filtro" data-cp="disciplina" data-so="carga" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="equipes" only %}<span>Disciplina</span></button>
+    <button type="button" class="orb-filtro" data-cp="situacao" data-so="carga" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="filtro" only %}<span>Situação</span></button>
+    <button type="button" class="orb-link" data-cp="limpar" hidden>Limpar filtros</button>
+  </div>
+  <div class="qc cp-periodo" data-so="carga">
+    <div class="qc-nav">
+      <button type="button" class="qc-seta" data-cp="antes" aria-label="Período anterior">‹</button>
+      <button type="button" data-cp="hoje">Hoje</button>
+      <button type="button" class="qc-seta" data-cp="depois" aria-label="Período seguinte">›</button>
+    </div>
+    <strong data-periodo aria-live="polite"></strong>
+    <div class="qc-segmentos" role="group" aria-label="Detalhe">
+      <button type="button" data-cp="semanas" data-valor="1" aria-pressed="false">Dias</button>
+      <button type="button" data-cp="semanas" data-valor="8" aria-pressed="false">Semanas</button>
+    </div>
+    <div class="qc-segmentos" role="group" aria-label="Medir a carga por">
+      <button type="button" data-cp="medida" data-valor="horas" aria-pressed="false" title="Compara as horas planejadas com a jornada">Horas</button>
+      <button type="button" data-cp="medida" data-valor="tarefas" aria-pressed="false" title="Conta as tarefas ao mesmo tempo, sem precisar de estimativas">Tarefas</button>
+    </div>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">Esta tela precisa do JavaScript ligado no navegador.</p></noscript>
+  <details class="orb-metodologia" data-so="carga">
+    <summary>Como a carga é calculada</summary>
+    <p>Em <strong>Horas</strong>, valem as horas planejadas da tarefa, divididas por igual entre os responsáveis e distribuídas pelos dias úteis do cronograma. Sem horas planejadas, são 8 horas por dia útil estimado, para o primeiro responsável. Sem estimativa nenhuma, cada dia do cronograma conta 8 horas.</p>
+    <p>Em <strong>Tarefas</strong>, a bolha mostra quantas tarefas a pessoa tem ao mesmo tempo. Tarefas concluídas, canceladas e marcos não contam, e feriados e folgas diminuem as horas disponíveis.</p>
+  </details>
+</section>
+{{ dados|json_script:"capacidade-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/capacidade.js' %}" defer></script>
 {% endblock %}

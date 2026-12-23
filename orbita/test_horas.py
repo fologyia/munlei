@@ -110,5 +110,5 @@ class HorasTestes(TestCase):
         semana = {"inicio": "2026-12-07", "fim": "2026-12-11"}
         self.criar([t("a", hh=80, pessoa=dono, pessoas=[dono, rui], **semana), t("b", hh=8, pessoa=dono, **semana)])
         pessoas = {p["nome"]: p for p in calcular_capacidade(self.equipe, date(2026, 12, 7))["pessoas"]}
-        self.assertEqual((pessoas["Dono"]["planejadas"], pessoas["Dono"]["excesso"]), (48, 8))
-        self.assertEqual((pessoas["Rui"]["planejadas"], pessoas["Rui"]["excesso"]), (40, 0))
+        self.assertEqual({nome: (p["planejadas"], p["capacidade"]) for nome, p in pessoas.items()}, {"Dono": (48, 40), "Rui": (40, 40)})
+        self.assertEqual([carga["horas"] for carga in pessoas["Rui"]["cargas"]], [8] * 5)

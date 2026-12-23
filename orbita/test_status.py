@@ -78,7 +78,7 @@ class StatusNasTelasTestes(TestCase):
         painel = painel_da_equipe(self.equipe, None, self.hoje, self.hoje, self.hoje)
         self.assertEqual((painel["andamento"], painel["atrasadas"]), (4, abertas))
         segunda = self.hoje - timedelta(days=self.hoje.weekday())
-        self.assertEqual(calcular_capacidade(self.equipe, segunda)["pessoas"][0]["tarefas"], abertas)
+        self.assertEqual(len(calcular_capacidade(self.equipe, segunda)["pessoas"][0]["tarefas"]), abertas)
 
     def test_ciclo_comeca_em_qualquer_status_ativo_e_cancelar_nao_e_entrega(self):
         def mudar(codigo):

@@ -132,4 +132,5 @@
 .qi-dias button { height:34px; padding:0; }
 .qi-dias .fora { color:#969baa; }
 .qi-dias .faixa { background:#d4eaff; }
+.qi-dias .hoje { box-shadow:inset 0 0 0 1px #0073ea; font-weight:600; }
 .qi-dias :is(.sel,.sel:hover) { background:#0073ea; color:#fff; }

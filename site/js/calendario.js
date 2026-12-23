@@ -441,6 +441,7 @@ window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugesta
           '" aria-label="' +
           v +
           '" class="' +
+          (v === hoje ? 'hoje ' : '') +
           (v === a.value || v === f?.value
             ? 'sel'
             : v > a.value && v < f?.value

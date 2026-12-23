@@ -67,11 +67,11 @@ def api_feriados(request, quadro_id):
             feriado.delete()
         else:
             inicio = dados.get("inicio")
-            form = AusenciaForm({"nome": dados.get("nome"), "inicio": inicio, "fim": dados.get("fim") or inicio},
-                                membros=equipe.membros.none())
+            campos = {"nome": dados.get("nome"), "inicio": inicio, "fim": dados.get("fim") or inicio}
+            form = AusenciaForm({campo: str(valor or "") for campo, valor in campos.items()}, membros=equipe.membros.none())
             if not form.is_valid():
-                return JsonResponse({"erro": " ".join(e for erros in form.errors.values() for e in erros)}, status=400)
-            feriado, criado = equipe.indisponibilidades.get_or_create(**form.cleaned_data)
-            if criado:
+                return JsonResponse({"erro": " ".join(dict.fromkeys(e for erros in form.errors.values() for e in erros))}, status=400)
+            if not feriados_da_equipe(equipe).filter(**form.cleaned_data).exists():
+                feriado = equipe.indisponibilidades.create(**form.cleaned_data)
                 registrar(equipe, request.user, Acao.CRIACAO, Objeto.AUSENCIA, feriado.id, feriado.nome, depois=dados_ausencia(feriado))
     return JsonResponse(montar(quadro, timezone.localdate()))

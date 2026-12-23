@@ -6,7 +6,7 @@
   const raiz = document.querySelector('[data-equipe]');
   if (!raiz) return;
   const { esc, normal, plural, pedir, avisar, confirmar, popover, escolher, icone, avatar, tempo, dataHora } = window.orbita;
-  const { DESENHOS, STATUS, cor, bateria, bateriaStatus, criarTela, criarFila, ligarBusca, manterAtual } = window.orbitaTela;
+  const { DESENHOS, DISCIPLINAS, STATUS, cor, bateria, bateriaStatus, criarTela, criarFila, ligarBusca, manterAtual } = window.orbitaTela;
   const { equipe: API, criarQuadro, importar, moldes, calendario, capacidade, historico, id: chaveEquipe } = raiz.dataset;
   const palco = raiz.querySelector('[data-palco]'), barra = raiz.querySelector('.orb-barra'), campoNome = raiz.querySelector('[data-nome]');
   const tela = criarTela(palco);
@@ -19,7 +19,6 @@
     planejador: { nome: 'Planejador', cor: '#037f4c', nota: 'Cria quadros, atribui e planeja' },
     admin: { nome: 'Administrador', cor: '#0060b9', nota: 'Planeja e vê métricas e histórico' },
   };
-  const DISCIPLINAS = { civil: '#0b7ca8', eletrica: '#b86b00', mecanica: '#7e3b8a', outra: '#66707f' };
   const TEXTOS = { papel: (p) => PAPEIS[p.papel].nome.toLowerCase(), disciplina: (p) => nomeDisciplina(p.disciplina).toLowerCase(), horas: (p) => `${decimal(p.horas)} h por semana` };
 
   // ------------------------------------------------------------ estado

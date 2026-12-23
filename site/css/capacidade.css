@@ -1,0 +1,111 @@
+/* Capacidade: as bolhas de carga, o cartão do dia e os feriados e folgas. Grupos, linhas e células vêm de tabela.css; o
+   seletor de datas e os botões de período, de calendario.css. */
+.orb-app--capacidade .orb-metodologia { max-width: 860px; margin-top: 8px; color: #676879; font-size: 14px; }
+.cp-periodo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.cp-periodo[hidden] { display: none; }
+.cp-periodo > strong { min-width: 122px; font-weight: 600; text-align: center; }
+.cp-periodo .qc-nav button:disabled { background: #fff; color: #676879; cursor: default; }
+.is-lendo > .td-lista { opacity: .5; pointer-events: none; transition: opacity .15s .12s; }
+.cp-faltas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 14px; color: #676879; font-size: 13px; }
+:is(a, button).td-selo { color: #323338; font-size: 13px; text-decoration: none; }
+:is(a, button).td-selo.is-alerta { color: #a01a31; }
+:is(a, button).td-selo:hover { box-shadow: inset 0 0 0 1px currentcolor; }
+.cp-selo { align-self: center; flex: none; margin-right: 8px; }
+
+/* ---------- a grade ---------- */
+.cp-lista .td-linha { min-height: 52px; }
+.cp-lista .td-cab { min-height: 50px; }
+.cp-lista .td-titulo { padding-right: 8px; }
+.cp-col { align-content: center; min-width: 0; padding: 4px 2px; line-height: 1.25; }
+.cp-col > small { color: #676879; font-size: 12px; }
+.cp-col > b { min-width: 24px; padding: 1px 6px; border-radius: 11px; font-size: 14px; font-weight: 500; text-align: center; white-space: nowrap; }
+.cp-col.is-hoje > b { background: #0073ea; color: #fff; }
+.cp-col > em { max-width: 100%; padding: 0 4px; overflow: hidden; color: #8a4b00; font-size: 11px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.cp-dia { position: relative; padding: 0 2px; transition: background-color .1s; }
+:is(.cp-col, .cp-dia).is-feriado { background: #fff6e6; }
+.cp-dia.is-fora { background: repeating-linear-gradient(135deg, #ece4f6 0 5px, #f7f3fb 5px 10px); }
+.cp-dia:is(:hover, [aria-expanded=true]):not(.is-feriado, .is-fora) { background: #e6e9ef; }
+.cp-dia:is(.is-feriado, .is-fora):is(:hover, [aria-expanded=true]) { box-shadow: inset 0 0 0 1px #9699a6; }
+.cp-bolha { display: grid; place-items: center; flex: none; width: var(--d); height: var(--d); border-radius: 50%; background: #0073ea; color: #fff; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.cp-bolha.is-acima { background: #c9304a; }
+.cp-ausente { overflow: hidden; padding: 2px 6px; border-radius: 4px; background: #f7f3fb; color: #5b3a86; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cp-ausente.is-feriado { display: none; background: none; color: #8a4b00; }
+.cp-marca { position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: #a25ddc; }
+.cp-total { flex-direction: column; gap: 4px; padding: 0 12px; }
+.cp-barra { width: 100%; height: 8px; overflow: hidden; border-radius: 4px; background: #e6e9ef; }
+.cp-barra > i { display: block; height: 100%; border-radius: inherit; background: #0073ea; transition: width .25s; }
+.cp-barra.is-acima > i { background: #c9304a; }
+.cp-soma { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cp-soma > b { font-weight: 600; }
+.cp-barra.is-acima + .cp-soma > b { color: #a01a31; }
+.td-soma > span.is-acima:not(.td-bateria) { color: #a01a31; font-weight: 500; }
+
+/* ---------- o cartão do dia ---------- */
+.cp-cartao.cp-cartao { width: min(380px, calc(100vw - 16px)); padding: 14px; }
+.cp-cartao > header { display: flex; align-items: center; gap: 10px; }
+.cp-cartao > header > div { display: grid; min-width: 0; }
+.cp-cartao > header strong { font-size: 15px; font-weight: 600; }
+.cp-cartao > header span:not(.avatar) { color: #676879; font-size: 13px; }
+.cp-cartao > header > div > span::first-letter { text-transform: uppercase; }
+.cp-resumo { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin: 12px 0; }
+.cp-resumo > .cp-barra { grid-column: 1 / -1; }
+.cp-resumo > em { color: #676879; font-size: 13px; font-style: normal; }
+.cp-resumo > em.is-acima { color: #a01a31; font-weight: 500; }
+.cp-folga { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; padding: 6px 10px; border-radius: 4px; background: #f3eefa; font-size: 13px; }
+.cp-folga.is-feriado { background: #fff6e6; }
+.cp-folga > span { flex: 1; min-width: 0; }
+.cp-folga b { font-weight: 600; }
+.cp-cartao ul { display: grid; gap: 6px; max-height: min(300px, 40dvh); overflow: auto; }
+.cp-cartao li { display: flex; align-items: center; gap: 4px; border: 1px solid #e6e9ef; border-left: 4px solid var(--cor); border-radius: 4px; }
+.cp-cartao li:hover { background: #f5f6f8; }
+.cp-cartao li > a { display: grid; flex: 1; min-width: 0; padding: 6px 4px 6px 10px; color: inherit; text-decoration: none; }
+.cp-cartao li > a > b { overflow: hidden; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.cp-cartao li > a:hover > b { color: #0060b9; text-decoration: underline; }
+.cp-cartao li small { overflow: hidden; color: #676879; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.cp-cartao li > span { flex: none; font-variant-numeric: tabular-nums; }
+.cp-cartao li > button { display: grid; place-items: center; flex: none; width: 34px; height: 34px; margin-right: 4px; border-radius: 4px; color: #676879; }
+.cp-cartao li > button:is(:hover, :focus-visible) { background: #dcdfec; color: #323338; }
+.cp-cartao li > button > .orb-icone { width: 18px; height: 18px; }
+.cp-conta { margin: 10px 0; font-weight: 600; }
+.cp-cartao li > span.is-suposta { color: #676879; font-style: italic; }
+.cp-nada { padding: 10px 0; color: #676879; font-size: 14px; }
+.cp-cartao > footer { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.orb-app .cp-cartao > footer > .orb-botao, .cp-cartao > footer > .orb-botao { min-height: 32px; padding: 4px 14px; }
+.cp-voltar { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 4px; color: #676879; font-size: 22px; line-height: 1; }
+.cp-voltar:hover { background: #f0f1f5; }
+
+/* ---------- feriados e folgas ---------- */
+.cp-periodos .td-linha { min-height: 40px; }
+.cp-periodos .td-nome > .td-campo { padding-left: 10px; font-size: 14px; }
+.cp-quem { justify-content: flex-start; gap: 8px; }
+.cp-quem > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.cp-quem, .cp-datas):is(:hover, [aria-expanded=true]) { background: #e6e9ef; }
+.cp-datas { gap: 8px; }
+.cp-datas > small { padding: 1px 8px; border-radius: 10px; background: #e5f0ff; color: #004c94; font-size: 12px; }
+.cp-todos { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: #c27a00; color: #fff; }
+.cp-todos > .orb-icone { width: 15px; height: 15px; }
+.cp-form [data-datas] > .qi-cal { width: 100%; padding: 0; }
+.cp-form .qi-cal .qi-cal-box > header { padding-top: 0; }
+.cp-form .qi-cal :is(input, select) { width: auto; padding: 5px; font-size: 14px; }
+.cp-form .qi-cal .qi-datas input { width: 100%; }
+.cp-form > footer > span { flex: 1; color: #676879; font-size: 13px; line-height: 1.35; }
+.cp-form > footer > span::first-letter { text-transform: uppercase; }
+.cp-nacionais.cp-nacionais { display: grid; gap: 8px; width: min(340px, calc(100vw - 16px)); padding: 12px; }
+.cp-nacionais small { white-space: normal; }
+
+@container td (max-width: 700px) {
+  .cp-lista .td-linha { gap: 6px; padding-right: 10px; }
+  .cp-jornada, .cp-total, .cp-lista .td-cel:not(.cp-dia, .td-cel--mais) { order: 5; }
+  .cp-dia { order: 4; flex: 1 0 calc(20% - 6px); flex-direction: column; justify-content: flex-start; gap: 4px; min-height: 66px; padding: 5px 2px; border: 1px solid #e6e9ef; border-radius: 6px; }
+  .cp-dia[data-rotulo]::before { margin: 0; font-size: 11px; }
+  .cp-dia.is-hoje[data-rotulo]::before { padding: 0 6px; border-radius: 8px; background: #0073ea; color: #fff; }
+  .is-semanas .cp-dia { flex-basis: calc(25% - 6px); }
+  .cp-ausente, .cp-ausente.is-feriado { display: block; max-width: 100%; padding-inline: 2px; font-size: 11px; } /* aqui o feriado não está no cabeçalho */
+  .cp-total { flex: 1 1 100%; flex-direction: row; gap: 10px; padding: 4px 0; }
+  .cp-lista .td-cel > .td-campo { width: 52px; min-height: 30px; border-radius: 4px; box-shadow: inset 0 0 0 1px #d0d4e4; }
+  .cp-lista .td-cel[data-rotulo]:has(> .td-vazio:only-child) { display: none; }
+  .cp-periodos .td-nome > .td-campo { min-height: 40px; }
+  .cp-periodos .td-cel:not(.td-cel--mais) { order: 5; min-height: 34px; }
+  .cp-periodos :is(.cp-quem, .cp-datas) { padding: 0 10px 0 5px; border-radius: 17px; box-shadow: inset 0 0 0 1px #d0d4e4; }
+  .cp-periodos .cp-datas { padding-left: 12px; }
+}
