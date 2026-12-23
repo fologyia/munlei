@@ -1,13 +1,9 @@
 from datetime import date
 
-from django.test import SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.test import SimpleTestCase
 
 from . import cpm
 from .cronogramas import SEG_A_SEX
-from .documentos import quadro_vazio
-from .models import Equipe, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA
 
 
 def t(chave, inicio, fim, status="nao", **extra):
@@ -93,18 +89,3 @@ class CalculoCpmTestes(SimpleTestCase):
         r = cpm.calcular([t("a", "2026-12-07", "2026-12-08", "feito")])
         self.assertEqual(r.nos["a"].folga, 0)
         self.assertFalse(r.nos["a"].critica)
-
-
-@override_settings(PASSWORD_HASHERS=HASHERS)
-class GanttCriticoTestes(TestCase):
-    def test_gantt_do_quadro_marca_tarefas_criticas(self):
-        dono = Pessoa.objects.create_user("g@example.com", SENHA, first_name="G")
-        equipe = Equipe.objects.create(nome="E", dono=dono)
-        Membro.objects.create(equipe=equipe, pessoa=dono)
-        quadro = Quadro.objects.create(equipe=equipe, documento=quadro_vazio("Q") | {"tarefas": [
-            t("a", "2026-12-07", "2026-12-08"), t("b", "2026-12-09", "2026-12-11", **vinculo("a")),
-            t("c", "2026-12-09", "2026-12-09", **vinculo("a"))]})
-        self.client.force_login(dono)
-        resposta = self.client.get(reverse("calendario", args=[equipe.id]), {"visao": "gantt", "quadro": quadro.id, "mes": "2026-12"})
-        self.assertContains(resposta, "Caminho crítico")
-        self.assertContains(resposta, 'class="orb-gantt__critica"', count=2)  # a e b; c tem folga

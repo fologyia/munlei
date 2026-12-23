@@ -105,7 +105,7 @@ esse volume no mesmo backup do PostgreSQL e restaure os dois juntos.
 
 Em **Planejamento**, selecione o quadro e a etapa, dê um nome à tarefa e
 escolha um responsável da equipe. Cargo, dias úteis estimados e prazo são
-opcionais. O responsável vê a tarefa no quadro e em **Minha agenda**. O
+opcionais. O responsável vê a tarefa no quadro e em **Minhas atividades**. O
 cadastro e as mudanças de responsabilidade ficam no histórico.
 
 Em **Moldes de projeto**, escolha um ponto de partida como **Estrutura
@@ -121,19 +121,22 @@ Use **Planejar etapas** no quadro para ajustar as estimativas e
 recalcular as tarefas abertas, preservando as datas das tarefas concluídas.
 Cada quadro guarda sua própria cópia das etapas.
 
-Na aba **Calendário**, alterne entre a grade mensal e o **Gantt** mantendo os
-filtros de mês, pessoa, quadro e status. A grade mostra o cronograma, os prazos
-e as conclusões registradas. O Gantt agrupa as tarefas por quadro e etapa e
-usa barras para os períodos e marcadores para os prazos. Use **Minha agenda**
-para ver suas tarefas ou selecione um quadro para acessar **Planejar etapas**. A página
-**Atividade do time** traz o histórico de trabalho com filtros por quadro,
-pessoa e período, incluindo mudanças feitas por ela e em tarefas pelas
-quais foi responsável. O histórico administrativo continua na área de auditoria.
+O **Calendário** da equipe reúne as tarefas de todos os quadros, em calendário
+(mês ou semana) ou **Gantt**. Clique num dia para criar uma tarefa, arraste para
+mudar a data, estique para mudar a duração e clique na tarefa para editar nome,
+status, responsáveis, datas, prazo e avanço. Cada mudança é gravada na hora, com
+as permissões do quadro, e pode ser desfeita. Solte uma tarefa em **Sem data** para
+tirar a data dela.
 
-No **Gantt** da equipe, as setas conectam as barras com extremidades visíveis
-no mês, e a lista por tarefa também mostra predecessoras fora dos filtros.
-**Editar vínculos** abre o Gantt do quadro com a janela daquela tarefa (veja
-*Vínculos entre tarefas*).
+Os filtros de pessoa, quadro, status e texto ficam no endereço, para compartilhar.
+O calendário mostra o cronograma, só o término, o prazo ou a conclusão, e abre em
+**Término** quando a maioria das tarefas dura mais de 14 dias. O Gantt agrupa por
+quadro ou pessoa; puxe o ponto no fim de uma barra para vincular tarefas do mesmo
+quadro. O que outras pessoas mudam aparece em até 30 segundos. A página carrega
+todas as tarefas da equipe de uma vez.
+
+A página **Atividade do time** traz o histórico de trabalho com filtros por
+quadro, pessoa e período. O histórico administrativo continua na área de auditoria.
 
 Em instalações existentes, aplique as migrações com `python manage.py migrate`
 antes de iniciar a nova versão. A migração preserva os perfis atuais.

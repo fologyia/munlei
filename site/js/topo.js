@@ -198,7 +198,6 @@
       contar(dados.pendentes);
       pintarAvisos();
       if (continuar) janela.el.querySelectorAll('.orb-aviso')[primeiro]?.querySelector('a, button').focus();
-      janela.posicionar();
     } catch (erro) {
       if (minha !== janela) return;
       if (avisos.length) avisar(erro.message, { erro: true });

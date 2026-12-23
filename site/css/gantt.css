@@ -1,6 +1,6 @@
 /* Gantt interativo (no quadro e na equipe). A barra de cima usa as peças de calendario.css. */
 .qg { --g-borda:#d0d4e4; --g-mudo:#676879; --g-texto:#323338; --g-critica:#df2f4a; --g-azul:#0073ea; }
-.qg-topo { gap:8px; }
+.qg-topo { gap:8px 6px; }
 .qg-info { font-size:13px; color:var(--g-mudo); }
 .qg-info.is-erro { color:#b3203f; font-weight:600; }
 .qg-vazio { padding:40px 20px; border:1px dashed var(--g-borda); border-radius:8px; color:var(--g-mudo); text-align:center; }

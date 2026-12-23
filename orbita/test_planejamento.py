@@ -1,7 +1,6 @@
 from copy import deepcopy
 from datetime import date, timedelta
 from unittest.mock import patch
-from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from django.core.exceptions import ValidationError
@@ -102,7 +101,7 @@ class PlanejamentoTestes(TestCase):
         alteracao = self.equipe.eventos.get(acao=Acao.ALTERACAO, alvo_id=segunda["id"])
         self.assertEqual(alteracao.mudancas["dias"], {"antes": 1, "depois": 2})
 
-    def test_calendario_e_atividade_por_responsavel_sem_dados_administrativos(self):
+    def test_conclusao_na_agenda_e_atividade_por_responsavel_sem_dados_administrativos(self):
         quadro = self.criar_projeto()
         documento = quadro.documento
         documento["tarefas"][0]["status"] = "feito"
@@ -110,13 +109,8 @@ class PlanejamentoTestes(TestCase):
         with patch("orbita.auditoria.timezone.now", return_value=instante):
             self.assertEqual(gravar(self.client, quadro, documento).status_code, 200)
 
-        calendario = self.rota("calendario")
-        resposta = self.membro.get(calendario, {"mes": "2026-11", "dia": "2026-11-27", "pessoa": self.projetista.id})
-        self.assertContains(resposta, "Medir")
-        self.assertEqual(len(resposta.context["atividades"]["conclusoes"]), 1)
-        self.assertEqual(resposta.context["atividades"]["conclusoes"][0]["responsavel"], "Projetista")
-        self.assertEqual(self.membro.get(calendario, {"mes": "2026-11", "dia": "2026-11-28"}).context["atividades"]["cronograma"], [])
-        self.assertEqual(self.membro.get(calendario, {"mes": "2026-12", "dia": "2026-12-01"}).context["atividades"]["cronograma"][0]["nome"], "Dimensionar")
+        agenda = self.membro.get(self.rota("api_agenda"), {"quadro": quadro.id}).json()["quadro"]["tarefas"]
+        self.assertEqual([(t["nome"], t.get("conclusao")) for t in agenda], [("Medir", "2026-11-27"), ("Dimensionar", None)])
 
         self.client.post(self.rota("criar_convite"), {"email": "convite-privado@example.com"})
         atividade = self.membro.get(self.rota("atividade"), {"pessoa": self.projetista.id})
@@ -128,48 +122,6 @@ class PlanejamentoTestes(TestCase):
         fora = Equipe.objects.create(nome="Outra", dono=self.projetista)
         self.assertEqual(self.client.get(reverse("atividade", args=[fora.id])).status_code, 404)
         self.assertEqual(self.client.get(reverse("calendario", args=[fora.id])).status_code, 404)
-
-    def test_gantt_recorta_periodo_e_mostra_tarefa_com_apenas_prazo(self):
-        quadro = self.criar_projeto()
-        documento = quadro.documento
-        documento["tarefas"][0].update(inicio="2026-10-29", fim="2026-12-03", prazo="2026-11-18", status="andamento")
-        documento["tarefas"][1].update(inicio="", fim="", prazo="2026-11-20")
-        self.assertEqual(gravar(self.client, quadro, documento).status_code, 200)
-
-        parametros = {"mes": "2026-11", "visao": "gantt", "quadro": quadro.id}
-        resposta = self.membro.get(self.rota("calendario"), parametros)
-        tarefas = {tarefa["nome"]: tarefa for grupo in resposta.context["gantt_grupos"] for tarefa in grupo["tarefas"]}
-        medir, dimensionar = tarefas["Medir"], tarefas["Dimensionar"]
-        self.assertEqual((medir["coluna_inicial"], medir["coluna_final"], medir["coluna_prazo"]), (1, 31, 18))
-        self.assertTrue(medir["continua_antes"] and medir["continua_depois"])
-        self.assertIsNone(dimensionar["coluna_inicial"])
-        self.assertEqual(dimensionar["coluna_prazo"], 20)
-        self.assertContains(resposta, "Gráfico de Gantt de Novembro de 2026")
-
-        filtrada = self.membro.get(
-            self.rota("calendario"), parametros | {"status": "andamento", "pessoa": self.projetista.id},
-        )
-        self.assertEqual(len(filtrada.context["gantt_grupos"]), 1)
-        self.assertEqual([t["nome"] for t in filtrada.context["gantt_grupos"][0]["tarefas"]], ["Medir"])
-        filtros_calendario = parse_qs(urlsplit(filtrada.context["link_calendario"]).query)
-        self.assertEqual(filtros_calendario["pessoa"], [str(self.projetista.id)])
-        self.assertEqual(filtros_calendario["quadro"], [str(quadro.id)])
-        self.assertEqual(filtros_calendario["status"], ["andamento"])
-        self.assertEqual(parse_qs(urlsplit(filtrada.context["proximo"]).query)["visao"], ["gantt"])
-
-    def test_calendario_aplica_status_ao_cronograma_e_as_conclusoes(self):
-        quadro = self.criar_projeto()
-        quadro.documento["tarefas"][0]["status"] = "feito"
-        instante = inicio_do_dia(date(2026, 11, 27)) + timedelta(hours=15)
-        with patch("orbita.auditoria.timezone.now", return_value=instante):
-            self.assertEqual(gravar(self.client, quadro, quadro.documento).status_code, 200)
-
-        filtros = {"mes": "2026-11", "dia": "2026-11-27", "status": "andamento"}
-        resposta = self.membro.get(self.rota("calendario"), filtros)
-        self.assertEqual(resposta.context["atividades"], {"cronograma": [], "conclusoes": []})
-        resposta = self.membro.get(self.rota("calendario"), filtros | {"status": "feito"})
-        self.assertEqual(len(resposta.context["atividades"]["cronograma"]), 1)
-        self.assertEqual(len(resposta.context["atividades"]["conclusoes"]), 1)
 
     def quadro_com_vinculos(self):
         base = tarefa(str(self.projetista.id)) | {"status": "nao"}
@@ -204,11 +156,9 @@ class PlanejamentoTestes(TestCase):
         evento = self.equipe.eventos.get(acao=Acao.ALTERACAO, objeto=Objeto.TAREFA, alvo_id="calculo")
         self.assertEqual(evento.mudancas["predecessoras"]["depois"], [{"id": "campo", "nome": "Levantamento"}])
 
-        filtros = {"mes": "2026-11", "visao": "gantt", "quadro": quadro.id}
-        gantt = self.membro.get(self.rota("calendario"), filtros)
-        self.assertContains(gantt, f'data-gantt-origem="{quadro.id}:campo"')
-        self.assertNotContains(gantt, "Editar vínculos")
-        self.assertContains(self.planejador.get(self.rota("calendario"), filtros), "visao=gantt&amp;vinculos=calculo")
+        agenda = self.membro.get(self.rota("api_agenda"), {"quadro": quadro.id}).json()["quadro"]["tarefas"]
+        self.assertEqual(next(t for t in agenda if t["id"] == "calculo")["vinculos"],
+                         [{"id": "campo", "tipo": "TI", "defasagem": 0, "conflito": True}])
 
     def test_rejeita_ciclos_e_predecessoras_de_fora_do_quadro(self):
         quadro = self.quadro_com_vinculos()

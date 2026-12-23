@@ -1,0 +1,82 @@
+/* Calendário da equipe: a área do calendário e do Gantt, o cartão da tarefa e a janela de criação.
+   O calendário e o Gantt têm os próprios estilos (calendario.css e gantt.css). */
+.orb-app--agenda .orb-conteudo > :is(.ag, .orb-titulo) { max-width: none; }
+.ag { --g-altura: max(360px, calc(100dvh - 268px)); }
+.ag .qc-nomes { top: var(--orb-topo-altura); }
+.ag :is(.qm-g-nome, .qc-ev) .ag-mais { flex: none; color: #676879; font-size: 11px; }
+.ag-legenda { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.ag-legenda .qc-chip { height: 28px; padding: 0 10px 0 8px; }
+.ag-legenda .qc-chip small { color: #676879; font-size: 12px; }
+.ag-legenda .orb-ponto { width: 10px; height: 10px; }
+.ag-vazio { display: grid; justify-items: center; gap: 4px; margin-bottom: 14px; padding: 28px 20px; border: 1px dashed #c3c6d4; border-radius: 8px; color: #676879; text-align: center; }
+.ag-vazio strong { color: #323338; font-size: 15px; font-weight: 600; }
+
+/* ---------- cartão da tarefa ---------- */
+.ag-cartao.ag-cartao { width: min(400px, calc(100vw - 16px)); padding: 0; }
+.ag-cartao > header { display: flex; align-items: flex-start; gap: 8px; padding: 14px 10px 10px 16px; border-top: 6px solid var(--cor); border-radius: 8px 8px 0 0; }
+.ag-cartao > header > div { flex: 1; min-width: 0; }
+.ag-cartao > header small { display: block; padding: 0 6px; color: #676879; font-size: 13px; overflow-wrap: anywhere; }
+.ag-cartao__nome, .ag-cartao__campo { display: block; width: 100%; margin-left: 0; padding: 2px 6px; border: 1px solid transparent; border-radius: 4px; font: inherit; font-size: 18px; font-weight: 600; line-height: 1.35; text-align: left; overflow-wrap: anywhere; }
+.ag-cartao__nome:hover { border-color: #c3c6d4; }
+.ag-cartao__campo { border-color: #0073ea; background: #fff; color: inherit; }
+.ag-cartao__campo:focus { outline: none; }
+.ag-fechar { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 4px; color: #676879; font-size: 22px; line-height: 1; }
+.ag-fechar:hover, .ag-voltar:hover { background: #f0f1f5; color: #323338; }
+.ag-cartao > dl { display: grid; gap: 2px; padding: 0 10px 8px 16px; }
+.ag-cartao > dl > div { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: center; min-height: 36px; }
+.ag-cartao dt { color: #676879; font-size: 13px; }
+.ag-cartao dd { min-width: 0; margin: 0; }
+.ag-campo { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; width: 100%; min-height: 32px; padding: 3px 8px; border: 1px solid transparent; border-radius: 4px; text-align: left; }
+button.ag-campo:not(:disabled):hover { border-color: #c3c6d4; }
+button.ag-campo:disabled { cursor: default; }
+.ag-campo__vazio { color: #676879; }
+.ag-campo .avatar + .avatar { margin-left: -10px; box-shadow: 0 0 0 2px #fff; }
+.ag-status { display: inline-flex; align-items: center; gap: 8px; min-height: 26px; padding: 2px 12px; border-radius: 4px; background: color-mix(in srgb, var(--cor) 32%, #fff); font-weight: 500; }
+.ag-status::before { content: ""; width: 10px; height: 10px; border-radius: 3px; background: var(--cor); }
+.ag-atrasada, .ag-critica { padding: 1px 8px; border-radius: 10px; background: #fde4e8; color: #a01a31; font-size: 12px; font-weight: 600; }
+.ag-avanco { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; }
+.ag-avanco :is(input, progress) { flex: 1; min-width: 60px; height: 8px; accent-color: #00a863; }
+.ag-avanco input { height: 20px; cursor: pointer; }
+.ag-avanco output { min-width: 38px; font-weight: 500; text-align: right; font-variant-numeric: tabular-nums; }
+.ag-avanco small { color: #676879; font-size: 12px; }
+.ag-anteriores { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ag-anteriores li { display: flex; align-items: center; gap: 6px; }
+.ag-anteriores button { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; min-height: 28px; padding: 2px 8px; border-radius: 4px; text-align: left; }
+.ag-anteriores button:hover { background: #f0f1f5; }
+.ag-anteriores button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ag-cartao > footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-top: 1px solid #e6e9ef; }
+.ag-cartao .orb-botao { min-height: 32px; padding: 4px 14px; }
+
+/* a escolha da vez ocupa o cartão, com a seta para voltar */
+.ag-cartao > .orb-lista-opcoes { padding: 8px; }
+.ag-cartao > div:focus { outline: none; }
+.ag-voltar { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 4px; color: #676879; font-size: 22px; line-height: 1; }
+.ag-datas { position: relative; }
+.ag-datas > .ag-voltar { position: absolute; top: 20px; left: 8px; z-index: 1; }
+.ag-datas > .qi-cal { width: 100%; }
+.ag-datas > .qi-cal .qi-cal-box > header { padding-left: 28px; }
+
+/* ---------- criar tarefa e motivo da mudança ---------- */
+.ag-criar { width: min(340px, calc(100vw - 16px)); }
+.ag-criar form { display: grid; gap: 10px; padding: 8px; }
+.ag-criar strong, .ag-motivo strong { font-size: 16px; font-weight: 600; }
+.ag-criar label { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 8px; color: #676879; font-size: 13px; }
+.ag :is(input, select), :is(.ag-criar, .ag-motivo) :is(input, select) { font: inherit; }
+:is(.ag-criar, .ag-motivo) :is(input, select) { width: 100%; min-width: 0; min-height: 34px; padding: 4px 8px; border: 1px solid #c3c6d4; border-radius: 4px; background: #fff; color: #323338; font-size: 14px; }
+:is(.ag-criar, .ag-motivo) :is(input, select):hover { border-color: #323338; }
+:is(.ag-criar, .ag-motivo) :is(input, select):focus { outline: none; border-color: #0073ea; box-shadow: 0 0 0 1px #0073ea; }
+.ag-criar > form > input { min-height: 38px; font-size: 15px; }
+.ag-criar footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.ag-criar .orb-botao { min-height: 34px; padding: 4px 14px; }
+.ag-motivo { width: min(340px, calc(100vw - 16px)); }
+.ag-motivo.ag-motivo { display: grid; gap: 8px; padding: 14px; }
+.ag-motivo p { color: #676879; font-size: 13px; }
+.ag-motivos { display: flex; flex-wrap: wrap; gap: 6px; }
+.ag-motivos button { padding: 5px 12px; border: 1px solid #c3c6d4; border-radius: 16px; font-size: 13px; }
+.ag-motivos button:hover:not(:disabled) { border-color: #0073ea; background: #e5f0ff; color: #0060b9; }
+.ag-motivo .orb-link { justify-self: start; font-size: 13px; }
+
+@media (max-width: 720px) {
+  .ag { --g-altura: max(320px, calc(100dvh - 250px)); }
+  .ag-cartao > dl > div { grid-template-columns: 104px minmax(0, 1fr); }
+}

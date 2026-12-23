@@ -48,7 +48,7 @@ no servidor, com permissão e coberto por teste.
 | Preencher pelo teclado, colar da planilha e editar várias tarefas | Feito | |
 | Desfazer edições, exclusões e vínculos | Feito | A pilha vale enquanto a página está aberta |
 | Filtros com contagem, ordem, ocultar e agrupar sem recarregar | Feito | |
-| Mudar datas arrastando no Calendário e no Gantt, e vincular puxando a barra | Feito | |
+| Mudar datas arrastando no Calendário e no Gantt, e vincular puxando a barra | Feito | Vale no quadro e no Calendário da equipe |
 | Uso no celular | Feito | Arrastar com o dedo só foi simulado, não testado num aparelho |
 | Busca em todos os quadros da pessoa, pelo nome e pelas colunas | Feito | Não procura em atualizações nem em arquivos |
 | Sino de avisos em todas as páginas, que abre a tarefa | Feito | |

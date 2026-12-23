@@ -249,9 +249,8 @@ class AplicativoTestes(TestCase):
         self.assertEqual(evento.contexto["responsavel"]["id"], str(pessoa.id))
         mudanca_perfil = self.equipe.eventos.get(objeto=Objeto.MEMBRO, acao=Acao.ALTERACAO)
         self.assertEqual(mudanca_perfil.mudancas["papel"]["depois"], "Planejador")
-        agenda = executor.get(reverse("calendario", args=[self.equipe.id]),
-                              {"mes": "2026-11", "dia": "2026-11-27", "pessoa": pessoa.id})
-        self.assertContains(agenda, "Detalhar ligações")
+        agenda = executor.get(reverse("api_agenda", args=[self.equipe.id])).json()
+        self.assertEqual([t["nome"] for t in agenda["quadros"][0]["tarefas"]], ["Detalhar ligações"])
         self.assertEqual(self.client.post(papel, {"papel": "membro"}).status_code, 302)
         self.assertEqual(cliente.post(rota, dados).status_code, 404)
 

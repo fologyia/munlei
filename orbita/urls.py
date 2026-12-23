@@ -65,6 +65,7 @@ urlpatterns = [
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/remover/", arquivos.excluir_arquivo, name="excluir_arquivo"),
     path("api/v1/busca/", busca.api_busca, name="api_busca"),
     path("api/v1/avisos/", notificacoes.api_avisos, name="api_avisos"),
+    path("api/v1/equipes/<uuid:equipe_id>/agenda/", agenda.api_agenda, name="api_agenda"),
     path("api/v1/quadros/<uuid:quadro_id>/", views.api_quadro, name="api_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/eventos/", eventos_quadro, name="eventos_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),

@@ -93,8 +93,11 @@ class StatusNasTelasTestes(TestCase):
         self.assertEqual((painel["concluidas"], painel["contagem_ciclo"]), (1, 1))
 
     def test_telas_abrem_com_todos_os_status(self):
-        for url in (reverse("minhas_atividades"), reverse("quadro", args=[self.quadro.id]), reverse("calendario", args=[self.equipe.id]),
-                    reverse("calendario", args=[self.equipe.id]) + "?visao=gantt&mes=" + f"{self.hoje:%Y-%m}", reverse("metricas", args=[self.equipe.id]), reverse("graficos", args=[self.equipe.id])):
+        for url in (reverse("minhas_atividades"), reverse("quadro", args=[self.quadro.id]),
+                    reverse("metricas", args=[self.equipe.id]), reverse("graficos", args=[self.equipe.id])):
             resposta = self.client.get(url)
             self.assertEqual(resposta.status_code, 200, url)
             self.assertContains(resposta, "Em aprovação", msg_prefix=url)
+        agenda = self.client.get(reverse("api_agenda", args=[self.equipe.id])).json()
+        self.assertEqual(agenda["status"]["aprovacao"], "Em aprovação")
+        self.assertEqual({t["status"] for t in agenda["quadros"][0]["tarefas"]}, set(STATUS))

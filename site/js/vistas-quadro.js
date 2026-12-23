@@ -291,7 +291,7 @@ window.criarVistasQuadro = function (ctx) {
     // um período pode aparecer inteiro ou só pelo término, que é o que interessa nas tarefas longas
     const periodo = (id, nome, ler, mudar) => fontes.push(
       { id, nome, faixa: true, ler, mudar: (t, i, f) => mudar(i, f) },
-      { id: `${id}:fim`, nome: `Término de ${nome}`, comeco: (t) => ler(t)[0], ler: (t) => [ler(t)[1], ler(t)[1]], mudar: (t, i, f) => mudar((t && ler(t)[0]) || f, f) },
+      { id: `${id}:fim`, nome: `Término de ${nome}`, comeco: (t) => ler(t)[0], ler: (t) => [ler(t)[1], ler(t)[1]], mudar: (t, i, f) => mudar(f && ((t && ler(t)[0]) || f), f) }, // sem término, o período sai inteiro
     );
     if (da('crono') || !da('prazo')) periodo('crono', da('crono')?.nome || 'Cronograma', (t) => [t.inicio, t.fim], (inicio, fim) => ({ inicio, fim }));
     if (da('prazo')) fontes.push({ id: 'prazo', nome: da('prazo').nome, ler: (t) => [t.prazo, t.prazo], mudar: (t, prazo) => ({ prazo }) });
@@ -341,7 +341,7 @@ window.criarVistasQuadro = function (ctx) {
     avisar: ctx.avisar || anunciar,
     mover(id, inicio, fim, foco) {
       const t = ctx.tarefa(id), comeco = fonteDaAba().comeco?.(t);
-      if (comeco && fim < comeco) {
+      if (comeco && fim && fim < comeco) {
         ctx.render({ foco });
         (ctx.avisar || anunciar)(`“${t.nome}” começa em ${dataBR(comeco)}. O término não pode ser antes disso.`);
         return;
@@ -364,7 +364,7 @@ window.criarVistasQuadro = function (ctx) {
         cor: porGrupo ? ctx.corDoGrupo(t) : ST[t.status].cor,
         detalhe: [ST[t.status].rotulo, pessoas.map((p) => p.nome).join(', '), prazo && 'só prazo'].filter(Boolean).join(' · '),
         extra: pessoas.length ? ctx.htmlAvatar(pessoas[0], 18) : '',
-        ponto: marco, estica: fonte.faixa && !marco && !prazo, presa: Boolean(fonte.comeco && !prazo), leve: prazo, riscado: t.status === 'cancelado',
+        ponto: marco, estica: fonte.faixa && !marco && !prazo, leve: prazo, riscado: t.status === 'cancelado',
       });
     }
     const escolher = (rotulo, campo, itens, atual) =>

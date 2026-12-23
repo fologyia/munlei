@@ -60,12 +60,12 @@ window.orbita = (() => {
 
   // ------------------------------------------------------------ confirmação
   /** Pergunta numa janela no estilo do aplicativo. Resolve com true ou false. */
-  function confirmar({ titulo, texto = '', acao = 'Confirmar', perigo = false }) {
+  function confirmar({ titulo, texto = '', acao = 'Confirmar', cancelar = 'Cancelar', perigo = false }) {
     const janela = document.createElement('dialog');
     janela.className = 'orb-dialogo';
     janela.setAttribute('aria-labelledby', 'orb-dialogo-titulo');
     janela.innerHTML = `<form method="dialog"><h2 id="orb-dialogo-titulo">${esc(titulo)}</h2>${texto ? `<p>${esc(texto)}</p>` : ''}
-      <footer><button class="orb-botao orb-botao--secundario" value="nao">Cancelar</button><button class="orb-botao${perigo ? ' orb-botao--perigo' : ''}" value="sim">${esc(acao)}</button></footer></form>`;
+      <footer><button class="orb-botao orb-botao--secundario" value="nao">${esc(cancelar)}</button><button class="orb-botao${perigo ? ' orb-botao--perigo' : ''}" value="sim">${esc(acao)}</button></footer></form>`;
     const origem = document.activeElement;
     document.body.append(janela);
     janela.showModal();
@@ -84,7 +84,8 @@ window.orbita = (() => {
   let aberto = null;
   /**
    * Abre um popover preso ao botão; o mesmo botão fecha. Um de cada vez, com Esc e clique fora.
-   * `papel: 'menu'` liga as setas do teclado entre os itens. Devolve { el, fechar, posicionar } ou null.
+   * `papel: 'menu'` liga as setas do teclado entre os itens. Devolve { el, gatilho, fechar } ou null;
+   * quem redesenha a tela com ele aberto troca o `gatilho` pelo botão novo.
    */
   function popover(gatilho, op = {}) {
     const { html = '', classe = '', rotulo = '', papel = 'dialog', alinhar = 'inicio', aoFechar } = op;
@@ -102,7 +103,8 @@ window.orbita = (() => {
     if (el.showPopover) { el.popover = 'manual'; el.showPopover(); }
 
     function posicionar() {
-      const r = gatilho.getBoundingClientRect(), margem = 8;
+      if (!vez.gatilho.isConnected) return; // o botão saiu da tela: o popover fica onde está
+      const r = vez.gatilho.getBoundingClientRect(), margem = 8;
       const largura = el.offsetWidth, altura = el.offsetHeight;
       const x = alinhar === 'fim' ? r.right - largura : r.left;
       const cabeAbaixo = r.bottom + 6 + altura <= innerHeight - margem;
@@ -113,19 +115,21 @@ window.orbita = (() => {
     function fechar(devolverFoco = false) {
       if (aberto !== vez) return;
       aberto = null;
+      tamanho.disconnect();
       document.removeEventListener('pointerdown', fora, true);
       window.removeEventListener('scroll', posicionar, true);
       window.removeEventListener('resize', posicionar);
-      gatilho.setAttribute('aria-expanded', 'false');
+      const { gatilho: dono } = vez;
+      dono.setAttribute('aria-expanded', 'false');
       const focado = el.contains(document.activeElement);
       el.remove();
-      if ((devolverFoco || focado) && gatilho.isConnected) gatilho.focus();
+      if ((devolverFoco || focado) && dono.isConnected) dono.focus({ preventScroll: !devolverFoco });
       aoFechar?.();
     }
     function fora(e) {
-      if (!el.contains(e.target) && !gatilho.contains(e.target) && !aviso?.contains(e.target)) fechar();
+      if (!el.contains(e.target) && !vez.gatilho.contains(e.target) && !aviso?.contains(e.target)) fechar();
     }
-    const vez = { el, gatilho, fechar, posicionar };
+    const vez = { el, gatilho, fechar }, tamanho = new ResizeObserver(posicionar); // o conteúdo pode crescer depois de aberto
     aberto = vez;
     gatilho.setAttribute('aria-expanded', 'true');
     document.addEventListener('pointerdown', fora, true);
@@ -145,11 +149,69 @@ window.orbita = (() => {
       } else if (papel === 'menu' && e.key === 'Tab') fechar(true);
     });
     posicionar();
+    tamanho.observe(el);
     const primeiro = el.querySelector('[autofocus], [aria-current=true], [aria-checked=true]') ||
       (papel === 'menu' ? el.querySelector('[role^=menuitem]') : el);
     primeiro?.focus({ preventScroll: true });
     return vez;
   }
+
+  /** Fecha o popover que estiver aberto, seja de quem for. */
+  const fecharPopover = (devolverFoco = false) => aberto?.fechar(devolverFoco);
+
+  /**
+   * Lista de opções dentro de uma caixa: cada clique vale na hora. Item: { id, nome, sinal (HTML pronto antes do nome), nota }.
+   * `aoMudar` recebe o Set das marcadas; com `unica`, só uma fica marcada, e `limite` é quantas cabem. `antes`: HTML no começo do cabeçalho.
+   */
+  function listar(caixa, { rotulo, itens, marcadas = [], unica = false, antes = '', limite = Infinity, aoMudar }) {
+    const marcas = new Set(marcadas), longa = itens.length > 8;
+    const opcao = (i) => `<button type="button" role="${unica ? 'radio' : 'checkbox'}" data-id="${esc(i.id)}" aria-checked="${marcas.has(i.id)}">${i.sinal || ''}<span>${esc(i.nome)}${i.nota ? `<small>${esc(i.nota)}</small>` : ''}</span></button>`;
+    caixa.innerHTML = `<header>${antes}<strong>${esc(rotulo)}</strong>${unica ? '' : '<button type="button" class="orb-link" data-limpar>Limpar</button>'}</header>
+      ${longa ? `<input type="search" autocomplete="off" placeholder="Pesquisar" aria-label="Pesquisar em ${esc(rotulo)}">` : ''}
+      <div class="orb-escolha__itens" role="${unica ? 'radiogroup' : 'group'}" aria-label="${esc(rotulo)}">${itens.map(opcao).join('')}<p hidden>Nada encontrado.</p></div>`;
+    const botoes = [...caixa.querySelectorAll('.orb-escolha__itens > button')], limpar = caixa.querySelector('[data-limpar]');
+    const vazio = caixa.querySelector('.orb-escolha__itens > p'), busca = caixa.querySelector('input');
+    function pintar() {
+      for (const b of botoes) {
+        b.setAttribute('aria-checked', String(marcas.has(b.dataset.id)));
+        b.disabled = !unica && marcas.size >= limite && !marcas.has(b.dataset.id);
+      }
+      if (limpar) limpar.hidden = !marcas.size;
+    }
+    pintar();
+    (busca || botoes.find((b) => marcas.has(b.dataset.id)) || botoes[0])?.focus({ preventScroll: true });
+    caixa.onclick = (e) => {
+      const b = e.target.closest('.orb-escolha__itens > button');
+      if (b) {
+        const { id } = b.dataset;
+        if (unica) { marcas.clear(); marcas.add(id); } else if (!marcas.delete(id)) marcas.add(id);
+      } else if (e.target.closest('[data-limpar]')) { marcas.clear(); (busca || botoes[0])?.focus({ preventScroll: true }); }
+      else return;
+      pintar();
+      aoMudar(new Set(marcas));
+    };
+    caixa.oninput = () => {
+      const termo = normal(busca.value.trim());
+      itens.forEach((i, k) => { botoes[k].hidden = !normal(`${i.nome} ${i.nota || ''}`).includes(termo); });
+      vazio.hidden = botoes.some((b) => !b.hidden);
+    };
+    caixa.onkeydown = (e) => {
+      if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+      e.preventDefault();
+      const visiveis = botoes.filter((b) => !b.hidden && !b.disabled), i = visiveis.indexOf(document.activeElement);
+      visiveis.at(e.key === 'ArrowDown' ? (i + 1) % visiveis.length : i < 0 ? -1 : i - 1)?.focus();
+    };
+  }
+  /** A mesma lista num popover preso ao botão; com `unica`, escolher fecha. */
+  function escolher(gatilho, { alinhar, ...op }) {
+    const pop = popover(gatilho, { classe: 'orb-escolha', rotulo: op.rotulo, alinhar });
+    if (!pop) return null;
+    listar(pop.el, { ...op, aoMudar: (marcas) => { op.aoMudar(marcas); if (op.unica) pop.fechar(true); } });
+    return pop;
+  }
+
+  /** Iniciais da pessoa num círculo; `p` vem de pessoas_da_equipe. */
+  const avatar = (p, tamanho = 28) => `<span class="avatar avatar--round avatar--${p.avatar}" style="--size:${tamanho}px" aria-hidden="true">${esc(p.iniciais)}</span>`;
 
   // ------------------------------------------------------------ tempo e tarefas
   const relativo = new Intl.RelativeTimeFormat('pt-BR', { numeric: 'auto' });
@@ -173,5 +235,5 @@ window.orbita = (() => {
     if (document.dispatchEvent(pedido)) location.assign(url);
   }
 
-  return { esc, normal, plural, pedir, avisar, confirmar, popover, tempo, dataHora, abrirTarefa };
+  return { esc, normal, plural, pedir, avisar, confirmar, popover, fecharPopover, listar, escolher, avatar, tempo, dataHora, abrirTarefa };
 })();

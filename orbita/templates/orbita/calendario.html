@@ -3,141 +3,38 @@
 {% block titulo %}Calendário · {{ equipe.nome }} · Órbita{% endblock %}
 {% block largura %}container--xl{% endblock %}
 {% block corpo %}orb-app--agenda{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/calendario.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/gantt.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/agenda.css' %}">
+{% endblock %}
 {% block conteudo %}
 <div class="orb-titulo">
   <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
   <h1>Calendário da equipe</h1>
 </div>
-<section class="orb-card orb-agenda orb-agenda--painel" aria-label="Planejamento da equipe">
-  <nav class="orb-agenda__vistas" aria-label="Visualizações do planejamento">
-    <a href="{{ link_calendario }}"{% if visao == "calendario" %} aria-current="page"{% endif %}>
-      {% include "orbita/icone.html" with nome="calendario" only %}Calendário
-    </a>
-    <a href="{{ link_gantt }}"{% if visao == "gantt" %} aria-current="page"{% endif %}>
-      {% include "orbita/icone.html" with nome="gantt" only %}Gantt
-    </a>
-  </nav>
-  <details class="orb-agenda__filtros" data-filtros-agenda{% if form.errors %} data-erros{% endif %} open>
-    <summary>
-      <span>{% include "orbita/icone.html" with nome="filtro" only %}Filtros{% if total_filtros %} ({{ total_filtros }}){% endif %}</span>
-      {% include "orbita/icone.html" with nome="baixar" only %}
-    </summary>
-    <form method="get" class="orb-filtros" aria-label="Filtros do planejamento" data-auto>
-      {{ form.non_field_errors }}
-      {% for campo in form.hidden_fields %}{{ campo }}{{ campo.errors }}{% endfor %}
-      {% if dia %}<input type="hidden" name="dia" value="{{ dia|date:'Y-m-d' }}">{% endif %}
-      <div class="orb-filtros__campos">
-        {% for campo in form.visible_fields %}
-          <div class="orb-filtros__campo">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
-        {% endfor %}
-        <div class="orb-agenda__filtro-acoes">
-          <button type="submit" class="orb-botao">Aplicar filtros</button>
-          {% if total_filtros %}<a class="orb-link" href="{{ limpar }}">Limpar</a>{% endif %}
-        </div>
-      </div>
-    </form>
-  </details>
-  {% if mes %}
-    <div class="orb-agenda__topo">
-      <h2 id="agenda-mes">{{ nome_mes }}</h2>
-      <nav class="orb-agenda__periodo" aria-label="Navegação por mês">
-        {% if anterior %}<a href="{{ anterior }}" aria-label="Mês anterior" title="Mês anterior">{% include "orbita/icone.html" with nome="anterior" only %}</a>{% endif %}
-        <a href="{{ hoje }}">Hoje</a>
-        {% if proximo %}<a href="{{ proximo }}" aria-label="Próximo mês" title="Próximo mês">{% include "orbita/icone.html" with nome="avancar" only %}</a>{% endif %}
-        {% if minha_agenda %}<a class="orb-botao orb-botao--secundario" href="{{ minha_agenda }}">Minha agenda</a>{% endif %}
-        {% if planejador and quadro_filtrado %}<a class="orb-botao orb-botao--secundario" href="{% url 'replanejar' quadro_filtrado.id %}">Planejar etapas</a>{% endif %}
-        {% if planejador and quadro_filtrado and visao == "gantt" %}
-          <a class="orb-botao" href="{% url 'quadro' quadro_filtrado.id %}?visao=gantt">Editar vínculos no quadro</a>
-        {% endif %}
-      </nav>
-    </div>
-    {% if visao == "gantt" %}
-      {% include "orbita/gantt.html" %}
-    {% else %}
-    <div class="orb-agenda__grade">
-      <span class="orb-agenda__semana"><abbr title="Segunda-feira">Seg</abbr></span>
-      <span class="orb-agenda__semana"><abbr title="Terça-feira">Ter</abbr></span>
-      <span class="orb-agenda__semana"><abbr title="Quarta-feira">Qua</abbr></span>
-      <span class="orb-agenda__semana"><abbr title="Quinta-feira">Qui</abbr></span>
-      <span class="orb-agenda__semana"><abbr title="Sexta-feira">Sex</abbr></span>
-      <span class="orb-agenda__semana"><abbr title="Sábado">Sáb</abbr></span>
-      <span class="orb-agenda__semana"><abbr title="Domingo">Dom</abbr></span>
-      {% for semana in semanas %}
-        {% for item in semana %}
-          {% if item.mes_atual %}
-            <a class="orb-agenda__dia{% if item.selecionado %} is-selecionado{% endif %}{% if item.hoje %} is-hoje{% endif %}{% if item.nao_util %} is-fim-de-semana{% endif %}" href="{{ item.link }}"
-               {% if item.selecionado %}aria-current="date"{% endif %}
-               aria-label="{{ item.dia|date:'d/m/Y' }}{% if item.hoje %}, hoje{% endif %}. No cronograma {{ item.planejadas }}. Conclusões {{ item.concluidas }}.">
-              <span>{{ item.dia.day }}</span>
-              {% if item.destaque %}
-                <span class="orb-agenda__destaque orb-gantt--{{ item.destaque.codigo }}" aria-hidden="true">{{ item.destaque.nome }}</span>
-              {% endif %}
-              <span class="orb-agenda__marcas" aria-hidden="true">
-                {% if item.planejadas %}<span class="orb-agenda__planejada">{{ item.planejadas }}</span>{% endif %}
-                {% if item.concluidas %}<span class="orb-agenda__concluida">{{ item.concluidas }}</span>{% endif %}
-              </span>
-            </a>
-          {% else %}
-            <span class="orb-agenda__dia orb-agenda__fora" aria-hidden="true">{{ item.dia.day }}</span>
-          {% endif %}
-        {% endfor %}
-      {% endfor %}
-    </div>
-    <div class="orb-agenda__legenda">
-      <span><i class="orb-agenda__planejada" aria-hidden="true"></i>No cronograma</span>
-      <span><i class="orb-agenda__concluida" aria-hidden="true"></i>Conclusões registradas</span>
-    </div>
-    {% endif %}
-  {% endif %}
-</section>
-{% if semanas %}
-  <section class="orb-card orb-agenda" id="programacao" aria-labelledby="agenda-dia">
-    <h2 id="agenda-dia">{{ dia|date:"d/m/Y" }}</h2>
-    <div class="orb-paineis">
-      <div>
-        <h3>No cronograma</h3>
-        <ul class="orb-agenda__itens">
-          {% for item in atividades.cronograma %}{% include "orbita/item_agenda.html" %}{% empty %}
-            <li class="orb-nota">Nenhuma tarefa no cronograma deste dia.</li>
-          {% endfor %}
-        </ul>
-      </div>
-      <div>
-        <h3>Conclusões registradas</h3>
-        <ul class="orb-agenda__itens">
-          {% for item in atividades.conclusoes %}{% include "orbita/item_agenda.html" %}{% empty %}
-            <li class="orb-nota">Nenhuma conclusão registrada neste dia.</li>
-          {% endfor %}
-        </ul>
-      </div>
-    </div>
-  </section>
-  <div class="orb-paineis orb-agenda orb-agenda__resumo">
-    <section class="orb-card">
-      <h2>Em andamento agora</h2>
-      <ul class="orb-agenda__itens">
-        {% for item in andamento %}{% include "orbita/item_agenda.html" %}{% empty %}
-          <li class="orb-nota">Nenhuma tarefa em andamento para estes filtros.</li>
-        {% endfor %}
-      </ul>
-    </section>
-    <section class="orb-card">
-      <h2>Próximas tarefas do mês</h2>
-      <ul class="orb-agenda__itens">
-        {% for item in proximas %}{% include "orbita/item_agenda.html" %}{% empty %}
-          <li class="orb-nota">Nenhuma próxima tarefa no mês para estes filtros.</li>
-        {% endfor %}
-      </ul>
-    </section>
-    <section class="orb-card">
-      <h2>Tarefas abertas sem data</h2>
-      <ul class="orb-agenda__itens">
-        {% for item in sem_datas %}{% include "orbita/item_agenda.html" %}{% empty %}
-          <li class="orb-nota">Nenhuma tarefa aberta sem data para estes filtros.</li>
-        {% endfor %}
-      </ul>
-    </section>
+<section class="ag" data-agenda="{{ equipe.id }}" data-api="{% url 'api_agenda' equipe.id %}" aria-label="Calendário da equipe">
+  <div class="orb-abas" role="tablist" aria-label="Visualizações">
+    <button type="button" role="tab" data-visao="calendario" aria-selected="false">{% include "orbita/icone.html" with nome="calendario" only %}Calendário</button>
+    <button type="button" role="tab" data-visao="gantt" aria-selected="false">{% include "orbita/icone.html" with nome="gantt" only %}Gantt</button>
   </div>
-{% endif %}
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    {% if planejador %}<button type="button" class="orb-botao" data-ag="criar" aria-haspopup="dialog" aria-expanded="false">Criar tarefa</button>{% endif %}
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" aria-label="Pesquisar tarefas, quadros e pessoas" autocomplete="off" spellcheck="false" data-ag-busca></label>
+    <button type="button" class="orb-filtro" data-ag="minhas" aria-pressed="false">{% include "orbita/icone.html" with nome="pessoa" only %}<span>Minhas tarefas</span></button>
+    <button type="button" class="orb-filtro" data-ag="pessoa" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="equipes" only %}<span>Pessoa</span></button>
+    <button type="button" class="orb-filtro" data-ag="quadro" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="quadro" only %}<span>Quadro</span></button>
+    <button type="button" class="orb-filtro" data-ag="status" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="status" only %}<span>Status</span></button>
+    <button type="button" class="orb-link" data-ag="limpar" hidden>Limpar filtros</button>
+    <span class="orb-barra__info" data-ag-info role="status"></span>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">O calendário da equipe precisa do JavaScript ligado no navegador.</p></noscript>
+</section>
+{{ dados|json_script:"agenda-dados" }}
 {% endblock %}
-{% block scripts %}<script src="{% estatico 'js/agenda.js' %}" defer></script>{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/gantt.js' %}" defer></script>
+<script src="{% estatico 'js/agenda.js' %}" defer></script>
+{% endblock %}
