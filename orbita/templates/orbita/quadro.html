@@ -24,7 +24,7 @@
       <a href="{% url 'replanejar' quadro.id %}" class="orb-link">Planejar etapas</a>
     {% endif %}
     <a href="{% url 'calendario' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Calendário do quadro</a>
-    <a href="{% url 'calendario' quadro.equipe_id %}?quadro={{ quadro.id }}&amp;visao=gantt" class="orb-link">Gantt do quadro</a>
+    <a href="{% url 'quadro' quadro.id %}?visao=gantt" class="orb-link">Gantt do quadro</a>
     {% if quadro.projeto_id %}<a href="{% url 'projeto' quadro.projeto_id %}" class="orb-link">Projeto: {{ quadro.projeto.titulo }}</a>{% endif %}
     <a href="{% url 'arquivos_quadro' quadro.id %}" class="orb-link">Arquivos</a>
     <a href="{% url 'assistente' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Consultar assistente</a>
@@ -33,7 +33,7 @@
     {% endif %}
     <button type="button" class="orb-link" data-acao="atalhos">Atalhos do teclado</button>
   </div></details>
-  <div id="qd-compartilhado" data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planejador %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}"
+  <div id="qd-compartilhado" data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planejador %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"
        {% if eventos_ativos %}data-eventos="{% url 'eventos_quadro' quadro.id %}"{% endif %}
        data-quadro="{{ quadro.id }}" data-pessoa="{{ request.user.id }}" data-autor="{{ request.user.first_name|default:'Membro' }}" data-etag="{{ etag }}"
        {% if email_atualizacoes %}data-email-url="{% url 'link_email_tarefa' quadro.id '__tarefa__' %}"{% endif %}

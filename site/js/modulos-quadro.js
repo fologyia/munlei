@@ -47,9 +47,10 @@ window.criarModulosQuadro = function (ctx) {
     conclusao: ['Data de conclusão', '✔', '#037f4c'],
     farol: ['Farol de prazo', '◉', '#d83a52'],
     reprogramacao: ['Reprogramações', '↻', '#b35f00'],
+    depende: ['Depende de', '⇥', '#5559df'],
   };
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
-  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao'];
+  const UNICAS = ['arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao', 'depende'];
   /* Farol de prazo, calculado no servidor pela data de hoje: [rótulo no filtro, texto da célula, cor, texto escuro?].
      A ordem é a da urgência e também a da ordenação da coluna. */
   const FAROL = {
@@ -115,6 +116,10 @@ window.criarModulosQuadro = function (ctx) {
   const farolDe = (t) => plano.estado.dados?.farol?.[t.id] || null;
   const reprogramacoesDe = (t) => plano.estado.dados?.reprogramacoes?.tarefas?.[t.id] || null;
   const ligadoDe = (t) => (subitens(t).length ? null : plano.estado.dados?.ligados?.[t.id] || null);
+  /** De quem a tarefa depende. O vínculo só existe no servidor; aqui ele chega com o planejamento. */
+  const vinculosDe = (t) => (plano.estado.dados?.vinculos?.[t.id] || []).filter((v) => tarefa(v.id));
+  const TIPOS_VINCULO = { TI: 'Começa após o término', II: 'Começa com o início', TT: 'Termina com o término', IT: 'Termina após o início' };
+  const nomeVinculo = (v) => tarefa(v.id).nome + (v.tipo === 'TI' && !v.defasagem ? '' : ` (${v.tipo}${v.defasagem ? ` ${sinal(v.defasagem)}` : ''})`);
   const dataBR = (s) => (s ? s.split('-').reverse().join('/') : '—');
   const sinal = (n) => `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n)} d`;
   const noCpm = (t) => plano.estado.dados?.cpm?.tarefas?.[t.id];
@@ -232,6 +237,9 @@ window.criarModulosQuadro = function (ctx) {
     FAROL,
     farolDe,
     reprogramacoesDe,
+    vinculosDe,
+    nomeVinculo,
+    editarVinculos: (b, t) => editarVinculos(b, t),
     dataBR,
     valorCampo: (t, id) => valorCampo(t, id),
     rotuloCampo: (id, v) => rotuloCampo(id, v),
@@ -747,7 +755,7 @@ window.criarModulosQuadro = function (ctx) {
       if (t.status !== 'feito') return '<span class="qm-folga is-vazia" title="Preenchida quando a tarefa é concluída">—</span>';
       return `<button class="qm-cel qm-peso" ${base} aria-label="Conclusão de ${esc(t.nome)}: ${t.conclusao ? dataBR(t.conclusao) : 'data não informada'}">${t.conclusao ? dataBR(t.conclusao) : '<span class="qm-dica">Informar</span>'}</button>`;
     }
-    if (c.tipo === 'farol' || c.tipo === 'reprogramacao') {
+    if (['farol', 'reprogramacao', 'depende'].includes(c.tipo)) {
       if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
       if (!plano.estado.dados) return '<span class="qm-folga is-vazia">…</span>';
     }
@@ -756,6 +764,12 @@ window.criarModulosQuadro = function (ctx) {
       if (!f) return '<span class="qm-folga is-vazia">…</span>';
       const [, texto, cor, escuro] = FAROL[f[0]];
       return `<button class="qm-cel qm-folga qm-farol is-cor${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog" aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}">${esc(texto(f[1]))}</button>`;
+    }
+    if (c.tipo === 'depende') {
+      const vs = vinculosDe(t), nomes = vs.map(nomeVinculo), conflito = vs.some((v) => v.conflito);
+      const dica = nomes.join(', ') + (conflito ? '. As datas atuais não respeitam o vínculo' : '');
+      return `<button class="qm-cel qm-depende${conflito ? ' is-conflito' : ''}" ${base} aria-haspopup="dialog"${dica ? ` title="${esc(dica)}"` : ''} aria-label="${esc(c.nome)}, ${esc(t.nome)}: ${esc(dica || 'vazio')}">${
+        conflito ? ico('alerta') : ''}${vs.length ? `<span class="qm-chip-valor">${esc(nomes[0])}</span>` : ''}${vs.length > 1 ? `<b>+${vs.length - 1}</b>` : ''}</button>`;
     }
     if (c.tipo === 'reprogramacao') {
       const r = reprogramacoesDe(t);
@@ -785,7 +799,7 @@ window.criarModulosQuadro = function (ctx) {
     else if (n?.critica) [classe, texto, dica] = ['is-critica is-cor', 'Crítica', 'Sem folga: atrasar esta tarefa atrasa o quadro'];
     else if (n) [classe, texto, dica] = ['is-folga is-cor is-escuro', `${n.folga} d folga`, `Pode atrasar ${n.folga} dia(s) útil(eis) sem atrasar o quadro`];
     if (n?.violada) dica += '. As datas atuais violam um vínculo.';
-    return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ' <span aria-hidden="true">⚠</span>' : ''}</button>`;
+    return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ` ${ico('alerta')}` : ''}</button>`;
   }
   function editarAvanco(b, t) {
     if (subitens(t).length) return avisar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
@@ -836,14 +850,22 @@ window.criarModulosQuadro = function (ctx) {
              <label>Linha<select name="tarefa" required disabled><option value="">Escolha o quadro</option></select></label>
              <button class="qd-btn qd-btn--primario">Ligar</button></form><p class="qm-nota">O % desta tarefa passa a acompanhar a linha escolhida.</p>`}
         <p class="qm-feriados__erro" role="alert" data-erro></p>`,
-      aoAcao: (op) => { if (op === 'desligar') enviar({ remover: true }, 'O avanço voltou a ser informado à mão.'); },
+      aoAcao: (op) => {
+        if (op !== 'desligar') return;
+        // se a linha do cronograma não existe mais, não há a que voltar
+        enviar({ remover: true }, 'O avanço voltou a ser informado à mão.', v.existe && (() => {
+          mandar({ quadro: v.quadro, tarefa: v.tarefa });
+          return { msg: 'o avanço voltou a vir do cronograma' };
+        }));
+      },
     });
     const erro = (texto) => { if (el.isConnected) el.querySelector('[data-erro]').textContent = texto || ''; };
-    async function enviar(corpo, mensagem) {
+    const mandar = (corpo) => plano.avancoLigado(t.id, corpo).then((r) => { if (!r.ok) avisar(r.erro); });
+    async function enviar(corpo, msg, desfazer) {
       const r = await plano.avancoLigado(t.id, corpo);
       if (!r.ok) return erro(r.erro);
       if (el.isConnected) fecharPop(true);
-      anunciar(mensagem);
+      registrarDesfazer({ msg, manter: true, desfazer });
     }
     const form = el.querySelector('form');
     if (!form) return;
@@ -865,8 +887,142 @@ window.criarModulosQuadro = function (ctx) {
     };
     form.onsubmit = (e) => {
       e.preventDefault();
-      enviar({ quadro: quadro.value, tarefa: linha.value }, `O avanço de ${t.nome} agora vem do cronograma.`);
+      const antes = t.avanco;
+      enviar({ quadro: quadro.value, tarefa: linha.value }, `O avanço de ${t.nome} agora vem do cronograma.`, () => {
+        const x = tarefa(t.id);
+        if (x && antes == null) delete x.avanco;
+        else if (x) x.avanco = antes;
+        mandar({ remover: true });
+        return { msg: 'o avanço voltou a ser informado à mão' };
+      });
     };
+  }
+  /** Vínculos da tarefa: escolher de quem ela depende, o tipo e a defasagem. Cada mudança já fica salva e tem Desfazer. */
+  function editarVinculos(b, t) {
+    const pode = ctx.podePlanejar;
+    let itens = vinculosDe(t), ajuste = [], pendencias = [], fila = Promise.resolve();
+    if (!pode && !itens.length) return avisar('Os vínculos são definidos pelo planejamento.');
+    const codigo = layout().colunas.find((c) => c.chave);
+    const periodo = (x) => (x.inicio ? ctx.intervalo(x.inicio, x.fim) : 'sem cronograma');
+    const linha = (v) => {
+      const x = tarefa(v.id), nome = esc(x.nome);
+      const regra = pode
+        ? `<select data-campo="tipo" aria-label="Tipo do vínculo com ${nome}">${Object.entries(TIPOS_VINCULO).map(([id, n]) => `<option value="${id}"${id === v.tipo ? ' selected' : ''}>${n} (${id})</option>`).join('')}</select>
+           <label title="Dias úteis de espera; negativo adianta"><input type="number" data-campo="defasagem" min="-366" max="366" step="1" value="${v.defasagem}" aria-label="Defasagem em dias úteis do vínculo com ${nome}">dias</label>`
+        : `<small>${TIPOS_VINCULO[v.tipo]} (${v.tipo})${v.defasagem ? ` ${sinal(v.defasagem)}` : ''}</small>`;
+      return `<li data-id="${esc(v.id)}"><div><b title="${nome}">${nome}</b><small>${esc(periodo(x))}</small>${pode ? `<button type="button" class="qd-ibtn" data-op="tirar" aria-label="Retirar o vínculo com ${nome}" title="Retirar">${ico('fechar')}</button>` : ''}</div><div>${regra}</div></li>`;
+    };
+    const opcoes = () => {
+      const fora = new Set([t.id, ...itens.map((v) => v.id)]);
+      return dados().tarefas.filter((x) => !fora.has(x.id) && x.status !== 'cancelado').map((x) => {
+        const detalhe = [codigo && textoCelula(codigo, x), dados().grupos.find((g) => g.id === x.grupo)?.nome].filter(Boolean).join(' · ');
+        return `<button type="button" class="qd-menu-item" data-op="v:${esc(x.id)}" data-nome="${esc(ctx.normalizar(`${x.nome} ${detalhe}`))}"><span>${esc(x.nome)}<small>${esc(detalhe)}</small></span></button>`;
+      }).join('');
+    };
+    const el = abrirPop(b, {
+      tipo: 'dialog', rotulo: `Vínculos de ${t.nome}`, classe: 'qm-editor qm-vinculos', focar: pode ? '.qd-pessoa-busca' : 'button',
+      html: `<strong>${esc(t.nome)} depende de</strong><ul data-itens></ul><div data-aviso></div>
+        ${pode ? `<input type="search" class="qd-pessoa-busca" maxlength="80" autocomplete="off" placeholder="Buscar tarefa para vincular" aria-label="Buscar tarefa para vincular"><div class="qm-vinculos__opcoes" data-livres></div><p class="qm-nota" data-nada hidden>Nenhuma tarefa encontrada.</p>` : ''}
+        <p class="qm-feriados__erro" role="alert" data-erro></p>`,
+      aoAcao: (op, botao) => {
+        if (op === 'tirar') {
+          const id = botao.closest('li').dataset.id;
+          return mudar({ id, remover: true }, `“${tarefa(id).nome}” não é mais predecessora.`);
+        }
+        if (op === 'ajustar') return ajustar();
+        const id = op.slice(2);
+        mudar({ id }, `Agora depende de “${tarefa(id).nome}”.`);
+      },
+    });
+    const parte = (nome) => el.querySelector(`[data-${nome}]`), busca = el.querySelector('.qd-pessoa-busca');
+    function filtrar() {
+      const q = ctx.normalizar(busca.value), botoes = [...parte('livres').children];
+      for (const x of botoes) x.hidden = !x.dataset.nome.includes(q);
+      parte('nada').hidden = botoes.some((x) => !x.hidden);
+    }
+    function pintarAviso() {
+      for (const li of parte('itens').children) li.classList.toggle('is-conflito', !!itens.find((v) => v.id === li.dataset.id)?.conflito);
+      const n = ajuste.length;
+      const mudam = ajuste.slice(0, 5).map((a) => tarefa(a.id) && `<li><b>${esc(tarefa(a.id).nome)}</b> ${esc(periodo(tarefa(a.id)))} → ${esc(periodo(a))}</li>`).filter(Boolean).join('');
+      parte('aviso').innerHTML = (n
+        ? `<div class="qm-vinculos__ajuste" role="status"><p>Para respeitar os vínculos, ${n === 1 ? '1 tarefa muda' : `${n} tarefas mudam`} de data:</p><ul>${mudam}${n > 5 ? `<li>e mais ${n - 5}</li>` : ''}</ul>${pode ? '<button type="button" class="qd-btn qd-btn--primario" data-op="ajustar">Ajustar datas</button>' : ''}</div>` : '') +
+        pendencias.slice(0, 5).map((p) => `<p class="qm-nota"><b>${esc(p.nome)}</b>: ${esc(p.motivo)}</p>`).join('');
+    }
+    function pintar() {
+      parte('itens').innerHTML = itens.filter((v) => tarefa(v.id)).map(linha).join('');
+      if (pode) { parte('livres').innerHTML = opcoes(); filtrar(); }
+      pintarAviso();
+    }
+    /** Um pedido por vez, e cada um guarda como o vínculo estava logo antes dele: o Desfazer volta passo a passo. */
+    function mudar(pedido, msg, soAviso = false) {
+      fila = fila.then(async () => {
+        const antes = itens.find((v) => v.id === pedido.id);
+        const volta = antes ? { id: antes.id, tipo: antes.tipo, defasagem: antes.defasagem } : { id: pedido.id, remover: true };
+        const r = await plano.vinculos(t.id, pedido);
+        if (!r.ok) {
+          if (!el.isConnected) return avisar(r.erro);
+          pintar();
+          parte('erro').textContent = r.erro;
+          return;
+        }
+        registrarDesfazer({
+          msg, manter: true,
+          desfazer: () => {
+            plano.vinculos(t.id, volta).then((x) => { if (!x.ok) avisar(x.erro); });
+            return { msg: 'o vínculo voltou ao que era' };
+          },
+        });
+        ({ itens, ajuste, pendencias } = r);
+        if (!el.isConnected) return;
+        parte('erro').textContent = '';
+        if (soAviso) return pintarAviso();
+        busca.value = '';
+        pintar();
+        busca.focus({ preventScroll: true });
+      });
+    }
+    function ajustar() {
+      const n = ajuste.length, marcadas = ui.selecionados;
+      for (const a of ajuste) {
+        const x = tarefa(a.id);
+        if (x) Object.assign(x, { inicio: a.inicio, fim: a.fim, prazo: a.prazo });
+      }
+      fecharPop(false);
+      ui.selecionados = new Set(); // cada tarefa tem a sua data: a edição em lote não vale aqui
+      salvar();
+      ui.selecionados = marcadas;
+      render({ foco: b.dataset.k });
+      registrarDesfazer({ msg: n === 1 ? '1 tarefa com nova data.' : `${n} tarefas com novas datas.` });
+    }
+    el.addEventListener('change', (e) => {
+      const campo = e.target.dataset.campo, li = e.target.closest('li[data-id]');
+      if (!campo || !li) return;
+      const v = itens.find((x) => x.id === li.dataset.id), numero = li.querySelector('[data-campo="defasagem"]');
+      if (!numero.checkValidity() || numero.value === '') { numero.value = v.defasagem; parte('erro').textContent = 'Use dias inteiros, de -366 a 366.'; return; }
+      const novo = { id: v.id, tipo: li.querySelector('[data-campo="tipo"]').value, defasagem: Number(numero.value) };
+      mudar(novo, `Vínculo com “${tarefa(v.id).nome}” alterado.`, true);
+    });
+    el.addEventListener('keydown', (e) => {
+      const passo = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (e.key === 'Enter' && e.target === busca) {
+        e.preventDefault();
+        if (busca.value.trim()) parte('livres').querySelector('button:not([hidden])')?.click();
+      } else if (passo && (e.target === busca || e.target.closest('[data-livres]'))) {
+        e.preventDefault();
+        const pontos = [busca, ...parte('livres').querySelectorAll('button:not([hidden])')];
+        pontos[Math.max(0, Math.min(pontos.indexOf(e.target) + passo, pontos.length - 1))].focus();
+      }
+    });
+    busca?.addEventListener('input', filtrar);
+    pintar();
+    plano.vinculos(t.id).then((r) => {
+      if (!el.isConnected) return;
+      if (!r.ok) { parte('erro').textContent = r.erro; return; }
+      const mudou = JSON.stringify(r.itens) !== JSON.stringify(itens);
+      ({ itens, ajuste, pendencias } = r);
+      if (mudou) pintar();
+      else pintarAviso();
+    });
   }
   function explicarFarol(b, t) {
     const f = farolDe(t);
@@ -1111,6 +1267,7 @@ window.criarModulosQuadro = function (ctx) {
       case 'conclusao': return t.status === 'feito' && t.conclusao ? dataBR(t.conclusao) : '';
       case 'farol': { const f = farolDe(t); return f ? FAROL[f[0]][1](f[1]) : ''; }
       case 'reprogramacao': { const r = reprogramacoesDe(t); return r ? `${r.n}× ${sinal(r.dias)}` : ''; }
+      case 'depende': return vinculosDe(t).map(nomeVinculo).join(', ');
       case 'folga': {
         const x = noCpm(t);
         return !x || t.status === 'cancelado' ? '' : t.status === 'feito' ? 'Concluída' : x.critica ? 'Crítica' : `${x.folga} d`;
@@ -1209,6 +1366,7 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'realizado') return apontarHoras(b, t);
     if (c.tipo === 'farol') return explicarFarol(b, t);
     if (c.tipo === 'reprogramacao') return abrirReprogramacoes(b, t);
+    if (c.tipo === 'depende') return editarVinculos(b, t);
     if (c.tipo === 'conclusao') {
       return window.calendarioItem(b, t.conclusao || '', null, (d) => {
         if (d > ctx.hoje()) return avisar('A data de conclusão não pode ficar no futuro.');
@@ -1307,6 +1465,7 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'eap') return eap(t);
     if (id === 'farol') return farolDe(t)?.[0] || '';
     if (id === 'reprogramacao') { const r = reprogramacoesDe(t); return !r ? '' : r.pendentes ? 'pendente' : 'informado'; }
+    if (id === 'depende') return vinculosDe(t).map(nomeVinculo).join(', ');
     if (id === 'hh') return String(horasPlanejadas(t) ?? '');
     if (id === 'realizado') return String(horasApontadas(t) || '');
     if (id === 'folga') return String(noCpm(t)?.folga ?? '');
@@ -1315,13 +1474,15 @@ window.criarModulosQuadro = function (ctx) {
   function rotuloCampo(id, v) {
     const opcao = opcoesCampo(id).find(([key]) => key === v)?.[1];
     if (opcao || !v) return opcao || 'Em branco';
+    if (id === 'depende') return tarefa(v)?.nome || v;
     if (dataValida(v)) return ctx.curta(v);
     if (id === 'avanco') return `${v}%`;
     if (id === 'hh' || id === 'realizado') return hora(Number(v));
     const c = coluna(id);
     return (c && textoValor(c, v)) || v;
   }
-  const valoresCampo = (t, id) => (id === 'pessoa' ? ctx.responsaveis(t) : [valorCampo(t, id)].filter(Boolean));
+  const valoresCampo = (t, id) =>
+    id === 'pessoa' ? ctx.responsaveis(t) : id === 'depende' ? vinculosDe(t).map((v) => v.id) : [valorCampo(t, id)].filter(Boolean);
   /** Várias escolhas na mesma coluna ficam uma por linha e valem como "ou". */
   const escolhasDe = (v) => (v ? v.split(/\n(?=valor:|vazio:|prazo:)/) : []);
   function combina(t, id, v) {

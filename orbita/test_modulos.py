@@ -1,6 +1,7 @@
 from copy import deepcopy
 from email.message import EmailMessage
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -68,6 +69,11 @@ class ModulosDoQuadroTestes(SimpleTestCase):
         item["pai"] = "t2"
         with self.assertRaises(ValidationError):
             validar_documento(self.documento, set())
+
+    def test_demonstracao_publica_carrega_os_estilos_do_quadro(self):
+        pagina = (settings.SITE / "index.html").read_text(encoding="utf-8")
+        for folha in ("modulos-quadro", "quadro-tema", "planejamento-quadro"):
+            self.assertIn(f'href="css/{folha}.css"', pagina)
 
 
 @override_settings(ORB_EMAIL_ATUALIZACOES="atualizacoes@example.org")

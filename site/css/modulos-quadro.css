@@ -211,6 +211,12 @@
 .qi-drawer>nav button:hover { background:var(--qd-hover); }
 .qi-drawer>nav [aria-pressed=true] { background:transparent; color:var(--qd-texto); font-weight:500; }
 .qi-drawer>nav [aria-pressed=true]::after { background:var(--c-primary); }
+@media (max-width:700px) {
+  /* as abas ficam numa linha só; se não couberem, deslizam */
+  .qi-drawer>nav { gap:0; padding-inline:12px; overflow-x:auto; scrollbar-width:none; }
+  .qi-drawer>nav button { flex:none; white-space:nowrap; }
+  .qi-drawer>nav button::after { bottom:0; }
+}
 .qi-corpo { height:calc(100% - 108px); padding:20px 24px; background:#fff; }
 .qi-nota { display:grid; gap:8px; padding:12px; border:1px solid var(--qd-linha-2); border-radius:8px; background:#fff; }
 .qi-nota:focus-within { border-color:var(--c-primary); box-shadow:0 0 0 1px var(--c-primary); }

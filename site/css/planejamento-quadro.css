@@ -219,4 +219,56 @@
 .qm-curva circle.p-real { fill:var(--s-done); }
 .qm-curva circle.is-ativo,.qm-curva circle:focus { r:7; outline:none; }
 .qm-curva__leitura { min-height:20px; margin-top:6px; font-size:13px; font-weight:600; color:var(--qd-texto); }
-@media (max-width:700px) { .qm-g { --g-nome:150px; } }
+@media (max-width:700px) {
+  .qm-g { --g-nome:150px; }
+  .qm-g-nome { padding:0 6px 0 10px; }
+  /* com etiquetas, o nome fica na linha de cima inteira e elas embaixo dele */
+  .qm-g-nome:has(> .qm-pilula, > .qm-g-atraso) { display:grid; grid-template-columns:auto 1fr auto; align-content:center; gap:1px 6px; }
+  .qm-g-nome:has(> .qm-pilula, > .qm-g-atraso) > .qm-tarefa { grid-column:1 / 3; line-height:1.3; }
+  .qm-g-nome > .qm-pilula { grid-row:2; padding:0 8px; font-size:11px; line-height:16px; }
+  .qm-g-nome > .qm-g-atraso { grid-row:2; line-height:16px; white-space:nowrap; }
+  .qm-g-nome > .qm-g-elo { grid-column:3; grid-row:1 / 3; }
+}
+
+/* vínculos entre tarefas: célula "Depende de", botão no Gantt e janela de edição */
+.quadro .qm-depende { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 8px; }
+.quadro .qm-depende .qm-chip-valor { min-width:0; max-width:none; padding:0 8px; }
+.quadro .qm-depende b { flex:none; color:var(--qd-mudo); font-size:12px; font-weight:500; }
+.quadro .qm-depende .qd-ico, .quadro .qm-folga.is-violada .qd-ico { flex:none; width:16px; height:16px; }
+.quadro .qm-depende.is-conflito > .qd-ico { color:var(--s-stuck); }
+.quadro .qm-depende.is-conflito .qm-chip-valor { background:#fbe3e7; }
+.qm-g-setas path.is-conflito { stroke:var(--s-stuck); stroke-width:1.6; stroke-dasharray:4 3; }
+.quadro .qm-g-elo { flex:none; width:24px; height:24px; opacity:0; }
+.quadro .qm-g-elo .qd-ico { width:16px; height:16px; }
+.quadro .qm-g-elo.is-ligada { color:var(--qd-mudo); }
+.quadro .qm-g-elo.is-conflito { color:var(--s-stuck); }
+.quadro .qm-g-elo:is(.is-ligada, :focus-visible, [aria-expanded="true"]), .quadro .qm-g-linha:hover .qm-g-elo { opacity:1; }
+@media (hover:none) { .quadro .qm-g-elo { opacity:1; } }
+/* a janela não rola: quem rola são as listas dentro dela */
+.quadro .qm-vinculos { display:flex; flex-direction:column; width:min(400px,calc(100vw - 16px)); overflow:hidden; }
+.qm-vinculos > * { flex:none; }
+.qm-vinculos > strong { overflow-wrap:anywhere; }
+.qm-vinculos ul { display:grid; gap:8px; margin:0; padding:0; list-style:none; }
+.qm-vinculos [data-itens] { max-height:210px; overflow:auto; }
+.qm-vinculos [data-itens]:not(:empty) { margin-bottom:12px; }
+.qm-vinculos [data-itens] > li { display:grid; gap:6px; padding:8px 10px; border:1px solid var(--qd-linha); border-radius:6px; }
+.qm-vinculos [data-itens] > li.is-conflito { border-color:var(--s-stuck); box-shadow:inset 3px 0 0 var(--s-stuck); }
+.qm-vinculos [data-itens] > li > div { display:flex; align-items:center; gap:8px; min-width:0; }
+.qm-vinculos [data-itens] b { flex:1; min-width:0; overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+.qm-vinculos small { color:var(--qd-mudo); font-size:12px; }
+.qm-vinculos [data-itens] :is(select, input) { height:32px; padding:0 8px; border:1px solid var(--qd-linha-2); border-radius:4px; background:#fff; color:var(--qd-texto); font:inherit; font-size:13px; }
+.qm-vinculos [data-itens] :is(select, input):focus { outline:none; border-color:var(--c-primary); }
+.qm-vinculos [data-itens] select { flex:1; min-width:0; }
+.qm-vinculos [data-itens] input { width:64px; }
+.qm-vinculos [data-itens] label { display:flex; align-items:center; gap:6px; color:var(--qd-mudo); font-size:13px; }
+.quadro .qm-vinculos [data-itens] .qd-ibtn { flex:none; width:24px; height:24px; }
+.quadro .qm-vinculos .qd-pessoa-busca { width:100%; margin:0 0 6px; }
+.qm-vinculos > .qm-vinculos__opcoes { flex:0 1 auto; min-height:92px; max-height:216px; overflow:auto; }
+.qm-vinculos__opcoes .qd-menu-item { width:100%; height:auto; min-height:36px; }
+.qm-vinculos__opcoes .qd-menu-item span { display:grid; min-width:0; overflow-wrap:anywhere; }
+.qm-vinculos__ajuste { display:grid; gap:8px; margin-bottom:12px; padding:10px 12px; border-radius:6px; background:#fff6e7; color:#5c3a0e; font-size:13px; }
+.qm-vinculos__ajuste ul { gap:4px; max-height:96px; overflow:auto; }
+.qm-vinculos__ajuste b { font-weight:500; }
+.qm-vinculos__ajuste .qd-btn { justify-self:start; }
+.qm-vinculos [data-aviso] > .qm-nota { margin-bottom:12px; }
+.qm-vinculos [data-erro]:not(:empty) { margin:8px 0 0; }

@@ -263,7 +263,6 @@ def calendario(request, equipe_id):
                 for item in grupo["tarefas"]:
                     item["critica"] = item["id"] in criticas
             contexto["gantt_tem_criticas"] = bool(criticas)
-        contexto["filtros_vinculos"] = urlencode({chave: valor for chave, valor in (("pessoa", pessoa), ("status", status)) if valor})
     else:
         eventos = equipe.eventos.filter(quadro_id=quadro.id) if quadro else equipe.eventos.all()
         contexto.update(montar_calendario(

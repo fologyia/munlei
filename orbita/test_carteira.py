@@ -76,7 +76,7 @@ class CarteiraTestes(TestCase):
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
 class VinculoTipadoTelaTestes(TestCase):
-    def test_tela_salva_tipo_e_defasagem_e_ajusta_datas(self):
+    def test_quadro_salva_tipo_e_defasagem_e_propoe_datas(self):
         dono = Pessoa.objects.create_user("v@example.com", SENHA, first_name="V")
         equipe = Equipe.objects.create(nome="E", dono=dono)
         Membro.objects.create(equipe=equipe, pessoa=dono)
@@ -86,16 +86,12 @@ class VinculoTipadoTelaTestes(TestCase):
         ]
         quadro = Quadro.objects.create(equipe=equipe, documento=quadro_vazio("Q") | {"tarefas": tarefas})
         self.client.force_login(dono)
-        url = reverse("vinculos_gantt", args=[quadro.id]) + "?tarefa=b"
-        dados = {"revisao": quadro.revisao, "acao": "prever", "predecessoras": ["a"], "tipo-a": "II", "defasagem-a": "3"}
-        previa = self.client.post(url, dados)
-        self.assertContains(previa, "Salvar e ajustar datas")
-        assinatura = previa.context["previa"]["assinatura"]
-        self.client.post(url, dados | {"acao": "ajustar", "assinatura": assinatura})
+        url = reverse("api_vinculos", args=[quadro.id, "b"])
+        dados = self.client.post(url, {"id": "a", "tipo": "II", "defasagem": 3}, content_type="application/json").json()
+        self.assertEqual(dados["ajuste"], [{"id": "b", "inicio": "2026-12-10", "fim": "2026-12-11", "prazo": "2026-12-11"}])
+        self.assertEqual(dados["vinculos"], {"b": [{"id": "a", "tipo": "II", "defasagem": 3, "conflito": True}]})
         quadro.refresh_from_db()
-        b = quadro.documento["tarefas"][1]
-        self.assertEqual((b["inicio"], b["fim"]), ("2026-12-10", "2026-12-11"))
-        self.assertEqual(b["tipos_vinculo"], {"a": {"tipo": "II", "defasagem": 3}})
-        invalido = self.client.post(url, dados | {"defasagem-a": "abc", "revisao": quadro.revisao})
-        self.assertIsNone(invalido.context["previa"])
-        self.assertContains(invalido, "defasagem inteira")
+        self.assertEqual(quadro.documento["tarefas"][1]["tipos_vinculo"], {"a": {"tipo": "II", "defasagem": 3}})
+        for invalido in ({"defasagem": "abc"}, {"defasagem": 1.5}, {"defasagem": 367}, {"tipo": "XX"}, {"tipo": ["TI"]}):
+            resposta = self.client.post(url, {"id": "a"} | invalido, content_type="application/json")
+            self.assertEqual(resposta.status_code, 400)

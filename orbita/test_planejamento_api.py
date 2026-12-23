@@ -39,7 +39,7 @@ class ApiPlanejamentoTestes(TestCase):
         dados = self.client.get(self.url, {"status": "2026-12-09"}).json()
         self.assertEqual(dados["cpm"]["tarefas"]["c"]["folga"], 2)
         self.assertTrue(dados["cpm"]["tarefas"]["b"]["critica"])
-        self.assertEqual(dados["vinculos"]["b"], ["a"])
+        self.assertEqual(dados["vinculos"]["b"], [{"id": "a", "tipo": "TI", "defasagem": 0, "conflito": False}])
         self.assertIsNone(dados["resumo"]["real"]["valor"])  # em andamento sem % = N/D
         self.assertIsNone(dados["linha_base"])
         self.assertEqual(dados["resumo"]["saude"]["rotulo"], "Não avaliado")

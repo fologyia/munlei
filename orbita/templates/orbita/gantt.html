@@ -58,7 +58,7 @@
                   </details>
                 {% endif %}
                 {% if planejador %}
-                  <a class="orb-link orb-gantt__editar" href="{% url 'vinculos_gantt' tarefa.quadro %}?tarefa={{ tarefa.id|urlencode }}&amp;mes={{ mes|date:'Y-m' }}{% if filtros_vinculos %}&amp;{{ filtros_vinculos }}{% endif %}"
+                  <a class="orb-link orb-gantt__editar" href="{% url 'quadro' tarefa.quadro %}?visao=gantt&amp;vinculos={{ tarefa.id|urlencode }}"
                      aria-label="Editar dependências de {{ tarefa.nome }}">{% if tarefa.predecessoras %}Editar vínculos{% else %}Vincular tarefas{% endif %}</a>
                 {% endif %}
               </th>

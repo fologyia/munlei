@@ -47,7 +47,7 @@
         {% if minha_agenda %}<a class="orb-botao orb-botao--secundario" href="{{ minha_agenda }}">Minha agenda</a>{% endif %}
         {% if planejador and quadro_filtrado %}<a class="orb-botao orb-botao--secundario" href="{% url 'replanejar' quadro_filtrado.id %}">Planejar etapas</a>{% endif %}
         {% if planejador and quadro_filtrado and visao == "gantt" %}
-          <a class="orb-botao" href="{% url 'vinculos_gantt' quadro_filtrado.id %}?mes={{ mes|date:'Y-m' }}{% if filtros_vinculos %}&amp;{{ filtros_vinculos }}{% endif %}">Editar dependências</a>
+          <a class="orb-botao" href="{% url 'quadro' quadro_filtrado.id %}?visao=gantt">Editar vínculos no quadro</a>
         {% endif %}
       </nav>
     </div>

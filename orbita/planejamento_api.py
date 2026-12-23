@@ -22,6 +22,7 @@ from .horas import resumo_horas
 from .models import LinhaBase, MedicaoAvanco, Quadro
 from .reprogramacoes import resumo_reprogramacoes
 from .vinculos_avanco import vinculos_json
+from .vinculos_quadro import vinculos_do_quadro
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
 
 
@@ -85,7 +86,7 @@ def montar(quadro, status, base=None, versao=None):
         "avancos": {t["id"]: numero(calculo.avanco_da_tarefa(t)) for t in tarefas},
         "pacotes": {k: rollup_json(v) | {"valor": None if v.valor is None else float(round(v.valor, 1))}
                     for k, v in calculo.pacotes(tarefas, resumo["real"].base, calendario).items()},
-        "vinculos": {t["id"]: t["predecessoras"] for t in tarefas if t.get("predecessoras")},
+        "vinculos": vinculos_do_quadro(tarefas, calendario),
         "cpm": {
             "erro": r.erro, "avisos": r.avisos, "caminhos": r.caminhos,
             "fim": r.fim_do_projeto.isoformat() if r.fim_do_projeto else None,

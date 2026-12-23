@@ -165,6 +165,7 @@ class CarteiraOSTestes(TestCase):
         self.assertEqual(opcoes["tarefas"][0], ["p", "P", 40])
         resposta = self.ligar(carteira, quadro=str(cronograma.id), tarefa="p")
         self.assertEqual(resposta.json()["ligados"]["a"]["avanco"], 40)
+        self.assertEqual(resposta.json()["ligados"]["a"]["tarefa"], "p")  # é o que o Desfazer usa para religar
         carteira.refresh_from_db()
         self.assertEqual(carteira.documento["tarefas"][0]["avanco"], 40)
         self.assertEqual(self.mudar(carteira, avanco=90)["avanco"], 40)  # o cronograma manda

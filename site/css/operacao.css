@@ -95,15 +95,6 @@
 .orb-assistente__layout { grid-template-columns: minmax(0, .85fr) minmax(0, 1.12fr); }
 .orb-assistente__resposta { align-content: start; min-height: 275px; }
 .orb-assistente__texto { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
-.orb-vinculos__campo { display: grid; gap: 8px; min-width: 0; width: 100%; padding: 0; border: 0; }
-.orb-vinculos__previa { scroll-margin-top: calc(var(--orb-topo-altura) + 14px); }
-.orb-vinculos__lista { max-height: 295px; overflow: auto; border: 1px solid var(--orb-line); border-radius: 4px; }
-.orb-vinculos__lista label {
-  display: flex; align-items: start; gap: 9px; padding: 8px 12px; font-weight: 400; cursor: pointer;
-}
-.orb-vinculos__lista label:hover { background: var(--c-accent-bg); }
-.orb-vinculos__lista > div > div + div { border-top: 1px solid var(--orb-line); }
-.orb-form .orb-vinculos__lista input[type="checkbox"] { width: 16px; height: 16px; margin-top: 3px; flex: none; accent-color: var(--orb-accent); }
 .orb-vinculos__impacto { min-width: 440px; }
 .orb-vinculos__impacto th[scope="row"] { white-space: normal; overflow-wrap: anywhere; }
 .orb-vinculos__pendencias {

@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import agenda, arquivos, avanco_views, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_gantt
+from . import agenda, arquivos, avanco_views, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -66,7 +66,6 @@ urlpatterns = [
     path("app/quadros/<uuid:quadro_id>/arquivos/tarefa/<str:tarefa_id>/", arquivos.arquivos_tarefa, name="arquivos_tarefa"),
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/baixar/", arquivos.baixar_arquivo, name="baixar_arquivo"),
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/remover/", arquivos.excluir_arquivo, name="excluir_arquivo"),
-    path("app/quadros/<uuid:quadro_id>/gantt/dependencias/", vinculos_gantt.vinculos_gantt, name="vinculos_gantt"),
     path("api/v1/quadros/<uuid:quadro_id>/", views.api_quadro, name="api_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/eventos/", eventos_quadro, name="eventos_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),
@@ -77,6 +76,7 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/horas/<str:tarefa_id>/", horas.api_apontamentos, name="api_apontamentos"),
     path("api/v1/quadros/<uuid:quadro_id>/reprogramacoes/<str:tarefa_id>/", reprogramacoes.api_reprogramacoes, name="api_reprogramacoes"),
     path("api/v1/quadros/<uuid:quadro_id>/avanco-ligado/<str:tarefa_id>/", vinculos_avanco.api_vinculo_avanco, name="api_vinculo_avanco"),
+    path("api/v1/quadros/<uuid:quadro_id>/vinculos/<str:tarefa_id>/", vinculos_quadro.api_vinculos, name="api_vinculos"),
     path("api/v1/quadros/<uuid:quadro_id>/presenca/", views.api_presenca, name="api_presenca"),
     path("api/v1/equipes/<uuid:equipe_id>/quadros/importar/", views.importar_quadro, name="importar_quadro"),
 ]

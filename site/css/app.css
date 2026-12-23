@@ -636,7 +636,7 @@ a.orb-agenda__dia:hover, .orb-agenda__dia.is-selecionado { border-color: var(--o
   border: 1px solid #55627a; border-radius: 3px;
   background: repeating-linear-gradient(135deg, #8f9bb3 0 3px, #d6dce8 3px 6px);
 }
-.orb-gantt__legenda-base { background: repeating-linear-gradient(135deg, #8f9bb3 0 3px, #d6dce8 3px 6px); border: 1px solid #55627a; }
+.orb-agenda__legenda .orb-gantt__legenda-base { background: repeating-linear-gradient(135deg, #8f9bb3 0 3px, #d6dce8 3px 6px); border: 1px solid #55627a; }
 .orb-curva { width: 100%; height: auto; }
 .orb-curva text { font-size: 11px; fill: #455673; }
 .orb-curva__grade { stroke: #e1e8f3; }
@@ -645,7 +645,7 @@ a.orb-agenda__dia:hover, .orb-agenda__dia.is-selecionado { border-color: var(--o
 .orb-curva__status { stroke: #b33a3a; stroke-dasharray: 2 3; }
 
 .orb-gantt__critica { font-size: .68rem; color: #9b1c1c; border: 1px solid #9b1c1c; border-radius: 4px; padding: 0 4px; }
-.orb-gantt__legenda-critica { background: #fff; border: 2px solid #9b1c1c; }
+.orb-agenda__legenda .orb-gantt__legenda-critica { background: #fff; border: 2px solid #9b1c1c; }
 
 /* ==========================================================================
    Telas fora do quadro no mesmo visual da tabela de tarefas: folha branca sobre a

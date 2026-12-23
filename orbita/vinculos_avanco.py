@@ -69,7 +69,7 @@ def vinculos_json(quadro):
     for v in vinculos:
         linha = linhas[v.origem_id].get(v.origem_tarefa_id)
         resultado[v.tarefa_id] = {
-            "quadro": str(v.origem_id), "titulo": v.origem.documento["titulo"], "existe": linha is not None,
+            "quadro": str(v.origem_id), "titulo": v.origem.documento["titulo"], "tarefa": v.origem_tarefa_id, "existe": linha is not None,
             "nome": linha["nome"] if linha else "", "fim": linha["fim"] if linha else "", "avanco": linha["avanco"] if linha else None,
         }
     return resultado

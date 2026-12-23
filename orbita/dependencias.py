@@ -68,19 +68,26 @@ def violada(predecessora, tarefa, tipo="TI", defasagem=0, calendario=SEG_A_SEX):
     return date.fromisoformat(tarefa[campo]) < minimo
 
 
-def ajustar_dependencias(tarefas, calendario=SEG_A_SEX):
-    """Ajusta só sucessoras abertas com cronograma, para a frente, e mantém a duração já planejada."""
+def ajustar_dependencias(tarefas, calendario=SEG_A_SEX, somente=None):
+    """Ajusta só sucessoras abertas com cronograma, para a frente, e mantém a duração já planejada.
+
+    `somente` limita quem pode mudar; sem ele, vale o quadro todo.
+    """
     por_id = {tarefa["id"]: tarefa for tarefa in tarefas}
     pais = {tarefa["pai"] for tarefa in tarefas if tarefa.get("pai")}
     pendencias = []
     for identificador in ordenar_dependencias(tarefas):
+        if somente is not None and identificador not in somente:
+            continue
         tarefa = por_id[identificador]
         chaves = [chave for chave in tarefa.get("predecessoras", ()) if not cancelada(por_id[chave])]
         if not chaves or cancelada(tarefa):
             continue
         predecessoras = [(por_id[chave], *vinculo_de(tarefa, chave)) for chave in chaves]
-        if not tarefa["inicio"] or any(not (ant["inicio"] and ant["fim"]) for ant, _, _ in predecessoras):
-            pendencias.append((tarefa["nome"], "Há uma tarefa vinculada sem cronograma."))
+        if not tarefa["inicio"]:
+            pendencias.append((tarefa["nome"], "Falta o cronograma desta tarefa."))
+        if sem_datas := [f'“{ant["nome"]}”' for ant, _, _ in predecessoras if not (ant["inicio"] and ant["fim"])]:
+            pendencias.append((tarefa["nome"], f"Falta o cronograma de {', '.join(sem_datas)}."))
         if not tarefa["inicio"]:
             continue
         validas = [(ant, tipo, lag) for ant, tipo, lag in predecessoras if ant["inicio"] and ant["fim"]]

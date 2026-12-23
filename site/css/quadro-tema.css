@@ -735,6 +735,8 @@
 /* no painel, um campo vazio que pode ser preenchido diz isso (o nome acessível vem do aria-label) */
 .quadro .qi-campo .qm-cel:is(:empty, .is-vazia:not(:has(*)))::before { content: "Adicionar"; color: var(--qd-mudo); }
 .quadro .qi-campo .qm-cel:is(:empty, .is-vazia:not(:has(*))):is(:hover, :focus-visible)::before { color: var(--c-primary); }
+/* peso, horas planejadas e vínculos são do planejamento: para o membro, o campo vazio só mostra o traço */
+.quadro.is-membro .qi-campo .qm-cel:is([data-id="peso"], [data-id="hh"], [data-id="depende"]):empty::before { content: "–"; color: var(--qd-mudo); }
 .quadro .qm-editor > strong { display: block; margin-bottom: 10px; }
 .quadro .qm-editor > .qm-form + .qm-nota { margin-top: 10px; }
 

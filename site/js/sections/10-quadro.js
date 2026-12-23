@@ -44,6 +44,7 @@
     if (barra && !barra.children.length) barra.remove();
   }
   if (!podePlanejar) {
+    raiz.classList.add('is-membro');
     $('.qd-nova-grupo').remove();
     $('#qd-dica-alca').textContent = 'Arraste a linha para movê-la, ou use Alt mais seta para cima ou para baixo. Enter abre as opções da tarefa.';
   }
@@ -818,6 +819,18 @@
     });
   }
 
+  /** Onde estão as áreas roláveis das visualizações. No Gantt a conta parte da linha de hoje:
+      se o período crescer, as datas na tela ficam paradas. Na primeira vez, ele abre em hoje. */
+  const hojeNa = (el) => $('.qm-g-hoje', el)?.offsetLeft || 0;
+  const lerRolagens = () => new Map($$('[data-rolagem-m]', painelModular).map((el) => [el.dataset.rolagemM, [el.scrollLeft - hojeNa(el), el.scrollTop]]));
+  function devolverRolagens(antes) {
+    for (const el of $$('[data-rolagem-m]', painelModular)) {
+      const x = hojeNa(el), [dx, y] = antes.get(el.dataset.rolagemM) || [x && -el.clientWidth / 4, 0];
+      el.scrollLeft = x + dx;
+      el.scrollTop = y;
+    }
+  }
+
   /** Re-renderiza a visão atual a partir do estado. Mantém o foco no controle
       equivalente (data-k) e a rolagem horizontal; op.foco força o alvo. */
   function render(op = {}) {
@@ -832,6 +845,7 @@
     const rolX = rol ? rol.scrollLeft : 0;
     const kan = $('[data-rolagem-k]');
     const kanX = kan ? kan.scrollLeft : 0;
+    const rolagens = lerRolagens();
 
     const statusColuna=modulos.layout().colunas.find(c=>c.id==='status') || {tipo:'status'};
     for(const [id,nome] of modulos.etiquetas(statusColuna)){
@@ -867,6 +881,7 @@
     if (rol2) rol2.scrollLeft = rolX;
     const kan2 = $('[data-rolagem-k]');
     if (kan2) kan2.scrollLeft = kanX;
+    devolverRolagens(rolagens);
     renderInfo();
     painelItem.repintar();
 
@@ -1214,6 +1229,8 @@
     gatilho.setAttribute('aria-controls', 'qd-pop');
     pop = { el, gatilho, chave: gatilho.getAttribute('data-k'), tipo, alinhar };
     posicionar();
+    // quando a lista chega do servidor a janela cresce: se passar do fim da tela, volta a caber
+    new ResizeObserver(() => { if (pop?.el === el && el.getBoundingClientRect().bottom > window.innerHeight - 8) posicionar(); }).observe(el);
     el.addEventListener('click', (e) => {
       const b = e.target.closest('[data-op]');
       if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
@@ -2638,6 +2655,18 @@
     modulos.abrirTipo(visaoDaUrl);
     const url = new URL(location.href);
     url.searchParams.delete('visao');
+    // &vinculos=tarefa abre a janela dos vínculos dela, assim que o planejamento chega
+    const ligar = tarefa(url.searchParams.get('vinculos'));
+    url.searchParams.delete('vinculos');
     history.replaceState(null, '', url);
+    if (ligar) {
+      const relogio = setInterval(() => {
+        const elo = porChave(`gantt-elo:${ligar.id}`);
+        if (!elo && !plano.estado.dados) return;
+        clearInterval(relogio);
+        if (elo) elo.click();
+        else painelItem.abrir(ligar.id, painelItem.CAMPOS); // sem datas, a tarefa não aparece no Gantt
+      }, 150);
+    }
   }
 })();

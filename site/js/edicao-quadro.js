@@ -193,6 +193,7 @@
         case 'doc': return guardar(String(bruto ?? '').trim().slice(0, 4000));
         case 'arquivos': return 'os arquivos são anexados pela própria célula';
         case 'realizado': return 'as horas apontadas são lançadas pela própria célula';
+        case 'depende': return 'os vínculos são escolhidos pela própria célula';
         default: return 'esta coluna é calculada';
       }
     }
@@ -276,7 +277,7 @@
         setTimeout(() => { if (!popAberto()) modulos.pedirMotivo(porChave(`crono:${t.id}`), t); }, 60);
     }
     /** Digitar sobre a célula abre o editor dela já com o que foi digitado. */
-    const ACEITA_TEXTO = ['texto', 'lista', 'pessoa', 'quadro', 'status', 'prioridade', 'link'];
+    const ACEITA_TEXTO = ['texto', 'lista', 'pessoa', 'quadro', 'status', 'prioridade', 'link', 'depende'];
     const ACEITA_DATA = ['prazo', 'crono', 'conclusao'];
     const ACEITA_NUMERO = ['numero', 'hh', 'peso', 'avanco', 'realizado', ...ACEITA_DATA];
     function digitar({ el, t, c }, tecla) {

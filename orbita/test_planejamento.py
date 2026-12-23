@@ -7,7 +7,6 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
-from django.utils import timezone
 
 from .auditoria import Acao, Objeto
 from .dependencias import ajustar_dependencias, violada
@@ -185,47 +184,39 @@ class PlanejamentoTestes(TestCase):
         ]}
         return Quadro.objects.create(equipe=self.equipe, documento=documento)
 
-    def test_previa_do_gantt_reagenda_sucessoras_e_preserva_concluidas(self):
+    def test_vinculo_no_quadro_propoe_datas_e_preserva_concluidas(self):
         quadro = self.quadro_com_vinculos()
-        url = reverse("vinculos_gantt", args=[quadro.id], query={"tarefa": "calculo", "mes": "2026-11", "status": "nao"})
-        self.assertEqual(self.membro.get(url).status_code, 404)
-        pedido = {"revisao": 1, "predecessoras": ["campo"]}
-        self.assertEqual(self.membro.post(url, pedido | {"acao": "prever"}).status_code, 404)
-        resposta = self.planejador.post(url, pedido | {"acao": "prever"})
-        self.assertContains(resposta, "Impacto no cronograma do quadro")
-        previa = resposta.context["previa"]
-        datas = {linha["nome"]: linha["depois"] for linha in previa["datas"]}
-        self.assertEqual(set(datas), {"Cálculo", "Desenho"})
-        self.assertEqual(datas["Cálculo"]["inicio"], date(2026, 11, 30))
-        self.assertEqual(datas["Desenho"]["fim"], date(2026, 12, 2))
-        self.assertEqual(datas["Desenho"]["prazo"], date(2026, 12, 4))
-        self.assertIn("Revisão concluída", {nome for nome, _ in previa["pendencias"]})
-        self.assertEqual(self.planejador.post(url, pedido | {"acao": "ajustar"}).status_code, 409)
+        url, antes = reverse("api_vinculos", args=[quadro.id, "calculo"]), quadro.documento
+        self.assertEqual(self.membro.post(url, {"id": "campo"}, content_type="application/json").status_code, 403)
+        dados = self.planejador.post(url, {"id": "campo"}, content_type="application/json").json()
+        ajuste = {item["id"]: item for item in dados["ajuste"]}
+        self.assertEqual(set(ajuste), {"calculo", "desenho"})
+        self.assertEqual(ajuste["calculo"]["inicio"], "2026-11-30")
+        self.assertEqual((ajuste["desenho"]["inicio"], ajuste["desenho"]["fim"], ajuste["desenho"]["prazo"]),
+                         ("2026-12-01", "2026-12-02", "2026-12-04"))
+        self.assertIn("Revisão concluída", {item["nome"] for item in dados["pendencias"]})
+        self.assertTrue(dados["vinculos"]["calculo"][0]["conflito"])
         quadro.refresh_from_db()
-        self.assertEqual(quadro.revisao, 1)
-        antes = quadro.documento
-        resposta = self.planejador.post(url, pedido | {"acao": "ajustar", "assinatura": previa["assinatura"]})
-        self.assertEqual(resposta.status_code, 302)
-        self.assertEqual(parse_qs(urlsplit(resposta.url).query)["status"], ["nao"])
-        quadro.refresh_from_db()
-        self.assertEqual(quadro.documento["tarefas"][1]["predecessoras"], ["campo"])
-        self.assertEqual(quadro.documento["tarefas"][2]["inicio"], "2026-12-01")
-        self.assertEqual(quadro.documento["tarefas"][3:], antes["tarefas"][3:])
+        # o vínculo fica salvo e as datas só mudam quando a pessoa confirma no quadro
+        esperado = deepcopy(antes)
+        esperado["tarefas"][1]["predecessoras"] = ["campo"]
+        self.assertEqual((quadro.revisao, quadro.documento), (2, esperado))
         evento = self.equipe.eventos.get(acao=Acao.ALTERACAO, objeto=Objeto.TAREFA, alvo_id="calculo")
         self.assertEqual(evento.mudancas["predecessoras"]["depois"], [{"id": "campo", "nome": "Levantamento"}])
 
-        rota = self.rota("calendario")
-        gantt = self.membro.get(rota, {"mes": "2026-11", "visao": "gantt", "quadro": quadro.id})
+        filtros = {"mes": "2026-11", "visao": "gantt", "quadro": quadro.id}
+        gantt = self.membro.get(self.rota("calendario"), filtros)
         self.assertContains(gantt, f'data-gantt-origem="{quadro.id}:campo"')
-        self.assertNotContains(gantt, "Editar dependências")
+        self.assertNotContains(gantt, "Editar vínculos")
+        self.assertContains(self.planejador.get(self.rota("calendario"), filtros), "visao=gantt&amp;vinculos=calculo")
 
     def test_rejeita_ciclos_e_predecessoras_de_fora_do_quadro(self):
         quadro = self.quadro_com_vinculos()
-        url = reverse("vinculos_gantt", args=[quadro.id], query={"tarefa": "calculo"})
-        resposta = self.planejador.post(url, {"acao": "prever", "revisao": 1, "predecessoras": ["desenho"]})
-        self.assertContains(resposta, "Esse vínculo cria um ciclo")
-        resposta = self.planejador.post(url, {"acao": "prever", "revisao": 1, "predecessoras": ["fora"]})
-        self.assertTrue(resposta.context["form"].errors["predecessoras"])
+        url = reverse("api_vinculos", args=[quadro.id, "calculo"])
+        for chave, motivo in (("desenho", "cria um ciclo"), ("calculo", "cria um ciclo"), ("fora", "não existe mais")):
+            resposta = self.planejador.post(url, {"id": chave}, content_type="application/json")
+            self.assertEqual(resposta.status_code, 400)
+            self.assertIn(motivo, resposta.json()["erro"])
         quadro.refresh_from_db()
         self.assertEqual(quadro.revisao, 1)
 

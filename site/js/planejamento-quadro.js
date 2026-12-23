@@ -10,10 +10,11 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const urlHoras = painel?.dataset.horas;
   const urlReprogramacoes = painel?.dataset.reprogramacoes;
   const urlLigado = painel?.dataset.avancoLigado;
+  const urlVinculos = painel?.dataset.vinculos;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
-  let pedido = 0, timer = 0;
+  let pedido = 0, timer = 0, filaVinculos = Promise.resolve();
 
   async function carregar() {
     const meu = ++pedido;
@@ -110,6 +111,20 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         adiar(0);
       }
       return { ok: r.ok, erro: r.erro, quadros: r.corpo.quadros || [], tarefas: r.corpo.tarefas || [] };
+    },
+    /** Vínculos de uma tarefa: sem dados, lê; { id, tipo, defasagem } cria ou altera um; { id, remover: true } tira.
+        O ajuste de datas que eles pedem vem junto, e só o quadro o aplica, depois da confirmação. */
+    async vinculos(tarefa, dados) {
+      const enviar = () => pedir(urlVinculos, tarefa, dados);
+      // uma mudança por vez: desfazer várias em seguida não pode chegar fora de ordem ao servidor
+      const r = await (dados ? (filaVinculos = filaVinculos.then(enviar)) : enviar());
+      if (r.ok && dados) {
+        if (estado.dados) estado.dados.vinculos = r.corpo.vinculos;
+        raiz.dispatchEvent(new CustomEvent('qd-recarregar'));
+        aoMudar();
+        adiar(0);
+      }
+      return { ok: r.ok, erro: r.erro, itens: r.corpo.vinculos?.[tarefa] || [], ajuste: r.corpo.ajuste || [], pendencias: r.corpo.pendencias || [] };
     },
     /** Horas de uma tarefa: sem dados, lista; com dados, lança ou remove ({ remover: id }). */
     async horas(tarefa, dados) {
