@@ -33,7 +33,7 @@
     function paginas(palavras) {
       const links = [...document.querySelectorAll('#orb-menu-lateral a.orb-nav-link:not(.orb-nav-link--quadro)')];
       return links.map((a) => ({ nome: a.textContent.trim(), url: a.href, desenho: a.querySelector('svg')?.outerHTML || '' }))
-        .filter((p) => palavras.length ? palavras.every((x) => normal(p.nome).includes(x)) : ['Minhas atividades', 'Calendário', 'Carteira'].includes(p.nome));
+        .filter((p) => palavras.length ? palavras.every((x) => normal(p.nome).includes(x)) : ['Meu To Do', 'Minhas atividades', 'Calendário', 'Carteira'].includes(p.nome));
     }
 
     function pintar(dados, termo) {

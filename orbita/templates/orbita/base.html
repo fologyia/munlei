@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="{% estatico 'css/base.css' %}">
   <link rel="stylesheet" href="{% estatico 'css/app.css' %}">
   <link rel="stylesheet" href="{% estatico 'css/interface.css' %}">
+  {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% estatico 'css/resumo-dia.css' %}">{% endif %}
   {% block head %}{% endblock %}
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
@@ -66,7 +67,10 @@
   </div>
   {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/lista-quadros.js' %}" defer></script>{% endif %}
   <script src="{% estatico 'js/interface.js' %}" defer></script>
-  {% if request.user.is_authenticated %}<script src="{% estatico 'js/topo.js' %}" defer></script>{% endif %}
+  {% if request.user.is_authenticated %}
+  <script src="{% estatico 'js/topo.js' %}" defer></script>
+  <script src="{% estatico 'js/resumo-dia.js' %}" data-api="{% url 'api_afazeres' %}" data-pagina="{% url 'afazeres' %}" data-pessoa="{{ request.user.id }}" data-aviso="{% estatico 'js/aviso-navegador.js' %}" data-icone="{% estatico 'img/aviso.png' %}" defer></script>
+  {% endif %}
   <script src="{% estatico 'js/app.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

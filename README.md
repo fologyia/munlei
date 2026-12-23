@@ -428,6 +428,34 @@ Limites: não há carteiras personalizadas (um projeto em várias carteiras), ne
 calendário, baseline ou EAP no nível do projeto (continuam por quadro), nem filtro
 por área ou empresa.
 
+### Meu To Do e o aviso diário
+
+**Meu To Do** (menu lateral) é a lista pessoal de cada um. Ela reúne, em grupos por
+dia (atrasadas, hoje, amanhã, esta semana, próxima semana, mais tarde, sem data):
+
+- **Itens seus:** tarefas, reuniões, projetos e outros, com prioridade, status, dia,
+  horário e notas. Só você vê: eles não entram no histórico, na busca, no assistente
+  nem nas telas da equipe. Ficam no banco do servidor, como os demais dados.
+- **Tarefas dos quadros** que estão com você e projetos sob sua responsabilidade. O
+  status e a prioridade mudam ali mesmo e são gravados no quadro; a data muda no
+  quadro. **Acompanhar quadros** traz também as tarefas das outras pessoas.
+
+Em **+ Adicionar**, escreva e tecle Enter. "Reunião de projeto 14h" já vira uma
+reunião às 14:00. As células mudam com um clique, a linha pode ser arrastada para
+outro dia e tudo tem **Desfazer**. A aba **Calendário** mostra o mesmo por mês ou
+semana. Sem conexão, os itens pessoais ficam guardados na página aberta e são
+gravados quando ela volta.
+
+Na **primeira visita de cada dia**, em qualquer página, uma janela mostra o que há de
+atrasado, para hoje, para amanhã e até domingo (de sexta em diante, também a próxima
+semana), do mais ao menos prioritário. Em **Aviso diário**, dá para desligar a janela
+e ligar a **notificação do navegador**, que leva o mesmo resumo. Ela depende da
+permissão da pessoa e de HTTPS (ou `localhost`), e vale para cada navegador.
+
+Limites: o aviso só sai com o Órbita aberto; não há lembrete minutos antes de uma
+reunião nem repetição automática (cada reunião é criada à parte; **Duplicar** ajuda).
+Aplique `python manage.py migrate` (`0021_afazeres`, que só acrescenta tabelas).
+
 ### Carteira e Minhas atividades
 
 **Minhas atividades** (menu lateral) reúne as tarefas abertas atribuídas a você

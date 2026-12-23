@@ -4,6 +4,9 @@
       <a class="orb-nav-link" href="{% url 'app' %}"{% if atual == 'app' %} aria-current="page"{% endif %}>
         {% include "orbita/icone.html" with nome="equipes" only %}<span>Equipes</span>
       </a>
+      <a class="orb-nav-link" href="{% url 'afazeres' %}"{% if atual == 'afazeres' %} aria-current="page"{% endif %}>
+        {% include "orbita/icone.html" with nome="status" only %}<span>Meu To Do</span>
+      </a>
       <a class="orb-nav-link" href="{% url 'minhas_atividades' %}"{% if atual == 'minhas_atividades' %} aria-current="page"{% endif %}>
         {% include "orbita/icone.html" with nome="planejamento" only %}<span>Minhas atividades</span>
       </a>

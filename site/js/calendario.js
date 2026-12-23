@@ -175,6 +175,8 @@ window.criarCalendario = function (op) {
   const doDia = (e, dia) => [...e.eventos.values()].filter((ev) => ev.inicio && ev.inicio <= dia && dia <= ev.fim);
   const rotulo = (ev) => `${ev.nome}, ${ev.inicio ? (ev.inicio === ev.fim ? D.longo(ev.inicio) : `de ${D.longo(ev.inicio)} a ${D.longo(ev.fim)}`) : 'sem data'}${ev.detalhe ? `, ${ev.detalhe}` : ''}`;
   const alca = (lado) => `<i class="qc-alca is-${lado}" data-alca="${lado}" aria-hidden="true"></i>`;
+  /** Leva o evento para outro começo. O que é de um dia só fica nesse dia, mesmo num fim de semana. */
+  const levar = (ev, novo) => (ev.estica ? D.deslocar(ev.inicio, ev.fim, novo, util) : [novo, novo]);
 
   function barra(ev, a, b, faixa, antes, depois) {
     const classes = `qc-ev${ev.ponto ? ' is-marco' : ''}${ev.fixo ? ' is-fixo' : ''}${ev.riscado ? ' is-riscado' : ''}${ev.leve ? ' is-leve' : ''}${antes ? ' is-antes' : ''}${depois ? ' is-depois' : ''}`;
@@ -200,14 +202,14 @@ window.criarCalendario = function (op) {
       const classes = `qc-dia${mes && dia.slice(0, 7) !== mes ? ' is-fora' : ''}${feriado ? ' is-feriado' : D.fimDeSemana(dia) ? ' is-fds' : ''}${dia === hoje ? ' is-hoje' : ''}`;
       const numero = Number(dia.slice(8));
       return `<div class="${classes}" data-dia="${dia}" style="grid-column:${k + 1}"><div class="qc-dia__topo">
-        <button type="button" class="qc-num" data-cal-op="dia" data-v="${dia}" data-k="cal-dia:${dia}" aria-haspopup="dialog" aria-label="${D.longo(dia)}${dia === hoje ? ', hoje' : ''}${feriado ? `, ${esc(feriado)}` : ''}. ${n === 1 ? '1 tarefa' : `${n} tarefas`}">${numero === 1 || e.modo === 'semana' ? esc(D.curto(dia)) : numero}</button>
+        <button type="button" class="qc-num" data-cal-op="dia" data-v="${dia}" data-k="cal-dia:${dia}" aria-haspopup="dialog" aria-label="${D.longo(dia)}${dia === hoje ? ', hoje' : ''}${feriado ? `, ${esc(feriado)}` : ''}. ${n ? `${n} neste dia` : 'Livre'}">${numero === 1 || e.modo === 'semana' ? esc(D.curto(dia)) : numero}</button>
         ${feriado ? `<small title="${esc(feriado)}">${esc(feriado)}</small>` : ''}
-        ${cria ? `<button type="button" class="qc-mais" data-cal-op="criar" data-v="${dia}" data-k="cal-criar:${dia}" aria-haspopup="dialog" aria-label="Criar tarefa em ${D.longo(dia)}" title="Criar tarefa neste dia">+</button>` : ''}</div></div>`;
+        ${cria ? `<button type="button" class="qc-mais" data-cal-op="criar" data-v="${dia}" data-k="cal-criar:${dia}" aria-haspopup="dialog" aria-label="Criar em ${D.longo(dia)}" title="Criar neste dia">+</button>` : ''}</div></div>`;
     });
     const sobras = ocultos.map((n, k) => (n ? `<button type="button" class="qc-sobra" data-cal-op="dia" data-v="${D.somar(inicio, k)}" aria-haspopup="dialog" style="grid-column:${k + 1};grid-row:${usadas + 2}">+${n}<span> mais</span></button>` : ''));
     return `<div class="qc-semana" style="--faixas:${usadas}">${dias.join('')}${barras.join('')}${sobras.join('')}</div>`;
   }
-  /** Num período sem nenhuma tarefa, a data mais próxima que tem alguma. */
+  /** Num período vazio, a data mais próxima que tem alguma coisa. */
   function maisPerto(e, primeiro, ultimo) {
     let perto = '', distancia = Infinity;
     for (const { inicio, fim } of e.eventos.values()) {
@@ -218,7 +220,7 @@ window.criarCalendario = function (op) {
     }
     return perto;
   }
-  /** `soltos`: tarefas ainda sem data, que podem ser arrastadas para um dia; null quando não há como marcar a data aqui.
+  /** `soltos`: os que ainda não têm data e podem ser arrastados para um dia; null quando não há como marcar a data aqui.
       `controles`: HTML extra do topo. */
   function html(chave, { eventos, soltos = [], controles = '', cria = false }) {
     const e = estado(chave);
@@ -238,10 +240,10 @@ window.criarCalendario = function (op) {
           <div class="qc-segmentos" role="group" aria-label="Período">${[['mes', 'Mês'], ['semana', 'Semana']].map(([v, n]) => `<button type="button" data-cal-op="modo" data-v="${v}" data-k="cal-modo:${v}" aria-pressed="${e.modo === v}">${n}</button>`).join('')}</div>
           ${soltos ? `<button type="button" class="qc-chip" data-cal-op="soltos" data-cal-soltos data-k="cal-soltos" aria-pressed="${e.aberto}">Sem data${soltos.length ? ` (${soltos.length})` : ''}</button>` : ''}</div>
       </div>
-      ${perto ? `<p class="qc-vazio">Nenhuma tarefa neste período. <button type="button" data-cal-op="ir" data-v="${perto}">Ir para ${esc(D.curto(perto, true))}</button></p>` : ''}
+      ${perto ? `<p class="qc-vazio">Nada neste período. <button type="button" data-cal-op="ir" data-v="${perto}">Ir para ${esc(D.curto(perto, true))}</button></p>` : ''}
       <div class="qc-corpo${e.aberto ? ' com-soltos' : ''}">
         <div class="qc-grade"${e.modo === 'semana' ? ` data-rolagem-m="cal:${esc(chave)}:${primeiro}"` : ''}><div class="qc-nomes" aria-hidden="true">${NOMES.map((n) => `<b>${n}</b>`).join('')}</div>${semanas.join('')}</div>
-        ${e.aberto ? `<aside class="qc-soltos" data-cal-soltos aria-label="Tarefas sem data"><h4>Sem data</h4><p>${soltos.length ? 'Arraste uma tarefa para o dia certo. Para tirar a data de uma tarefa, arraste-a para cá.' : 'Todas as tarefas abertas têm data. Para tirar a data de uma, arraste-a para cá.'}</p>${soltos.slice(0, LIMITE_SOLTOS).map(chip).join('')}${soltos.length > LIMITE_SOLTOS ? `<p>E mais ${soltos.length - LIMITE_SOLTOS}. Use a busca ou os filtros para encontrá-las.</p>` : ''}</aside>` : ''}
+        ${e.aberto ? `<aside class="qc-soltos" data-cal-soltos aria-label="Sem data"><h4>Sem data</h4><p>${soltos.length ? 'Arraste para o dia certo. Para tirar uma data, arraste do calendário para cá.' : 'Tudo o que está aberto tem data. Para tirar uma, arraste do calendário para cá.'}</p>${soltos.slice(0, LIMITE_SOLTOS).map(chip).join('')}${soltos.length > LIMITE_SOLTOS ? `<p>E mais ${soltos.length - LIMITE_SOLTOS}. Use a busca ou os filtros para encontrar.</p>` : ''}</aside>` : ''}
       </div></div>`;
   }
 
@@ -256,10 +258,10 @@ window.criarCalendario = function (op) {
   function abrirDia(chave, dia, b) {
     const e = estado(chave), lista = doDia(e, dia).sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')), feriado = op.feriado(dia);
     op.abrirPop(b, {
-      tipo: 'dialog', rotulo: `Tarefas de ${D.longo(dia)}`, classe: 'qc-pop', focar: 'button',
+      tipo: 'dialog', rotulo: D.longo(dia), classe: 'qc-pop', focar: 'button',
       html: `<strong>${esc(D.longo(dia))}</strong>${feriado ? `<p>${esc(feriado)}</p>` : ''}
-        ${lista.length ? `<ul>${lista.map((ev) => `<li><button type="button" data-op="abrir" data-id="${esc(ev.id)}" style="--cor:${ev.cor}"><span class="qc-ev__nome">${esc(ev.nome)}<small>${esc([ev.inicio === ev.fim ? '' : D.periodo(ev.inicio, ev.fim), ev.detalhe].filter(Boolean).join(' · '))}</small></span></button></li>`).join('')}</ul>` : '<p>Nenhuma tarefa neste dia.</p>'}
-        ${e.cria ? '<button type="button" class="qc-pop__criar" data-op="criar">+ Criar tarefa neste dia</button>' : ''}`,
+        ${lista.length ? `<ul>${lista.map((ev) => `<li><button type="button" data-op="abrir" data-id="${esc(ev.id)}" style="--cor:${ev.cor}"><span class="qc-ev__nome">${esc(ev.nome)}<small>${esc([ev.inicio === ev.fim ? '' : D.periodo(ev.inicio, ev.fim), ev.detalhe].filter(Boolean).join(' · '))}</small></span></button></li>`).join('')}</ul>` : '<p>Nada neste dia.</p>'}
+        ${e.cria ? '<button type="button" class="qc-pop__criar" data-op="criar">+ Criar neste dia</button>' : ''}`,
       aoAcao: (acao, alvo) => {
         op.fecharPop(false);
         if (acao === 'criar') op.criar(dia, raiz.querySelector(`[data-k="cal-criar:${dia}"]`) || b);
@@ -301,7 +303,7 @@ window.criarCalendario = function (op) {
     if (!ev.inicio) return [dia, dia];
     if (modo === 'inicio') return [dia < ev.fim ? dia : ev.fim, ev.fim];
     if (modo === 'fim') return [ev.inicio, dia > ev.inicio ? dia : ev.inicio];
-    return D.deslocar(ev.inicio, ev.fim, D.somar(ev.inicio, D.entre(a.dia, dia)), util);
+    return levar(ev, D.somar(ev.inicio, D.entre(a.dia, dia)));
   }
   function pintar(a) {
     for (const el of raiz.querySelectorAll('[data-dia]')) el.classList.toggle('is-alvo', !!a.novo?.[0] && el.dataset.dia >= a.novo[0] && el.dataset.dia <= a.novo[1]);
@@ -353,7 +355,7 @@ window.criarCalendario = function (op) {
     if (ev.fixo) { op.avisar(ev.fixo); return; }
     if (!ev.inicio || (e.shiftKey && !ev.estica)) return;
     const fim = D.somar(ev.fim, n);
-    const novo = e.shiftKey ? [ev.inicio, fim > ev.inicio ? fim : ev.inicio] : D.deslocar(ev.inicio, ev.fim, D.somar(ev.inicio, n), util);
+    const novo = e.shiftKey ? [ev.inicio, fim > ev.inicio ? fim : ev.inicio] : levar(ev, D.somar(ev.inicio, n));
     if (novo[0] === ev.inicio && novo[1] === ev.fim) return;
     const [primeiro, ultimo] = janela(est);
     if (novo[1] < primeiro || novo[0] > ultimo) est.ref = novo[0]; // a tela acompanha a tarefa

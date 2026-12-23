@@ -138,6 +138,7 @@ class Quadro(models.Model):
     arquivos_revisao = models.PositiveBigIntegerField(default=0, editable=False)
     ultima_operacao = models.UUIDField(null=True, editable=False)
     modificado_em = models.DateTimeField(auto_now=True)
+    acompanhantes = models.ManyToManyField(Pessoa, blank=True, related_name="quadros_acompanhados")  # ver orbita.afazeres
 
 
 class PresencaQuadro(models.Model):
@@ -378,3 +379,44 @@ class VinculoAvanco(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=("quadro", "tarefa_id"), name="orbita_vinculo_avanco_unico")]
+
+
+class Afazer(models.Model):
+    """Item do To Do pessoal. Só quem criou lê e altera: fica fora da auditoria, da busca e das telas da equipe."""
+
+    class Tipo(models.TextChoices):
+        TAREFA = "tarefa", "Tarefa"
+        REUNIAO = "reuniao", "Reunião"
+        PROJETO = "projeto", "Projeto"
+        OUTRO = "outro", "Outro"
+
+    class Prioridade(models.TextChoices):
+        URGENTE = "urgente", "Urgente"
+        ALTA = "alta", "Alta"
+        MEDIA = "media", "Média"
+        BAIXA = "baixa", "Baixa"
+
+    class Status(models.TextChoices):
+        NAO = "nao", "Não iniciado"
+        ANDAMENTO = "andamento", "Em andamento"
+        PARADO = "parado", "Parado"
+        FEITO = "feito", "Feito"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="afazeres")
+    titulo = models.CharField(max_length=200)
+    tipo = models.CharField(max_length=10, choices=Tipo, default=Tipo.TAREFA)
+    prioridade = models.CharField(max_length=10, choices=Prioridade, blank=True)
+    status = models.CharField(max_length=10, choices=Status, default=Status.NAO)
+    data = models.DateField(null=True, blank=True)
+    hora = models.TimeField(null=True, blank=True)
+    notas = models.TextField(max_length=2000, blank=True)
+    concluido_em = models.DateTimeField(null=True, editable=False)
+    criado_em = models.DateTimeField(default=timezone.now, editable=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(hora=None) | models.Q(data__isnull=False), name="orbita_afazer_hora_com_data"),
+        ]
+        indexes = [models.Index(fields=("pessoa", "concluido_em"), name="orb_afazer_pessoa")]
+        ordering = ("criado_em", "id")

@@ -1,7 +1,7 @@
 # Plano do Órbita: requisito × estado atual × o que falta
 
 Referência: `Orbita_Especificacao_Produto_e_Implementacao.pdf`, rev. 01.
-Atualizado em 22/12/2026. "Feito" quer dizer utilizável na tela, gravado, validado
+Atualizado em 23/12/2026. "Feito" quer dizer utilizável na tela, gravado, validado
 no servidor, com permissão e coberto por teste.
 
 ## Roteiro (seção 14 do plano)
@@ -52,6 +52,7 @@ no servidor, com permissão e coberto por teste.
 | Uso no celular | Feito | Arrastar com o dedo só foi simulado, não testado num aparelho |
 | Busca em todos os quadros da pessoa, pelo nome e pelas colunas | Feito | Não procura em atualizações nem em arquivos |
 | Sino de avisos em todas as páginas, que abre a tarefa | Feito | |
+| Meu To Do: lista pessoal por dia, com prioridades, e resumo na primeira visita do dia | Feito | Reunião que se repete e lembrete minutos antes; a notificação real do sistema ainda não foi vista num aparelho |
 
 ## Testes de aceite (seção 15)
 
@@ -89,7 +90,7 @@ no servidor, com permissão e coberto por teste.
   usam as categorias de `orbita/status.py`. Voltar a uma versão anterior a elas exige
   antes trocar os status novos, que ela não reconhece.
 - **Migrações:** a versão atual exige a `0018_reprogramacoes_e_vinculos`, a
-  `0019_quadro_excluidas` e a `0020_aviso_da_tarefa`. As três só acrescentam; os
-  quadros existentes continuam válidos sem conversão.
+  `0019_quadro_excluidas`, a `0020_aviso_da_tarefa` e a `0021_afazeres`. As quatro só
+  acrescentam; os quadros existentes continuam válidos sem conversão.
 - **Tarefas excluídas** ficam um dia no banco para o Desfazer, até mil por quadro. Quem
   precisa apagar um dado de imediato deve considerar esse prazo.

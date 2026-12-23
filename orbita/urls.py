@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -25,6 +25,7 @@ urlpatterns = [
          name="trocar_senha"),
     path("app/", views.app, name="app"),
     path("app/equipes/<uuid:equipe_id>/", views.equipe, name="equipe"),
+    path("app/meu-to-do/", afazeres.afazeres, name="afazeres"),
     path("app/minhas-atividades/", carteira.minhas_atividades_view, name="minhas_atividades"),
     path("app/equipes/<uuid:equipe_id>/projetos/novo/", projetos.novo_projeto, name="novo_projeto"),
     path("app/projetos/<uuid:projeto_id>/", projetos.projeto, name="projeto"),
@@ -63,6 +64,7 @@ urlpatterns = [
     path("app/quadros/<uuid:quadro_id>/arquivos/tarefa/<str:tarefa_id>/", arquivos.arquivos_tarefa, name="arquivos_tarefa"),
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/baixar/", arquivos.baixar_arquivo, name="baixar_arquivo"),
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/remover/", arquivos.excluir_arquivo, name="excluir_arquivo"),
+    path("api/v1/afazeres/", afazeres.api_afazeres, name="api_afazeres"),
     path("api/v1/busca/", busca.api_busca, name="api_busca"),
     path("api/v1/avisos/", notificacoes.api_avisos, name="api_avisos"),
     path("api/v1/equipes/<uuid:equipe_id>/agenda/", agenda.api_agenda, name="api_agenda"),

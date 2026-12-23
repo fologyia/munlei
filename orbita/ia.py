@@ -17,6 +17,8 @@ GUIA = (
     "Planejamento permite ao dono, administrador e planejador criar quadros e atribuir tarefas. "
     "Moldes de projeto organizam etapas, responsáveis e dias úteis. "
     "O Calendário da equipe reúne as tarefas de todos os quadros em calendário e Gantt, com filtros, e permite criar, arrastar e editar ali mesmo. "
+    "Meu To Do é a lista pessoal, que só a própria pessoa vê: junta itens dela (tarefas, reuniões, projetos e outros) com as tarefas "
+    "dos quadros que estão com ela, em grupos por dia e com prioridade. Na primeira visita de cada dia aparece um resumo. "
     "Capacidade mostra horas estimadas e disponíveis por pessoa e disciplina para o planejamento. "
     "Notificações reúne os avisos da equipe. "
     "Métricas, Gráficos, Histórico de alterações e Automações administrativas ficam com o dono e administradores. "

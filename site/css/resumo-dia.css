@@ -1,0 +1,48 @@
+/* Resumo do dia (resumo-dia.js): a janela da primeira visita, com uma coluna para cada período. */
+.orb-dia {
+  width: min(1040px, calc(100vw - 32px)); max-width: none; max-height: min(720px, calc(100dvh - 32px)); margin: auto; padding: 0; border: 0; border-radius: 16px;
+  background: #fff; color: #323338; font-size: 14px; line-height: 1.4; box-shadow: 0 24px 64px rgb(20 24 60 / .35); overflow: hidden;
+}
+.orb-dia[open] { display: flex; flex-direction: column; }
+.orb-dia::backdrop { background: rgb(41 47 76 / .5); }
+@media (prefers-reduced-motion: no-preference) {
+  .orb-dia[open] { animation: orb-dia-entrar .22s cubic-bezier(.2, .9, .3, 1.1); }
+  @keyframes orb-dia-entrar { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+}
+.orb-dia > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 20px 18px 28px; background: linear-gradient(115deg, #dcebff, #ece4ff 55%, #ffe7ef); }
+.orb-dia > header p { color: #4c4f5c; }
+.orb-dia > header p:first-child::first-letter { text-transform: uppercase; }
+.orb-app .orb-dia > header h2 { margin: 2px 0; font-size: 26px; font-weight: 600; letter-spacing: -.01em; }
+.orb-dia > header button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 4px; color: #4c4f5c; font-size: 24px; line-height: 1; }
+.orb-dia > header button:hover { background: rgb(255 255 255 / .6); color: #323338; }
+.orb-dia__colunas { display: grid; grid-template-columns: repeat(auto-fit, minmax(214px, 1fr)); align-items: start; gap: 12px; min-height: 0; padding: 18px 28px; overflow: auto; overscroll-behavior: contain; }
+.orb-dia__colunas:focus-visible { outline-offset: -3px; }
+.orb-dia__colunas > section { min-width: 0; padding: 0 8px 8px; border-top: 4px solid var(--g); border-radius: 8px; background: #f6f7fb; }
+.orb-dia h3 { display: flex; align-items: center; justify-content: space-between; padding: 9px 4px; color: color-mix(in srgb, var(--g) 52%, #000); font-size: 15px; font-weight: 600; }
+.orb-dia h3 > span { min-width: 24px; padding: 1px 7px; border-radius: 12px; background: color-mix(in srgb, var(--g) 22%, #fff); font-size: 13px; text-align: center; }
+.orb-dia section > p { padding: 6px 4px 10px; color: #676879; font-size: 13px; }
+.orb-dia ul { display: grid; gap: 6px; }
+.orb-dia li > a {
+  display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 4px 8px; padding: 9px 10px; border-left: 4px solid var(--p); border-radius: 6px;
+  background: #fff; color: inherit; box-shadow: 0 1px 3px rgb(35 38 70 / .14); transition: box-shadow .12s, transform .12s;
+}
+.orb-dia li > a:hover { box-shadow: 0 4px 12px rgb(35 38 70 / .2); transform: translateY(-1px); }
+.orb-dia__tipo { color: var(--cor); }
+.orb-dia__tipo > .orb-icone { width: 19px; height: 19px; }
+.orb-dia__texto { min-width: 0; }
+.orb-dia__texto b { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-weight: 500; overflow-wrap: anywhere; }
+.orb-dia__texto small { display: block; color: #676879; font-size: 12px; overflow-wrap: anywhere; }
+.orb-dia__prioridade { grid-column: 2; justify-self: start; padding: 1px 9px; border-radius: 10px; background: var(--p); color: #fff; font-size: 12px; font-weight: 500; }
+.orb-dia__mais { display: block; margin-top: 4px; padding: 6px 4px; border-radius: 4px; color: #0060b9; font-size: 13px; font-weight: 500; }
+.orb-dia__mais:hover { background: #e5f0ff; }
+.orb-dia > footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px 18px; padding: 14px 28px; border-top: 1px solid #e6e9ef; }
+.orb-dia > footer > span { flex: 1; min-width: min(240px, 100%); }
+.orb-dia > footer small { display: block; color: #676879; font-size: 13px; }
+.orb-dia > footer .orb-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; text-align: left; }
+.orb-dia .orb-dia__ligado { display: inline-flex; align-items: center; gap: 6px; color: #037f4c; }
+@media (max-width: 640px) {
+  .orb-dia > header { padding: 16px 10px 14px 18px; }
+  .orb-app .orb-dia > header h2 { font-size: 22px; }
+  .orb-dia__colunas { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; }
+  .orb-dia > footer { padding: 12px 16px; }
+}

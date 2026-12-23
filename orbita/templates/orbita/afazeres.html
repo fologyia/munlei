@@ -1,0 +1,48 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}Meu To Do · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--afazeres{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/calendario.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/afazeres.css' %}">
+{% endblock %}
+{% block conteudo %}
+<section class="td" data-afazeres="{% url 'api_afazeres' %}" aria-label="Meu To Do">
+  <header class="td-topo">
+    <div>
+      <h1>Meu To Do</h1>
+      <p>{% include "orbita/icone.html" with nome="cadeado" only %}<span>Só você vê esta lista. Ela junta os seus itens com as tarefas dos quadros que estão com você.</span></p>
+    </div>
+    <button type="button" class="orb-botao orb-botao--secundario" data-td="avisos" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="notificacoes" only %}Aviso diário</button>
+  </header>
+  <div class="td-convite" data-convite hidden>
+    {% include "orbita/icone.html" with nome="notificacoes" only %}
+    <p><strong>Quer que o navegador avise todo dia?</strong> Ao entrar no Órbita, chega uma notificação com o que você tem para hoje, amanhã e a semana.</p>
+    <button type="button" class="orb-botao" data-td="permitir">Ativar avisos</button>
+    <button type="button" class="orb-link" data-td="dispensar">Agora não</button>
+  </div>
+  <div class="orb-abas" role="tablist" aria-label="Visualizações">
+    <button type="button" role="tab" data-visao="lista" aria-selected="false">{% include "orbita/icone.html" with nome="planejamento" only %}Lista</button>
+    <button type="button" role="tab" data-visao="calendario" aria-selected="false">{% include "orbita/icone.html" with nome="calendario" only %}Calendário</button>
+  </div>
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    <button type="button" class="orb-botao" data-td="criar" aria-haspopup="dialog" aria-expanded="false">Criar item</button>
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" aria-label="Pesquisar no meu To Do" autocomplete="off" spellcheck="false" data-busca-afazeres></label>
+    <button type="button" class="orb-filtro" data-td="filtro-tipo" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="etiqueta" only %}<span>Tipo</span></button>
+    <button type="button" class="orb-filtro" data-td="filtro-prioridade" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="bandeira" only %}<span>Prioridade</span></button>
+    <button type="button" class="orb-filtro" data-td="ordenar" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="ordenar" only %}<span>Ordenar</span></button>
+    <button type="button" class="orb-filtro" data-td="quadros" aria-haspopup="dialog" aria-expanded="false" hidden>{% include "orbita/icone.html" with nome="quadro" only %}<span>Acompanhar quadros</span></button>
+    <button type="button" class="orb-filtro" data-td="minhas" aria-pressed="false" hidden>{% include "orbita/icone.html" with nome="pessoa" only %}<span>Só as minhas</span></button>
+    <button type="button" class="orb-link" data-td="limpar" hidden>Limpar filtros</button>
+    <span class="orb-barra__info" data-info role="status"></span>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">O Meu To Do precisa do JavaScript ligado no navegador.</p></noscript>
+</section>
+{{ dados|json_script:"afazeres-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/afazeres.js' %}" defer></script>
+{% endblock %}

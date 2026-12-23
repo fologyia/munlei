@@ -30,7 +30,7 @@
 .qc-nomes b::first-letter { text-transform:uppercase; }
 .qc-semana { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); grid-template-rows:32px repeat(var(--faixas),26px) minmax(24px,1fr); min-height:112px; }
 .qc-semana + .qc-semana { border-top:1px solid var(--qc-linha); }
-.is-semana .qc-semana { grid-template-rows:36px repeat(var(--faixas),46px) minmax(80px,1fr); min-height:420px; }
+.is-semana .qc-semana { grid-template-rows:36px repeat(var(--faixas),minmax(46px,auto)) minmax(80px,1fr); min-height:420px; }
 .qc-dia { grid-row:1 / -1; min-width:0; border-left:1px solid #e6e9ef; transition:background-color .1s; }
 .qc-dia:first-child { border-left:0; }
 .qc-dia.is-fds { background:#f8f9fb; }
@@ -50,7 +50,7 @@
 .qc .qc-ev { position:relative; z-index:1; display:flex; align-items:center; gap:4px; align-self:start; height:22px; min-width:0; margin:0 5px; padding:0 8px; border:0; border-left:4px solid var(--cor); border-radius:4px; background:color-mix(in srgb,var(--cor) 38%,#fff); font-size:12px; font-weight:500; text-align:left; touch-action:pan-y; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; transition:box-shadow .12s ease,filter .12s ease; }
 .qc .qc-ev:not(.is-fixo),.qc .qc-solto:not(.is-fixo) { cursor:grab; }
 .qc .qc-ev:hover,.qc .qc-ev:focus-visible { z-index:2; filter:brightness(.96); box-shadow:0 2px 6px rgb(0 0 0 / .18); }
-.is-semana .qc-ev { height:42px; }
+.is-semana .qc-ev { height:auto; min-height:42px; margin-bottom:4px; padding-block:4px; line-height:1.3; }
 .qc .qc-ev.is-antes { margin-left:0; border-left-width:0; border-top-left-radius:0; border-bottom-left-radius:0; }
 .qc .qc-ev.is-depois { margin-right:0; border-top-right-radius:0; border-bottom-right-radius:0; }
 .qc .qc-ev.is-leve { background:#fff; box-shadow:inset 0 0 0 1px var(--cor); }
@@ -62,6 +62,9 @@
 .qc-ev__nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .qc-ev__nome small { display:none; font-size:11px; font-weight:400; color:var(--qc-mudo); overflow:hidden; text-overflow:ellipsis; }
 .is-semana .qc-ev__nome small,.qc-solto .qc-ev__nome small,.qc-pop .qc-ev__nome small { display:block; }
+/* na semana há espaço: o nome ocupa até três linhas */
+.is-semana .qc-ev .qc-ev__nome { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:normal; overflow-wrap:anywhere; }
+.is-semana .qc-ev__nome small { white-space:nowrap; }
 .qc .avatar { flex:none; }
 .qc-alca { position:absolute; top:0; bottom:0; width:9px; cursor:ew-resize; }
 .qc-alca::after { content:""; position:absolute; top:5px; bottom:5px; left:3px; width:3px; border-radius:2px; background:rgb(50 51 56 / .45); opacity:0; }
@@ -71,7 +74,7 @@
 .qc .qc-sobra { z-index:1; align-self:start; justify-self:start; margin:0 5px; padding:1px 6px; border:0; border-radius:4px; background:none; font-size:12px; color:var(--qc-mudo); }
 .qc .qc-sobra:hover { background:#dcdfec; color:var(--qc-texto); }
 
-.qc-soltos { position:sticky; top:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px; align-content:start; max-height:min(72vh,720px); overflow:auto; padding:12px; border:1px solid var(--qc-linha); border-radius:8px; background:#fff; }
+.qc-soltos { position:sticky; top:0; display:grid; grid-template-columns:minmax(0,1fr); gap:6px; align-content:start; min-height:min(420px,56vh); max-height:min(72vh,720px); overflow:auto; padding:12px; border:1px solid var(--qc-linha); border-radius:8px; background:#fff; user-select:none; -webkit-user-select:none; }
 .qc-soltos.is-alvo { border-color:var(--qc-azul); background:#e5f4ff; }
 .qc-soltos h4 { margin:0; font-size:14px; font-weight:600; }
 .qc-soltos p { margin:0 0 4px; font-size:12px; color:var(--qc-mudo); }
@@ -94,7 +97,7 @@
 
 @media (max-width:720px) {
   .qc-corpo.com-soltos { grid-template-columns:minmax(0,1fr); }
-  .qc-soltos { max-height:260px; }
+  .qc-soltos { min-height:0; max-height:260px; }
   .qc-ajustes { width:100%; }
   .qc-nomes b { padding:6px 2px; text-align:center; }
   .is-mes .qc-semana { grid-template-rows:28px repeat(var(--faixas),20px) minmax(20px,1fr); min-height:84px; }
