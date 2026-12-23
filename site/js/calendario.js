@@ -149,7 +149,7 @@ window.criarGesto = function (raiz, acoes) {
   return { ativo: () => !!a?.ativo, atual: () => a };
 };
 
-/** op: { raiz, esc, hoje(), feriado(dia), desenhar({ foco }), abrirPop, fecharPop, abrir(id), avisar(texto),
+/** op: { raiz, esc, hoje(), feriado(dia), desenhar({ foco }), abrirPop, fecharPop, abrir(id, botao), avisar(texto),
           mover(id, inicio, fim, foco), criar(dia, botao) }
     Evento: { id, nome, inicio, fim, cor, detalhe, extra (HTML pronto), fixo (motivo), ponto, estica, presa (não perde a data), leve, riscado } */
 window.criarCalendario = function (op) {
@@ -250,7 +250,7 @@ window.criarCalendario = function (op) {
       aoAcao: (acao, alvo) => {
         op.fecharPop(false);
         if (acao === 'criar') op.criar(dia, raiz.querySelector(`[data-k="cal-criar:${dia}"]`) || b);
-        else op.abrir(alvo.dataset.id);
+        else op.abrir(alvo.dataset.id, b);
       },
     });
   }
@@ -260,7 +260,7 @@ window.criarCalendario = function (op) {
     if (!casa) return;
     const chave = casa.dataset.cal, e = estado(chave);
     const tarefa = ev.target.closest('[data-cal-ev]');
-    if (tarefa) { op.abrir(tarefa.dataset.calEv); return; }
+    if (tarefa) { op.abrir(tarefa.dataset.calEv, tarefa); return; }
     const b = ev.target.closest('[data-cal-op]');
     if (!b) {
       // o espaço vazio do dia também cria
@@ -346,5 +346,140 @@ window.criarCalendario = function (op) {
     op.mover(ev.id, novo[0], novo[1], `cal:${ev.id}`);
   });
   estreito.addEventListener('change', () => { if (raiz.querySelector('[data-cal]')) op.desenhar({}); });
-  return { html, arrastando: gesto.ativo, janela: (chave) => janela(estado(chave)), ir: (chave, dia) => { estado(chave).ref = dia; } };
+  return {
+    html, arrastando: gesto.ativo, janela: (chave) => janela(estado(chave)),
+    /** O dia de referência e o modo ("mes" ou "semana") que estão na tela. */
+    ver: (chave) => { const { ref, modo } = estado(chave); return { dia: ref, modo }; },
+    ir: (chave, dia, modo) => { const e = estado(chave); e.ref = dia; if (modo) e.modo = modo; },
+  };
+};
+
+/** Seletor de datas: um dia (`fim` nulo) ou um período. `abrir(botao, { tipo, rotulo, classe, html })` devolve o elemento
+    já na tela e `fechar(true)` o fecha; `gravar(inicio, fim)` só é chamado quando a pessoa confirma. */
+window.calendarioItem = function (b, inicio, fim, gravar, abrir, fechar, sugestao, titulo) {
+  const intervalo = fim !== null;
+  const iso = (d) =>
+    [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join(
+      '-',
+    );
+  const hoje = iso(new Date());
+  let mes = new Date((inicio || hoje) + 'T12:00:00'),
+    primeiro = '';
+  if (!Number.isFinite(+mes) || mes.getFullYear() < 1900) mes = new Date();
+  mes.setDate(1);
+  const el = abrir(b, {
+    tipo: 'dialog',
+    rotulo: titulo || (intervalo ? 'Definir datas' : 'Prazo'),
+    classe: 'qi-cal',
+    html:
+      '<div class="qi-cal-box"><header><strong>' +
+      (titulo || (intervalo ? 'Definir datas' : 'Prazo')) +
+      '</strong><div><button data-hoje>Hoje</button> <button data-amanha>Amanhã</button></div></header><form><div class="qi-datas"><input aria-label="Data inicial" name="inicio" type="date" required min="1900-01-01" max="9999-12-31">' +
+      (intervalo ? '<input aria-label="Data final" name="fim" type="date" required max="9999-12-31">' : '') +
+      '</div><header><button type="button" data-mes="-1" aria-label="Mês anterior">‹</button><select aria-label="Mês" data-mes-select></select><select aria-label="Ano" data-ano-select></select><button type="button" data-mes="1" aria-label="Próximo mês">›</button></header><div class="qi-dias"></div><footer>' +
+      (sugestao ? '<button type="button" data-sugestao>Usar fim do cronograma</button>' : '') +
+      '<button type="button" data-limpar>Limpar</button><button class="qd-btn qd-btn--primario">Aplicar</button></footer></form></div>',
+  });
+  const form = el.querySelector('form'),
+    a = form.elements.inicio,
+    f = form.elements.fim;
+  a.value = inicio || '';
+  if (f) f.value = fim || '';
+  function aplicar(x, y) {
+    fechar(true);
+    gravar(x, y);
+  }
+  function pintar() {
+    if (f) f.min = a.value || '1900-01-01';
+    const meses = Array.from({ length: 12 }, (_, i) =>
+      new Date(2020, i, 1).toLocaleDateString('pt-BR', { month: 'long' }),
+    );
+    const seletorMes = el.querySelector('[data-mes-select]'),
+      seletorAno = el.querySelector('[data-ano-select]');
+    seletorMes.innerHTML = meses.map((nome, i) => `<option value="${i}">${nome}</option>`).join('');
+    seletorMes.value = mes.getMonth();
+    const ano = mes.getFullYear(),
+      inicioAno = Math.max(1900, ano - 15);
+    seletorAno.innerHTML = Array.from(
+      { length: Math.min(31, 10000 - inicioAno) },
+      (_, i) => `<option>${inicioAno + i}</option>`,
+    ).join('');
+    seletorAno.value = ano;
+    seletorMes.onchange = () => {
+      mes.setMonth(Number(seletorMes.value));
+      pintar();
+    };
+    seletorAno.onchange = () => {
+      mes.setFullYear(Number(seletorAno.value));
+      pintar();
+    };
+    const dias = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((n) => '<small>' + n + '</small>');
+    const d = new Date(mes);
+    d.setDate(1 - ((d.getDay() + 6) % 7));
+    for (let i = 0; i < 42; i++, d.setDate(d.getDate() + 1)) {
+      const v = iso(d);
+      const habilitado = d.getFullYear() >= 1900 && d.getFullYear() <= 9999;
+      dias.push(
+        '<button type="button" '+(habilitado?'':'disabled ')+'data-dia="' +
+          v +
+          '" aria-label="' +
+          v +
+          '" class="' +
+          (v === a.value || v === f?.value
+            ? 'sel'
+            : v > a.value && v < f?.value
+              ? 'faixa'
+              : d.getMonth() !== mes.getMonth()
+                ? 'fora'
+                : '') +
+          '">' +
+          d.getDate() +
+          '</button>',
+      );
+    }
+    el.querySelector('.qi-dias').innerHTML = dias.join('');
+  }
+  form.oninput = (e) => {
+    if (e.target.type !== 'date') return;
+    primeiro = '';
+    if (a.value) {
+      mes = new Date(a.value + 'T12:00:00');
+      mes.setDate(1);
+    }
+    pintar();
+  };
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    aplicar(a.value, f?.value);
+  };
+  el.onclick = (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    if (btn.hasAttribute('data-limpar')) return aplicar('', '');
+    if (btn.hasAttribute('data-sugestao')) return aplicar(sugestao);
+    if (btn.dataset.mes) {
+      const destino = new Date(mes);
+      destino.setMonth(destino.getMonth() + Number(btn.dataset.mes));
+      if(destino.getFullYear()>=1900 && destino.getFullYear()<=9999) {mes=destino;pintar();}
+      return;
+    }
+    const amanha = new Date();
+    amanha.setDate(amanha.getDate() + 1);
+    const v = btn.hasAttribute('data-hoje')
+      ? hoje
+      : btn.hasAttribute('data-amanha')
+        ? iso(amanha)
+        : btn.dataset.dia;
+    if (!v) return;
+    if (!intervalo) return aplicar(v);
+    if (primeiro) {
+      const datas = [primeiro, v].sort();
+      return aplicar(...datas);
+    }
+    primeiro = v;
+    a.value = v;
+    f.value = '';
+    pintar();
+  };
+  pintar();
 };

@@ -48,7 +48,6 @@ window.criarVistasQuadro = function (ctx) {
       String(d.getDate()).padStart(2, '0'),
     ].join('-');
   const momento = (s) => new Date(s + 'T12:00:00');
-  const curta = (s) => momento(s).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' });
   const legenda = (itens) =>
     `<ul class="qm-legenda">${itens.map((x) => `<li><i style="background:${x.cor}"></i><span>${esc(x.nome)}</span><b>${x.n}</b></li>`).join('')}</ul>`;
   function pizza(ts) {
@@ -95,122 +94,48 @@ window.criarVistasQuadro = function (ctx) {
   };
   const D = window.orbitaDatas;
   const feriado = (dia) => P()?.feriados.find((f) => f.inicio <= dia && dia <= f.fim)?.nome || '';
-  const util = (dia) => !D.fimDeSemana(dia) && !feriado(dia);
   const DOS_SUBITENS = 'As datas desta tarefa vêm dos subitens. Mude as datas deles.';
   const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
-  const ganttUi = new Map(); // por aba: { base, criticas, escala, soltas }
-  const MAX_SOLTAS = 40;
-  function gantt(ts) {
-    const a = aba();
-    const cfg = ganttUi.get(a.id) || { base: true, criticas: false, escala: '', soltas: true };
-    ganttUi.set(a.id, cfg);
-    const d = P(), base = d?.linha_base?.itens || {}, nos = d?.cpm?.tarefas || {};
-    let tarefas = ts
-      .map((t) => ({ t, i: t.inicio || t.prazo, f: t.fim || t.prazo, b: base[t.id], n: nos[t.id] }))
-      .filter((x) => x.i && x.f);
-    if (cfg.criticas) tarefas = tarefas.filter((x) => x.n?.critica);
-    const semDatas = cfg.criticas ? [] : ts.filter((t) => !t.inicio && !t.prazo && !encerrada(t) && !ctx.temSubitens(t));
-    const soltas = cfg.soltas ? semDatas : [];
-    const hoje = ctx.hoje ? ctx.hoje() : dataISO(new Date());
-    // sem nenhuma data ainda, a régua mostra as próximas semanas, para desenhar nela
-    const extremos = tarefas.length ? tarefas.flatMap((x) => [x.i, x.f, ...(cfg.base && x.b?.inicio ? [x.b.inicio, x.b.fim] : [])]) : [hoje, D.somar(hoje, 30)];
-    // a folga no fim deixa arrastar uma barra para depois da última data
-    const minimo = Math.min(...extremos.map((s) => +momento(s))) - 3 * DIA,
-      maximo = Math.max(...extremos.map((s) => +momento(s))) + 14 * DIA;
-    const total = maximo - minimo + DIA, nDias = Math.round(total / DIA);
-    // enquanto ninguém escolhe, a escala acompanha o tamanho do projeto
-    const escala = cfg.escala || (nDias <= 45 ? 'dia' : nDias <= 200 ? 'semana' : 'mes');
-    const barra = `<div class="qm-gantt-barra">
-      <div class="qm-segmentos" role="group" aria-label="Escala">${[['dia', 'Dias'], ['semana', 'Semanas'], ['mes', 'Meses']].map(([v, n]) => `<button type="button" data-mod="gantt-escala" data-k="gantt-escala:${v}" data-v="${v}" aria-pressed="${escala === v}">${n}</button>`).join('')}</div>
-      <button type="button" class="qm-chip" data-mod="gantt-base" aria-pressed="${cfg.base}"${d?.linha_base ? '' : ' disabled title="Salve uma linha de base na aba Avanço e saúde"'}><i class="qm-legenda-base" aria-hidden="true"></i>Linha de base${d?.linha_base ? ' v' + d.linha_base.versao : ''}</button>
-      <button type="button" class="qm-chip" data-mod="gantt-criticas" aria-pressed="${cfg.criticas}"${plano.disponivel ? '' : ' disabled'}><i class="qm-legenda-critica" aria-hidden="true"></i>Só caminho crítico</button>
-      ${semDatas.length ? `<button type="button" class="qm-chip" data-mod="gantt-soltas" data-k="gantt-soltas" aria-pressed="${cfg.soltas}">Sem data (${semDatas.length})</button>` : ''}
-      ${plano.disponivel ? `<button type="button" class="qm-chip" data-mod="feriados" data-k="gantt-feriados" aria-haspopup="dialog" aria-expanded="false"${d ? '' : ' disabled'}><i class="qm-legenda-feriado" aria-hidden="true"></i>Feriados${d?.feriados.length ? ` (${d.feriados.length})` : ''}</button>` : ''}
-      ${d?.cpm?.fim ? `<span class="qm-gantt-info">Término calculado <strong>${dataBR(d.cpm.fim)}</strong> · ${d.cpm.caminhos.length} caminho${d.cpm.caminhos.length === 1 ? '' : 's'} crítico${d.cpm.caminhos.length === 1 ? '' : 's'}</span>` : ''}
-      ${d?.cpm?.erro ? `<span class="qm-gantt-info is-erro" role="alert">${esc(d.cpm.erro)}</span>` : ''}
-    </div>`;
-    if (!tarefas.length && !soltas.length)
-      return barra + `<p class="qm-vazio">${cfg.criticas ? 'Nenhuma tarefa aberta no caminho crítico.' : semDatas.length ? 'Nenhuma tarefa tem data. Ligue “Sem data” para definir as datas aqui mesmo.' : 'Nenhuma tarefa para exibir.'}</p>`;
-    const x = (s) => (100 * (momento(s) - minimo)) / total;
-    const larg = (i, f) => (100 * (momento(f) - momento(i) + DIA)) / total;
-    const feriadoEm = (iso) => d?.feriados.find((f) => f.inicio <= iso && iso <= f.fim);
-    // régua em duas faixas: mês (ou ano) em cima; dias, semanas ou meses embaixo
-    const dias = Array.from({ length: nDias }, (_, k) => new Date(minimo + k * DIA));
-    const lugar = (k, n) => `left:${(100 * k) / nDias}%;width:${(100 * n) / nDias}%`;
-    const trechos = (chave) => dias.reduce((l, dt, k) => {
-      const c = chave(dt), ultimo = l[l.length - 1];
-      if (ultimo?.c === c) ultimo.n += 1;
-      else l.push({ c, dt, k, n: 1 });
-      return l;
-    }, []);
-    const mesDe = (dt) => dt.getFullYear() * 12 + dt.getMonth(), nomeMes = (dt) => dt.toLocaleDateString('pt-BR', { month: 'long' });
-    const faixa = trechos(escala === 'mes' ? (dt) => dt.getFullYear() : mesDe)
-      .map(({ dt, k, n }) => `<b style="${lugar(k, n)}"><span>${escala === 'mes' ? dt.getFullYear() : `${nomeMes(dt)} ${dt.getFullYear()}`}</span></b>`);
-    const marcas = escala === 'mes'
-      ? trechos(mesDe).map(({ dt, k, n }) => `<span style="${lugar(k, n)}">${n > 9 ? nomeMes(dt).slice(0, 3) : ''}</span>`)
-      : dias.flatMap((dt, k) => {
-          const dow = dt.getDay(), fer = feriadoEm(dataISO(dt));
-          if (escala === 'dia') return `<span class="${fer ? 'is-feriado' : dow === 0 || dow === 6 ? 'is-fds' : ''}"${fer ? ` title="${esc(fer.nome)}"` : ''} style="${lugar(k, 1)}">${dt.getDate()}</span>`;
-          return dow === 1 ? `<span style="${lugar(k, Math.min(7, nDias - k))}">${nDias - k > 3 ? curta(dataISO(dt)) : ''}</span>` : [];
-        });
-    const largura = Math.round(nDias * { dia: 26, semana: 8, mes: 2 }[escala]);
-    // em meses, os fins de semana virariam só ruído
-    const fds = escala === 'mes' ? trechos(mesDe).filter((_, k) => k % 2).map(({ k, n }) => `<i style="${lugar(k, n)}"></i>`)
-      : dias.flatMap((dt, k) => {
-          const dow = dt.getDay(), fer = feriadoEm(dataISO(dt));
-          return fer || dow === 0 || dow === 6 ? `<i${fer ? ' class="is-feriado"' : ''} style="${lugar(k, 1)}"></i>` : [];
-        });
-    const linhaHoje = momento(hoje) >= minimo && momento(hoje) <= maximo ? `<b class="qm-g-hoje" style="left:${x(hoje) + (50 * DIA) / total}%" title="Hoje"></b>` : '';
+  const ganttUi = new Map(); // por aba ou ferramenta do painel: { base, criticas }
+  const linhaDoTempo = window.criarGantt({
+    raiz, esc, feriado, hoje: () => ctx.hoje(),
+    desenhar: ctx.render, fecharPop: ctx.fecharPop,
+    abrir: (id) => ctx.abrirItem(id),
+    avisar: ctx.avisar || anunciar,
+    mudar: (id, datas, foco) => ctx.mudarDatas(id, datas, foco),
+    ligar: (de, para) => ctx.ligarTarefas(ctx.tarefa(de), ctx.tarefa(para)),
+  });
+  function gantt(ts, chave = aba().id) {
+    const cfg = ganttUi.get(chave) || { base: true, criticas: false };
+    ganttUi.set(chave, cfg);
+    const d = P(), base = (cfg.base && d?.linha_base?.itens) || {}, nos = d?.cpm?.tarefas || {};
     const podeLigar = Boolean(d && ctx.podePlanejar);
-    const elo = (t) => {
-      const vs = ctx.vinculosDe(t), conflito = vs.some((v) => v.conflito);
+    const elo = (t, vs) => {
       if (!d || !(ctx.podePlanejar || vs.length)) return '';
-      const nomes = vs.map(ctx.nomeVinculo).join(', '), dica = nomes ? `Depende de ${nomes}${conflito ? '. As datas atuais não respeitam o vínculo' : ''}` : 'Vincular a outra tarefa';
+      const conflito = vs.some((v) => v.conflito), nomes = vs.map(ctx.nomeVinculo).join(', ');
+      const dica = nomes ? `Depende de ${nomes}${conflito ? '. As datas atuais não respeitam o vínculo' : ''}` : 'Vincular a outra tarefa';
       return `<button type="button" class="qd-ibtn qm-g-elo${vs.length ? ' is-ligada' : ''}${conflito ? ' is-conflito' : ''}" data-mod="vinculos" data-id="${esc(t.id)}" data-k="gantt-elo:${esc(t.id)}" aria-haspopup="dialog" aria-label="Vínculos de ${esc(t.nome)}. ${esc(dica)}" title="${esc(dica)}">${ico(conflito ? 'alerta' : 'elo')}</button>`;
     };
-    const linhas = tarefas.map(({ t, i, f, b, n }, k) => {
-      const pacote = ctx.temSubitens(t), id = esc(t.id), fixa = ctx.datasDosSubitens(t);
-      const atual = t.marco && !pacote ? `<button type="button" class="qm-g-marco${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${id}" data-barra="${id}" data-k="gantt:${id}"
-          style="left:${x(f) + larg(f, f) / 2}%;--cor:${ST[t.status].cor}" title="${esc(t.nome)} · marco em ${curta(f)}${n ? ` · folga ${n.folga} d` : ''}${n?.critica ? ' · crítico' : ''}"
-          aria-label="${esc(t.nome)}, marco em ${dataBR(f)}, ${ST[t.status].rotulo}${n?.critica ? ', no caminho crítico' : ''}"><i aria-hidden="true"></i><span>${esc(t.nome)}</span></button>`
-        : `<button type="button" class="qm-g-barra${pacote ? ' is-pacote' : ''}${fixa ? ' is-fixa' : ''}${t.status === 'cancelado' ? ' is-cancelada' : ''}${n?.critica && t.status !== 'feito' ? ' is-critica' : ''}" data-mod="item" data-id="${id}" data-barra="${id}" data-k="gantt:${id}"
-          style="left:${x(i)}%;width:${larg(i, f)}%;--cor:${ST[t.status].cor}"
-          title="${esc(t.nome)} · ${curta(i)} a ${curta(f)}${n ? ` · folga ${n.folga} d` : ''}${n?.critica ? ' · crítica' : ''}"
-          aria-label="${esc(t.nome)}, ${ST[t.status].rotulo}, de ${dataBR(i)} a ${dataBR(f)}${n?.critica ? ', no caminho crítico' : ''}">
-          <span class="qm-g-avanco" style="width:${ctx.avancoDe(t) ?? 0}%"></span><span class="qm-g-rotulo">${esc(t.nome)}</span>${fixa ? '' : '<i class="qm-g-alca is-inicio" data-alca="inicio" aria-hidden="true"></i><i class="qm-g-alca is-fim" data-alca="fim" aria-hidden="true"></i>'}</button>`;
-      const ponto = podeLigar ? `<i class="qm-g-ponto" data-ligar="${id}" style="left:${t.marco && !pacote ? x(f) + larg(f, f) / 2 : x(f) + larg(f, f)}%" title="Arraste até outra tarefa para vincular" aria-hidden="true"></i>` : '';
-      const linhaBase = cfg.base && b?.inicio
-        ? `<span class="qm-g-base" style="left:${x(b.inicio)}%;width:${larg(b.inicio, b.fim)}%" title="Linha de base: ${curta(b.inicio)} a ${curta(b.fim)}"></span><span class="sr-only">Linha de base de ${dataBR(b.inicio)} a ${dataBR(b.fim)}.</span>`
-        : '';
-      const atraso = cfg.base && b?.fim && t.fim && t.fim > b.fim ? `<small class="qm-g-atraso">+${Math.round((momento(t.fim) - momento(b.fim)) / DIA)} d</small>` : '';
-      return `<div class="qm-g-linha" data-linha="${k}" data-tarefa="${id}"><div class="qm-g-nome"><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${n?.critica && t.status !== 'feito' ? pilula('Crítica', 'var(--s-stuck)') : ''}${atraso}${elo(t)}</div>
-        <div class="qm-g-trilho">${linhaBase}${atual}${ponto}</div></div>`;
+    const linhas = ts.flatMap((t) => {
+      const inicio = t.inicio || t.prazo, pacote = ctx.temSubitens(t), n = nos[t.id], b = base[t.id], vinculos = ctx.vinculosDe(t);
+      if (cfg.criticas ? !n?.critica || !inicio : !inicio && (encerrada(t) || pacote)) return [];
+      return [{
+        id: t.id, nome: t.nome, inicio, fim: t.fim || t.prazo, soPrazo: !t.inicio, cor: ST[t.status].cor, detalhe: ST[t.status].rotulo,
+        avanco: ctx.avancoDe(t), marco: t.marco && !pacote, pacote, fixo: ctx.datasDosSubitens(t) ? DOS_SUBITENS : '', riscado: t.status === 'cancelado',
+        critica: Boolean(n?.critica && t.status !== 'feito'), folga: n?.folga, base: b?.inicio ? b : null, vinculos, depois: elo(t, vinculos),
+      }];
     });
-    const linhasSoltas = soltas.slice(0, MAX_SOLTAS).map((t) => `<div class="qm-g-linha is-solta" data-tarefa="${esc(t.id)}"><div class="qm-g-nome"><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${elo(t)}</div>
-        <div class="qm-g-trilho" data-desenhar="${esc(t.id)}"><span class="qm-g-dica">Clique no dia ou arraste para definir o período</span></div></div>`);
-    // setas de dependência (do fim da predecessora ao início da sucessora)
-    const pos = new Map(tarefas.map((v, k) => [v.t.id, { ...v, k }]));
-    const setas = [];
-    for (const v of tarefas) {
-      for (const { id, conflito } of ctx.vinculosDe(v.t)) {
-        const o = pos.get(id);
-        if (!o) continue;
-        const x1 = x(o.f) + larg(o.f, o.f), x2 = x(v.i), y1 = o.k * 40 + 20, y2 = pos.get(v.t.id).k * 40 + 20;
-        const critica = o.n?.critica && v.n?.critica;
-        // quando a sucessora começa antes, a seta volta pela divisa das linhas, sem riscar as barras
-        const caminho = x2 > x1 + 0.6 ? `H${x2 - 0.6}` : `H${x1 + 0.6} V${y1 + (y2 > y1 ? 20 : -20)} H${x2 - 0.6}`;
-        setas.push(`<path d="M${x1} ${y1} ${caminho} V${y2} H${x2}" class="${conflito ? 'is-conflito' : critica ? 'is-critica' : ''}" vector-effect="non-scaling-stroke"/>`);
-      }
-    }
-    const altura = tarefas.length * 40;
-    return `${barra}<div class="qm-g" data-rolagem-m="gantt:${esc(a.id)}:${escala}" data-ini="${dataISO(new Date(minimo))}" data-n="${nDias}" data-escala="${escala}" style="--linhas:${tarefas.length};--g-largura:${largura}px">
-      <div class="qm-g-cab"><span>Tarefa</span><div class="qm-g-regua"><div>${faixa.join('')}</div><div>${marcas.join('')}</div></div></div>
-      <div class="qm-g-corpo"><div class="qm-g-fundo" aria-hidden="true">${fds.join('')}${linhaHoje}</div>
-        ${setas.length ? `<svg class="qm-g-setas" viewBox="0 0 100 ${altura}" preserveAspectRatio="none" aria-hidden="true">${setas.join('')}</svg>` : ''}
-        ${linhas.join('')}${linhasSoltas.join('')}</div></div>
-      ${soltas.length > MAX_SOLTAS ? `<p class="qm-nota">Mostrando ${MAX_SOLTAS} de ${soltas.length} tarefas sem data. Use a busca ou os filtros para encontrar as outras.</p>` : ''}
-      <p class="qm-nota">Arraste a barra para mudar as datas ou as pontas para esticar${podeLigar ? '; para vincular, puxe o ponto do fim da barra até outra tarefa' : ''}. No teclado: Alt + ← → move, com Shift muda o fim.</p>
-      <p class="qm-g-legenda"><span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qm-legenda-base"></i>Linha de base</span>' : ''}<span><i class="qm-legenda-critica"></i>Caminho crítico</span>${tarefas.some((v) => v.t.marco) ? '<span><i class="qm-legenda-marco"></i>Marco</span>' : ''}${d?.feriados.length ? '<span><i class="qm-legenda-feriado"></i>Feriado</span>' : ''}<span><i class="qm-legenda-hoje"></i>Hoje</span></p>`;
+    const caminhos = d?.cpm?.caminhos.length;
+    return linhaDoTempo.html(chave, {
+      grupos: [{ linhas }], ligar: podeLigar,
+      vazio: cfg.criticas ? 'Nenhuma tarefa aberta no caminho crítico.' : 'Nenhuma tarefa para exibir.',
+      controles: `<button type="button" class="qc-chip" data-mod="gantt-base" data-id="${esc(chave)}" data-k="gantt-base:${esc(chave)}" aria-pressed="${cfg.base}"${d?.linha_base ? '' : ' disabled title="Salve uma linha de base na aba Avanço e saúde"'}><i class="qg-e-base" aria-hidden="true"></i>Linha de base${d?.linha_base ? ' v' + d.linha_base.versao : ''}</button>
+        <button type="button" class="qc-chip" data-mod="gantt-criticas" data-id="${esc(chave)}" data-k="gantt-criticas:${esc(chave)}" aria-pressed="${cfg.criticas}"${plano.disponivel ? '' : ' disabled'}><i class="qg-e-critica" aria-hidden="true"></i>Só caminho crítico</button>`,
+      info: (plano.disponivel ? `<button type="button" class="qc-chip" data-mod="feriados" data-k="gantt-feriados" aria-haspopup="dialog" aria-expanded="false"${d ? '' : ' disabled'}><i class="qg-e-feriado" aria-hidden="true"></i>Feriados${d?.feriados.length ? ` (${d.feriados.length})` : ''}</button>` : '') +
+        (d?.cpm?.fim ? `<span class="qg-info">Término calculado <strong>${dataBR(d.cpm.fim)}</strong> · ${caminhos} caminho${caminhos === 1 ? '' : 's'} crítico${caminhos === 1 ? '' : 's'}</span>` : '') +
+        (d?.cpm?.erro ? `<span class="qg-info is-erro" role="alert">${esc(d.cpm.erro)}</span>` : ''),
+      legenda: `<span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qg-e-base"></i>Linha de base</span>' : ''}<span><i class="qg-e-critica"></i>Caminho crítico</span>${linhas.some((l) => l.marco) ? '<span><i class="qg-e-marco"></i>Marco</span>' : ''}${d?.feriados.length ? '<span><i class="qg-e-feriado"></i>Feriado</span>' : ''}<span><i class="qg-e-hoje"></i>Hoje</span>`,
+    });
   }
   /* ------------------------------------------------------------ curva S */
   function grafico(previsto, real, status) {
@@ -489,7 +414,7 @@ window.criarVistasQuadro = function (ctx) {
         ? Math.round((100 * ts.filter((t) => t.status === 'feito').length) / escopo)
         : 0;
       conteudo = `<div class="qm-progresso"><strong>${pct}% concluído</strong><progress max="100" value="${pct}"></progress></div>`;
-    } else if (w.tipo === 'gantt') conteudo = gantt(ts);
+    } else if (w.tipo === 'gantt') conteudo = gantt(ts, w.id);
     else if (w.tipo === 'galeria') conteudo = galeria(ts);
     else conteudo = barras(ts, w.tipo);
     return `<section class="qm-widget ${contagem ? 'qm-curto' : ''}" ${config ? `data-arrastar="widget" data-chave="${esc(w.id)}"` : ''}><header ${config ? 'draggable="true"' : ''}><h4>${esc(w.nome)}</h4>${config ? `<button data-mod="widget" data-id="${esc(w.id)}" aria-label="Opções de ${esc(w.nome)}">···</button>` : ''}</header><div class="qm-conteudo-widget">${conteudo}</div></section>`;
@@ -617,125 +542,6 @@ window.criarVistasQuadro = function (ctx) {
       enviar({ nome: f.get('nome').trim(), inicio: f.get('inicio'), fim: f.get('fim') }, 'Feriado adicionado.');
     });
   }
-  /** Nome que não cabe numa barra curta aparece ao lado dela. Mede tudo antes de mexer em qualquer coisa. */
-  function acertarRotulos() {
-    const barras = [...raiz.querySelectorAll('.qm-g-barra')].map((b) => [b, b.querySelector('.qm-g-rotulo')]);
-    const cabem = barras.map(([b, r]) => b.offsetWidth >= 110 || r.scrollWidth <= r.clientWidth);
-    barras.forEach(([b, r], k) => {
-      const fora = b.nextElementSibling?.matches('.qm-g-fora') ? b.nextElementSibling : null;
-      b.classList.toggle('sem-nome', !cabem[k]);
-      if (cabem[k]) { fora?.remove(); return; }
-      if (fora) return;
-      const nome = Object.assign(document.createElement('span'), { className: 'qm-g-fora', textContent: r.textContent });
-      nome.setAttribute('aria-hidden', 'true');
-      nome.style.left = `calc(${b.style.left} + ${b.style.width})`;
-      b.after(nome);
-    });
-  }
-  let medindo = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(medindo); medindo = requestAnimationFrame(acertarRotulos); });
-  /* ------------------------------------------------------------ arrastar no Gantt */
-  const periodoNoGantt = (t) => [t.inicio || t.prazo, t.fim || t.prazo];
-  /** O que a mudança grava: mover uma tarefa que só tem prazo muda o prazo; esticá-la cria o cronograma. */
-  const gravarNoGantt = (t, modo, i, f) => (!t.inicio && t.prazo && modo === 'mover' ? { prazo: i } : { inicio: i, fim: f });
-  function novasDatas(t, modo, n) {
-    const [i, f] = periodoNoGantt(t);
-    if (modo === 'inicio') { const novo = D.somar(i, n); return [novo < f ? novo : f, f]; }
-    if (modo === 'fim') { const novo = D.somar(f, n); return [i, novo > i ? novo : i]; }
-    return D.deslocar(i, f, D.somar(i, n), util);
-  }
-  const diaNoTrilho = (a) => D.somar(a.ini, Math.max(0, Math.min(a.n - 1, Math.floor((a.x - a.trilho.getBoundingClientRect().left) / a.px))));
-  function posicionarBarra(a, el, i, f) {
-    const k = D.entre(a.ini, i), n = D.entre(i, f) + 1;
-    if (el.matches('.qm-g-marco')) { el.style.left = `${(100 * (k + 0.5)) / a.n}%`; return; }
-    el.style.left = `${(100 * k) / a.n}%`;
-    el.style.width = `${(100 * n) / a.n}%`;
-  }
-  window.criarGesto(raiz, {
-    pegar(e) {
-      const g = e.target.closest('.qm-g'), linha = e.target.closest('.qm-g-linha'), trilho = e.target.closest('.qm-g-trilho');
-      if (!g || !linha || !trilho) return null;
-      const ponto = e.target.closest('[data-ligar]'), barra = e.target.closest('[data-barra]'), vazio = trilho.matches('[data-desenhar]');
-      if (!ponto && !barra && !vazio) return null;
-      const n = Number(g.dataset.n);
-      return {
-        area: g, linha, trilho, barra, ponto, n, ini: g.dataset.ini, px: trilho.clientWidth / n, rolagem: g.scrollLeft,
-        margem: linha.firstElementChild.offsetWidth, t: ctx.tarefa(linha.dataset.tarefa),
-        modo: ponto ? 'ligar' : vazio ? 'desenhar' : e.target.closest('[data-alca]')?.dataset.alca || 'mover',
-      };
-    },
-    comecar(a) {
-      if (!a.t) return false;
-      if (['mover', 'inicio', 'fim'].includes(a.modo) && ctx.datasDosSubitens(a.t)) { (ctx.avisar || anunciar)(DOS_SUBITENS); return false; }
-      ctx.fecharPop(false);
-      if (a.modo === 'desenhar') {
-        a.barra = Object.assign(document.createElement('span'), { className: 'qm-g-barra is-nova' });
-        a.trilho.append(a.barra);
-        a.x = a.x0;
-        a.primeiro = diaNoTrilho(a);
-      } else if (a.modo === 'ligar') {
-        const corpo = a.linha.parentElement;
-        corpo.insertAdjacentHTML('beforeend', '<svg class="qm-g-fio" aria-hidden="true"><path/></svg>');
-        a.fio = corpo.lastElementChild;
-      } else a.barra.classList.add('is-arrastando');
-      return true;
-    },
-    seguir(a, dizer) {
-      if (a.modo === 'ligar') {
-        const base = a.fio.getBoundingClientRect(), p = a.ponto.getBoundingClientRect();
-        const x1 = p.left + p.width / 2 - base.left, y1 = p.top + p.height / 2 - base.top;
-        a.fio.firstElementChild.setAttribute('d', `M${x1} ${y1} L${a.x - base.left} ${a.y - base.top}`);
-        const linha = document.elementsFromPoint(a.x, a.y).find((el) => el.matches('.qm-g-linha') && a.area.contains(el));
-        const destino = linha && linha !== a.linha ? ctx.tarefa(linha.dataset.tarefa) : null;
-        if (a.destino !== destino) {
-          a.area.querySelector('.qm-g-linha.is-alvo')?.classList.remove('is-alvo');
-          if (destino) linha.classList.add('is-alvo');
-          a.destino = destino;
-        }
-        dizer(destino ? `${destino.nome}` : 'Vincular', destino ? `Começa depois de “${a.t.nome}”` : 'Solte sobre a tarefa que vem depois');
-        return;
-      }
-      const chave = a.modo === 'desenhar' ? diaNoTrilho(a) : Math.round((a.x - a.x0 + a.area.scrollLeft - a.rolagem) / a.px);
-      if (chave === a.chave) return;
-      a.chave = chave;
-      a.novo = a.modo === 'desenhar' ? [a.primeiro, chave].sort() : novasDatas(a.t, a.t.marco && !ctx.temSubitens(a.t) ? 'mover' : a.modo, chave);
-      posicionarBarra(a, a.barra, ...a.novo);
-      dizer(a.t.nome, D.descrever(a.novo[0], a.novo[1], util));
-    },
-    soltar(a, valeu) {
-      a.area.querySelector('.qm-g-linha.is-alvo')?.classList.remove('is-alvo');
-      a.fio?.remove();
-      if (a.modo === 'ligar') {
-        if (valeu && a.destino) ctx.ligarTarefas(a.t, a.destino);
-        return;
-      }
-      const [i, f] = periodoNoGantt(a.t), [ni, nf] = a.novo || [i, f];
-      if (valeu && (ni !== i || nf !== f)) {
-        const cfg = ganttUi.get(aba().id);
-        if (cfg) cfg.escala ||= a.area.dataset.escala; // quem está ajustando datas não quer ver a régua mudar sozinha
-        ctx.mudarDatas(a.t.id, gravarNoGantt(a.t, a.modo, ni, nf), `gantt:${a.t.id}`);
-        return;
-      }
-      if (a.modo === 'desenhar') { a.barra.remove(); return; }
-      a.barra.classList.remove('is-arrastando');
-      posicionarBarra(a, a.barra, i, f);
-    },
-  });
-  raiz.addEventListener('click', (e) => {
-    const trilho = e.target instanceof Element && e.target.closest('[data-desenhar]');
-    if (!trilho) return;
-    const g = trilho.closest('.qm-g'), n = Number(g.dataset.n);
-    const dia = diaNoTrilho({ x: e.clientX, ini: g.dataset.ini, n, px: trilho.clientWidth / n, trilho });
-    ctx.mudarDatas(trilho.dataset.desenhar, { inicio: dia, fim: dia }, `gantt:${trilho.dataset.desenhar}`);
-  });
-  raiz.addEventListener('keydown', (e) => {
-    const b = e.target instanceof Element && e.target.closest('[data-barra]'), n = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (!b || !n || !e.altKey) return;
-    e.preventDefault();
-    const t = ctx.tarefa(b.dataset.barra), marco = t.marco && !ctx.temSubitens(t), modo = e.shiftKey && !marco ? 'fim' : 'mover';
-    if (ctx.datasDosSubitens(t)) { (ctx.avisar || anunciar)(DOS_SUBITENS); return; }
-    ctx.mudarDatas(t.id, gravarNoGantt(t, modo, ...novasDatas(t, modo, n)), `gantt:${t.id}`);
-  });
   function acao(b) {
     const a = aba();
     switch (b.dataset.mod) {
@@ -748,16 +554,11 @@ window.criarVistasQuadro = function (ctx) {
       case 'ir-gantt':
         ctx.abrirTipo('gantt');
         break;
-      case 'gantt-escala':
       case 'gantt-base':
-      case 'gantt-soltas':
       case 'gantt-criticas': {
-        const cfg = ganttUi.get(a.id);
-        if (b.dataset.mod === 'gantt-escala') cfg.escala = b.dataset.v;
-        if (b.dataset.mod === 'gantt-base') cfg.base = !cfg.base;
-        if (b.dataset.mod === 'gantt-criticas') cfg.criticas = !cfg.criticas;
-        if (b.dataset.mod === 'gantt-soltas') cfg.soltas = !cfg.soltas;
-        ctx.render({ foco: b.dataset.k || null });
+        const cfg = ganttUi.get(b.dataset.id), opcao = b.dataset.mod.slice(6);
+        cfg[opcao] = !cfg[opcao];
+        ctx.render({ foco: b.dataset.k });
         break;
       }
       case 'farol-filtro':
@@ -874,5 +675,5 @@ window.criarVistasQuadro = function (ctx) {
       }
     }
   }
-  return { html, acao, padrao, dataInicial, desenhada: acertarRotulos };
+  return { html, acao, padrao, dataInicial, desenhada: linhaDoTempo.desenhado };
 };

@@ -86,9 +86,9 @@ class ModulosDoQuadroTestes(SimpleTestCase):
 
     def test_demonstracao_publica_carrega_os_arquivos_do_quadro(self):
         pagina = (settings.SITE / "index.html").read_text(encoding="utf-8")
-        for folha in ("modulos-quadro", "quadro-tema", "planejamento-quadro", "calendario"):
+        for folha in ("modulos-quadro", "quadro-tema", "planejamento-quadro", "calendario", "gantt"):
             self.assertIn(f'href="css/{folha}.css"', pagina)
-        for roteiro in ("calendario", "vistas-quadro", "modulos-quadro", "painel-item", "edicao-quadro", "sections/10-quadro"):
+        for roteiro in ("calendario", "gantt", "vistas-quadro", "modulos-quadro", "painel-item", "edicao-quadro", "sections/10-quadro"):
             self.assertIn(f'src="js/{roteiro}.js"', pagina)
 
     def test_pagina_publica_versiona_os_arquivos(self):

@@ -131,11 +131,9 @@
 }
 .quadro .qi-inline{width:100%;min-width:0;height:36px;border:1px solid #0073ea;text-align:center;background:white}
 .quadro .qd-tabela tr:focus-within>td:not(.qd-c-status),.quadro .qd-tabela tr:focus-within>th{background:#e4f1ff}
-.quadro .qi-cal{width:min(337px,96vw);padding:13px}
-.qi-cal header,.qi-cal footer,.qi-drawer header,.qi-nota footer,.qi-tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.qi-cal header,.qi-cal footer{padding:7px 0}.qi-cal button,.qi-tools button{border-radius:4px;padding:5px 10px}
-.qi-datas{display:flex;gap:6px}.qi-datas input,.qi-tools input{width:100%;min-width:0;border:1px solid #bec7da;border-radius:5px;padding:6px}
-.qi-dias{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}.qi-dias small{padding:6px 0;color:#636a7d}.qi-dias button{height:34px;padding:0}.qi-dias .fora{color:#969baa}.qi-dias button:hover,.qi-cal button:hover{background:#e3efff}.qi-dias .sel,.qi-dias .sel:hover{background:#0073ea;color:#fff}.qi-dias .faixa{background:#d4eaff}
+.qi-drawer header,.qi-nota footer,.qi-tools{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.qi-tools button{border-radius:4px;padding:5px 10px}
+.qi-tools input{width:100%;min-width:0;border:1px solid #bec7da;border-radius:5px;padding:6px}
 .quadro .qd-op-status{background:var(--st);color:white;border-radius:3px}.quadro .qd-op-status[data-op=andamento]{color:#49320a}.quadro .qd-op-status[data-op=nao]{color:#25364a}
 .quadro .qi-drawer{position:fixed;inset:0 0 0 auto;margin:0;height:100dvh;max-height:100dvh;width:min(690px,100vw);max-width:100vw;padding:0;border:0;border-left:1px solid #d6dae6;background:#fff;color:#323443;box-shadow:-6px 0 28px #232b4320;overflow:visible}
 .qi-drawer::backdrop{background:#25385724}.qi-drawer>header{justify-content:flex-start;padding:15px 18px;height:58px}.qi-drawer>header button{font-size:25px}.qi-drawer h2{font-size:23px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -215,14 +213,12 @@
 .qi-corpo article { padding:16px; margin-top:12px; border:1px solid var(--qd-linha); border-radius:8px; background:#fff; }
 .qi-log-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }
 .qi-log-toolbar label { display:grid; gap:4px; font-size:.82rem; }
-.qi-log-toolbar select,.qi-cal select { padding:5px; border:1px solid var(--qd-linha-2); border-radius:4px; background:white; }
+.qi-log-toolbar select { padding:5px; border:1px solid var(--qd-linha-2); border-radius:4px; background:white; }
 .qi-log article { margin-top:8px; }
 .qi-log-mudanca { display:flex; align-items:center; gap:8px; flex-wrap:wrap; overflow-wrap:anywhere; }
 .qi-log-mudanca b { flex-basis:100%; font-weight:500; }
 .qi-log-mudanca button { margin-left:auto; color:var(--c-primary); }
 .qi-log time { font-size:.78rem; color:var(--qd-mudo); }
-.qi-dias .sel,.qi-dias .sel:hover { background:var(--c-primary); }
-.qi-dias .faixa { background:var(--qd-selecionado); }
 .qi-vazio { margin-top:16px; padding:24px 16px; border-radius:8px; background:var(--qd-superficie); color:var(--qd-mudo); }
 .qi-vazio i { background:#fff; color:var(--c-primary); border-radius:8px; }
 .qi-corpo [role=status]:empty { display:none; }

@@ -109,3 +109,20 @@
 @media (prefers-reduced-motion:reduce) { .qc-dia,.qc .qc-ev { transition:none; } }
 .qc-escolha:focus-within { outline:2px solid #0073ea; outline-offset:1px; }
 .quadro .qc-escolha select:focus,.qc-escolha select:focus-visible { outline:none; box-shadow:none; }
+
+/* ---------- seletor de datas (um dia ou um período) ---------- */
+.qi-cal { width:min(337px,96vw); padding:13px; color:#323338; font-size:14px; }
+.qi-cal :is(header,footer) { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 0; }
+.qi-cal button { padding:5px 10px; border:0; border-radius:4px; background:none; font:inherit; color:inherit; cursor:pointer; }
+.qi-cal button:hover { background:#e3efff; }
+.qi-cal footer [type=submit],.qi-cal footer .qd-btn--primario { background:#0073ea; color:#fff; font-weight:500; }
+.qi-cal footer .qd-btn--primario:hover { background:#0060b9; color:#fff; }
+.qi-cal select { padding:5px; border:1px solid #c3c6d4; border-radius:4px; background:#fff; font:inherit; color:inherit; }
+.qi-datas { display:flex; gap:6px; }
+.qi-datas input { width:100%; min-width:0; padding:6px; border:1px solid #bec7da; border-radius:5px; font:inherit; color:inherit; }
+.qi-dias { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; }
+.qi-dias small { padding:6px 0; color:#636a7d; }
+.qi-dias button { height:34px; padding:0; }
+.qi-dias .fora { color:#969baa; }
+.qi-dias .faixa { background:#d4eaff; }
+.qi-dias :is(.sel,.sel:hover) { background:#0073ea; color:#fff; }
