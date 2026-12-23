@@ -8,10 +8,19 @@ STATUS = {
     "aprovacao": "Em aprovação", "correcao": "Em correção", "parado": "Parado",
     "feito": "Feito", "cancelado": "Cancelado",
 }
+# ordem em que o quadro guarda os nomes trocados em "Editar etiquetas" (a mesma de modulos-quadro.js)
+ORDEM_ETIQUETAS = ("feito", "andamento", "parado", "nao", "verificacao", "aprovacao", "correcao", "cancelado")
 CATEGORIA = {
     "nao": "aberto", "andamento": "ativo", "verificacao": "ativo", "aprovacao": "ativo", "correcao": "ativo",
     "parado": "bloqueado", "feito": "encerrado", "cancelado": "encerrado",
 }
+
+
+def rotulos(documento):
+    """O nome de cada status neste quadro, com as etiquetas que a equipe renomeou."""
+    colunas = (documento.get("layout") or {}).get("colunas", ())
+    nomes = next((c.get("opcoes") for c in colunas if c["id"] == "status"), None) or ()
+    return STATUS | dict(zip(ORDEM_ETIQUETAS, nomes))
 
 
 def ativo(codigo):

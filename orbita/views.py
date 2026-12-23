@@ -29,7 +29,7 @@ from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_do
 from .operacoes import ConflitoOperacao, aplicar_operacoes
 from .ordens_servico import MODELOS
 from .forms import ContaConvidadaForm, ConviteForm, EntrarForm, NomeForm, PrimeiraContaForm, ResponsavelSemAcessoForm
-from .models import Convite, Equipe, Membro, Notificacao, Pessoa, PresencaQuadro, Quadro
+from .models import Convite, Equipe, Membro, Pessoa, PresencaQuadro, Quadro
 from .quadros import RevisaoDesatualizada, resumo_arquivos, salvar_documento
 from .tempo_real import avisar_quadro
 from .templatetags.estaticos import estatico
@@ -117,18 +117,11 @@ def contexto_equipe(request, equipe):
         "administrador": dono or papel == Membro.Papel.ADMIN,
         "planejador": dono or papel in PAPEIS_PLANEJAMENTO,
         # preguiçosos: as APIs usam este contexto só para conferir o papel, sem desenhar a barra lateral
-        "avisos_pendentes": SimpleLazyObject(lambda: avisos_pendentes(equipe, request.user)),
         "quadros_equipe": SimpleLazyObject(lambda: quadros_da_equipe(equipe)),
         "areas_de_trabalho": SimpleLazyObject(
             lambda: list(Equipe.objects.filter(membros__pessoa=request.user).order_by("nome"))
         ),
     }
-
-
-def avisos_pendentes(equipe, pessoa):
-    return Notificacao.objects.filter(
-        destinatario__equipe=equipe, destinatario__pessoa=pessoa, lida_em__isnull=True,
-    ).count()
 
 
 def pessoa_para_quadro(identificador, nome, sem_acesso):

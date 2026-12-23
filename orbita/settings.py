@@ -51,7 +51,7 @@ TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "DIRS": [SITE / "partials"],
     "APP_DIRS": True,
-    "OPTIONS": {"context_processors": ["django.template.context_processors.request"]},
+    "OPTIONS": {"context_processors": ["django.template.context_processors.request", "orbita.notificacoes.topo"]},
 }]
 
 if os.environ.get("POSTGRES_HOST") or not DEBUG:

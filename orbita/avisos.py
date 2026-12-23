@@ -13,9 +13,10 @@ Tipo = Notificacao.Tipo
 LOTE_AVISOS = 200
 
 
-def aviso(destinatario, quadro_id, tipo, chave, mensagem):
+def aviso(destinatario, quadro_id, tarefa_id, tipo, chave, mensagem):
     assinatura = sha256(f"{quadro_id}:{tipo}:{chave}".encode()).hexdigest()
-    return Notificacao(destinatario_id=destinatario, quadro_id=quadro_id, tipo=tipo, chave=assinatura, mensagem=mensagem)
+    return Notificacao(destinatario_id=destinatario, quadro_id=quadro_id, tarefa=tarefa_id, tipo=tipo, chave=assinatura,
+                       mensagem=mensagem)
 
 
 def avisar_mudancas(quadro, eventos):
@@ -37,7 +38,7 @@ def avisar_mudancas(quadro, eventos):
         for m in equipe.membros.filter(pessoa__is_active=True).only("id", "pessoa_id", "papel")
     }
     planejadores = [
-        m.id for m in membros.values()
+        m for m in membros.values()
         if m.pessoa_id == equipe.dono_id or m.papel in (Membro.Papel.PLANEJADOR, Membro.Papel.ADMIN)
     ]
     avisos = []
@@ -46,16 +47,17 @@ def avisar_mudancas(quadro, eventos):
         membro = membros.get(responsavel)
         chave = f"{quadro.revisao}:{evento.alvo_id}"
         nome = evento.alvo_nome
-        if equipe.avisar_atribuicao and membro and "pessoa" in evento.mudancas:
-            avisos.append(aviso(membro.id, quadro.id, Tipo.ATRIBUICAO, chave, f"Você recebeu a tarefa «{nome}»."))
+        autor = str(evento.autor_id)  # ninguém recebe aviso do que acabou de fazer
+        if equipe.avisar_atribuicao and membro and responsavel != autor and "pessoa" in evento.mudancas:
+            avisos.append(aviso(membro.id, quadro.id, evento.alvo_id, Tipo.ATRIBUICAO, chave, f"Você recebeu a tarefa «{nome}»."))
         if equipe.avisar_atribuicao:
             for pessoa in evento.contexto.get("novos_responsaveis", []):
-                if (extra := membros.get(pessoa)) and extra is not membro:
-                    avisos.append(aviso(extra.id, quadro.id, Tipo.ATRIBUICAO, f"{chave}:{pessoa}",
+                if (extra := membros.get(pessoa)) and extra is not membro and pessoa != autor:
+                    avisos.append(aviso(extra.id, quadro.id, evento.alvo_id, Tipo.ATRIBUICAO, f"{chave}:{pessoa}",
                                         f"Você agora também é responsável por «{nome}»."))
         if equipe.avisar_bloqueio and evento.mudancas.get("status", {}).get("depois") == "parado":
-            avisos.extend(aviso(pessoa, quadro.id, Tipo.BLOQUEIO, chave, f"A tarefa «{nome}» está parada.")
-                          for pessoa in planejadores)
+            avisos.extend(aviso(m.id, quadro.id, evento.alvo_id, Tipo.BLOQUEIO, chave, f"A tarefa «{nome}» está parada.")
+                          for m in planejadores if str(m.pessoa_id) != autor)
     Notificacao.objects.bulk_create(avisos, ignore_conflicts=True)
 
 
@@ -78,7 +80,7 @@ def avisar_mencoes(quadro, anterior, autor):
                 }
             for pessoa in mencionados & membros.keys():
                 chave = f"{quadro.revisao}:{tarefa['id']}:{posicao}"
-                avisos.append(aviso(membros[pessoa], quadro.pk, Tipo.MENCAO, chave,
+                avisos.append(aviso(membros[pessoa], quadro.pk, tarefa["id"], Tipo.MENCAO, chave,
                                     f"{autor.first_name} mencionou você na tarefa «{tarefa['nome']}»."))
     if avisos:
         Notificacao.objects.bulk_create(avisos, ignore_conflicts=True)
@@ -99,7 +101,7 @@ def avisos_de_prazo(quadro, tarefas, membros, hoje):
         prazo = date.fromisoformat(tarefa["prazo"])
         tipo = Tipo.ATRASO if prazo < hoje else Tipo.PRAZO
         texto = "venceu em" if tipo == Tipo.ATRASO else "vence em"
-        yield aviso(destinatario, quadro.id, tipo, f"{tarefa['id']}:{prazo}",
+        yield aviso(destinatario, quadro.id, tarefa["id"], tipo, f"{tarefa['id']}:{prazo}",
                     f"«{tarefa['nome']}» {texto} {prazo:%d/%m/%Y}.")
 
 

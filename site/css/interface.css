@@ -1,0 +1,137 @@
+/* Peças comuns a todas as páginas do aplicativo: busca e sino da barra superior, popover,
+   janela de confirmação e aviso rápido. Os comportamentos ficam em interface.js e topo.js. */
+
+/* ---------- busca ---------- */
+.orb-topo nav[aria-label="Conta"] { display: flex; align-items: center; gap: 6px; }
+.orb-busca { position: relative; flex: 0 1 440px; margin-right: auto; color: var(--orb-texto); font-size: 14px; }
+.orb-busca > .orb-icone { position: absolute; top: 50%; left: 9px; width: 16px; height: 16px; color: var(--orb-texto-2); transform: translateY(-50%); pointer-events: none; }
+.orb-busca > input {
+  width: 100%; height: 32px; padding: 4px 58px 4px 32px; border: 1px solid transparent; border-radius: 4px; background: #fff;
+  color: inherit; font: inherit; transition: border-color .1s, box-shadow .1s;
+}
+.orb-busca > input::placeholder { color: var(--orb-texto-2); opacity: 1; }
+.orb-busca > input::-webkit-search-cancel-button { display: none; }
+.orb-busca > input:hover { border-color: var(--orb-borda-ui); }
+.orb-busca > input:focus { outline: none; border-color: #0073ea; box-shadow: 0 0 0 1px #0073ea; }
+.orb-busca > kbd {
+  position: absolute; top: 50%; right: 8px; padding: 0 5px; border: 1px solid var(--orb-divisoria); border-radius: 4px; background: #f6f7fb;
+  color: var(--orb-texto-2); font: inherit; font-size: 11px; line-height: 18px; transform: translateY(-50%); pointer-events: none;
+}
+.orb-busca:focus-within > kbd { opacity: 0; }
+.orb-busca.is-buscando::after {
+  content: ""; position: absolute; top: 9px; right: 10px; width: 14px; height: 14px; border: 2px solid #cce5ff; border-top-color: #0073ea; border-radius: 50%;
+  animation: orb-girar .7s linear infinite;
+}
+@keyframes orb-girar { to { transform: rotate(1turn); } }
+.orb-busca__painel {
+  position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: max(100%, min(600px, 92vw)); max-height: min(560px, calc(100dvh - 80px)); overflow: auto;
+  border-radius: 8px; background: #fff; box-shadow: 0 8px 28px rgb(0 0 0 / .2); overscroll-behavior: contain;
+}
+.orb-busca__painel [role=listbox] { padding: 8px; }
+.orb-busca__painel [role=group] + [role=group] { margin-top: 6px; padding-top: 6px; border-top: 1px solid #e6e9ef; }
+.orb-busca__painel [role=group] > p { padding: 4px 8px; color: var(--orb-texto-2); font-size: 12px; font-weight: 500; }
+.orb-busca__painel [role=option] {
+  display: grid; grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 36px; padding: 6px 8px; border-radius: 4px;
+  color: inherit; font-size: 14px; line-height: 1.35; text-decoration: none;
+}
+.orb-busca__painel [role=option][aria-selected=true] { background: var(--orb-hover-linha, #f0f1f5); box-shadow: inset 2px 0 #0073ea; }
+.orb-busca__painel [role=option] > span:last-child > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orb-busca__painel b { font-weight: 700; color: #0060b9; }
+.orb-busca__painel small { color: var(--orb-texto-2); font-size: 12px; }
+.orb-busca__painel footer { position: sticky; bottom: 0; padding: 8px 16px; border-top: 1px solid #e6e9ef; background: #fff; color: var(--orb-texto-2); font-size: 12px; }
+.orb-busca__ico { display: grid; place-items: center; color: var(--orb-texto-2); }
+.orb-busca__vazio { padding: 20px 12px; color: var(--orb-texto-2); text-align: center; }
+.orb-ponto { justify-self: center; width: 12px; height: 12px; border-radius: 3px; background: var(--st, #c4c4c4); }
+[data-status=nao] { --st: #c4c4c4; } [data-status=andamento] { --st: #fdab3d; } [data-status=verificacao] { --st: #5559df; }
+[data-status=aprovacao] { --st: #9346c9; } [data-status=correcao] { --st: #c4500f; } [data-status=parado] { --st: #df2f4a; }
+[data-status=feito] { --st: #00c875; } [data-status=cancelado] { --st: #66707f; }
+
+/* ---------- sino ---------- */
+.orb-sino { position: relative; display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 4px; color: var(--orb-texto); }
+.orb-sino:hover, .orb-sino[aria-expanded=true] { background: var(--orb-hover); }
+.orb-sino > .orb-icone { width: 20px; height: 20px; }
+.orb-app .orb-sino > .orb-aviso-contador {
+  position: absolute; top: 1px; right: 0; min-width: 17px; margin: 0; padding: 0 4px; border: 2px solid var(--orb-moldura); border-radius: 10px;
+  font-size: 10px; font-weight: 700; line-height: 14px; text-align: center;
+}
+
+/* ---------- popover ---------- */
+.orb-pop {
+  position: fixed; inset: auto; z-index: 80; max-width: calc(100vw - 16px); max-height: calc(100dvh - 24px); margin: 0; padding: 8px; overflow: auto; border: 0; border-radius: 8px;
+  background: #fff; color: var(--orb-texto, #323338); font-size: 14px; line-height: 1.4; box-shadow: 0 8px 28px rgb(0 0 0 / .2); overscroll-behavior: contain;
+}
+.orb-pop:focus { outline: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .orb-pop { animation: orb-surgir .12s ease-out; }
+}
+@keyframes orb-surgir { from { opacity: 0; transform: translateY(-4px); } }
+
+.orb-avisos { display: flex; flex-direction: column; width: 440px; height: min(620px, calc(100dvh - 80px)); padding: 0; overflow: hidden; }
+.orb-avisos > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 8px; }
+.orb-avisos > header h2 { font-size: 18px; font-weight: 600; }
+.orb-avisos .orb-link { font-size: 13px; }
+.orb-avisos .orb-link:disabled { color: var(--orb-texto-2); opacity: .6; text-decoration: none; cursor: default; }
+.orb-avisos__abas { display: flex; gap: 4px; padding: 0 16px 10px; border-bottom: 1px solid #e6e9ef; }
+.orb-avisos__abas button { min-height: 28px; padding: 3px 12px; border-radius: 14px; background: #f0f1f5; font-size: 13px; }
+.orb-avisos__abas button:hover { background: var(--orb-hover); }
+.orb-avisos__abas button[aria-pressed=true] { background: #cce5ff; color: #004c94; font-weight: 500; }
+.orb-avisos > [data-lista] { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.orb-avisos > footer { padding: 10px 16px; border-top: 1px solid #e6e9ef; }
+.orb-aviso { display: flex; align-items: stretch; border-bottom: 1px solid #eef0f5; }
+.orb-aviso > :is(a, div) { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 10px; flex: 1; min-width: 0; padding: 12px 4px 12px 16px; color: inherit; text-decoration: none; }
+.orb-aviso:hover { background: #f5f6f8; }
+.orb-aviso.is-nova { background: #f0f7ff; }
+.orb-aviso.is-nova:hover { background: #e5f1ff; }
+.orb-aviso__sinal { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #579bfc; color: #fff; font-size: 17px; font-weight: 600; line-height: 1; }
+.orb-aviso__sinal[data-tipo=mencao] { background: #a25ddc; font-size: 15px; }
+.orb-aviso__sinal[data-tipo=bloqueio], .orb-aviso__sinal[data-tipo=atraso] { background: #df2f4a; }
+.orb-aviso__sinal[data-tipo=prazo] { background: #c27a00; }
+.orb-aviso__texto { min-width: 0; overflow-wrap: anywhere; }
+.orb-aviso__texto b { font-weight: 600; }
+.orb-aviso__texto small { display: block; margin-top: 2px; color: var(--orb-texto-2); font-size: 12px; }
+.orb-aviso > button { display: grid; place-items: center; flex: none; width: 40px; }
+.orb-aviso > button i { width: 10px; height: 10px; border: 1.5px solid #9699a6; border-radius: 50%; opacity: 0; transition: transform .1s; }
+.orb-aviso:hover > button i, .orb-aviso > button:focus-visible i { opacity: 1; }
+.orb-aviso.is-nova > button i { border-color: #0073ea; background: #0073ea; opacity: 1; }
+.orb-aviso > button:hover i { transform: scale(1.35); }
+@media (hover: none) { .orb-aviso > button i { opacity: 1; } }
+.orb-avisos__mais { display: block; width: 100%; padding: 14px; text-align: center; }
+.orb-avisos__vazio { display: grid; gap: 4px; justify-items: center; padding: 56px 32px; color: var(--orb-texto-2); text-align: center; }
+.orb-avisos__vazio strong { color: var(--orb-texto); font-size: 15px; font-weight: 600; }
+
+/* ---------- janela de confirmação ---------- */
+.orb-dialogo { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 0; border-radius: 12px; background: #fff; color: var(--orb-texto, #323338); box-shadow: 0 15px 50px rgb(0 0 0 / .3); }
+.orb-dialogo::backdrop { background: rgb(41 47 76 / .45); }
+.orb-dialogo form { display: grid; gap: 8px; }
+.orb-dialogo h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
+.orb-dialogo p { color: var(--orb-texto-2, #676879); font-size: 14px; line-height: 1.5; }
+.orb-dialogo footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.orb-app .orb-dialogo .orb-botao--perigo { border-color: #d83a52; background: #d83a52; color: #fff; }
+.orb-app .orb-dialogo .orb-botao--perigo:hover { background: #b63546; }
+
+/* ---------- aviso rápido ---------- */
+.orb-toast {
+  position: fixed; z-index: 120; bottom: 24px; left: 50%; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 6px;
+  background: #323338; color: #fff; font-size: 14px; line-height: 1.4; box-shadow: 0 6px 20px rgb(0 0 0 / .25); opacity: 0; visibility: hidden; transform: translate(-50%, 24px);
+  transition: opacity .18s, transform .18s, visibility 0s .18s;
+}
+.orb-toast.is-visivel { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition-delay: 0s; }
+.orb-toast.is-erro { background: #b2132e; }
+.orb-toast button { flex: none; padding: 4px 10px; border: 1px solid rgb(255 255 255 / .5); border-radius: 4px; color: #fff; font-weight: 500; }
+.orb-toast button:hover { background: rgb(255 255 255 / .15); }
+
+/* ---------- celular: a busca é um botão que abre sobre a barra ---------- */
+@media (max-width: 640px) {
+  .orb-topo__inner { position: relative; gap: 4px; }
+  .orb-busca { flex: none; width: 36px; margin-left: auto; margin-right: 0; }
+  .orb-busca > .orb-icone { left: 9px; width: 18px; height: 18px; color: var(--orb-texto); }
+  .orb-busca > kbd { display: none; }
+  .orb-busca > input { height: 36px; padding-inline: 34px 0; background: transparent; cursor: pointer; }
+  .orb-busca > input::placeholder { color: transparent; }
+  .orb-busca:focus-within { position: absolute; z-index: 5; inset: 6px 8px auto; width: auto; }
+  .orb-busca:focus-within > input { height: 40px; background: #fff; cursor: text; font-size: 16px; }
+  .orb-busca:focus-within > input::placeholder { color: var(--orb-texto-2); }
+  .orb-busca:focus-within > .orb-icone { color: var(--orb-texto-2); }
+  .orb-busca__painel { width: 100%; }
+  .orb-avisos { width: calc(100vw - 16px); }
+}

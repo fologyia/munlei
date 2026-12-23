@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import agenda, arquivos, avanco_views, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -36,9 +36,6 @@ urlpatterns = [
     path("app/equipes/<uuid:equipe_id>/capacidade/", capacidade.capacidade, name="capacidade"),
     path("app/equipes/<uuid:equipe_id>/capacidade/configurar/", capacidade.configurar_capacidade, name="configurar_capacidade"),
     path("app/equipes/<uuid:equipe_id>/notificacoes/", notificacoes.notificacoes, name="notificacoes"),
-    path("app/equipes/<uuid:equipe_id>/notificacoes/contagem/", notificacoes.contar_notificacoes, name="contar_notificacoes"),
-    path("app/equipes/<uuid:equipe_id>/notificacoes/lidas/", notificacoes.marcar_notificacao, name="marcar_todas_notificacoes"),
-    path("app/equipes/<uuid:equipe_id>/notificacoes/<int:aviso_id>/lida/", notificacoes.marcar_notificacao, name="marcar_notificacao"),
     path("app/equipes/<uuid:equipe_id>/automacoes/", notificacoes.automacoes, name="automacoes"),
     path("app/equipes/<uuid:equipe_id>/assistente/", assistente.assistente, name="assistente"),
     path("app/equipes/<uuid:equipe_id>/assistente/orientacoes/", assistente.orientar_assistente, name="orientar_assistente"),
@@ -66,6 +63,8 @@ urlpatterns = [
     path("app/quadros/<uuid:quadro_id>/arquivos/tarefa/<str:tarefa_id>/", arquivos.arquivos_tarefa, name="arquivos_tarefa"),
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/baixar/", arquivos.baixar_arquivo, name="baixar_arquivo"),
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/remover/", arquivos.excluir_arquivo, name="excluir_arquivo"),
+    path("api/v1/busca/", busca.api_busca, name="api_busca"),
+    path("api/v1/avisos/", notificacoes.api_avisos, name="api_avisos"),
     path("api/v1/quadros/<uuid:quadro_id>/", views.api_quadro, name="api_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/eventos/", eventos_quadro, name="eventos_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),

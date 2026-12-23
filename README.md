@@ -159,8 +159,25 @@ teclado**, no menu `⋯` do quadro:
   status, números e pessoas.
 
 No celular, a tabela, o Kanban, o Gantt e o painel da tarefa se ajustam à
-largura da tela. Limite: a busca do topo (**Ctrl+K**) procura quadros da equipe e
-tarefas do quadro aberto, não as tarefas dos outros quadros.
+largura da tela.
+
+### Busca e avisos na barra do topo
+
+A barra aparece em todas as páginas:
+
+- **Busca (Ctrl+K):** procura quadros e tarefas de todas as equipes da pessoa, pelo
+  nome e pelas colunas de texto, número, lista, link e documento (um código de NTI,
+  por exemplo), sem diferenciar acentos. As tarefas do quadro aberto vêm primeiro. As
+  setas e **Enter** escolhem, e a tarefa abre no próprio quadro. Pessoas, datas,
+  status e prioridade ficam para o **Filtro** do quadro.
+- **Sino:** mostra os avisos de todas as equipes. Clicar num aviso abre a tarefa (uma
+  menção abre a conversa) e o marca como lido; o ponto azul alterna entre lido e não
+  lido. **Marcar todas como lidas** pode ser desfeito. Ninguém recebe aviso do que
+  acabou de fazer. Avisos anteriores à migração `0020` abrem só o quadro.
+
+O endereço da página acompanha a tarefa aberta: copie-o para mandar o link dela.
+Limite: a busca lê todos os quadros da pessoa a cada consulta; isso não foi medido
+com centenas de quadros.
 
 ### Calendário e Gantt do quadro
 
@@ -468,7 +485,7 @@ estimado, distribuídas pelos dias úteis do
 cronograma e destaca sobrecarga, conflitos de disponibilidade e tarefas
 sem cronograma.
 
-**Notificações** reúne os avisos individuais. Em **Automações**, o dono e
+O sino da barra do topo reúne os avisos individuais. Em **Automações**, o dono e
 os administradores ativam ou desativam avisos de atribuição, tarefa parada
 e prazo, além de configurar quantos dias antes do prazo notificar. Atribuições
 e mudanças de status geram avisos na gravação. O serviço `avisos` do Compose

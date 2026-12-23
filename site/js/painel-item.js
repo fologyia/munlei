@@ -262,6 +262,15 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     void subir(seletor.files[0]);
     seletor.value = '';
   };
+  /** O endereço da página acompanha a tarefa aberta: dá para copiar, recarregar e favoritar. */
+  function endereco(chave) {
+    const url = new URL(location.href);
+    url.searchParams.delete('aba');
+    if (chave) url.searchParams.set('tarefa', chave);
+    else url.searchParams.delete('tarefa');
+    if (chave && aba === CAMPOS) url.searchParams.set('aba', 'campos');
+    history.replaceState(history.state, '', url);
+  }
   function linkTarefa() {
     const url = new URL(location.href);
     url.searchParams.set('tarefa', id);
@@ -750,6 +759,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   });
   dlg.onclose = () => {
     versao++;
+    endereco(null);
     aoFechar(id);
   };
   return {
@@ -757,9 +767,11 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     sincronizar,
     repintar,
     CAMPOS,
+    endereco,
     abrir(chave, abaInicial = 0) {
       id = chave;
       aba = abaInicial;
+      endereco(id);
       pintar();
       if (!dlg.open) dlg.showModal();
     },

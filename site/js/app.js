@@ -1,51 +1,20 @@
 (() => {
-  if (window.self !== window.top) {
-    document.body.classList.add('orb-app--incorporado');
-    document.addEventListener('keydown', evento => {
-      if (evento.key !== 'Escape' || evento.defaultPrevented) return;
-      try { window.frameElement?.closest('dialog[open]')?.close(); }
-      catch { /* sem acesso ao contexto que incorporou a página */ }
-    });
-    // quadro e página da equipe não cabem no painel lateral: abrem na janela inteira
-    try {
-      if (document.querySelector('.orb-quadro')) window.top.location.replace(window.location.href);
-      const titulo = window.frameElement?.closest('dialog')?.querySelector('header h2');
-      const h1 = document.querySelector('.orb-conteudo h1');
-      if (titulo && h1) {
-        titulo.textContent = h1.textContent;
-        h1.classList.add('sr-only');
-      }
-    } catch { /* idem */ }
-    document.addEventListener('click', evento => {
-      const link = evento.target.closest('a[href]');
-      if (link && !link.target && link.origin === window.location.origin
-          && /^\/app\/((equipes|quadros)\/[0-9a-f-]{36}\/)?$/.test(link.pathname)) link.target = '_top';
-    }, true);
-  }
   const menuMobile = document.querySelector('.orb-menu-mobile');
   menuMobile?.addEventListener('click', () => {
     const aberto = menuMobile.getAttribute('aria-expanded') !== 'true';
     menuMobile.setAttribute('aria-expanded', String(aberto));
     document.querySelector('#orb-menu-lateral')?.classList.toggle('orb-lateral--aberta', aberto);
   });
-  const painelExtra = document.querySelector('#orb-painel-extra');
-  if (painelExtra) {
-    const quadro = painelExtra.querySelector('iframe');
-    document.querySelector('#orb-menu-lateral')?.addEventListener('click', evento => {
-      const link = evento.target.closest('.orb-mais a, a[data-abrir-extra]');
-      if (!link || evento.button !== 0 || evento.ctrlKey || evento.metaKey || evento.shiftKey || evento.altKey) return;
-      evento.preventDefault();
-      const nome = link.querySelector('span')?.firstChild?.textContent.trim() || link.textContent.trim();
-      painelExtra.querySelector('h2').textContent = nome;
-      quadro.title = nome;
-      quadro.src = link.href;
-      painelExtra.showModal();
-    });
-    painelExtra.querySelector('[data-fechar-extra]').addEventListener('click', () => painelExtra.close());
-    painelExtra.addEventListener('close', () => { quadro.src = 'about:blank'; });
-  }
+  // "Mais" fica como a pessoa deixou, e abre quando a página atual está dentro dele
   const mais = document.querySelector('.orb-mais');
-  if (mais?.querySelector('[aria-current="page"]')) mais.open = true;
+  if (mais) {
+    const CHAVE = 'orbita-menu-mais';
+    try { mais.open = localStorage.getItem(CHAVE) === '1'; } catch { /* sem armazenamento, começa fechado */ }
+    if (mais.querySelector('[aria-current="page"]')) mais.open = true;
+    mais.querySelector('summary').addEventListener('click', () => {
+      try { localStorage.setItem(CHAVE, mais.open ? '0' : '1'); } catch { /* idem */ }
+    });
+  }
 
   // menus suspensos: fecham com um clique fora ou com Esc, que devolve o foco ao botão
   const MENUS = ':is(.orb-conta, .orb-seletor-area, .orb-novo-quadro, .orb-quadro-nav__acoes, .orb-graficos__menu, .orb-acoes-quadro)[open]';
@@ -91,22 +60,6 @@
     });
   }
 
-  const contador = document.querySelector('[data-contador-avisos]');
-  if (contador) {
-    async function atualizarContador() {
-      if (document.visibilityState !== 'visible') return;
-      try {
-        const resposta = await fetch(contador.dataset.contadorAvisos, { signal: AbortSignal.timeout(5000) });
-        if (!resposta.ok || resposta.redirected) return;
-        const { pendentes } = await resposta.json();
-        contador.textContent = pendentes > 99 ? '99+' : pendentes;
-        contador.hidden = !pendentes;
-      } catch { /* o contador volta a consultar na próxima atualização */ }
-    }
-    setInterval(atualizarContador, 30000);
-    window.addEventListener('focus', atualizarContador);
-  }
-
   for (const form of document.querySelectorAll('[data-consultar-assistente]')) {
     const modo = form.elements.modo;
     const opcoesOnline = form.querySelectorAll('[data-opcao-online]');
@@ -123,8 +76,14 @@
   }
 
   for (const form of document.querySelectorAll('[data-confirmar]')) {
-    form.addEventListener('submit', (evento) => {
-      if (!window.confirm(form.dataset.confirmar)) evento.preventDefault();
+    form.addEventListener('submit', async (evento) => {
+      if (form.confirmado) return;
+      evento.preventDefault();
+      form.confirmado = await window.orbita.confirmar({
+        titulo: form.dataset.confirmar, texto: form.dataset.confirmarTexto,
+        acao: form.dataset.confirmarAcao || 'Remover', perigo: true,
+      });
+      if (form.confirmado) form.requestSubmit(evento.submitter);
     });
   }
 

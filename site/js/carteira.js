@@ -151,12 +151,7 @@
       celula.classList.remove('is-salvando');
     }
   }
-  function avisar(texto, erro = false) {
-    let t = document.querySelector('.cx-toast');
-    if (!t) { t = document.createElement('div'); t.className = 'cx-toast'; t.setAttribute('role', 'status'); document.body.append(t); }
-    t.textContent = texto; t.classList.toggle('is-erro', erro); t.classList.add('is-visivel');
-    clearTimeout(t.timer); t.timer = setTimeout(() => t.classList.remove('is-visivel'), 3200);
-  }
+  const avisar = (texto, erro = false) => window.orbita.avisar(texto, { erro });
 
   // ------------------------------------------------------------ painel lateral do projeto
   const dialogo = document.querySelector('[data-painel-lateral]');

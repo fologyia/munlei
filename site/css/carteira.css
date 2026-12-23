@@ -113,9 +113,6 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .cx-menu button[aria-current=true] { box-shadow:inset 0 0 0 2px rgb(255 255 255 / .8); }
 .cx-menu [data-status=nao] { --cor:#c4c4c4; } .cx-menu [data-status=andamento] { --cor:#fdab3d; }
 .cx-menu [data-status=parado] { --cor:#df2f4a; } .cx-menu [data-status=feito] { --cor:#00c875; }
-.cx-toast { position:fixed; left:50%; bottom:24px; z-index:70; padding:10px 18px; border-radius:6px; background:#323338; color:#fff; font-size:14px; transform:translate(-50%,40px); opacity:0; transition:.2s; pointer-events:none; }
-.cx-toast.is-visivel { transform:translate(-50%,0); opacity:1; }
-.cx-toast.is-erro { background:#b2132e; }
 
 /* painel lateral (drawer) */
 .cx-painel { position:fixed; inset:0 0 0 auto; width:min(560px,100vw); height:100vh; max-height:none; margin:0; padding:0; border:0; background:#fff; box-shadow:-8px 0 30px rgb(0 0 0 / .18); overflow:auto; }

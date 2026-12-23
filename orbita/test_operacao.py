@@ -66,14 +66,16 @@ class OperacaoTestes(TestCase):
         self.assertEqual(gravar(self.client, self.quadro, documento, operacao=operacao).status_code, 200)
         aviso = Notificacao.objects.get(tipo=Notificacao.Tipo.ATRIBUICAO)
         self.assertEqual(aviso.destinatario, self.vinculo)
-        self.assertContains(self.membro.get(self.rota("notificacoes")), "Nova atribuição")
-        self.assertEqual(self.planejamento.post(self.rota("marcar_notificacao", aviso.id)).status_code, 404)
-        self.assertEqual(self.membro.post(self.rota("marcar_notificacao", aviso.id)).status_code, 302)
-        self.assertEqual(self.membro.get(self.rota("contar_notificacoes")).json()["pendentes"], 0)
+        avisos = reverse("api_avisos")
+        self.assertEqual(self.membro.get(avisos).json()["avisos"][0]["titulo"], "Nova atribuição")
+        for cliente, restam in ((self.planejamento, 1), (self.membro, 0)):  # só o destinatário marca como lido
+            self.assertEqual(cliente.post(avisos, {"ids": [aviso.id]}, content_type="application/json").status_code, 200)
+            self.assertEqual(self.membro.get(avisos, {"contar": 1}).json()["pendentes"], restam)
 
         documento["tarefas"][0]["status"] = "parado"
         self.assertEqual(gravar(self.client, self.quadro, documento, revisao=2).status_code, 200)
-        self.assertEqual(Notificacao.objects.filter(tipo=Notificacao.Tipo.BLOQUEIO).count(), 2)
+        # o planejador é avisado; a dona, que parou a tarefa, não
+        self.assertEqual(Notificacao.objects.get(tipo=Notificacao.Tipo.BLOQUEIO).destinatario.pessoa, self.planejador)
         self.assertEqual(enfileirar_prazos(date(2026, 11, 23)), 1)
         self.assertEqual(enfileirar_prazos(date(2026, 11, 23)), 0)
         self.assertEqual(enfileirar_prazos(date(2026, 11, 25)), 1)
@@ -84,7 +86,7 @@ class OperacaoTestes(TestCase):
         documento["tarefas"].append(tarefa(str(self.pessoa.id)) | {"id": "t2", "prazo": "2026-11-24", "status": "parado"})
         self.assertEqual(gravar(self.client, self.quadro, documento, revisao=3).status_code, 200)
         self.assertEqual(enfileirar_prazos(date(2026, 11, 25)), 0)
-        self.assertEqual(Notificacao.objects.count(), 5)
+        self.assertEqual(Notificacao.objects.count(), 4)
 
     def test_prazos_validam_a_revisao_e_deduplicam_avisos_em_lotes(self):
         documento = quadro_vazio("Estrutura") | {"tarefas": [

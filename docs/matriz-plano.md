@@ -50,7 +50,8 @@ no servidor, com permissão e coberto por teste.
 | Filtros com contagem, ordem, ocultar e agrupar sem recarregar | Feito | |
 | Mudar datas arrastando no Calendário e no Gantt, e vincular puxando a barra | Feito | |
 | Uso no celular | Feito | Arrastar com o dedo só foi simulado, não testado num aparelho |
-| Busca em toda a equipe | Parcial | Acha quadros e tarefas do quadro aberto; faltam as tarefas dos outros quadros |
+| Busca em todos os quadros da pessoa, pelo nome e pelas colunas | Feito | Não procura em atualizações nem em arquivos |
+| Sino de avisos em todas as páginas, que abre a tarefa | Feito | |
 
 ## Testes de aceite (seção 15)
 
@@ -78,7 +79,7 @@ no servidor, com permissão e coberto por teste.
 5. ~~Preenchimento rápido e vínculos dentro do quadro~~ (feito em 22/12/2026).
 6. Pendências, interfaces e perfil de convidado externo (T11).
 7. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
-8. Busca em toda a equipe, exportação de indicadores e medição de desempenho.
+8. Exportação de indicadores e medição de desempenho (inclui a busca do topo).
 
 ## Riscos
 
@@ -87,8 +88,8 @@ no servidor, com permissão e coberto por teste.
 - **Novos valores de status** atingem métricas, avisos, Kanban e importação. As regras
   usam as categorias de `orbita/status.py`. Voltar a uma versão anterior a elas exige
   antes trocar os status novos, que ela não reconhece.
-- **Migrações:** a versão atual exige a `0018_reprogramacoes_e_vinculos` e a
-  `0019_quadro_excluidas`. As duas só acrescentam; os quadros existentes continuam
-  válidos sem conversão.
+- **Migrações:** a versão atual exige a `0018_reprogramacoes_e_vinculos`, a
+  `0019_quadro_excluidas` e a `0020_aviso_da_tarefa`. As três só acrescentam; os
+  quadros existentes continuam válidos sem conversão.
 - **Tarefas excluídas** ficam um dia no banco para o Desfazer, até mil por quadro. Quem
   precisa apagar um dado de imediato deve considerar esse prazo.

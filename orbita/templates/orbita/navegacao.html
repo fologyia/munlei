@@ -47,44 +47,49 @@
                 {% include "orbita/icone.html" with nome="arquivo" only %}<span>Arquivos</span>
               </a>
             {% endif %}
-            <a class="orb-nav-link" data-abrir-extra href="{% url 'notificacoes' equipe.id %}"{% if atual == 'notificacoes' %} aria-current="page"{% endif %}>
-              {% include "orbita/icone.html" with nome="notificacoes" only %}
-              <span>Notificações <span class="orb-aviso-contador" data-contador-avisos="{% url 'contar_notificacoes' equipe.id %}"{% if not avisos_pendentes %} hidden{% endif %}>{{ avisos_pendentes }}</span></span>
+            <div class="orb-nav-conteudo orb-nav-conteudo--visoes"><strong>Visões da equipe</strong></div>
+            <a class="orb-nav-link" href="{% url 'calendario' equipe.id %}"{% if atual == 'calendario' %} aria-current="page"{% endif %}>
+              {% include "orbita/icone.html" with nome="calendario" only %}<span>Calendário</span>
             </a>
-            <details class="orb-mais"><summary>Mais do Órbita</summary>
+            <a class="orb-nav-link" href="{% url 'carteira' equipe.id %}"{% if atual == 'carteira' %} aria-current="page"{% endif %}>
+              {% include "orbita/icone.html" with nome="molde" only %}<span>Carteira</span>
+            </a>
             {% if planejador %}
-              <a class="orb-nav-link" href="{% url 'equipe' equipe.id %}#responsaveis">
-                {% include "orbita/icone.html" with nome="equipes" only %}<span>Pessoas da equipe</span>
-              </a>
-              <a class="orb-nav-link" href="{% url 'planejar_tarefas' equipe.id %}"{% if atual == 'planejar_tarefas' %} aria-current="page"{% endif %}>
-                {% include "orbita/icone.html" with nome="planejamento" only %}<span>Planejamento</span>
-              </a>
               <a class="orb-nav-link" href="{% url 'capacidade' equipe.id %}"{% if atual == 'capacidade' or atual == 'configurar_capacidade' %} aria-current="page"{% endif %}>
                 {% include "orbita/icone.html" with nome="capacidade" only %}<span>Capacidade</span>
+              </a>
+            {% endif %}
+            {% if administrador %}
+              <a class="orb-nav-link" href="{% url 'metricas' equipe.id %}"{% if atual == 'metricas' or atual == 'graficos' %} aria-current="page"{% endif %}>
+                {% include "orbita/icone.html" with nome="metricas" only %}<span>Métricas</span>
+              </a>
+            {% endif %}
+            <a class="orb-nav-link" href="{% url 'atividade' equipe.id %}"{% if atual == 'atividade' %} aria-current="page"{% endif %}>
+              {% include "orbita/icone.html" with nome="historico" only %}<span>Atividade</span>
+            </a>
+            <details class="orb-mais"><summary>Mais</summary>
+            {% if planejador %}
+              <a class="orb-nav-link" href="{% url 'planejar_tarefas' equipe.id %}"{% if atual == 'planejar_tarefas' %} aria-current="page"{% endif %}>
+                {% include "orbita/icone.html" with nome="planejamento" only %}<span>Planejamento</span>
               </a>
             {% endif %}
             <a class="orb-nav-link" href="{% url 'moldes' equipe.id %}"{% if atual == 'moldes' or atual == 'novo_molde' or atual == 'editar_molde' or atual == 'criar_projeto' %} aria-current="page"{% endif %}>
               {% include "orbita/icone.html" with nome="molde" only %}<span>Moldes de projeto</span>
             </a>
-            <a class="orb-nav-link" href="{% url 'carteira' equipe.id %}"{% if atual == 'carteira' %} aria-current="page"{% endif %}>
-              {% include "orbita/icone.html" with nome="metricas" only %}<span>Carteira</span>
-            </a>
-            <a class="orb-nav-link" href="{% url 'calendario' equipe.id %}"{% if atual == 'calendario' %} aria-current="page"{% endif %}>
-              {% include "orbita/icone.html" with nome="calendario" only %}<span>Calendário</span>
-            </a>
-            <a class="orb-nav-link" href="{% url 'atividade' equipe.id %}"{% if atual == 'atividade' %} aria-current="page"{% endif %}>
-              {% include "orbita/icone.html" with nome="historico" only %}<span>Atividade do time</span>
-            </a>
-            <a class="orb-nav-link" href="{% url 'assistente' equipe.id %}"{% if atual == 'assistente' or atual == 'orientar_assistente' %} aria-current="page"{% endif %}>
-              {% include "orbita/icone.html" with nome="assistente" only %}<span>Assistente</span>
-            </a>
+            {% if planejador %}
+              <a class="orb-nav-link" href="{% url 'equipe' equipe.id %}"{% if atual == 'equipe' %} aria-current="page"{% endif %}>
+                {% include "orbita/icone.html" with nome="equipes" only %}<span>Pessoas e quadros</span>
+              </a>
+            {% endif %}
             {% if administrador %}
               <a class="orb-nav-link" href="{% url 'automacoes' equipe.id %}"{% if atual == 'automacoes' %} aria-current="page"{% endif %}>
                 {% include "orbita/icone.html" with nome="automacoes" only %}<span>Automações</span>
               </a>
-              <a class="orb-nav-link" href="{% url 'metricas' equipe.id %}"{% if atual == 'metricas' or atual == 'graficos' %} aria-current="page"{% endif %}>
-                {% include "orbita/icone.html" with nome="metricas" only %}<span>Métricas da equipe</span>
-              </a>
+            {% endif %}
+            <a class="orb-nav-link" href="{% url 'assistente' equipe.id %}"{% if atual == 'assistente' or atual == 'orientar_assistente' %} aria-current="page"{% endif %}>
+              {% include "orbita/icone.html" with nome="assistente" only %}<span>Assistente</span>
+            </a>
+            {% if administrador %}
               <a class="orb-nav-link" href="{% url 'auditoria' equipe.id %}"{% if atual == 'auditoria' %} aria-current="page"{% endif %}>
                 {% include "orbita/icone.html" with nome="historico" only %}<span>Histórico de alterações</span>
               </a>

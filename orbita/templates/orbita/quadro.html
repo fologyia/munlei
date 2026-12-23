@@ -2,12 +2,6 @@
 {% load static estaticos %}
 {% block titulo %}{{ quadro.documento.titulo }} · Órbita{% endblock %}
 {% block largura %}container--xl orb-quadro{% endblock %}
-{% block busca_global %}
-<div class="orb-busca-quadro">
-  <input type="search" aria-label="Pesquisar quadros e tarefas" placeholder="Pesquisar quadros e tarefas…" data-busca-global autocomplete="off">
-  <kbd>Ctrl K</kbd><div data-resultados hidden></div>
-</div>
-{% endblock %}
 {% block head %}
 <link rel="stylesheet" href="{% estatico 'css/sections/10-quadro.css' %}">
 <link rel="stylesheet" href="{% estatico 'css/operacao.css' %}">

@@ -1,16 +1,22 @@
+"""Sino do topo (avisos de todas as equipes da pessoa) e as regras de aviso de cada equipe."""
 from django import forms
 from django.contrib.auth.decorators import login_required
-from django.core.paginator import Paginator
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.functional import SimpleLazyObject
+from django.utils.http import urlencode
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
-from .models import Equipe, Notificacao
-from .views import avisos_pendentes, contexto_equipe, equipe_do_usuario
+from .models import Equipe, Membro, Notificacao
+from .views import api_login, contexto_equipe, equipe_do_usuario, ler_json
+
+AVISOS_POR_VEZ, MAX_MARCADOS = 20, 200
 
 
 class AutomacoesForm(forms.ModelForm):
@@ -25,44 +31,87 @@ class AutomacoesForm(forms.ModelForm):
         }
 
 
-def avisos_do_usuario(request, equipe):
-    return Notificacao.objects.filter(destinatario__equipe=equipe, destinatario__pessoa=request.user)
+def avisos_pendentes(pessoa):
+    return Notificacao.objects.filter(destinatario__pessoa=pessoa, lida_em__isnull=True).count()
+
+
+def topo(request):
+    """Contagem do sino, em qualquer página (processador de contexto dos templates)."""
+    return {"avisos_pendentes": SimpleLazyObject(
+        lambda: avisos_pendentes(request.user) if request.user.is_authenticated else 0
+    )}
 
 
 @never_cache
 @login_required
 @require_GET
 def notificacoes(request, equipe_id):
+    """O endereço da antiga página de avisos abre o sino."""
     equipe = equipe_do_usuario(request.user, equipe_id)
-    avisos = avisos_do_usuario(request, equipe).select_related("quadro").order_by("-criada_em", "-id")
-    apenas_pendentes = request.GET.get("pendentes") == "1"
-    if apenas_pendentes:
+    return redirect(f"{reverse('equipe', args=[equipe.id])}?avisos=1")
+
+
+def marcar_avisos(avisos, dados):
+    """{"ids": [...], "lida": bool} ou {"todas": true}. Devolve os que mudaram, para poder desfazer."""
+    ids, lida = dados.get("ids"), dados.get("lida", True)
+    if type(lida) is not bool or (dados.get("todas") is not True and (
+        not isinstance(ids, list) or len(ids) > MAX_MARCADOS or not all(type(chave) is int for chave in ids)
+    )):
+        raise ValidationError("Os avisos informados são inválidos.")
+    if dados.get("todas") is not True:
+        avisos = avisos.filter(id__in=ids)
+    mudam = list(avisos.filter(lida_em__isnull=lida).order_by("-id").values_list("id", flat=True))
+    Notificacao.objects.filter(id__in=mudam).update(lida_em=timezone.now() if lida else None)
+    return mudam
+
+
+def endereco(aviso):
+    if not aviso["quadro_id"]:
+        return ""
+    quadro = reverse("quadro", args=[aviso["quadro_id"]])
+    if not aviso["tarefa"]:
+        return quadro
+    # a menção leva à conversa; os demais avisos, aos campos da tarefa
+    aba = "conversa" if aviso["tipo"] == Notificacao.Tipo.MENCAO else "campos"
+    return f"{quadro}?{urlencode({'tarefa': aviso['tarefa'], 'aba': aba})}"
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def api_avisos(request):
+    if not request.user.is_authenticated:
+        return api_login()
+    avisos = Notificacao.objects.filter(destinatario__pessoa=request.user)
+    if request.method == "POST":
+        try:
+            mudaram = marcar_avisos(avisos, ler_json(request))
+        except ValidationError as erro:
+            return JsonResponse({"erro": erro.messages[0]}, status=400)
+        return JsonResponse({"pendentes": avisos_pendentes(request.user), "ids": mudaram[:MAX_MARCADOS]})
+    if request.GET.get("contar") == "1":
+        return JsonResponse({"pendentes": avisos_pendentes(request.user)})
+    filtro = request.GET.get("filtro")
+    if filtro == "pendentes":
         avisos = avisos.filter(lida_em__isnull=True)
-    pagina = Paginator(avisos, 25).get_page(request.GET.get("pagina"))
-    return render(request, "orbita/notificacoes.html", contexto_equipe(request, equipe) | {
-        "pagina": pagina, "apenas_pendentes": apenas_pendentes,
+    elif filtro == Notificacao.Tipo.MENCAO:
+        avisos = avisos.filter(tipo=Notificacao.Tipo.MENCAO)
+    if (antes := request.GET.get("antes", "")).isdecimal() and len(antes) <= 18:
+        avisos = avisos.filter(id__lt=int(antes))
+    varias = Membro.objects.filter(pessoa=request.user).count() > 1
+    linhas = list(avisos.order_by("-id").values(
+        "id", "tipo", "mensagem", "criada_em", "lida_em", "tarefa", "quadro_id", "quadro__documento__titulo",
+        "destinatario__equipe__nome",
+    )[:AVISOS_POR_VEZ + 1])
+    return JsonResponse({
+        "avisos": [{
+            "id": aviso["id"], "tipo": aviso["tipo"], "titulo": Notificacao.Tipo(aviso["tipo"]).label,
+            "mensagem": aviso["mensagem"], "criada_em": aviso["criada_em"], "lida": aviso["lida_em"] is not None,
+            "quadro": aviso["quadro_id"], "quadro_titulo": aviso["quadro__documento__titulo"] or "", "tarefa": aviso["tarefa"],
+            "equipe": aviso["destinatario__equipe__nome"] if varias else "", "url": endereco(aviso),
+        } for aviso in linhas[:AVISOS_POR_VEZ]],
+        "mais": len(linhas) > AVISOS_POR_VEZ,
+        "pendentes": avisos_pendentes(request.user),
     })
-
-
-@never_cache
-@login_required
-@require_GET
-def contar_notificacoes(request, equipe_id):
-    equipe = equipe_do_usuario(request.user, equipe_id)
-    return JsonResponse({"pendentes": avisos_pendentes(equipe, request.user)})
-
-
-@never_cache
-@login_required
-@require_POST
-def marcar_notificacao(request, equipe_id, aviso_id=None):
-    equipe = equipe_do_usuario(request.user, equipe_id)
-    avisos = avisos_do_usuario(request, equipe)
-    if aviso_id is not None:
-        aviso = get_object_or_404(avisos, id=aviso_id)
-        avisos = avisos.filter(id=aviso.id)
-    avisos.filter(lida_em__isnull=True).update(lida_em=timezone.now())
-    return redirect("notificacoes", equipe.id)
 
 
 @never_cache

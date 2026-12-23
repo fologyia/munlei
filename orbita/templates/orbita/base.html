@@ -10,6 +10,7 @@
   <link rel="preload" href="{% estatico 'css/fonts/manrope-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% estatico 'css/base.css' %}">
   <link rel="stylesheet" href="{% estatico 'css/app.css' %}">
+  <link rel="stylesheet" href="{% estatico 'css/interface.css' %}">
   {% block head %}{% endblock %}
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
@@ -19,9 +20,20 @@
       <a href="{% url 'inicio' %}" aria-label="Órbita, início">
         <img src="{% static 'img/logo.svg' %}" width="101" height="32" alt="">
       </a>
-      {% block busca_global %}{% endblock %}
+      {% if request.user.is_authenticated %}
+        <div class="orb-busca" role="search" data-busca-geral="{% url 'api_busca' %}"{% if quadro %} data-quadro="{{ quadro.id }}"{% endif %}>
+          <svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <input type="search" role="combobox" aria-expanded="false" aria-controls="orb-busca-lista" aria-autocomplete="list" aria-label="Pesquisar em todos os quadros" placeholder="Pesquisar em tudo" autocomplete="off" spellcheck="false">
+          <kbd aria-hidden="true">Ctrl K</kbd>
+          <div class="orb-busca__painel" hidden><div id="orb-busca-lista" role="listbox" aria-label="Resultados da pesquisa"></div><footer hidden></footer></div>
+        </div>
+      {% endif %}
       <nav aria-label="Conta">
         {% if request.user.is_authenticated %}
+          <button type="button" class="orb-sino" data-sino="{% url 'api_avisos' %}"{% if equipe and administrador %} data-regras="{% url 'automacoes' equipe.id %}"{% endif %} aria-haspopup="dialog" aria-expanded="false" aria-label="Notificações" title="Notificações">
+            {% include "orbita/icone.html" with nome="notificacoes" only %}
+            <span class="orb-aviso-contador" data-contador-avisos aria-hidden="true"{% if not avisos_pendentes %} hidden{% endif %}>{{ avisos_pendentes }}</span>
+          </button>
           <details class="orb-conta">
             <summary aria-label="Conta de {{ request.user.first_name }}">
               <span class="orb-conta__avatar" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}</span>
@@ -52,16 +64,9 @@
       {% block conteudo %}{% endblock %}
     </main>
   </div>
-  {% if equipe and request.user.is_authenticated %}
-    <dialog id="orb-painel-extra" class="orb-painel-extra" aria-labelledby="orb-painel-extra-titulo">
-      <header>
-        <h2 id="orb-painel-extra-titulo">Mais do Órbita</h2>
-        <button type="button" data-fechar-extra aria-label="Fechar painel">×</button>
-      </header>
-      <iframe title="Recurso do Órbita"></iframe>
-    </dialog>
-  {% endif %}
   {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/lista-quadros.js' %}" defer></script>{% endif %}
+  <script src="{% estatico 'js/interface.js' %}" defer></script>
+  {% if request.user.is_authenticated %}<script src="{% estatico 'js/topo.js' %}" defer></script>{% endif %}
   <script src="{% estatico 'js/app.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>

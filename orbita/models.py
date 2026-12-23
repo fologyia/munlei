@@ -222,6 +222,7 @@ class Notificacao(models.Model):
 
     destinatario = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="notificacoes")
     quadro = models.ForeignKey(Quadro, on_delete=models.SET_NULL, null=True, blank=True)
+    tarefa = models.CharField(max_length=40, blank=True, default="")
     tipo = models.CharField(max_length=10, choices=Tipo)
     chave = models.CharField(max_length=64)
     mensagem = models.CharField(max_length=254)

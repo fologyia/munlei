@@ -358,50 +358,6 @@ window.criarModulosQuadro = function (ctx) {
       },
     );
   }
-  const busca = document.querySelector('[data-busca-global]');
-  if (busca) {
-    const resultados = busca.parentElement.querySelector('[data-resultados]');
-    busca.addEventListener('input', () => {
-      const q = busca.value.trim().toLocaleLowerCase('pt-BR');
-      resultados.hidden = !q;
-      if (!q) return;
-      const links = quadros
-        .filter((item) => item.documento__titulo.toLowerCase().includes(q))
-        .slice(0, 6)
-        .map(
-          (item) =>
-            `<a href="../${encodeURIComponent(item.id)}/"><small>Quadro</small>${esc(item.documento__titulo)}</a>`,
-        );
-      const tarefas = dados()
-        .tarefas.filter((t) => t.nome.toLowerCase().includes(q))
-        .slice(0, 8);
-      resultados.innerHTML =
-        links
-          .concat(
-            tarefas.map(
-              (t) => `<button data-tarefa="${esc(t.id)}"><small>Tarefa</small>${esc(t.nome)}</button>`,
-            ),
-          )
-          .join('') || '<p>Nenhum resultado.</p>';
-    });
-    resultados.addEventListener('click', (e) => {
-      const b = e.target.closest('[data-tarefa]');
-      if (!b || raiz.inert) return;
-      ctx.abrirTarefa(b.dataset.tarefa);
-      resultados.hidden = true;
-    });
-    document.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        busca.focus();
-        busca.select();
-      }
-      if (e.key === 'Escape') resultados.hidden = true;
-    });
-    document.addEventListener('pointerdown', (e) => {
-      if (!busca.parentElement.contains(e.target)) resultados.hidden = true;
-    });
-  }
   async function registro() {
     const dlg = document.querySelector('#qd-registro'),
       corpo = dlg.querySelector('[data-eventos]');

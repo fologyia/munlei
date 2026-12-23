@@ -472,15 +472,6 @@
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
-    abrirTarefa(id) {
-      const t = tarefa(id);
-      if (!t) return;
-      ui.busca = ui.pessoa = ui.status = '';
-      sincronizarFiltros();
-      grupo(t.grupo).recolhido = false;
-      trocarVisao('tabela');
-      porChave(`nome:${id}`)?.focus();
-    },
   });
   const ordemColunas = () => [...modulos.layout().colunas, ...colunasPlano()].filter(modulos.visivel);
   const cabecalhoColuna = (c, gid) => c.plano
@@ -502,7 +493,10 @@
     vazia: (c, t) => !edicao.textoCelula(c, t),
     caminho: (t) => [grupo(t.grupo)?.nome, ...ancestrais(t).reverse().map((p) => p.nome)].filter(Boolean),
     estilo: (t) => estiloGrupo(grupo(t.grupo)),
-    aoFechar: (id) => { if (document.activeElement === document.body) porChave(`nome:${id}`)?.focus({ preventScroll: true }); },
+    aoFechar: (id) => {
+      if (document.activeElement !== document.body) return;
+      ['nome', 'cal', 'gantt'].map((parte) => porChave(`${parte}:${id}`)).find(Boolean)?.focus({ preventScroll: true });
+    },
   });
   const edicao = window.criarEdicaoQuadro({
     raiz, dados: () => dados, ui, modulos, ST, CARGOS, tarefa, pessoa, grupo, normalizar, plural, responsaveis, definirResponsaveis,
@@ -2689,8 +2683,20 @@
   renderEquipe();
   raiz.classList.add('quadro--pronto');
   render({ foco: null });
-  const itemDaUrl = new URLSearchParams(location.search).get('tarefa');
-  if (tarefa(itemDaUrl)) painelItem.abrir(itemDaUrl);
+  // ?tarefa=id abre o painel dela; &aba=campos vai direto aos campos
+  const pedido = new URLSearchParams(location.search), itemDaUrl = pedido.get('tarefa');
+  if (tarefa(itemDaUrl)) painelItem.abrir(itemDaUrl, pedido.get('aba') === 'campos' ? painelItem.CAMPOS : 0);
+  else if (itemDaUrl) {
+    painelItem.endereco(null);
+    avisar('Essa tarefa não está mais neste quadro.');
+  }
+  document.addEventListener('orbita:abrir-tarefa', (e) => {
+    const { quadro, tarefa: id, conversa } = e.detail;
+    if (quadro !== document.querySelector('#qd-compartilhado')?.dataset.quadro || !tarefa(id) || raiz.inert) return;
+    e.preventDefault();
+    fecharPop(false);
+    painelItem.abrir(id, conversa ? 0 : painelItem.CAMPOS);
+  });
   // ?visao=saude|curva|gantt abre (ou cria) a aba do planejamento
   const visaoDaUrl = new URLSearchParams(location.search).get('visao');
   if (compartilhado && ['saude', 'curva', 'gantt'].includes(visaoDaUrl)) {
