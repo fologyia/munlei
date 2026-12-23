@@ -3,7 +3,7 @@
    (orbita/afazeres.py). As cores e os ícones do To Do também ficam aqui, porque a página dele usa os mesmos. */
 window.orbitaDia = (() => {
   'use strict';
-  const { esc, plural, pedir, avisar, abrirTarefa } = window.orbita;
+  const { esc, plural, pedir, avisar, icone, abrirTarefa } = window.orbita;
   const { api, pagina, pessoa, aviso, icone: imagem } = document.currentScript.dataset;
   const PRIORIDADES = {
     urgente: { nome: 'Urgente', cor: '#333333' }, alta: { nome: 'Alta', cor: '#482098' },
@@ -15,7 +15,6 @@ window.orbitaDia = (() => {
     projeto: { nome: 'Projeto', cor: '#037f4c', desenho: '<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>' },
     outro: { nome: 'Outro', cor: '#c27a00', desenho: '<path d="M7 4h10v16l-5-4-5 4Z"/>' },
   };
-  const icone = (desenho) => `<svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${desenho}</svg>`;
   const SINO = '<path d="M7 9a5 5 0 0 1 10 0c0 4 1 5 2 7H5c1-2 2-3 2-7m3 10a2 2 0 0 0 4 0"/>';
 
   // ------------------------------------------------------------ preferências deste navegador
@@ -177,5 +176,5 @@ window.orbitaDia = (() => {
   setInterval(conferir, 60000);
   document.addEventListener('visibilitychange', conferir);
 
-  return { PRIORIDADES, TIPOS, icone, saudacao, preferencias, guardar, situacao, ligada, permitir, mostrar: async () => abrir(await ler()) };
+  return { PRIORIDADES, TIPOS, saudacao, preferencias, guardar, situacao, ligada, permitir, mostrar: async () => abrir(await ler()) };
 })();

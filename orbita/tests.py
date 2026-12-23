@@ -28,6 +28,11 @@ def gravar(cliente, quadro, documento, revisao=1, operacao=None):
     )
 
 
+def mudar_equipe(cliente, equipe, acao, **dados):
+    """Uma mudança da tela Pessoas e quadros."""
+    return cliente.post(reverse("api_pessoas", args=[equipe.id]), json.dumps({"acao": acao} | dados), content_type="application/json")
+
+
 def tarefa(pessoa=""):
     return {
         "id": "t1", "grupo": "g1", "nome": "Preparar agenda", "pessoa": pessoa,
@@ -49,10 +54,10 @@ class AplicativoTestes(TestCase):
         self.api = reverse("api_quadro", args=[self.quadro.id])
 
     def convidar(self, email):
-        resposta = self.client.post(reverse("criar_convite", args=[self.equipe.id]), {"email": email})
+        resposta = mudar_equipe(self.client, self.equipe, "convidar", email=email)
         self.assertEqual(resposta.status_code, 200)
         self.assertEqual(resposta.headers["Referrer-Policy"], "same-origin")
-        return urlsplit(resposta.context["link"]).path
+        return urlsplit(resposta.json()["link"]).path
 
     def novo_membro(self):
         pessoa = Pessoa.objects.create_user("membro@example.com", SENHA, first_name="Rui")
@@ -116,7 +121,7 @@ class AplicativoTestes(TestCase):
         self.assertEqual(Client().get(caminho).status_code, 410)
         caminho = self.convidar("revogado@example.com")
         convite = Convite.objects.get(email="revogado@example.com")
-        self.client.post(reverse("revogar_convite", args=[self.equipe.id, convite.id]))
+        self.assertEqual(mudar_equipe(self.client, self.equipe, "revogar", convite=convite.id).status_code, 200)
         self.assertEqual(Client().post(caminho).status_code, 410)
 
     def test_isolamento_e_administracao_da_equipe(self):
@@ -125,7 +130,8 @@ class AplicativoTestes(TestCase):
         fora = Client()
         fora.force_login(outra)
         self.assertEqual(cliente.get(self.api).status_code, 200)
-        self.assertEqual(cliente.post(reverse("criar_convite", args=[self.equipe.id]), {"email": outra.email}).status_code, 404)
+        self.assertEqual(mudar_equipe(cliente, self.equipe, "convidar", email=outra.email).status_code, 403)
+        self.assertEqual(mudar_equipe(fora, self.equipe, "convidar", email=outra.email).status_code, 404)
         self.assertEqual(fora.get(self.api).status_code, 404)
         self.assertEqual(gravar(fora, self.quadro, quadro_vazio("Outro título")).status_code, 404)
         self.assertEqual(fora.get(reverse("quadro", args=[self.quadro.id])).status_code, 404)
@@ -133,7 +139,7 @@ class AplicativoTestes(TestCase):
         documento = quadro_vazio("Quadro em uso")
         documento["tarefas"] = [tarefa(str(membro.id))]
         self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
-        self.client.post(reverse("remover_membro", args=[self.equipe.id, membro.id]))
+        self.assertEqual(mudar_equipe(self.client, self.equipe, "remover", id=str(membro.id)).status_code, 200)
         self.assertEqual(cliente.get(self.api).status_code, 404)
         self.assertEqual(gravar(cliente, self.quadro, documento, revisao=2).status_code, 404)
         estado = self.client.get(self.api).json()
@@ -173,7 +179,7 @@ class AplicativoTestes(TestCase):
         atual = cliente.get(self.api, headers={"If-None-Match": pessoas_atualizadas["ETag"]})
         self.assertEqual(atual.json(), edicao.json())
         self.assertEqual(atual["ETag"], edicao["ETag"])
-        self.client.post(reverse("remover_membro", args=[self.equipe.id, membro.id]))
+        self.assertEqual(mudar_equipe(self.client, self.equipe, "remover", id=str(membro.id)).status_code, 200)
         self.assertEqual(cliente.get(self.api, headers={"If-None-Match": atual["ETag"]}).status_code, 404)
 
     def test_servico_de_quadro_rejeita_revisao_desatualizada_e_ignora_envio_sem_mudanca(self):
@@ -223,9 +229,8 @@ class AplicativoTestes(TestCase):
         cliente = Client()
         cliente.force_login(planejadora)
         rota = reverse("planejar_tarefas", args=[self.equipe.id], query={"quadro": self.quadro.id})
-        papel = reverse("alterar_papel", args=[self.equipe.id, planejadora.id])
         self.assertEqual(cliente.get(rota).status_code, 404)
-        self.assertEqual(self.client.post(papel, {"papel": "planejador"}).status_code, 302)
+        self.assertEqual(mudar_equipe(self.client, self.equipe, "papel", id=str(planejadora.id), papel="planejador").status_code, 200)
         self.assertContains(cliente.get(rota), "Cadastrar e atribuir")
         self.assertEqual(cliente.get(reverse("auditoria", args=[self.equipe.id])).status_code, 404)
         self.assertEqual(cliente.get(reverse("metricas", args=[self.equipe.id])).status_code, 404)
@@ -251,7 +256,7 @@ class AplicativoTestes(TestCase):
         self.assertEqual(mudanca_perfil.mudancas["papel"]["depois"], "Planejador")
         agenda = executor.get(reverse("api_agenda", args=[self.equipe.id])).json()
         self.assertEqual([t["nome"] for t in agenda["quadros"][0]["tarefas"]], ["Detalhar ligações"])
-        self.assertEqual(self.client.post(papel, {"papel": "membro"}).status_code, 302)
+        self.assertEqual(mudar_equipe(self.client, self.equipe, "papel", id=str(planejadora.id), papel="membro").status_code, 200)
         self.assertEqual(cliente.post(rota, dados).status_code, 404)
 
     def test_cadastro_valida_quadro_etapa_e_responsavel_da_equipe(self):

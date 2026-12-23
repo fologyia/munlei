@@ -1,0 +1,51 @@
+/* Pessoas e quadros da equipe, e a página "Suas equipes". Grupos, linhas e células vêm de tabela.css. */
+.eq-nome {
+  field-sizing: content; justify-self: start; min-width: 140px; max-width: 100%; margin-left: -9px; padding: 1px 8px; border: 1px solid transparent; border-radius: 4px;
+  background: transparent; color: inherit; font: inherit; font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; text-overflow: ellipsis;
+}
+.eq-nome:hover { border-color: #c3c6d4; }
+.eq-nome:focus { outline: none; border-color: #0073ea; background: #fff; box-shadow: 0 0 0 1px #0073ea; }
+.td-nome > .avatar { align-self: center; flex: none; margin-left: 10px; }
+.td-nome > .avatar + .td-campo { padding-left: 8px; }
+.eq-faixa { gap: 4px; }
+.eq-faixa > .td-bateria { flex: 1; min-width: 60px; height: 18px; margin: 0; }
+.eq-faixa > b { min-width: 34px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+.eq-vazio { display: grid; justify-items: start; gap: 10px; padding-block: 18px; }
+.eq-demo { justify-self: start; text-align: left; }
+.td-form .td-chips + p { margin-top: 8px; }
+.eq-convite { width: min(560px, calc(100vw - 32px)); }
+.eq-convite p strong { color: #323338; font-weight: 600; overflow-wrap: anywhere; }
+.eq-link { display: flex; gap: 8px; margin-top: 8px; }
+.eq-link > input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #f6f7fb; color: #323338; font: inherit; font-size: 14px; text-overflow: ellipsis; }
+.eq-link > .orb-botao { flex: none; }
+
+@container td (max-width: 1000px) {
+  .orb-app--equipe .td-titulo > small { display: none; }
+}
+@container td (max-width: 700px) {
+  .orb-app--equipe .td-titulo > small { display: block; }
+  .td-nome > .avatar { margin-left: 0; }
+  .td-nome > .td-campo { min-height: 42px; }
+  .orb-app--equipe .td-cel:not(.td-cel--mais) { order: 5; }
+  .eq-faixa { width: 190px; padding: 0; }
+  .td-cel[data-rotulo]:has(> .td-vazio:only-child), .orb-app--equipe span.td-cel.td-vazio { display: none; }
+  .td-cel[data-rotulo] > .td-campo { width: 52px; min-height: 30px; border-radius: 4px; box-shadow: inset 0 0 0 1px #d0d4e4; }
+}
+@media (max-width: 480px) { .eq-link { flex-wrap: wrap; } .eq-link > input { flex-basis: 100%; } }
+
+/* ---------- suas equipes ---------- */
+.eq-equipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
+.eq-equipes > li { display: grid; }
+.eq-cartao { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 18px; border: 1px solid #d0d4e4; border-radius: 8px; background: #fff; color: inherit; overflow-wrap: anywhere; text-decoration: none; transition: box-shadow .12s, border-color .12s; }
+a.eq-cartao:is(:hover, :focus-visible) { border-color: #0073ea; box-shadow: 0 4px 16px rgb(0 0 0 / .1); }
+.eq-cartao > :is(strong, label) { font-size: 16px; font-weight: 600; }
+.eq-cartao > small { color: #676879; font-size: 13px; }
+.eq-inicial { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 8px; background: #0073ea; color: #fff; font-size: 18px; font-weight: 600; }
+.eq-equipes > li:nth-child(4n + 2) .eq-inicial { background: #7e3b8a; }
+.eq-equipes > li:nth-child(4n + 3) .eq-inicial { background: #037f4c; }
+.eq-equipes > li:nth-child(4n + 4) .eq-inicial { background: #b86b00; }
+.eq-cartao--nova { border-style: dashed; }
+.eq-equipes > li > .eq-cartao--nova > .eq-inicial { background: #eceff8; color: #676879; font-size: 24px; font-weight: 400; }
+.eq-cartao--nova > div { display: flex; gap: 8px; margin-top: 4px; }
+.eq-cartao--nova input[type=text] { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
+.eq-cartao--nova input[type=text]:focus { outline: none; border-color: #0073ea; box-shadow: 0 0 0 1px #0073ea; }

@@ -13,7 +13,7 @@
       {% if equipe %}
         <div class="orb-lateral__equipe">
           <details class="orb-seletor-area">
-            <summary><span class="orb-nav-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span>{{ equipe.nome }}</span>{% include "orbita/icone.html" with nome="baixar" only %}</summary>
+            <summary><span class="orb-nav-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span data-nome-equipe>{{ equipe.nome }}</span>{% include "orbita/icone.html" with nome="baixar" only %}</summary>
             <div class="orb-seletor-area__opcoes">
               <label><span>Área de trabalho</span><input type="search" placeholder="Procurar por nome" data-busca-areas></label>
               {% for area in areas_de_trabalho %}<a href="{% url 'equipe' area.id %}" data-area{% if area.id == equipe.id %} aria-current="true"{% endif %}>{{ area.nome }}</a>{% endfor %}

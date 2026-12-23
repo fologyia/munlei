@@ -1,0 +1,22 @@
+/* Automações: uma regra por cartão. A chave é .orb-chave (interface.css); o número na frase, .td-campo (tabela.css). */
+.au-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; margin-bottom: 20px; }
+.au-cartao { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 18px; border: 1px solid #d0d4e4; border-radius: 8px; background: #fff; transition: box-shadow .12s; }
+.au-cartao:hover { box-shadow: 0 4px 16px rgb(0 0 0 / .08); }
+.au-cartao > header { display: flex; align-items: center; gap: 10px; }
+.au-cartao h2 { flex: 1; min-width: 0; font-size: 16px; font-weight: 600; }
+.au-icone { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 8px; background: color-mix(in srgb, var(--cor) 14%, #fff); color: color-mix(in srgb, var(--cor) 80%, #000); }
+.au-icone svg { width: 20px; height: 20px; }
+.au-cartao .orb-chave { color: #676879; font-size: 13px; font-weight: 400; }
+.au-sempre { color: #676879; font-size: 13px; }
+.au-cartao > p { color: #323338; font-size: 18px; line-height: 1.55; text-wrap: pretty; }
+.au-cartao > p b { font-weight: 600; text-decoration: underline; text-decoration-color: #c3c6d4; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.au-cartao > p .au-dias { display: inline-block; width: 44px; min-height: 30px; margin: 0 2px; border: 1px solid #c3c6d4; border-radius: 4px; background: #f6f7fb; color: #0060b9; font-size: 17px; font-weight: 600; text-align: center; }
+.au-cartao > p .au-dias:hover { border-color: #676879; }
+.au-quem { display: flex; align-items: center; gap: 8px; }
+.au-quem > span { display: flex; }
+.au-quem .avatar { margin-left: -6px; box-shadow: 0 0 0 2px #fff; }
+.au-quem .avatar:first-child { margin-left: 0; }
+.au-quem > small { color: #676879; font-size: 13px; }
+.au-cartao > footer { margin-top: auto; padding-top: 12px; border-top: 1px solid #e6e9ef; color: #676879; font-size: 13px; }
+.au-cartao > :is(p, .au-quem, .au-icone), .au-cartao > header > :is(.au-icone, h2) { transition: opacity .12s; }
+.au-cartao.is-desligada > :is(p, .au-quem), .au-cartao.is-desligada > header > :is(.au-icone, h2) { opacity: .55; }

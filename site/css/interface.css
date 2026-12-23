@@ -117,7 +117,7 @@
 
 /* ---------- aviso rápido ---------- */
 .orb-toast {
-  position: fixed; z-index: 120; bottom: 24px; left: 50%; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 6px;
+  position: fixed; z-index: 120; bottom: 24px; left: 50%; display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 6px;
   background: #323338; color: #fff; font-size: 14px; line-height: 1.4; box-shadow: 0 6px 20px rgb(0 0 0 / .25); opacity: 0; visibility: hidden; transform: translate(-50%, 24px);
   transition: opacity .18s, transform .18s, visibility 0s .18s;
 }
@@ -201,3 +201,11 @@
   .orb-barra { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
   .orb-barra > * { flex: none; }
 }
+
+/* ---------- chave liga/desliga ---------- */
+.orb-chave { display: flex; align-items: center; gap: 10px; min-height: 28px; font-weight: 500; text-align: left; }
+.orb-chave > i { position: relative; flex: none; width: 36px; height: 20px; border-radius: 10px; background: #8b8fa0; transition: background-color .12s; }
+.orb-chave > i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .12s; }
+.orb-chave[aria-checked=true] > i { background: #0073ea; }
+.orb-chave[aria-checked=true] > i::after { transform: translateX(16px); }
+.orb-chave:disabled { cursor: default; opacity: .55; }

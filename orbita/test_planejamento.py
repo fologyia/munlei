@@ -12,7 +12,7 @@ from .dependencias import ajustar_dependencias, violada
 from .documentos import quadro_vazio, validar_documento
 from .metricas import inicio_do_dia
 from .models import Equipe, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA, gravar, tarefa
+from .tests import HASHERS, SENHA, gravar, mudar_equipe, tarefa
 
 
 def payload_passos(passos, iniciais=None):
@@ -112,7 +112,7 @@ class PlanejamentoTestes(TestCase):
         agenda = self.membro.get(self.rota("api_agenda"), {"quadro": quadro.id}).json()["quadro"]["tarefas"]
         self.assertEqual([(t["nome"], t.get("conclusao")) for t in agenda], [("Medir", "2026-11-27"), ("Dimensionar", None)])
 
-        self.client.post(self.rota("criar_convite"), {"email": "convite-privado@example.com"})
+        mudar_equipe(self.client, self.equipe, "convidar", email="convite-privado@example.com")
         atividade = self.membro.get(self.rota("atividade"), {"pessoa": self.projetista.id})
         self.assertContains(atividade, "Medir")
         self.assertNotContains(atividade, "convite-privado@example.com")

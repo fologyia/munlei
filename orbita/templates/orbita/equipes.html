@@ -1,32 +1,27 @@
 {% extends "orbita/base.html" %}
+{% load estaticos %}
 {% block titulo %}Equipes · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% estatico 'css/equipe.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="orb-titulo">
   <h1>Suas equipes</h1>
-  <p>{{ request.user.first_name }}, escolha uma equipe para abrir seus quadros.</p>
 </div>
-<div class="orb-paineis orb-paineis--principal">
-  <section class="orb-card">
-    <h2>Equipes</h2>
-    <ul class="orb-recursos">
-      {% for equipe in equipes %}
-        <li><a href="{% url 'equipe' equipe.id %}">
-          <span class="orb-recurso__icone" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span>
-          <span class="orb-recurso__texto"><strong>{{ equipe.nome }}</strong><small>{{ equipe.total_quadros }} {{ equipe.total_quadros|pluralize:"quadro,quadros" }}</small></span>
-          {% include "orbita/icone.html" with nome="avancar" only %}
-        </a></li>
-      {% empty %}
-        <li class="orb-nota">Crie sua primeira equipe ou aceite um convite.</li>
-      {% endfor %}
-    </ul>
-  </section>
-  <section class="orb-card orb-card--acao">
-    <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="mais" only %}</span>Criar equipe</h2>
-    <form method="post" class="orb-form">
-      {% csrf_token %}
-      {{ form.as_p }}
-      <button type="submit" class="orb-botao">Criar equipe</button>
-    </form>
-  </section>
-</div>
+<ul class="eq-equipes">
+  {% for equipe in equipes %}
+    <li><a class="eq-cartao" href="{% url 'equipe' equipe.id %}">
+      <span class="eq-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span>
+      <strong>{{ equipe.nome }}</strong>
+      <small>{{ equipe.total_quadros }} {{ equipe.total_quadros|pluralize:"quadro,quadros" }} · {{ equipe.total_pessoas }} {{ equipe.total_pessoas|pluralize:"pessoa,pessoas" }}</small>
+    </a></li>
+  {% endfor %}
+  <li><form method="post" class="eq-cartao eq-cartao--nova">
+    {% csrf_token %}
+    <span class="eq-inicial" aria-hidden="true">+</span>
+    <label for="id_nome">Criar equipe</label>
+    <div><input type="text" name="nome" id="id_nome" maxlength="80" required autocomplete="off" placeholder="Nome da equipe" value="{{ form.nome.value|default:'' }}"{% if not equipes %} autofocus{% endif %}><button class="orb-botao">Criar</button></div>
+    {% for erro in form.nome.errors %}<p class="orb-erro" role="alert">{{ erro }}</p>{% endfor %}
+  </form></li>
+</ul>
+{% if not equipes %}<p class="orb-nota">Crie sua primeira equipe, ou abra o link do convite que você recebeu.</p>{% endif %}
 {% endblock %}

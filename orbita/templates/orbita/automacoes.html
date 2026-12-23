@@ -1,24 +1,26 @@
-{% extends "orbita/base_operacao.html" %}
+{% extends "orbita/base.html" %}
+{% load estaticos %}
 {% block titulo %}Automações · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--automacoes{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/automacoes.css' %}">
+{% endblock %}
 {% block conteudo %}
-<div class="orb-titulo">
-  <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
-  <h1>Automações</h1>
-  <p>Configure os avisos que vão para a central de notificações da equipe.</p>
-</div>
-<section class="orb-card orb-operacao__estreita">
-  <h2>Regras de notificações</h2>
-  <form method="post" class="orb-form orb-operacao__form">
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    {% for campo in form %}
-      {% if campo.name == "antecedencia_prazo" %}
-        <div class="orb-operacao__campo-curto">{{ campo.label_tag }}{{ campo }}{{ campo.errors }}</div>
-      {% else %}
-        <div class="orb-operacao__toggle">{{ campo }}{{ campo.label_tag }}{{ campo.errors }}</div>
-      {% endif %}
-    {% endfor %}
-    <button class="orb-botao" type="submit">Salvar regras</button>
-  </form>
+<section class="td" data-automacoes="{% url 'api_automacoes' equipe.id %}" aria-label="Automações">
+  <div class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Automações</h1>
+    <p>Os avisos chegam no sino, no alto da tela. Quem fez a mudança não recebe aviso dela.</p>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">Esta tela precisa do JavaScript ligado no navegador.</p></noscript>
+  <p class="orb-nota">O resumo do dia é de cada pessoa: fica em <a class="orb-link" href="{% url 'afazeres' %}">Meu To Do</a>, no botão “Aviso diário”.</p>
 </section>
+{{ dados|json_script:"automacoes-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/automacoes.js' %}" defer></script>
 {% endblock %}

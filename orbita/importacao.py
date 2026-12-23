@@ -25,7 +25,8 @@ from .feriados import calendario_da_equipe
 from .models import LinhaBase, Quadro
 from .planilhas import MAX_BYTES, MAX_LINHAS, ler_data, ler_numero, ler_planilha, normalizar
 from .quadros import salvar_documento
-from .views import cadastrar_sem_acesso, contexto_equipe, equipe_do_usuario, pessoas_da_equipe
+from .pessoas import cadastrar_sem_acesso
+from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
 from .status import cancelada
 
 # campo: (rótulo, títulos de coluna reconhecidos, já normalizados)

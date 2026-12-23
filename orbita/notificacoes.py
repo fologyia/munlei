@@ -1,8 +1,10 @@
 """Sino do topo (avisos de todas as equipes da pessoa) e as regras de aviso de cada equipe."""
-from django import forms
+from datetime import timedelta
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Count, Max
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -13,22 +15,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
-from .models import Equipe, Membro, Notificacao
-from .views import api_login, contexto_equipe, equipe_do_usuario, ler_json
+from .models import Membro, Notificacao
+from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoa_para_quadro
 
 AVISOS_POR_VEZ, MAX_MARCADOS = 20, 200
-
-
-class AutomacoesForm(forms.ModelForm):
-    class Meta:
-        model = Equipe
-        fields = ("avisar_atribuicao", "avisar_bloqueio", "avisar_prazo", "antecedencia_prazo")
-        labels = {
-            "avisar_atribuicao": "Avisar o responsável quando receber uma tarefa",
-            "avisar_bloqueio": "Avisar planejamento e administração quando uma tarefa ficar parada",
-            "avisar_prazo": "Avisar o responsável sobre prazos próximos e vencidos",
-            "antecedencia_prazo": "Antecedência em dias corridos",
-        }
+REGRAS = ("avisar_atribuicao", "avisar_bloqueio", "avisar_prazo", "antecedencia_prazo")
+MAX_ANTECEDENCIA, PERIODO_USO = 30, timedelta(days=30)
 
 
 def avisos_pendentes(pessoa):
@@ -114,21 +106,56 @@ def api_avisos(request):
     })
 
 
+# ---------------------------------------------------------------- automações
+def retrato_automacoes(equipe):
+    """As regras, quem planeja (recebe o aviso de tarefa parada) e quanto cada tipo de aviso foi usado no último mês."""
+    usos = Notificacao.objects.filter(
+        destinatario__equipe=equipe, criada_em__gte=timezone.now() - PERIODO_USO,
+    ).order_by().values_list("tipo").annotate(Count("id"), Max("criada_em"))
+    planejam = [
+        pessoa_para_quadro(m.pessoa_id, m.pessoa.first_name, False)
+        for m in equipe.membros.select_related("pessoa").filter(pessoa__is_active=True).order_by("pessoa__first_name", "pessoa_id")
+        if m.pessoa_id == equipe.dono_id or m.papel in PAPEIS_PLANEJAMENTO
+    ]
+    return {
+        "regras": {campo: getattr(equipe, campo) for campo in REGRAS}, "planejam": planejam,
+        "usos": {tipo: {"total": total, "ultimo": ultimo} for tipo, total, ultimo in usos},
+    }
+
+
+def mudar_regras(equipe, autor, dados):
+    """{"avisar_prazo": false} ou {"antecedencia_prazo": 5}: muda só o que veio."""
+    if not dados or not dados.keys() <= set(REGRAS) or any(type(v) is not type(getattr(equipe, c)) for c, v in dados.items()):
+        raise ValidationError("A mudança enviada é inválida.")
+    if not 0 <= dados.get("antecedencia_prazo", 0) <= MAX_ANTECEDENCIA:
+        raise ValidationError(f"Use de 0 a {MAX_ANTECEDENCIA} dias.")
+    antes = {campo: getattr(equipe, campo) for campo in dados}
+    if antes == dados:
+        return
+    for campo, valor in dados.items():
+        setattr(equipe, campo, valor)
+    equipe.save(update_fields=list(dados))
+    registrar(equipe, autor, Acao.ALTERACAO, Objeto.CONFIG, equipe.id, "Automações de notificações", antes=antes, depois=dados)
+
+
 @never_cache
 @login_required
-@require_http_methods(["GET", "POST"])
+@require_GET
 def automacoes(request, equipe_id):
-    enviando = request.method == "POST"
-    with transaction.atomic():
-        equipe = equipe_do_usuario(request.user, equipe_id, administrador=True, bloquear=enviando)
-        campos = AutomacoesForm.Meta.fields
-        antes = {campo: getattr(equipe, campo) for campo in campos}
-        form = AutomacoesForm(request.POST if enviando else None, instance=equipe, label_suffix="")
-        if enviando and form.is_valid():
-            depois = {campo: form.cleaned_data[campo] for campo in campos}
-            if antes != depois:
-                form.save(commit=False).save(update_fields=campos)
-                registrar(equipe, request.user, Acao.ALTERACAO, Objeto.CONFIG, equipe.id,
-                          "Automações de notificações", antes=antes, depois=depois)
-            return redirect("automacoes", equipe.id)
-    return render(request, "orbita/automacoes.html", contexto_equipe(request, equipe) | {"form": form})
+    equipe = equipe_do_usuario(request.user, equipe_id, administrador=True)
+    return render(request, "orbita/automacoes.html", contexto_equipe(request, equipe) | {"dados": retrato_automacoes(equipe)})
+
+
+@never_cache
+@require_http_methods(["GET", "POST"])
+def api_automacoes(request, equipe_id):
+    if not request.user.is_authenticated:
+        return api_login()
+    try:
+        with transaction.atomic():
+            equipe = equipe_do_usuario(request.user, equipe_id, administrador=True, bloquear=request.method == "POST")
+            if request.method == "POST":
+                mudar_regras(equipe, request.user, ler_json(request))
+    except ValidationError as erro:
+        return JsonResponse({"erro": erro.messages[0]}, status=400)
+    return JsonResponse(retrato_automacoes(equipe))

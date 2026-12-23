@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, atribuicoes, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -24,7 +24,8 @@ urlpatterns = [
     path("app/senha/", PasswordChangeView.as_view(template_name="orbita/senha.html", success_url="/app/"),
          name="trocar_senha"),
     path("app/", views.app, name="app"),
-    path("app/equipes/<uuid:equipe_id>/", views.equipe, name="equipe"),
+    path("app/equipes/<uuid:equipe_id>/", pessoas.equipe, name="equipe"),
+    path("api/v1/equipes/<uuid:equipe_id>/pessoas/", pessoas.api_pessoas, name="api_pessoas"),
     path("app/meu-to-do/", afazeres.afazeres, name="afazeres"),
     path("app/minhas-atividades/", carteira.minhas_atividades_view, name="minhas_atividades"),
     path("app/equipes/<uuid:equipe_id>/projetos/novo/", projetos.novo_projeto, name="novo_projeto"),
@@ -38,6 +39,7 @@ urlpatterns = [
     path("app/equipes/<uuid:equipe_id>/capacidade/configurar/", capacidade.configurar_capacidade, name="configurar_capacidade"),
     path("app/equipes/<uuid:equipe_id>/notificacoes/", notificacoes.notificacoes, name="notificacoes"),
     path("app/equipes/<uuid:equipe_id>/automacoes/", notificacoes.automacoes, name="automacoes"),
+    path("api/v1/equipes/<uuid:equipe_id>/automacoes/", notificacoes.api_automacoes, name="api_automacoes"),
     path("app/equipes/<uuid:equipe_id>/assistente/", assistente.assistente, name="assistente"),
     path("app/equipes/<uuid:equipe_id>/assistente/orientacoes/", assistente.orientar_assistente, name="orientar_assistente"),
     path("app/equipes/<uuid:equipe_id>/calendario/", agenda.calendario, name="calendario"),
@@ -47,11 +49,7 @@ urlpatterns = [
     path("app/equipes/<uuid:equipe_id>/moldes/<slug:chave>/editar/", planejamento.editar_molde, name="editar_molde"),
     path("app/equipes/<uuid:equipe_id>/moldes/<slug:chave>/usar/", planejamento.criar_projeto, name="criar_projeto"),
     path("app/equipes/<uuid:equipe_id>/quadros/", views.criar_quadro, name="criar_quadro"),
-    path("app/equipes/<uuid:equipe_id>/convites/", views.criar_convite, name="criar_convite"),
-    path("app/equipes/<uuid:equipe_id>/responsaveis/", views.criar_responsavel, name="criar_responsavel"),
-    path("app/equipes/<uuid:equipe_id>/convites/<int:convite_id>/revogar/", views.revogar_convite, name="revogar_convite"),
-    path("app/equipes/<uuid:equipe_id>/membros/<uuid:pessoa_id>/remover/", views.remover_membro, name="remover_membro"),
-    path("app/equipes/<uuid:equipe_id>/membros/<uuid:pessoa_id>/papel/", views.alterar_papel, name="alterar_papel"),
+    path("app/equipes/<uuid:equipe_id>/responsaveis/", pessoas.criar_responsavel, name="criar_responsavel"),
     path("convites/<slug:token>/", views.aceitar_convite, name="aceitar_convite"),
     path("app/quadros/<uuid:quadro_id>/", views.quadro, name="quadro"),
     path("app/quadros/<uuid:quadro_id>/planejamento/", planejamento.replanejar, name="replanejar"),

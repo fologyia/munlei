@@ -210,6 +210,8 @@ window.orbita = (() => {
     return pop;
   }
 
+  /** O desenho de um ícone no mesmo traço de orbita/icone.html. */
+  const icone = (miolo) => `<svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${miolo}</svg>`;
   /** Iniciais da pessoa num círculo; `p` vem de pessoas_da_equipe. */
   const avatar = (p, tamanho = 28) => `<span class="avatar avatar--round avatar--${p.avatar}" style="--size:${tamanho}px" aria-hidden="true">${esc(p.iniciais)}</span>`;
 
@@ -235,5 +237,5 @@ window.orbita = (() => {
     if (document.dispatchEvent(pedido)) location.assign(url);
   }
 
-  return { esc, normal, plural, pedir, avisar, confirmar, popover, fecharPopover, listar, escolher, avatar, tempo, dataHora, abrirTarefa };
+  return { esc, normal, plural, pedir, avisar, confirmar, popover, fecharPopover, listar, escolher, icone, avatar, tempo, dataHora, abrirTarefa };
 })();

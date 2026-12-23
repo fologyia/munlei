@@ -5,37 +5,32 @@
   'use strict';
   const raiz = document.querySelector('[data-afazeres]');
   if (!raiz) return;
-  const { esc, normal, plural, pedir, avisar, popover, fecharPopover, escolher } = window.orbita;
-  const { TIPOS, PRIORIDADES, icone, preferencias, guardar: guardarAviso, situacao, ligada, permitir, mostrar } = window.orbitaDia;
+  const { esc, normal, plural, pedir, avisar, popover, fecharPopover, escolher, icone } = window.orbita;
+  const { DESENHOS, STATUS: ORDEM_STATUS, cor: quadradinho, bateria, criarTela, criarFila, ligarBusca, ligarAbas, manterAtual } = window.orbitaTela;
+  const { TIPOS, PRIORIDADES, preferencias, guardar: guardarAviso, situacao, ligada, permitir, mostrar } = window.orbitaDia;
   const D = window.orbitaDatas;
   const API = raiz.dataset.afazeres;
   const palco = raiz.querySelector('[data-palco]'), abas = raiz.querySelector('.orb-abas'), barra = raiz.querySelector('.orb-barra');
+  const tela = criarTela(palco);
   const convite = raiz.querySelector('[data-convite]'), campoBusca = barra.querySelector('[data-busca-afazeres]');
   const STATUS = { nao: 'Não iniciado', andamento: 'Em andamento', parado: 'Parado', feito: 'Feito' };
   const NO_QUADRO = { urgente: 'Urgente', alta: 'Alta', media: 'Média', baixa: 'Baixa', '': '' }; // como o quadro guarda
   const CONCLUIDAS = { chave: 'concluidas', nome: 'Concluídas', cor: '#7c8092', de: '', ate: '', cair: '' };
   const CAMPOS = ['titulo', 'tipo', 'prioridade', 'status', 'data', 'hora', 'notas'];
   const EM_BRANCO = { titulo: '', tipo: 'tarefa', prioridade: '', status: 'nao', data: '', hora: '', notas: '' };
-  const POR_GRUPO = 40, POR_ENVIO = 200, CONFERIR = 60000;
+  const POR_GRUPO = 40, POR_ENVIO = 200;
   const DO_QUADRO = 'A data desta tarefa é a do quadro. Abra a tarefa para mudar.', DO_PROJETO = 'O término do projeto vem dos quadros dele.';
-  const DESENHOS = {
-    seta: '<path d="m7 10 5 5 5-5"/>', notas: '<path d="M5 7h14M5 12h14M5 17h8"/>', certo: '<path d="m6.5 12.5 3.8 3.8 7.4-8.4"/>',
-    cadeado: '<rect x="5" y="10.5" width="14" height="9.5" rx="2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
-    pontos: '<circle cx="6" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18" cy="12" r="1"/>',
-  };
 
   // ------------------------------------------------------------ estado
   let E = null; // o que veio do servidor, com as mudanças desta tela já aplicadas
-  let lidoEm = 0;
   const indice = new Map(); // chave → item
-  const rascunhos = {}, inteiros = new Set(); // texto ainda não criado e grupos mostrados até o fim
+  const inteiros = new Set(); // grupos mostrados até o fim
   const chaveDe = (i) => ({ pessoal: `p:${i.id}`, quadro: `q:${i.quadro}:${i.id}`, projeto: `j:${i.id}` })[i.origem];
   const pessoal = (i) => i.origem === 'pessoal';
   const atual = (i) => indice.get(i.chave) || i; // uma nova leitura troca os objetos
   const faixa = (chave) => E.faixas.find((g) => g.chave === chave);
   function receber(dados) {
     E = dados;
-    lidoEm = Date.now();
     indice.clear();
     for (const i of E.itens) {
       i.chave = chaveDe(i);
@@ -78,45 +73,18 @@
   const filtrando = () => Boolean(F.busca.trim() || F.tipo.size || F.prioridade.size);
 
   // ------------------------------------------------------------ gravação dos itens pessoais
-  /* As mudanças vão uma de cada vez, na ordem. Sem conexão, ficam guardadas aqui e são enviadas de novo: repetir um envio
-     não duplica nada. Se o servidor recusar, a tela volta ao que está gravado. */
-  const espera = [];
-  let gravando = false, semConexao = false, reler = false, nosQuadros = 0;
+  let reler = false, nosQuadros = 0;
+  const fila = criarFila({ recusou: () => { reler = true; }, terminou: relerSePreciso });
+  const salvando = () => !fila.parada() || nosQuadros > 0;
   function enviar(mudancas) {
-    for (let k = 0; k < mudancas.length; k += POR_ENVIO) espera.push(mudancas.slice(k, k + POR_ENVIO));
-    void esvaziar();
-  }
-  async function esvaziar() {
-    if (gravando) return;
-    gravando = true;
-    while (espera.length) {
-      try {
-        await pedir(API, { itens: espera[0] });
-        espera.shift();
-        if (semConexao) { semConexao = false; avisar('Conexão de volta. Tudo foi salvo.'); }
-      } catch (erro) {
-        if (!erro.status || erro.status >= 500) {
-          if (!semConexao) avisar('Sem conexão com o servidor. O que você mudou será salvo assim que ela voltar.', { erro: true });
-          semConexao = true;
-          setTimeout(esvaziar, 5000);
-          break;
-        }
-        espera.length = 0;
-        reler = true;
-        avisar(erro.message, { erro: true });
-      }
-    }
-    gravando = false;
-    relerSePreciso();
+    for (let k = 0; k < mudancas.length; k += POR_ENVIO) fila.enviar(API, { itens: mudancas.slice(k, k + POR_ENVIO) });
   }
   /** Depois de uma recusa, volta ao que está gravado, sem atropelar o que ainda está sendo salvo. */
   function relerSePreciso() {
-    if (!reler || gravando || espera.length || nosQuadros) return;
+    if (!reler || salvando()) return;
     reler = false;
     lerTudo().catch(() => {});
   }
-  window.addEventListener('online', esvaziar);
-  window.addEventListener('beforeunload', (e) => { if (semConexao || espera.length > 1) e.preventDefault(); });
 
   const parado = window.matchMedia('(prefers-reduced-motion: reduce)');
   const linhaDe = (i) => palco.querySelector(`[data-item="${CSS.escape(i.chave)}"]`);
@@ -235,7 +203,7 @@
   function linha(i) {
     const meu = pessoal(i), t = TIPOS[i.tipo], p = PRIORIDADES[i.prioridade], feito = i.status === 'feito', projeto = i.origem === 'projeto';
     const tipo = `<span class="td-tipo" style="--cor:${t.cor}" title="${t.nome}">${icone(t.desenho)}<span>${t.nome}</span></span>`;
-    const etiqueta = p ? `<span class="td-cor" style="--cor:${p.cor}">${esc(nomePrioridade(i))}</span>` : '<span class="td-cor"></span>';
+    const etiqueta = p ? `<span class="td-cor" style="--cor:${p.cor}">${esc(nomePrioridade(i))}</span>` : '<span class="td-cor" data-vazia="Prioridade"></span>';
     const estado = `<span class="td-cor" style="--cor:var(--st-${i.status})">${esc(nomeStatus(i))}</span>`;
     const marca = feito ? '' : i.data < E.hoje ? ' is-atrasada' : i.data === E.hoje ? ' is-hoje' : '';
     const dia = i.data ? `<span class="td-dia${marca}">${esc(nomeDoDia(i.data))}${i.hora ? ` <b>${i.hora}</b>` : ''}</span>` : '<span class="td-vazio">Sem data</span>';
@@ -253,15 +221,10 @@
       ${fixa('onde', i.q ? `<a href="${esc(i.q.url)}" draggable="false">${esc(i.q.titulo)}</a>` : meu ? `<span class="td-vazio">${icone(DESENHOS.cadeado)}Pessoal</span>` : `<span>${esc(i.onde)}</span>`, i.q ? `${i.q.titulo} · ${i.q.equipe}` : '')}
       <button type="button" class="td-cel td-cel--mais" data-td="opcoes" data-k="opcoes:${esc(i.chave)}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${esc(i.titulo)}">${icone(DESENHOS.pontos)}</button></li>`;
   }
-  /** Quanto do grupo está em cada etiqueta, como no rodapé das colunas do quadro. */
-  function bateria(itens, ler, partes) {
-    const contagem = partes.map(([id, nome, cor]) => [itens.filter((i) => ler(i) === id).length, nome, cor]).filter(([n]) => n);
-    const texto = contagem.map(([n, nome]) => `${nome}: ${n}`).join(', ');
-    return `<span class="td-bateria" role="img" aria-label="${esc(texto)}" title="${esc(texto)}">${contagem.map(([n, , cor]) => `<i style="flex:${n};background:${cor}"></i>`).join('')}</span>`;
-  }
+  const contar = (itens, campo, partes) => bateria(partes.map(([id, nome, cor]) => [itens.filter((i) => i[campo] === id).length, nome, cor]));
   const PARTES_PRIORIDADE = [...Object.entries(PRIORIDADES).map(([id, p]) => [id, p.nome, p.cor]), ['', 'Sem prioridade', '#dcdfec']];
-  const PARTES_STATUS = Object.entries({ feito: 'Feito', aprovacao: 'Em aprovação', verificacao: 'Em verificação', andamento: 'Em andamento', correcao: 'Em correção', parado: 'Parado', nao: 'Não iniciado' })
-    .map(([id, nome]) => [id, nome, `var(--st-${id})`]);
+  const NOMES_STATUS = { ...STATUS, aprovacao: 'Em aprovação', verificacao: 'Em verificação', correcao: 'Em correção' }; // os quadros têm mais etapas
+  const PARTES_STATUS = ORDEM_STATUS.map((id) => [id, NOMES_STATUS[id], `var(--st-${id})`]);
   function htmlGrupo({ chave, nome, cor, de, ate, itens }) {
     const fechado = !filtrando() && V.recolhidos[chave] === true, minhas = itens.filter(pessoal).length;
     const periodo = ['hoje', 'amanha'].includes(chave) ? D.longo(de) : ['semana', 'proxima'].includes(chave) ? D.periodo(de, ate) : chave === 'concluidas' ? 'nos últimos 30 dias' : '';
@@ -275,8 +238,8 @@
         ${itens.length ? `<div class="td-cab" aria-hidden="true"><span></span><span>Item</span><span>Tipo</span><span>Prioridade</span><span>Status</span><span>Dia</span><span>Onde está</span><span></span></div>
         <ul>${visiveis.map(linha).join('')}</ul>` : chave === 'hoje' ? '<p class="td-nada">Nada para hoje ainda. Escreva abaixo o que precisa fazer e tecle Enter.</p>' : ''}
         ${itens.length > visiveis.length ? `<button type="button" class="td-todos" data-td="todos" data-k="todos:${chave}">Mostrar mais ${itens.length - visiveis.length}</button>` : ''}
-        ${cria ? `<label class="td-novo"><span class="sr-only">Adicionar em ${nome}</span><input type="text" data-novo="${chave}" data-k="novo:${chave}" maxlength="200" value="${esc(rascunhos[chave] || '')}" placeholder="${chave === 'hoje' ? '+ Adicionar (exemplo: Reunião de projeto 14h)' : '+ Adicionar'}" autocomplete="off" enterkeyhint="done"></label>` : ''}</div>
-        ${itens.length > 1 ? `<div class="td-soma"><span></span><span></span><span></span>${bateria(itens, (i) => i.prioridade, PARTES_PRIORIDADE)}${bateria(itens, (i) => i.status, PARTES_STATUS)}</div>` : ''}`}
+        ${cria ? `<label class="td-novo"><span class="sr-only">Adicionar em ${nome}</span><input type="text" data-novo="${chave}" data-k="novo:${chave}" maxlength="200" placeholder="${chave === 'hoje' ? '+ Adicionar (exemplo: Reunião de projeto 14h)' : '+ Adicionar'}" autocomplete="off" enterkeyhint="done"></label>` : ''}</div>
+        ${itens.length > 1 ? `<div class="td-soma"><span></span><span></span><span></span>${contar(itens, 'prioridade', PARTES_PRIORIDADE)}${contar(itens, 'status', PARTES_STATUS)}</div>` : ''}`}
     </section>`;
   }
   function htmlLista() {
@@ -289,14 +252,8 @@
   }
 
   // ------------------------------------------------------------ popovers presos à lista
-  let preso = null;
-  /** A lista pode ser refeita com o popover aberto: ele passa para o mesmo botão, já redesenhado (ver desenhar). */
-  function abrir(b, op) {
-    preso = popover(b, op);
-    return preso;
-  }
   function abrirPop(b, { rotulo, classe, focar, html, aoAcao }) {
-    const pop = abrir(b, { rotulo, classe, html });
+    const pop = tela.abrir(b, { rotulo, classe, html });
     if (!pop) return null;
     if (aoAcao) pop.el.addEventListener('click', (e) => { const alvo = e.target.closest('[data-op]'); if (alvo) aoAcao(alvo.dataset.op, alvo); });
     if (focar) pop.el.querySelector(focar)?.focus({ preventScroll: true });
@@ -328,23 +285,10 @@
 
   // ------------------------------------------------------------ desenho
   function desenhar({ foco } = {}) {
-    const ativo = document.activeElement, dentro = palco.contains(ativo);
-    const k = foco === undefined && dentro ? ativo.getAttribute('data-k') : foco;
-    const cursor = dentro && ativo.matches('[data-novo]') ? ativo.selectionStart : null;
-    const rolagens = [...palco.querySelectorAll('[data-rolagem-m]')].map((el) => [el.dataset.rolagemM, el.scrollLeft]);
-    const porChave = (chave) => palco.querySelector(`[data-k="${CSS.escape(chave)}"]`);
-    palco.innerHTML = V.visao === 'calendario' ? htmlCalendario() : htmlLista();
-    for (const [nome, x] of rolagens) { const el = palco.querySelector(`[data-rolagem-m="${CSS.escape(nome)}"]`); if (el) el.scrollLeft = x; }
+    tela.pintar(V.visao === 'calendario' ? htmlCalendario() : htmlLista(), { foco });
     if (V.visao === 'calendario') V.modo = calendario.ver(CALENDARIO).modo;
     guardar();
     pintarBarra();
-    const el = k && porChave(k);
-    el?.focus({ preventScroll: true });
-    if (el && cursor !== null && el.matches('[data-novo]')) el.setSelectionRange(cursor, cursor);
-    if (preso?.el.isConnected && !preso.gatilho.isConnected) {
-      const dono = porChave(preso.gatilho.dataset.k || '');
-      if (dono) { preso.gatilho = dono; dono.setAttribute('aria-expanded', 'true'); }
-    }
   }
   function pintarBarra() {
     const nomes = { tipo: ['Tipo', TIPOS], prioridade: ['Prioridade', { ...PRIORIDADES, nenhuma: { nome: 'Sem prioridade' } }] };
@@ -375,19 +319,6 @@
   }
 
   // ------------------------------------------------------------ escolhas nas células
-  /** Etiquetas coloridas num menu, como nas células do quadro: [id, nome, cor]. */
-  function etiquetas(b, rotulo, opcoes, marcada, aoEscolher) {
-    const pop = abrir(b, {
-      papel: 'menu', classe: 'td-etiquetas', rotulo,
-      html: opcoes.map(([id, nome, cor]) => `<button type="button" role="menuitemradio" aria-checked="${id === marcada}" data-id="${id}"${cor ? ` style="--cor:${cor}"` : ' class="is-vazia"'}>${esc(nome)}</button>`).join(''),
-    });
-    pop?.el.addEventListener('click', (e) => {
-      const x = e.target.closest('[data-id]');
-      if (!x) return;
-      pop.fechar(true);
-      if (x.dataset.id !== marcada) aoEscolher(x.dataset.id);
-    });
-  }
   const opcoesTipo = Object.entries(TIPOS).map(([id, t]) => [id, t.nome, t.cor]);
   const opcoesPrioridade = (i) => [...Object.entries(PRIORIDADES).map(([id, p]) => [id, nomePrioridade(i, id), p.cor]), ['', 'Sem prioridade', '']];
   /** Cancelar uma tarefa com subitens cancela o que está dentro dela: isso se decide no quadro. */
@@ -405,23 +336,17 @@
   /** Os dias mais usados, com o nome de cada um. */
   const diasRapidos = () => ['hoje', 'amanha', 'semana', 'proxima'].map(faixa).filter(Boolean).map((g) => [g.cair, nomeDoDia(g.cair)]);
   function abrirOpcoes(b, i) {
-    const item = (op, nome, extra = '') => `<button type="button" role="menuitem" data-op="${op}"${extra}>${esc(nome)}</button>`;
-    const dias = !pessoal(i) || i.status === 'feito' ? '' : diasRapidos().filter(([dia]) => dia !== i.data).map(([dia, nome]) => item('dia', `Passar para ${nome.toLowerCase()}`, ` data-dia="${dia}"`)).join('') + (i.data ? item('dia', 'Tirar a data', ' data-dia=""') : '');
-    const pop = abrir(b, {
-      papel: 'menu', classe: 'td-menu', rotulo: `Opções de ${i.titulo}`, alinhar: 'fim',
-      html: pessoal(i) ? `${item('abrir', 'Abrir')}${dias ? `<hr>${dias}` : ''}<hr>${item('duplicar', 'Duplicar')}${item('excluir', 'Excluir', ' class="is-perigo"')}`
-        : item('abrir', i.q ? 'Abrir no quadro' : 'Abrir o projeto') + item('aba', 'Abrir em outra aba'),
-    });
-    pop?.el.addEventListener('click', (e) => {
-      const x = e.target.closest('[data-op]');
-      if (!x) return;
-      const { op, dia } = x.dataset;
-      pop.fechar(op !== 'abrir');
+    const rotulo = `Opções de ${i.titulo}`;
+    if (!pessoal(i)) { tela.menu(b, rotulo, [{ url: i.url, nome: i.q ? 'Abrir no quadro' : 'Abrir o projeto' }, { url: i.url, nome: 'Abrir em outra aba', fora: true }]); return; }
+    const dias = i.status === 'feito' ? [] : [
+      ...diasRapidos().filter(([dia]) => dia !== i.data).map(([dia, nome]) => ({ op: 'dia', valor: dia, nome: `Passar para ${nome.toLowerCase()}` })),
+      i.data && { op: 'dia', valor: '', nome: 'Tirar a data' }, '-',
+    ];
+    tela.menu(b, rotulo, [{ op: 'abrir', nome: 'Abrir' }, '-', ...dias, { op: 'duplicar', nome: 'Duplicar' }, { op: 'excluir', nome: 'Excluir', perigo: true }], (op, dia) => {
       if (op === 'dia') mudarDia(i, dia);
       else if (op === 'excluir') excluir(i);
       else if (op === 'duplicar') criar({ ...Object.fromEntries(CAMPOS.map((campo) => [campo, i[campo]])), status: 'nao' }, { msg: `“${i.titulo}” duplicado.` });
-      else if (op === 'aba') window.open(i.url, '_blank', 'noopener');
-      else abrirItem(i, palco.querySelector(`[data-k="abrir:${CSS.escape(i.chave)}"]`) || b);
+      else abrirItem(i, tela.porChave(`abrir:${i.chave}`) || b);
     });
   }
   function abrirItem(i, b) {
@@ -435,7 +360,7 @@
     const novo = item ? null : { ...EM_BRANCO, data: dia }, r = () => novo || atual(item);
     const opcao = (campo, id, miolo, cor = '') => `<button type="button" data-campo="${campo}" data-id="${id}" aria-pressed="false"${cor ? ` style="--cor:${cor}"` : ''}>${miolo}</button>`;
     const lista = (rotulo, classe, miolo) => `<div class="td-ficha__campo"><span>${rotulo}</span><div class="td-chips ${classe}" role="group" aria-label="${rotulo}">${miolo}</div></div>`;
-    const pop = abrir(b, {
+    const pop = tela.abrir(b, {
       classe: 'td-ficha', rotulo: item ? item.titulo : 'Criar item', aoFechar: () => { if (item) gravarTextos(); },
       html: `<form><header><strong>${item ? 'Item do meu To Do' : 'Criar item'}</strong><button type="button" data-fechar aria-label="Fechar" title="Fechar">×</button></header>
         <textarea name="titulo" rows="1" maxlength="200" placeholder="O que precisa ser feito?" aria-label="Nome do item"${item ? '' : ' autofocus'}>${esc(r().titulo)}</textarea>
@@ -507,7 +432,7 @@
   function abrirAvisos(b) {
     const pop = popover(b, { classe: 'td-avisos', rotulo: 'Aviso diário', alinhar: 'fim' });
     if (!pop) return;
-    const chave = (id, nome, nota, marcada, desativada = false) => `<div><button type="button" role="switch" data-aviso="${id}" aria-checked="${marcada}"${desativada ? ' disabled' : ''}><i></i>${nome}</button><small>${nota}</small></div>`;
+    const chave = (id, nome, nota, marcada, desativada = false) => `<div><button type="button" class="orb-chave" role="switch" data-aviso="${id}" aria-checked="${marcada}"${desativada ? ' disabled' : ''}><i></i>${nome}</button><small>${nota}</small></div>`;
     function pintar() {
       const s = situacao(), foco = pop.el.contains(document.activeElement) && document.activeElement.dataset.aviso;
       const nota = s === 'denied' ? 'Está bloqueada neste navegador. Para liberar, clique no ícone ao lado do endereço do site.'
@@ -536,7 +461,6 @@
   }
 
   // ------------------------------------------------------------ barra de filtros
-  const quadradinho = (cor) => `<i class="orb-cor" style="--cor:${cor}" aria-hidden="true"></i>`;
   const paraEscolher = (lista) => Object.entries(lista).map(([id, { nome, cor }]) => ({ id, nome, sinal: quadradinho(cor) }));
   function filtrar(b, campo, rotulo, itens) {
     escolher(b, { rotulo, itens, marcadas: F[campo], aoMudar: (marcas) => { F[campo] = marcas; desenhar(); } });
@@ -559,7 +483,7 @@
       try {
         const dados = await pedir(API, { acompanhar: [...marcas] });
         if (vez !== vezSeguir) return;
-        if (gravando || espera.length || nosQuadros) { reler = true; return; }
+        if (salvando()) { reler = true; return; }
         receber(dados);
         desenhar();
       } catch (erro) {
@@ -583,9 +507,9 @@
       const vizinho = (linhaAtual.nextElementSibling || linhaAtual.previousElementSibling)?.querySelector('[data-td="concluir"]')?.dataset.k || `recolher:${grupo}`;
       mudarStatus(i, i.status === 'feito' ? i.anterior || 'nao' : 'feito', e.detail ? null : vizinho);
     } else if (td === 'abrir') abrirFicha(b, i);
-    else if (td === 'tipo') etiquetas(b, 'Tipo', opcoesTipo, i.tipo, (tipo) => mudar([[i, { tipo }]], { msg: `${i.titulo}: ${TIPOS[tipo].nome.toLowerCase()}.`, foco: k }));
-    else if (td === 'prioridade') etiquetas(b, 'Prioridade', opcoesPrioridade(i), i.prioridade, (valor) => mudarPrioridade(i, valor, k));
-    else if (td === 'status') etiquetas(b, 'Status', opcoesStatus(i), i.status, (valor) => mudarStatus(i, valor, k));
+    else if (td === 'tipo') tela.etiquetas(b, 'Tipo', opcoesTipo, i.tipo, (tipo) => mudar([[i, { tipo }]], { msg: `${i.titulo}: ${TIPOS[tipo].nome.toLowerCase()}.`, foco: k }));
+    else if (td === 'prioridade') tela.etiquetas(b, 'Prioridade', opcoesPrioridade(i), i.prioridade, (valor) => mudarPrioridade(i, valor, k));
+    else if (td === 'status') tela.etiquetas(b, 'Status', opcoesStatus(i), i.status, (valor) => mudarStatus(i, valor, k));
     else if (td === 'data') escolherDia(b, i);
     else if (td === 'opcoes') abrirOpcoes(b, i);
     else if (td === 'recolher') { V.recolhidos[grupo] = V.recolhidos[grupo] !== true; desenhar(); }
@@ -609,25 +533,12 @@
       else if (resposta === 'denied') avisar('O navegador bloqueou as notificações. Para liberar, clique no ícone ao lado do endereço do site.', { erro: true });
     }
   });
-  // "+ Adicionar": Enter cria e o campo continua pronto para o próximo
-  palco.addEventListener('input', (e) => { if (e.target.dataset.novo) rascunhos[e.target.dataset.novo] = e.target.value; });
-  palco.addEventListener('keydown', (e) => {
-    const { novo } = e.target.dataset;
-    if (!novo || e.isComposing) return;
-    if (e.key === 'Escape') { e.target.value = rascunhos[novo] = ''; return; }
-    if (e.key !== 'Enter' || !e.target.value.trim()) return;
-    e.preventDefault();
-    const { cair } = faixa(novo);
-    rascunhos[novo] = '';
-    criar({ ...lerTexto(e.target.value, Boolean(cair)), data: cair }, { foco: `novo:${novo}` });
+  tela.novos((grupo, texto) => {
+    const { cair } = faixa(grupo);
+    criar({ ...lerTexto(texto, Boolean(cair)), data: cair }, { foco: `novo:${grupo}` });
   });
-  let relogioBusca = 0;
-  campoBusca.addEventListener('input', () => {
-    clearTimeout(relogioBusca);
-    relogioBusca = setTimeout(() => { F.busca = campoBusca.value; desenhar(); }, 140);
-  });
-  campoBusca.addEventListener('keydown', (e) => { if (e.key === 'Escape' && campoBusca.value) { e.preventDefault(); campoBusca.value = ''; campoBusca.dispatchEvent(new Event('input')); } });
-  function trocarVisao(visao) {
+  ligarBusca(campoBusca, (texto) => { F.busca = texto; desenhar(); });
+  ligarAbas(abas, (visao) => {
     fecharPopover();
     V.visao = visao;
     const url = new URL(location.href);
@@ -635,14 +546,6 @@
     else url.searchParams.delete('visao');
     history.replaceState(null, '', url);
     desenhar();
-  }
-  abas.addEventListener('click', (e) => { const b = e.target.closest('[data-visao]'); if (b) trocarVisao(b.dataset.visao); });
-  abas.addEventListener('keydown', (e) => {
-    if (!['ArrowLeft', 'ArrowRight'].includes(e.key)) return;
-    e.preventDefault();
-    const outra = [...abas.children].find((b) => b !== e.target.closest('[data-visao]'));
-    outra.focus();
-    trocarVisao(outra.dataset.visao);
   });
 
   // ------------------------------------------------------------ arrastar a linha para outro dia
@@ -677,21 +580,14 @@
   // ------------------------------------------------------------ leitura
   async function lerTudo() {
     const dados = await pedir(API);
-    if (gravando || espera.length || nosQuadros) return;
+    if (salvando()) return;
     receber(dados);
     desenhar();
   }
-  /** Traz o que mudou nos quadros e em outros aparelhos, e refaz os grupos quando o dia vira. */
-  async function conferir() {
-    const virou = new Date().toLocaleDateString('sv-SE') !== E.hoje;
-    if (document.hidden || (Date.now() - lidoEm < CONFERIR && !virou) || gravando || espera.length || nosQuadros) return;
-    if (gesto.ativo() || calendario.arrastando() || rascunhos[document.activeElement?.dataset?.novo] || document.querySelector('.orb-pop, dialog[open]')) return;
-    lidoEm = Date.now();
-    await lerTudo().catch(() => {}); // sem conexão: tenta na próxima vez
-  }
-  setInterval(conferir, CONFERIR);
-  document.addEventListener('visibilitychange', conferir);
-  window.addEventListener('focus', conferir);
+  // traz o que mudou nos quadros e em outros aparelhos, e refaz os grupos quando o dia vira
+  manterAtual(lerTudo, {
+    ocupada: () => salvando() || gesto.ativo() || calendario.arrastando(), venceu: () => new Date().toLocaleDateString('sv-SE') !== E.hoje,
+  });
 
   // ------------------------------------------------------------ início
   receber(JSON.parse(document.getElementById('afazeres-dados').textContent));
@@ -705,7 +601,7 @@
   if (endereco.searchParams.has('item')) {
     endereco.searchParams.delete('item');
     history.replaceState(null, '', endereco);
-    const b = pedido && palco.querySelector(`[data-k="abrir:${CSS.escape(pedido.chave)}"]`);
+    const b = pedido && tela.porChave(`abrir:${pedido.chave}`);
     if (b) {
       b.scrollIntoView({ block: 'center', behavior: 'instant' });
       abrirFicha(b, pedido);

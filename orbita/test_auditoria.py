@@ -10,7 +10,7 @@ from .auditoria import Acao, Objeto
 from .documentos import quadro_vazio
 from .metricas import conclusoes_do_periodo, inicio_do_dia
 from .models import Convite, Equipe, EventoAuditoria, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA, gravar, tarefa
+from .tests import HASHERS, SENHA, gravar, mudar_equipe, tarefa
 
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
@@ -40,14 +40,16 @@ class AuditoriaTestes(TestCase):
             self.assertEqual(fora.get(self.rota(nome)).status_code, 404)
         self.assertNotContains(self.membro.get(self.rota("equipe")), self.rota("metricas"))
 
-        papel = self.rota("alterar_papel", self.pessoa.id)
-        self.assertEqual(self.membro.post(papel, {"papel": "admin"}).status_code, 404)
-        self.assertEqual(self.client.post(papel, {"papel": "admin"}).status_code, 302)
+        def papel(cliente, novo):
+            return mudar_equipe(cliente, self.equipe, "papel", id=str(self.pessoa.id), papel=novo).status_code
+        self.assertEqual(papel(self.membro, "admin"), 403)
+        self.assertEqual(papel(self.client, "admin"), 200)
         self.assertContains(self.membro.get(self.rota("equipe")), self.rota("metricas"))
         for nome in ("metricas", "auditoria"):
             self.assertEqual(self.membro.get(self.rota(nome)).status_code, 200)
-        self.assertEqual(self.membro.post(self.rota("criar_convite"), {"email": "outro@example.com"}).status_code, 404)
-        self.assertEqual(self.client.post(papel, {"papel": "membro"}).status_code, 302)
+        self.assertEqual(mudar_equipe(self.membro, self.equipe, "convidar", email="outro@example.com").status_code, 403)
+        self.assertEqual(papel(self.membro, "membro"), 403)
+        self.assertEqual(papel(self.client, "membro"), 200)
         self.assertEqual(self.membro.get(self.rota("metricas")).status_code, 404)
         papeis = list(self.equipe.eventos.filter(objeto=Objeto.MEMBRO, acao=Acao.ALTERACAO).order_by("id"))
         self.assertEqual([evento.mudancas["papel"]["depois"] for evento in papeis], ["Administrador", "Membro"])
@@ -97,8 +99,8 @@ class AuditoriaTestes(TestCase):
         self.assertEqual(self.equipe.eventos.count(), eventos)
 
     def test_convites_e_remocao_registram_acontecimentos_sem_credenciais(self):
-        resposta = self.client.post(self.rota("criar_convite"), {"email": "nova@example.com"})
-        caminho = urlsplit(resposta.context["link"]).path
+        resposta = mudar_equipe(self.client, self.equipe, "convidar", email="nova@example.com")
+        caminho = urlsplit(resposta.json()["link"]).path
         convidada = Client()
         self.assertEqual(convidada.post(caminho, {"first_name": "Ana", "password1": SENHA, "password2": SENHA}).status_code, 302)
         ana = Pessoa.objects.get(email="nova@example.com")
@@ -111,7 +113,7 @@ class AuditoriaTestes(TestCase):
         documento = quadro_vazio("Plataforma")
         documento["tarefas"] = [tarefa(str(ana.id))]
         self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
-        self.assertEqual(self.client.post(self.rota("remover_membro", ana.id)).status_code, 302)
+        self.assertEqual(mudar_equipe(self.client, self.equipe, "remover", id=str(ana.id)).status_code, 200)
         evento = self.equipe.eventos.get(acao=Acao.ALTERACAO, objeto=Objeto.TAREFA)
         self.assertEqual(evento.autor_id, self.dono.id)
         self.assertEqual(evento.mudancas["pessoa"], {"antes": {"id": str(ana.id), "nome": "Ana"}, "depois": None})

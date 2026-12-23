@@ -1,7 +1,6 @@
 import hashlib
 import json
 import re
-import secrets
 import uuid
 from datetime import timedelta
 
@@ -13,7 +12,7 @@ from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.core.handlers.asgi import ASGIRequest
 from django.db import IntegrityError, connection, transaction
 from django.db.models import Count
-from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.templatetags.static import static
@@ -28,10 +27,9 @@ from .auditoria import Acao, Objeto, registrar, registrar_quadro
 from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_documento
 from .operacoes import ConflitoOperacao, aplicar_operacoes
 from .ordens_servico import MODELOS
-from .forms import ContaConvidadaForm, ConviteForm, EntrarForm, NomeForm, PrimeiraContaForm, ResponsavelSemAcessoForm
+from .forms import ContaConvidadaForm, EntrarForm, NomeForm, PrimeiraContaForm
 from .models import Convite, Equipe, Membro, Pessoa, PresencaQuadro, Quadro
 from .quadros import RevisaoDesatualizada, resumo_arquivos, salvar_documento
-from .tempo_real import avisar_quadro
 from .templatetags.estaticos import estatico
 
 RECURSO_LOCAL = re.compile(r'\b(href|src)="((?:css|js|img)/[^"?#]+)"')
@@ -199,78 +197,27 @@ def app(request):
             registrar(equipe, request.user, Acao.CRIACAO, Objeto.MEMBRO, request.user.id, request.user.first_name,
                       depois={"papel": "Dono", "email": request.user.email})
         return redirect("equipe", equipe.id)
-    equipes = Equipe.objects.filter(membros__pessoa=request.user).annotate(total_quadros=Count("quadros")).order_by("nome", "id")
+    equipes = Equipe.objects.filter(id__in=request.user.participacoes.values("equipe")).annotate(
+        total_quadros=Count("quadros", distinct=True), total_pessoas=Count("membros", distinct=True)).order_by("nome", "id")
     return render(request, "orbita/equipes.html", {"equipes": equipes, "form": form})
-
-
-def pagina_equipe(request, equipe, *, form=None, convite_form=None, responsavel_form=None, link=None):
-    contexto = contexto_equipe(request, equipe) | {
-        "quadros": equipe.quadros.order_by("documento__titulo", "id"),
-        "form": form if form is not None else NomeForm(),
-        "link": link,
-    }
-    if contexto["planejador"]:
-        contexto["responsavel_form"] = responsavel_form if responsavel_form is not None else ResponsavelSemAcessoForm()
-    if contexto["dono"]:
-        contexto["convite_form"] = convite_form if convite_form is not None else ConviteForm()
-        contexto["convites"] = equipe.convites.filter(encerrado_em__isnull=True, expira_em__gt=timezone.now()).order_by("email")
-        contexto["membros"] = equipe.membros.select_related("pessoa").order_by("pessoa__first_name", "pessoa_id")
-        contexto["papeis"] = Membro.Papel.choices
-    return render(request, "orbita/equipe.html", contexto)
-
-
-@never_cache
-@login_required
-@require_GET
-def equipe(request, equipe_id):
-    return pagina_equipe(request, equipe_do_usuario(request.user, equipe_id))
-
-
-def cadastrar_sem_acesso(equipe, autor, nome):
-    """Pessoa só com nome, para receber tarefas sem ter conta."""
-    pessoa = Pessoa(first_name=nome, is_active=False)
-    pessoa.set_unusable_password()
-    pessoa.save()
-    Membro.objects.create(equipe=equipe, pessoa=pessoa)
-    registrar(equipe, autor, Acao.CRIACAO, Objeto.MEMBRO, pessoa.id, nome,
-              depois={"nome": nome, "acesso": "Sem acesso"})
-    return pessoa
-
-
-@never_cache
-@login_required
-@require_POST
-def criar_responsavel(request, equipe_id):
-    form = ResponsavelSemAcessoForm(request.POST)
-    json_esperado = request.headers.get("Accept") == "application/json"
-    with transaction.atomic():
-        equipe = equipe_do_usuario(request.user, equipe_id, planejador=True, bloquear=True)
-        if not form.is_valid():
-            if json_esperado:
-                return JsonResponse({"erro": form.errors["nome"][0]}, status=400)
-            return pagina_equipe(request, equipe, responsavel_form=form)
-        nome = form.cleaned_data["nome"]
-        pessoa = cadastrar_sem_acesso(equipe, request.user, nome)
-        for quadro_id in equipe.quadros.values_list("id", flat=True).iterator():
-            avisar_quadro(quadro_id)
-    if json_esperado:
-        return JsonResponse(pessoa_para_quadro(pessoa.id, nome, True), status=201)
-    return redirect("equipe", equipe.id)
 
 
 @never_cache
 @login_required
 @require_POST
 def criar_quadro(request, equipe_id):
-    form = NomeForm(request.POST)
+    """Pela barra lateral, um formulário comum; pela tela da equipe, um pedido em JSON."""
+    form, em_json = NomeForm(request.POST), request.headers.get("Accept") == "application/json"
     with transaction.atomic():
         equipe = equipe_do_usuario(request.user, equipe_id, planejador=True, bloquear=True)
-        if form.is_valid():
-            montar = MODELOS.get(request.POST.get("modelo", ""), quadro_vazio)
-            quadro = Quadro.objects.create(equipe=equipe, documento=montar(form.cleaned_data["nome"]))
-            registrar_quadro(quadro, request.user, None, {})
-            return redirect("quadro", quadro.id)
-    return pagina_equipe(request, equipe, form=form)
+        if not form.is_valid():
+            erro = form.errors["nome"][0]
+            return JsonResponse({"erro": erro}, status=400) if em_json else redirect(reverse("equipe", args=[equipe.id]) + "#criar-quadro")
+        montar = MODELOS.get(request.POST.get("modelo", ""), quadro_vazio)
+        quadro = Quadro.objects.create(equipe=equipe, documento=montar(form.cleaned_data["nome"]))
+        registrar_quadro(quadro, request.user, None, {})
+    url = reverse("quadro", args=[quadro.id])
+    return JsonResponse({"url": url}, status=201) if em_json else redirect(url)
 
 
 @never_cache
@@ -297,52 +244,6 @@ def quadro(request, quadro_id):
 
 def assinar(token):
     return hashlib.sha256(token.encode("ascii")).hexdigest()
-
-
-def encerrar_convite(convite, autor, motivo, agora):
-    anterior = "Aberto" if convite.expira_em > agora else "Vencido"
-    convite.encerrado_em = agora
-    convite.save(update_fields=["encerrado_em"])
-    registrar(convite.equipe, autor, Acao.REVOGACAO, Objeto.CONVITE, convite.id, convite.email,
-              antes={"situacao": anterior}, depois={"situacao": "Revogado", "motivo": motivo})
-
-
-@never_cache
-@login_required
-@require_POST
-def criar_convite(request, equipe_id):
-    form = ConviteForm(request.POST)
-    link = None
-    with transaction.atomic():
-        equipe = equipe_do_usuario(request.user, equipe_id, dono=True, bloquear=True)
-        if form.is_valid():
-            email = form.cleaned_data["email"]
-            if equipe.membros.filter(pessoa__email=email).exists():
-                form.add_error("email", "Esta pessoa já faz parte da equipe.")
-            else:
-                agora = timezone.now()
-                for anterior in equipe.convites.filter(email=email, encerrado_em__isnull=True):
-                    encerrar_convite(anterior, request.user, "Substituído por um novo convite", agora)
-                token = secrets.token_urlsafe(32)
-                convite = Convite.objects.create(
-                    equipe=equipe, email=email, assinatura=assinar(token), expira_em=agora + timedelta(days=7)
-                )
-                registrar(equipe, request.user, Acao.CRIACAO, Objeto.CONVITE, convite.id, email,
-                          depois={"email": email, "expira_em": timezone.localtime(convite.expira_em).strftime("%d/%m/%Y %H:%M")})
-                link = request.build_absolute_uri(reverse("aceitar_convite", args=[token]))
-    return pagina_equipe(request, equipe, convite_form=form if not link else ConviteForm(), link=link)
-
-
-@never_cache
-@login_required
-@require_POST
-def revogar_convite(request, equipe_id, convite_id):
-    with transaction.atomic():
-        equipe = equipe_do_usuario(request.user, equipe_id, dono=True, bloquear=True)
-        convite = get_object_or_404(equipe.convites, id=convite_id)
-        if convite.ativo:
-            encerrar_convite(convite, request.user, "Revogação pelo dono", timezone.now())
-    return redirect("equipe", equipe.id)
 
 
 def pagina_convite(request, convite=None, form=None, erro=None, status=200):
@@ -390,64 +291,6 @@ def aceitar_convite(request, token):
     if not autenticado:
         login(request, pessoa, backend="django.contrib.auth.backends.ModelBackend")
     return redirect("equipe", convite.equipe_id)
-
-
-@never_cache
-@login_required
-@require_POST
-def alterar_papel(request, equipe_id, pessoa_id):
-    with transaction.atomic():
-        equipe = equipe_do_usuario(request.user, equipe_id, dono=True, bloquear=True)
-        if pessoa_id == equipe.dono_id:
-            raise Http404
-        membro = get_object_or_404(equipe.membros.select_related("pessoa"), pessoa_id=pessoa_id)
-        if membro.pessoa.email is None:
-            raise Http404
-        papel = request.POST.get("papel")
-        if papel not in Membro.Papel.values:
-            return HttpResponseBadRequest("Papel inválido.")
-        if papel != membro.papel:
-            anterior = membro.get_papel_display()
-            membro.papel = papel
-            membro.save(update_fields=["papel"])
-            registrar(equipe, request.user, Acao.ALTERACAO, Objeto.MEMBRO, pessoa_id, membro.pessoa.first_name,
-                      antes={"papel": anterior}, depois={"papel": membro.get_papel_display()})
-    return redirect("equipe", equipe.id)
-
-
-@never_cache
-@login_required
-@require_POST
-def remover_membro(request, equipe_id, pessoa_id):
-    with transaction.atomic():
-        equipe = equipe_do_usuario(request.user, equipe_id, dono=True, bloquear=True)
-        if pessoa_id == equipe.dono_id:
-            raise Http404
-        membro = get_object_or_404(equipe.membros.select_related("pessoa"), pessoa_id=pessoa_id)
-        removido = membro.pessoa
-        registrar(equipe, request.user, Acao.EXCLUSAO, Objeto.MEMBRO, pessoa_id, removido.first_name,
-                  antes={"papel": membro.get_papel_display(), "email": removido.email})
-        membro.delete()
-        agora = timezone.now()
-        for convite in equipe.convites.filter(email=removido.email, encerrado_em__isnull=True):
-            encerrar_convite(convite, request.user, "Remoção do membro", agora)
-        identificador = str(pessoa_id)
-        for quadro in equipe.quadros.iterator(chunk_size=32):
-            tarefas = [sem_responsavel(tarefa, identificador) for tarefa in quadro.documento["tarefas"]]
-            salvar_documento(quadro, quadro.documento | {"tarefas": tarefas}, request.user, {identificador: removido.first_name})
-    return redirect("equipe", equipe.id)
-
-
-def sem_responsavel(tarefa, identificador):
-    """Tira a pessoa de "pessoa" e de "pessoas", promovendo o próximo responsável."""
-    pessoas = [pessoa for pessoa in responsaveis_da_tarefa(tarefa) if pessoa != identificador]
-    if pessoas == responsaveis_da_tarefa(tarefa):
-        return tarefa
-    tarefa = {chave: valor for chave, valor in tarefa.items() if chave != "pessoas"}
-    tarefa["pessoa"] = pessoas[0] if pessoas else ""
-    if len(pessoas) > 1:
-        tarefa["pessoas"] = pessoas
-    return tarefa
 
 
 def planejamento_alterado(anterior, documento):

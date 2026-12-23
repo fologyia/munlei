@@ -1,10 +1,11 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
 
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .avisos import enfileirar_prazos, tarefas_com_prazo
 from .documentos import quadro_vazio
@@ -81,12 +82,48 @@ class OperacaoTestes(TestCase):
         self.assertEqual(enfileirar_prazos(date(2026, 11, 25)), 1)
         self.assertEqual(enfileirar_prazos(date(2026, 11, 26)), 0)
 
-        self.assertEqual(self.planejamento.post(self.rota("automacoes"), {"antecedencia_prazo": 2}).status_code, 404)
-        self.assertEqual(self.client.post(self.rota("automacoes"), {"antecedencia_prazo": 2}).status_code, 302)
+        desligar = {"avisar_atribuicao": False, "avisar_bloqueio": False, "avisar_prazo": False}
+        self.assertEqual(self.mudar_regras(self.planejamento, desligar).status_code, 404)
+        self.assertEqual(self.mudar_regras(self.client, desligar).status_code, 200)
         documento["tarefas"].append(tarefa(str(self.pessoa.id)) | {"id": "t2", "prazo": "2026-11-24", "status": "parado"})
         self.assertEqual(gravar(self.client, self.quadro, documento, revisao=3).status_code, 200)
         self.assertEqual(enfileirar_prazos(date(2026, 11, 25)), 0)
         self.assertEqual(Notificacao.objects.count(), 4)
+
+    def mudar_regras(self, cliente, dados):
+        return cliente.post(self.rota("api_automacoes"), dados, content_type="application/json")
+
+    def test_automacoes_mudam_uma_regra_de_cada_vez_e_mostram_o_uso(self):
+        dados = self.client.get(self.rota("api_automacoes")).json()
+        self.assertEqual(dados["regras"], {"avisar_atribuicao": True, "avisar_bloqueio": True, "avisar_prazo": True, "antecedencia_prazo": 2})
+        self.assertEqual(([p["nome"] for p in dados["planejam"]], dados["usos"]), (["Cris", "Dono"], {}))
+
+        documento = quadro_vazio("Estrutura") | {"tarefas": [tarefa(str(self.pessoa.id)) | {"id": f"t{n}"} for n in range(3)]}
+        self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
+        Notificacao.objects.filter(tarefa="t0").update(criada_em=timezone.now() - timedelta(days=31))
+        uso = self.mudar_regras(self.client, {"avisar_bloqueio": False}).json()["usos"]["atribuicao"]
+        self.assertEqual(uso["total"], 2)
+        self.assertEqual(datetime.fromisoformat(uso["ultimo"]).date(), timezone.now().date())
+
+        self.assertEqual(self.mudar_regras(self.client, {"antecedencia_prazo": 5}).json()["regras"],
+                         {"avisar_atribuicao": True, "avisar_bloqueio": False, "avisar_prazo": True, "antecedencia_prazo": 5})
+        self.mudar_regras(self.client, {"antecedencia_prazo": 5})  # repetido: não registra de novo
+        eventos = self.equipe.eventos.filter(objeto="config").order_by("id")
+        self.assertEqual([e.mudancas for e in eventos], [
+            {"avisar_bloqueio": {"antes": True, "depois": False}}, {"antecedencia_prazo": {"antes": 2, "depois": 5}}])
+        self.assertEqual(self.client.get(self.rota("automacoes")).context["dados"]["regras"]["antecedencia_prazo"], 5)
+
+    def test_automacoes_recusam_valores_invalidos_e_quem_nao_administra(self):
+        for dados in ({}, {"outra": True}, {"avisar_prazo": "sim"}, {"avisar_prazo": 1}, {"antecedencia_prazo": True},
+                      {"antecedencia_prazo": -1}, {"antecedencia_prazo": 31}, {"antecedencia_prazo": 2.5}, {"dono": str(self.pessoa.id)}):
+            with self.subTest(dados=dados):
+                self.assertEqual(self.mudar_regras(self.client, dados).status_code, 400)
+        for cliente, codigo in ((self.membro, 404), (self.planejamento, 404), (Client(), 401)):
+            self.assertEqual(cliente.get(self.rota("api_automacoes")).status_code, codigo)
+            self.assertEqual(self.mudar_regras(cliente, {"avisar_prazo": False}).status_code, codigo)
+        self.assertEqual(self.membro.get(self.rota("automacoes")).status_code, 404)
+        self.equipe.refresh_from_db()
+        self.assertTrue(self.equipe.avisar_prazo)
 
     def test_prazos_validam_a_revisao_e_deduplicam_avisos_em_lotes(self):
         documento = quadro_vazio("Estrutura") | {"tarefas": [

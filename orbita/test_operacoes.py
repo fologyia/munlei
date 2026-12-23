@@ -9,7 +9,7 @@ from django.urls import reverse
 from .documentos import quadro_vazio, validar_documento
 from .models import EventoAuditoria, Membro, Notificacao, Pessoa, Quadro
 from .operacoes import ConflitoOperacao, aplicar_operacoes
-from .tests import HASHERS, SENHA
+from .tests import HASHERS, SENHA, mudar_equipe
 
 
 def tarefa(chave, **extra):
@@ -148,7 +148,7 @@ class OperacoesApiTestes(TestCase):
         self.assertEqual(ok.json()["documento"]["tarefas"][0]["pessoas"], [str(self.dono.id), membro])
         self.assertTrue(Notificacao.objects.filter(destinatario__pessoa=self.membro, tipo="atribuicao").exists())
         # ao sair da equipe, a pessoa deixa de ser responsável
-        self.client.post(reverse("remover_membro", args=[self.equipe.id, self.membro.id]))
+        mudar_equipe(self.client, self.equipe, "remover", id=str(self.membro.id))
         self.quadro.refresh_from_db()
         self.assertNotIn("pessoas", self.quadro.documento["tarefas"][0])
 
