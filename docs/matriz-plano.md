@@ -14,14 +14,14 @@ no servidor, com permissão e coberto por teste.
 | 1 | Hierarquia (EAP) em vários níveis | Feito | |
 | 1 | Campos configuráveis | Parcial | Moeda, percentual, período, múltipla seleção, campo obrigatório, intervalo |
 | 1 | Status configurável com categorias internas | Parcial | Há oito status com nome editável por quadro; faltam cores e transições configuráveis |
-| 1 | Modelos | Parcial | Salvar um quadro como modelo; hoje o molde guarda etapa, cargo e duração |
+| 1 | Modelos | Parcial | Salvar um quadro como modelo; hoje há o molde (etapa, cargo e duração) e o tipo Carteira de OS |
 | 2 Planejamento | Dias úteis e feriados | Feito | Jornada em horas e calendário por projeto ou tarefa |
 | 2 | Linha de base versionada | Feito | |
 | 2 | Avanço ponderado e data de status | Feito | |
 | 2 | Importação CSV/XLSX | Feito | |
 | 2 | Marcos (duração zero) | Feito | |
 | 2 | Medição por critérios configuráveis | Parcial | Os marcos de 0 a 100% são fixos; faltam checklist, quantidade e motivo no retrocesso |
-| 3 Avançado | II, TT, IT, defasagens, CPM, curva S | Feito | |
+| 3 Avançado | II, TT, IT, defasagens, CPM, curva S | Feito | Os vínculos são editados no quadro (coluna Depende de e Gantt) |
 | 3 | Restrições de data e projeção do realizado | Falta | Datas reais, duração restante e "não antes de" explícito |
 | 4 Recursos | HH, apontamentos e capacidade | Parcial | Aprovação do apontamento, divisão desigual entre responsáveis, capacidade de contratada |
 | 4 | Lista de documentos, revisões e aprovações | Fora do escopo | A empresa já usa um programa interno para isso (decisão de 22/12/2026) |
@@ -29,6 +29,27 @@ no servidor, com permissão e coberto por teste.
 | 4 | Permissões específicas | Parcial | Há dono, administrador, planejador e membro; faltam leitor e convidado externo |
 | 5 Gestão | Painéis, avisos e automações | Parcial | Relatório exportável com data de referência; pesos de carteira |
 | 5 | Desempenho | Falta | Medir com 1.000 tarefas e 100 projetos |
+
+## Além do plano: a gestão que era feita em planilha
+
+| Requisito | Estado | O que falta |
+|---|---|---|
+| Carteira de OS, da demanda (NTI) à ordem de serviço | Feito | Conferir com a planilha real da equipe |
+| Farol de prazo e pontualidade por projetista | Feito | |
+| Reprogramações com motivo | Feito | |
+| % da OS vindo do cronograma de outro quadro | Feito | Um quadro que recebe não fornece: não há cadeia |
+| Importar a planilha de OS sem duplicar | Feito | |
+| Medição e contratos | Falta | Definir se os valores podem ficar no Órbita |
+
+## Facilidade de uso
+
+| Requisito | Estado | O que falta |
+|---|---|---|
+| Preencher pelo teclado, colar da planilha e editar várias tarefas | Feito | |
+| Desfazer edições, exclusões e vínculos | Feito | A pilha vale enquanto a página está aberta |
+| Filtros com contagem, ordem, ocultar e agrupar sem recarregar | Feito | |
+| Uso no celular | Feito | Arrastar com o dedo não foi testado num aparelho |
+| Busca em toda a equipe | Parcial | Acha quadros e tarefas do quadro aberto; faltam as tarefas dos outros quadros |
 
 ## Testes de aceite (seção 15)
 
@@ -39,7 +60,7 @@ no servidor, com permissão e coberto por teste.
 | T03 EAP e rollup de 47,0% | Atende | `test_eap.py` usa o exemplo do plano em três níveis |
 | T04 Desvio de +12 dias | Atende | `test_importacao.py` usa as datas do caso B |
 | T05 Calendário | Atende | `test_marcos.py` cobre o marco entre duas tarefas |
-| T06 Dependências | Atende | |
+| T06 Dependências | Atende | `test_vinculos_quadro.py`: tipos, defasagem, ciclos pelos níveis e ajuste das datas |
 | T07 N/D sem base ou HH | Atende | |
 | T08 48 HH em 40 HH | Atende | `test_horas.py` |
 | T09 Documento reprovado | Fora do escopo | Tratado no programa interno da empresa |
@@ -52,9 +73,11 @@ no servidor, com permissão e coberto por teste.
 1. ~~Marcos de duração zero e datas do pacote~~ (feito em 22/12/2026).
 2. ~~Status por categoria (verificação, aprovação, correção, cancelado)~~ (feito em 22/12/2026).
 3. ~~Lista de documentos, revisões e aprovações (T09)~~ (fora do escopo: já existe programa interno).
-4. Pendências, interfaces e perfil de convidado externo (T11).
-5. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
-6. Exportação de indicadores e medição de desempenho.
+4. ~~Carteira de OS com farol, reprogramações e importação~~ (feito em 22/12/2026).
+5. ~~Preenchimento rápido e vínculos dentro do quadro~~ (feito em 22/12/2026).
+6. Pendências, interfaces e perfil de convidado externo (T11).
+7. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
+8. Busca em toda a equipe, exportação de indicadores e medição de desempenho.
 
 ## Riscos
 
@@ -63,5 +86,8 @@ no servidor, com permissão e coberto por teste.
 - **Novos valores de status** atingem métricas, avisos, Kanban e importação. As regras
   usam as categorias de `orbita/status.py`. Voltar a uma versão anterior a elas exige
   antes trocar os status novos, que ela não reconhece.
-- **Migrações:** a versão atual exige a `0017_apontamentos`. Ela só acrescenta; os
-  quadros existentes continuam válidos sem conversão.
+- **Migrações:** a versão atual exige a `0018_reprogramacoes_e_vinculos` e a
+  `0019_quadro_excluidas`. As duas só acrescentam; os quadros existentes continuam
+  válidos sem conversão.
+- **Tarefas excluídas** ficam um dia no banco para o Desfazer, até mil por quadro. Quem
+  precisa apagar um dado de imediato deve considerar esse prazo.

@@ -130,16 +130,37 @@ para ver suas tarefas ou selecione um quadro para acessar **Planejar etapas**. A
 pessoa e período, incluindo mudanças feitas por ela e em tarefas pelas
 quais foi responsável. O histórico administrativo continua na área de auditoria.
 
-No **Gantt**, abra **Vincular tarefas** para escolher as predecessoras do
-mesmo quadro. Uma dependência é do tipo término-início. Se o cronograma
-estiver em conflito, a prévia mostra quais sucessoras abertas podem começar
-no primeiro dia útil após as predecessoras. É possível aplicar os ajustes
-ou salvar apenas os vínculos. As setas conectam as barras com extremidades
-visíveis no mês, e a lista por tarefa também mostra predecessoras fora dos
-filtros. O planejador, o dono e os administradores editam os vínculos.
+No **Gantt** da equipe, as setas conectam as barras com extremidades visíveis
+no mês, e a lista por tarefa também mostra predecessoras fora dos filtros.
+**Editar vínculos** abre o Gantt do quadro com a janela daquela tarefa (veja
+*Vínculos entre tarefas*).
 
 Em instalações existentes, aplique as migrações com `python manage.py migrate`
 antes de iniciar a nova versão. A migração preserva os perfis atuais.
+
+### Preencher o quadro
+
+Preencher é como numa planilha, e a lista completa está em **Atalhos do
+teclado**, no menu `⋯` do quadro:
+
+- Digitar sobre a célula já começa a edição; **Tab** vai para a próxima célula a
+  preencher, **Enter** abre, **Delete** limpa e **F2** renomeia a tarefa.
+- **Ctrl+C** e **Ctrl+V** copiam células ou um bloco vindo do Excel. O que não
+  couber numa célula (data inválida, pessoa fora da equipe) fica de fora, e o
+  aviso diz o motivo. Uma lista colada em **+ Adicionar tarefa** cria uma tarefa
+  por linha.
+- Com várias tarefas marcadas, mudar uma célula muda todas elas.
+- **Ctrl+Z** ou **Desfazer** no aviso revertem edições, exclusões de tarefas,
+  grupos e visualizações, e vínculos. O servidor guarda as tarefas excluídas por
+  um dia: ao desfazer, voltam também os vínculos e os autores das atualizações.
+- **Filtro** mostra os valores que existem no quadro, com a contagem de cada um.
+  Filtro, ordem, colunas ocultas e agrupamento mudam na hora, e a combinação
+  pode ser salva como uma visualização nova. O rodapé de cada grupo resume datas,
+  status, números e pessoas.
+
+No celular, a tabela, o Kanban, o Gantt e o painel da tarefa se ajustam à
+largura da tela. Limite: a busca do topo (**Ctrl+K**) procura quadros da equipe e
+tarefas do quadro aberto, não as tarefas dos outros quadros.
 
 ### Planejamento dentro do quadro (avanço, linha de base, CPM, curva S)
 
@@ -147,12 +168,14 @@ Tudo acontece no próprio quadro, sem telas à parte:
 
 - **Colunas** (botão `+` da tabela): **Avanço físico** (barra de progresso;
   clique para escolher o % com controle deslizante ou marcos 0/10/30/…/100, ou
-  "Sem % (N/D)"), **Peso** (só planejamento edita) e **Caminho crítico** (folga
-  em dias úteis; vermelho = crítica). Qualquer membro atualiza o avanço.
+  "Sem % (N/D)"), **Peso** (só planejamento edita), **Depende de** (vínculos) e
+  **Caminho crítico** (folga em dias úteis; vermelho = crítica). Qualquer membro
+  atualiza o avanço.
 - **Abas** (`+` ao lado das abas): **Gantt** com barras de status preenchidas
-  pelo avanço, barra hachurada da linha de base, setas de dependência, linha de
-  hoje, contorno vermelho no caminho crítico, filtro "Só caminho crítico" e
-  escala dias/semanas; clique numa barra abre a tarefa. **Curva S** com previsto
+  pelo avanço, barra hachurada da linha de base, setas dos vínculos, linha de
+  hoje (é onde ele abre), contorno vermelho no caminho crítico, filtro "Só
+  caminho crítico" e escala em dias, semanas ou meses; clique numa barra abre a
+  tarefa. **Curva S** com previsto
   (tracejado) e real (contínuo), leitura ao passar o mouse ou focar os pontos.
   **Avanço e saúde** com saúde e motivo, cartões de real/previsto/desvio físico/
   desvio de prazo/término calculado, caminho crítico, impedimentos, avanço por
@@ -173,17 +196,25 @@ de status; o desvio físico compara o mesmo escopo e o desvio de prazo usa dias
 corridos. Cada gravação que muda status, avanço ou peso registra a medição do
 dia (`MedicaoAvanco`) usada no real da curva S. Aplique `python manage.py migrate`.
 
-### Tipos de vínculo e defasagem
+### Vínculos entre tarefas
 
-Em **Vincular tarefas** (Gantt), cada predecessora marcada aceita um tipo e uma
-defasagem em dias úteis (positiva ou negativa): **TI** (término → início, o
-padrão), **II** (início → início), **TT** (término → término) e **IT**
-(início → término). A sucessora nunca começa/termina antes do limite imposto;
-com várias predecessoras vale a mais restritiva. O ajuste só empurra datas para
-a frente, mantém a duração em dias úteis, não mexe em tarefas concluídas e
-sinaliza ciclos e cronogramas incompletos sem resolvê-los em silêncio. Vínculos
-antigos continuam TI sem defasagem. A prévia mostra o impacto antes de salvar, o
-Gantt exibe o tipo e a defasagem e o histórico registra as mudanças.
+Na coluna **Depende de**, no painel da tarefa ou no elo ao lado do nome no Gantt,
+o planejamento escolhe de quais tarefas do mesmo quadro ela depende: digite para
+buscar, e Enter inclui a primeira. Cada mudança é gravada na hora, fica no
+histórico e tem **Desfazer**. Os demais membros consultam.
+
+Cada vínculo tem um tipo e uma defasagem em dias úteis (positiva ou negativa):
+**TI** (término → início, o padrão), **II** (início → início), **TT** (término →
+término) e **IT** (início → término). A sucessora nunca começa/termina antes do
+limite imposto; com várias predecessoras vale a mais restritiva.
+
+As datas não mudam sozinhas. Quando elas não respeitam um vínculo, a célula e a
+seta ficam vermelhas, e a janela mostra quais tarefas mudam e para quando;
+**Ajustar datas** aplica. O ajuste só empurra datas para a frente, mantém a
+duração em dias úteis e não mexe em tarefas concluídas. Numa tarefa com subitens,
+as datas vêm deles, então o ajuste é feito nos subitens. Um vínculo que fecharia
+um ciclo é recusado, também entre uma tarefa e o pacote em que ela está, e a
+falta de cronograma é avisada pelo nome da tarefa.
 
 Limites: a semana é sempre de segunda a sexta; não há restrições de data fixa;
 a defasagem é sempre em dias úteis.
@@ -206,10 +237,41 @@ Datas e decimais seguem o padrão brasileiro.
   nenhum vínculo é inventado. Um ciclo impede a importação inteira.
 - **Linha de base:** com as colunas de início e término da base, cria uma nova
   versão só com as tarefas da planilha que têm essas datas.
+- **Colunas do próprio quadro** (texto, número, lista, prioridade e data) também
+  são reconhecidas pelo nome. No menu de uma coluna de texto, **Usar como código
+  na importação** faz dela a chave que reconhece a linha.
+- **Pessoas que não estão na equipe** podem ser cadastradas na importação, sem
+  acesso ao sistema, marcando a opção na prévia.
 
 Limites: 5 MB, 2.000 linhas, uma aba por vez; `.xls` antigo e `.mpp` não são
 lidos. Duração zero vira marco. No Excel, formate a
 coluna de EAP como texto: como número, `1.10` vira `1.1`.
+
+### Carteira de OS
+
+Em **Adicionar quadro**, o tipo **Carteira de OS** cria um quadro comum já com as
+colunas de quem contrata projetos: NTI, MM, projetista, prazo original (PO),
+emissão e previsão (CRO), fase, engenharia solicitada, solicitante e outras. As
+menos usadas começam ocultas, e todas podem ser renomeadas, ocultadas ou
+excluídas. NTI e MM são números diferentes e ficam em colunas separadas; a
+importação reconhece a linha pelo NTI. Valores e contratos ficam de fora.
+
+- **Farol** (coluna): calculado no servidor pela data de hoje, e não pelo status
+  escolhido. Uma OS "em andamento" com a data vencida aparece vencida. Sem data, ou
+  sem a data de conclusão, ele diz isso em vez de supor.
+- **Farol** (visualização): cartões por situação que filtram a lista, e a
+  pontualidade por projetista, responsável ou outra coluna. "No prazo" compara a
+  conclusão com o prazo original.
+- **Reprogramações**: enquanto o quadro tem essa coluna, cada mudança da previsão
+  de uma OS aberta fica registrada com os dias de diferença. O motivo (cliente,
+  mudança de escopo, projetista, verba, equipe interna ou outro) é informado na
+  hora ou depois; até lá, aparece como pendente. Definir a primeira data não é
+  reprogramação.
+- **% real pelo cronograma**: na célula do avanço, **Trazer do cronograma de outro
+  quadro** liga a OS a uma linha de outro quadro da equipe, e o percentual passa a
+  acompanhar aquela linha. Um quadro que recebe avanço não pode fornecer.
+
+Aplique `python manage.py migrate` (`0018` e `0019`).
 
 ### Status
 
@@ -338,9 +400,11 @@ e impedimentos, usando a linha de base mais recente; filtre por saúde,
 prioridade e estado com chips, sem recarregar. Não há
 média global entre quadros, pois os escopos diferem. Quadros podem ser agrupados em projetos (seção seguinte).
 
-Ainda **não implementados** da especificação: carteiras personalizadas, campos
-configuráveis, restrições de data fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos,
-lista de documentos e revisões, papéis de convidado.
+Ainda **não implementados** da especificação: carteiras personalizadas, alguns
+tipos de campo (moeda, percentual, período, múltipla seleção), restrições de data
+fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos e
+papéis de convidado. A lista de documentos e revisões ficou fora do escopo. O
+estado de cada requisito está em `docs/matriz-plano.md`.
 
 ### Auditoria e métricas
 
