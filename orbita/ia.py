@@ -14,15 +14,15 @@ INSTRUCOES = (
 )
 GUIA = (
     "Guia do Órbita: Tabela e Kanban mostram as tarefas do quadro. "
-    "Planejamento permite ao dono, administrador e planejador criar quadros e atribuir tarefas. "
+    "Planejamento permite ao dono, administrador e planejador criar tarefas e definir responsável, disciplina, duração e datas em uma tabela. "
     "Moldes de projeto organizam etapas, responsáveis e dias úteis. "
     "O Calendário da equipe reúne as tarefas de todos os quadros em calendário e Gantt, com filtros, e permite criar, arrastar e editar ali mesmo. "
     "Meu To Do é a lista pessoal, que só a própria pessoa vê: junta itens dela (tarefas, reuniões, projetos e outros) com as tarefas "
     "dos quadros que estão com ela, em grupos por dia e com prioridade. Na primeira visita de cada dia aparece um resumo. "
-    "Capacidade mostra horas estimadas e disponíveis por pessoa e disciplina para o planejamento. "
+    "Capacidade mostra horas estimadas e disponíveis por pessoa e disciplina, e é onde se cadastram feriados e folgas. "
     "Notificações reúne os avisos da equipe. "
     "Métricas, Gráficos, Histórico de alterações e Automações administrativas ficam com o dono e administradores. "
-    "Atividade do time mostra mudanças no trabalho para os membros da equipe."
+    "Atividade mostra a todos da equipe quem mudou o quê nos quadros, com o antes e o depois; no quadro, o botão Registro mostra só as mudanças dele."
 )
 
 

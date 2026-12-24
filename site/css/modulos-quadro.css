@@ -62,10 +62,10 @@
 .qm-painel>.qd-btn { margin:0 0 14px; }
 .qm-widget { min-width:0; grid-column:span 2; border:1px solid var(--qd-linha); border-radius:8px; overflow:hidden; background:white; }
 .qm-widget.qm-curto { grid-column:span 1; }
-.qm-widget header,.qm-camera form { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-bottom:1px solid var(--qd-linha); }
+.qm-widget header { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:12px 16px; border-bottom:1px solid var(--qd-linha); }
 .qm-widget header[draggable] { cursor:grab; }
 .qm-widget h4 { margin:0; font-size:16px; font-weight:650; }
-.qm-widget header button,.qm-camera form button { min-width:27px; padding:2px 5px; border-radius:4px; }
+.qm-widget header button { min-width:27px; padding:2px 5px; border-radius:4px; }
 .qm-widget header button:hover { background:#eef1f7; }
 .qm-contagem { display:grid; min-height:110px; place-items:center; font-size:36px; font-weight:450; }
 .qm-conteudo-widget { padding:14px; }
@@ -80,22 +80,14 @@
 .qm-barras i { display:block; height:20px; background:#579bfc; border-radius:2px; }
 .qm-progresso { display:grid; gap:12px; padding:25px 10px; }
 .qm-progresso progress { width:100%; accent-color:#00a873; }
-.qm-gantt { overflow:auto; }
-.qm-gantt>div,.qm-gantt>header { display:grid; grid-template-columns:minmax(100px,32%) 1fr; gap:8px; align-items:center; border-bottom:1px solid var(--qd-linha); padding:8px; }
-.qm-gantt>header { font-size:12px; color:var(--qd-mudo); }
-.qm-gantt>header div { display:flex; justify-content:space-between; }
 .qm-tarefa { text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .qm-tarefa:hover { color:#0062b4; text-decoration:underline; }
-.qm-trilho { position:relative; height:21px; background:repeating-linear-gradient(90deg,#e7ebf5 0 1px,transparent 1px 14.28%); }
-.qm-trilho button { position:absolute; top:2px; height:17px; min-width:3px; border-radius:4px; }
 .qm-vazio { padding:15px; color:#60667b; font-size:14px; }
 .qm-galeria { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; margin-bottom:12px; }
 .qm-galeria button { border:1px solid var(--qd-linha); }
 .qm-galeria i { flex:none; background:#d95776; }
 .qm-galeria span { display:grid; min-width:0; overflow-wrap:anywhere; }
 .qm-galeria small { color:var(--qd-mudo); }
-.qm-camera { width:min(420px,95vw); margin:auto; padding:18px; border:1px solid var(--qd-linha); border-radius:8px; }
-.qm-camera video { display:block; width:100%; margin-block:8px; }
 @media(max-width:960px) { .qm-widgets { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) {
   .orb-quadro.orb-conteudo { padding:10px; }

@@ -136,12 +136,15 @@ quadro ou pessoa; puxe o ponto no fim de uma barra para vincular tarefas do mesm
 quadro. O que outras pessoas mudam aparece em até 30 segundos. A página carrega
 todas as tarefas da equipe de uma vez.
 
-Em **Atividade**, o histórico aparece por dia. Pesquise pelo nome do item,
-quadro ou autor e filtre por quadro, pessoa, tipo de registro, ação e período.
-O filtro de pessoa inclui as mudanças feitas por ela e aquelas em tarefas sob
-sua responsabilidade. Abra uma linha para comparar os valores anteriores e
-atuais ou acessar o quadro. O botão **Registro** no quadro abre as últimas
-mudanças dele. O histórico administrativo continua na área de auditoria.
+Em **Atividade**, cada linha é uma gravação, com o antes e o depois de cada
+campo. Quem muda quatro ou mais itens de uma vez gera uma linha resumida, que se
+abre no lugar. Pesquise pelo nome do item, quadro ou autor (com ou sem acentos) e
+filtre por quadro, pessoa, o que mudou, tipo de registro e período, sem recarregar
+a página. O filtro de pessoa inclui as mudanças feitas por ela e aquelas em tarefas
+sob sua responsabilidade. O que a equipe muda entra no alto em até 30 segundos.
+O botão **Registro** e o menu do quadro abrem a mesma lista só daquele quadro.
+O dono e os administradores têm também a aba **Histórico completo**, com pessoas,
+convites, configurações e e-mails.
 
 Em instalações existentes, aplique as migrações com `python manage.py migrate`
 antes de iniciar a nova versão. A migração preserva os perfis atuais.
@@ -489,7 +492,7 @@ muda na própria linha** (grava no quadro). Não há cadastro separado: é uma
 projeção dos mesmos registros dos quadros.
 
 A **Carteira** da equipe abre em **Por pessoa**. Cada linha principal de um
-quadro de OS como *Projetos Geral* conta como um projeto, mesmo sem NTI.
+quadro de OS como *Carteira de OS* conta como um projeto, mesmo sem NTI.
 Subtarefas ficam de fora. Quando há vários responsáveis, o projeto conta uma
 vez, na carteira do primeiro. Projetos cadastrados em **Novo projeto** também
 entram na contagem, exceto os arquivados. Use **Abertos** para ver apenas os

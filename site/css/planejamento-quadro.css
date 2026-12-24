@@ -121,9 +121,6 @@
 .qm-chip[aria-pressed=true] { border-color:var(--c-primary); background:#e5f0ff; color:#0060c2; }
 .qm-chip:disabled { opacity:.5; cursor:not-allowed; }
 .qm-chip--campo input,.qm-chip--campo select { border:0; background:transparent; font:inherit; color:inherit; }
-.qm-segmentos { display:inline-flex; border:1px solid var(--qd-linha); border-radius:16px; overflow:hidden; }
-.qm-segmentos button { padding:5px 12px; font-size:13px; }
-.qm-segmentos button[aria-pressed=true] { background:var(--c-primary); color:#fff; }
 .qm-carregando { font-size:12px; color:var(--qd-mudo); }
 .qm-pilula { display:inline-block; padding:2px 10px; border-radius:12px; color:#fff; font-size:12px; font-weight:600; white-space:nowrap; }
 

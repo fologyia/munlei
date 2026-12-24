@@ -186,7 +186,6 @@
 .quadro .qd-recolher:hover { background: var(--qd-botao-hover); }
 .quadro .qd-grupo__qtd { display: block; margin-left: 4px; color: var(--qd-mudo); font-size: 12px; opacity: 1; }
 
-
 /* linha de títulos das colunas: fica presa logo abaixo do nome do grupo */
 .quadro .qd-tabela thead :is(th, td) {
   position: sticky; top: var(--qd-cab-grupo); z-index: 4;
@@ -411,10 +410,8 @@
 .quadro .qd-menu-item[aria-checked="true"] { background: var(--qd-destaque); }
 .quadro .qd-menu-item .qd-ico { color: var(--qd-mudo); }
 .quadro .qd-menu-sep { background: var(--qd-linha); }
-.quadro .qd-campo input,
 .quadro .qm-pesquisa,
 .quadro .qm-form :is(input, textarea, select) { border-color: var(--qd-linha-2); border-radius: 4px; }
-.quadro .qd-campo input:focus,
 .quadro .qm-pesquisa:focus,
 .quadro .qm-form :is(input, textarea, select):focus { outline: none; border-color: var(--c-primary); box-shadow: none; }
 
