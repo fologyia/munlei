@@ -394,7 +394,8 @@
 .quadro .qd-card__prazo.is-atrasado { color: var(--qd-perigo); }
 
 /* ---------- popovers ---------- */
-.quadro .qd-pop { border: 0; border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); color: var(--qd-texto); }
+/* Menus e confirmações precisam ficar acima do aviso temporário de desfazer. */
+.quadro .qd-pop { z-index:85; border: 0; border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); color: var(--qd-texto); }
 .quadro .qd-pop--status { gap: 6px; width: 220px; padding: 12px; }
 .quadro .qd-op-status,
 .quadro .qd-op-status[data-op] {
