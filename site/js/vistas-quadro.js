@@ -96,12 +96,30 @@ window.criarVistasQuadro = function (ctx) {
   const feriado = (dia) => P()?.feriados.find((f) => f.inicio <= dia && dia <= f.fim)?.nome || '';
   const DOS_SUBITENS = 'As datas desta tarefa vêm dos subitens. Mude as datas deles.';
   const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
-  const ganttUi = new Map(); // por aba ou ferramenta do painel: { base, criticas }
+  const ganttUi = new Map();
+  const quadroAtual = document.querySelector('[data-quadro][data-pessoa]')?.dataset;
+  const chaveVisual = id => `orbita:gantt:${quadroAtual?.pessoa}:${quadroAtual?.quadro}:${id}`;
+  const visuais = {
+    agrupar: ['grupo','pessoa','status','nenhum'], cor: ['grupo','status'],
+    etiqueta: ['nome','pessoa','status','nenhuma'], setas: [true,false], folgas: [true,false],
+  };
+  function preferenciasGantt(chave) {
+    if (!quadroAtual) return {};
+    try {
+      const salvo = JSON.parse(localStorage.getItem(chaveVisual(chave)));
+      return Object.fromEntries(Object.entries(visuais).filter(([k,op]) => op.includes(salvo?.[k])).map(([k]) => [k,salvo[k]]));
+    } catch { return {}; }
+  }
   raiz.addEventListener('change', (ev) => {
     const campo = ev.target.closest('[data-g-config]');
     if (!campo) return;
-    const cfg = ganttUi.get(campo.closest('[data-gantt]').dataset.gantt);
+    const chave = campo.closest('[data-gantt]').dataset.gantt;
+    const cfg = ganttUi.get(chave);
     cfg[campo.dataset.gConfig] = campo.type === 'checkbox' ? campo.checked : campo.value;
+    if (quadroAtual && Object.hasOwn(visuais, campo.dataset.gConfig)) {
+      try { localStorage.setItem(chaveVisual(chave), JSON.stringify(cfg, Object.keys(visuais))); }
+      catch { anunciar('Estas preferências só valem até recarregar a página.'); }
+    }
     ctx.render({ foco: campo.dataset.k });
   });
   const linhaDoTempo = window.criarGantt({
@@ -120,7 +138,7 @@ window.criarVistasQuadro = function (ctx) {
     const carteira = ctx.layout().colunas.some(c => c.id === 'nti');
     const cfg = ganttUi.get(chave) || {
       base: true, criticas: false, agrupar: carteira ? 'pessoa' : 'grupo', cor: carteira ? 'status' : 'grupo', etiqueta: 'nome',
-      setas: true, folgas: true, fechados: new Set(),
+      setas: true, folgas: true, fechados: new Set(), ...preferenciasGantt(chave),
     };
     ganttUi.set(chave, cfg);
     const d = P(), base = (cfg.base && d?.linha_base?.itens) || {}, nos = d?.cpm?.tarefas || {};

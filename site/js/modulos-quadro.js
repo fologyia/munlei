@@ -1556,6 +1556,128 @@ window.criarModulosQuadro = function (ctx) {
       return 0;
     });
   }
+  // Filtro pessoal do quadro. As regras nunca são gravadas no documento compartilhado.
+  function abrirAvancado(b) {
+    const campos = new Map([
+      ['nome', 'Tarefa'], ['grupo', 'Grupo'], ['pessoa', 'Responsável'], ['status', 'Status'],
+      ['prazo', 'Prazo'], ['inicio', 'Início'], ['fim', 'Término'], ['avanco', 'Avanço (%)'],
+    ]);
+    for (const c of layout().colunas) {
+      if (!campos.has(c.id) && !['arquivos', 'crono', 'depende', 'formula'].includes(c.tipo)) campos.set(c.id, c.nome);
+    }
+    const opcoes = id => id === 'grupo' ? dados().grupos.map(g => [g.id, g.nome]) : opcoesCampo(id).filter(([k]) => k);
+    const tipo = id => {
+      if (opcoes(id).length) return 'lista';
+      if (['inicio','fim','prazo','conclusao'].includes(id) || coluna(id)?.tipo === 'prazo') return 'date';
+      if (['avanco','hh','realizado','folga'].includes(id) || coluna(id)?.tipo === 'numero') return 'number';
+      return 'text';
+    };
+    const operadores = id => {
+      const t = tipo(id);
+      return [
+        ...(t === 'text' ? [['contem','contém'], ['exclui','não contém']] : []),
+        ['igual','é'], ['diferente','não é'],
+        ...(t === 'number' ? [['maior','maior que'], ['menor','menor que']] : []),
+        ...(t === 'date' ? [['menor','antes de'], ['maior','depois de'], ['hoje','é hoje'], ['semana','próximos 7 dias']] : []),
+        ...(id === 'prazo' ? [['atrasado','está em atraso']] : []),
+        ['vazio','está vazio'], ['preenchido','está preenchido'],
+      ];
+    };
+    const precisa = op => !['vazio','preenchido','hoje','semana','atrasado'].includes(op);
+    function combinaRegra(t, {campo, op, valor}) {
+      if (['hoje','semana','atrasado'].includes(op)) return combina({ ...t, prazo: t[campo] || t.campos?.[campo] }, 'prazo', 'prazo:' + op);
+      const vs = valoresCampo(t, campo);
+      if (op === 'vazio' || op === 'preenchido') return !!vs.length === (op === 'preenchido');
+      const numero = ['avanco','hh','realizado','folga'].includes(campo) || coluna(campo)?.tipo === 'numero';
+      const normal = x => numero ? Number(String(x).replace(',', '.')) : ctx.normalizar(x);
+      const alvo = normal(valor);
+      const encontrou = vs.some(x => {
+        const v = normal(x);
+        if (op === 'maior') return v > alvo;
+        if (op === 'menor') return v < alvo;
+        if (op === 'contem' || op === 'exclui') return String(v).includes(alvo);
+        return v === alvo;
+      });
+      return op === 'diferente' || op === 'exclui' ? !encontrou : encontrou;
+    }
+    const opcoesHTML = (pares, atual) => pares.map(([k,n]) => `<option value="${esc(k)}"${k === atual ? ' selected' : ''}>${esc(n)}</option>`).join('');
+    const el = abrirPop(b, {
+      tipo:'dialog', rotulo:'Filtros avançados', classe:'qm-ajustes qm-av', alinhar:'inicio',
+      html: `<form class="qm-form">
+        <h3>Filtros avançados <small role="status"></small></h3>
+        <div class="qm-av-atalhos"><button type="button" data-atalho="minhas">Minhas tarefas</button>
+          <button type="button" data-atalho="atrasado">Em atraso</button><button type="button" data-atalho="semana">Próximos 7 dias</button></div>
+        <label>Mostrar tarefas que atendem<select name="modo">${opcoesHTML([['every','A todas as regras (E)'],['some','A qualquer regra (OU)']],ui.avancado?.modo)}</select></label>
+        <div class="qm-av-regras"></div>
+        <button type="button" class="qd-link" data-nova>＋ Nova regra</button>
+        <footer><button type="button" class="qd-link" data-limpar>Limpar regras</button>
+          <button type="button" class="qd-btn qd-btn--contorno" data-cancelar>Cancelar</button>
+          <button class="qd-btn qd-btn--primario" type="submit">Aplicar</button></footer></form>`,
+    });
+    const form = el.querySelector('form'), lista = form.querySelector('.qm-av-regras');
+    const eu = document.querySelector('[data-quadro][data-pessoa]')?.dataset.pessoa;
+    form.querySelector('[data-atalho=minhas]').hidden = !dados().pessoas.some(p => p.id === eu);
+    function preencher(linha, op, valor = '') {
+      const campo = linha.querySelector('[name=campo]').value;
+      const cond = linha.querySelector('[name=op]');
+      cond.innerHTML = opcoesHTML(operadores(campo), op);
+      const t = tipo(campo);
+      linha.querySelector('.qm-av-valor').innerHTML = !precisa(cond.value) ? '' : t === 'lista'
+        ? `<select name="valor" required aria-label="Valor"><option value="">Escolha…</option>${opcoesHTML(opcoes(campo), valor)}</select>`
+        : `<input type="${t}" step="any" name="valor" required aria-label="Valor" placeholder="Valor" value="${esc(valor)}">`;
+    }
+    function inserir({campo,op,valor} = {}) {
+      const linha = document.createElement('div');
+      linha.className = 'qm-av-linha';
+      linha.innerHTML = `<select aria-label="Coluna" name="campo">${opcoesHTML([...campos],campo)}</select>
+        <select name="op" aria-label="Condição"></select><div class="qm-av-valor"></div>
+        <button type="button" class="qd-ibtn" data-remover aria-label="Remover regra">×</button>`;
+      lista.append(linha);
+      preencher(linha,op,valor);
+    }
+    function ler() {
+      const modo = form.elements.modo.value;
+      const regras = [...lista.children].map(l => ({
+        campo:l.querySelector('[name=campo]').value, op:l.querySelector('[name=op]').value,
+        valor:l.querySelector('[name=valor]')?.value.trim() || '',
+      }));
+      return { modo, regras, testa:t => !regras.length || regras[modo](r => combinaRegra(t,r)) };
+    }
+    function contar() {
+      const filtro = ler(), incompleto = filtro.regras.some(r => precisa(r.op) && !r.valor);
+      form.querySelector('[type=submit]').disabled = incompleto;
+      form.querySelector('small').textContent = incompleto ? 'Preencha os valores' :
+        `${dados().tarefas.filter(t => ctx.passaSimples(t) && filtro.testa(t)).length} de ${dados().tarefas.length} tarefas`;
+    }
+    (ui.avancado?.regras || []).forEach(inserir);
+    form.onchange = e => {
+      if (e.target.name === 'campo' || e.target.name === 'op') {
+        const linha = e.target.closest('.qm-av-linha');
+        const valor = e.target.name === 'op' ? linha.querySelector('[name=valor]')?.value : '';
+        preencher(linha, e.target.name === 'op' ? e.target.value : '', valor);
+      }
+      contar();
+    };
+    form.oninput = contar;
+    form.onclick = e => {
+      const a = e.target.dataset;
+      if ('cancelar' in a) return fecharPop(true);
+      if ('nova' in a) inserir();
+      if ('limpar' in a) lista.replaceChildren();
+      if ('remover' in a) e.target.closest('.qm-av-linha').remove();
+      if (a.atalho) inserir(a.atalho === 'minhas' ? {campo:'pessoa',op:'igual',valor:eu} : {campo:'prazo',op:a.atalho});
+      contar();
+    };
+    form.onsubmit = e => {
+      e.preventDefault();
+      const filtro = ler();
+      ui.avancado = filtro.regras.length ? filtro : null;
+      fecharPop(false);
+      render({ foco:'avancado' });
+    };
+    contar();
+  }
+
   function opcoesTabela(b) {
     const modo = b.dataset.mod,
       atual = aba(),
@@ -1835,6 +1957,9 @@ window.criarModulosQuadro = function (ctx) {
         break;
       case 'vistas':
         menuAbas(b);
+        break;
+      case 'avancado':
+        abrirAvancado(b);
         break;
       case 'busca-opcoes':
       case 'filtros':

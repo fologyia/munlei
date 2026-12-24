@@ -326,8 +326,11 @@
   };
   const atrasada = (t) => !!t.prazo && !encerrada(t) && t.prazo < hoje();
 
-  const filtrando = () => !!(ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
+  const filtrando = () => !!(ui.avancado || ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
   function passa(t) {
+    return passaSimples(t) && (!ui.avancado || ui.avancado.testa(t));
+  }
+  function passaSimples(t) {
     if (ui.pessoa === '-' && t.pessoa) return false;
     if (ui.pessoa && ui.pessoa !== '-' && !responsaveis(t).includes(ui.pessoa)) return false;
     if (ui.status && t.status !== ui.status) return false;
@@ -467,7 +470,7 @@
   const mqMouse = window.matchMedia('(hover: hover) and (pointer: fine)');
   const plano = window.criarPlanoQuadro?.(raiz, () => agendarRender()) || { disponivel: false, estado: {} };
   const modulos = window.criarModulosQuadro({
-    raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
+    raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, passaSimples, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
@@ -801,7 +804,8 @@
 
   function preencherPessoas() {
     const atual = selPessoa.value;
-    selPessoa.innerHTML = `<option value="">Pessoa: todas</option>${dados.pessoas.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}<option value="-">Sem responsável</option>`;
+    const eu = document.querySelector('[data-quadro][data-pessoa]')?.dataset.pessoa;
+    selPessoa.innerHTML = `<option value="">Pessoa: todas</option>${dados.pessoas.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}${eu === p.id ? " (eu)" : ""}</option>`).join('')}<option value="-">Sem responsável</option>`;
     selPessoa.value = atual === '-' || dados.pessoas.some((p) => p.id === atual) ? atual : '';
   }
 
@@ -877,6 +881,12 @@
       b.classList.toggle('is-ativo', n > 0);
       if (n) b.dataset.n = n; else delete b.dataset.n;
     });
+    const avancado = $('[data-mod="avancado"]');
+    if (avancado) {
+      avancado.hidden = ['doc', 'formulario'].includes(tipo);
+      avancado.classList.toggle('is-ativo', !!ui.avancado);
+      avancado.querySelector('span').textContent = ui.avancado ? `Avançado · ${ui.avancado.regras.length}` : 'Avançado';
+    }
     if (tipo === 'tabela') {
       atualizarTabela();
       painelKanban.innerHTML = '';
@@ -1767,7 +1777,7 @@
   // ---------------------------------------------------------------- ações
   function garantirVisivel(t) {
     if (passa(t)) return false;
-    ui.busca = ''; ui.pessoa = ''; ui.status = ''; delete modulos.aba().filtros;
+    ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = ''; delete modulos.aba().filtros;
     sincronizarFiltros();
     return true;
   }
@@ -1942,7 +1952,7 @@
     const cor = nomes.find((c) => !usadas.has(c)) || nomes[dados.grupos.length % nomes.length];
     const g = { id: uid('g'), nome: 'Novo grupo', cor, recolhido: false };
     dados.grupos.push(g);
-    if (filtrando()) { ui.busca = ''; ui.pessoa = ''; ui.status = ''; sincronizarFiltros(); }
+    if (filtrando()) { ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = ''; sincronizarFiltros(); }
     salvar();
     render({ foco: `gnome:${g.id}` });
     anunciar('Grupo criado. Digite o nome e pressione Enter.');
@@ -2004,7 +2014,7 @@
     if (compartilhado) return;
     const snap = clonar(dados);
     dados = exemplo();
-    ui.busca = ''; ui.pessoa = ''; ui.status = ''; ui.rascunhos = Object.create(null);
+    ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = ''; ui.rascunhos = Object.create(null);
     preencherPessoas();
     sincronizarFiltros();
     salvar();
@@ -2019,7 +2029,7 @@
   }
 
   function limparFiltros(foco = 'busca') {
-    ui.busca = ''; ui.pessoa = ''; ui.status = '';
+    ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = '';
     delete modulos.aba().filtros;
     salvar();
     sincronizarFiltros();

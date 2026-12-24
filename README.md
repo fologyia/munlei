@@ -194,8 +194,14 @@ ou **Meses** para examinar um trecho. A seta ao lado de **Tarefa** recolhe
 a lista e as setas de cada grupo deixam só o resumo com início, fim e duração.
 Em **Exibição**, escolha agrupamento, cores e etiquetas ou ative **Só abertas**.
 Quadros de OS começam por responsável, com cores de status. Nos demais,
-a divisão e as cores seguem os grupos do quadro. Os ajustes são locais e
-duram até recarregar a página.
+a divisão e as cores seguem os grupos do quadro. O navegador lembra o
+agrupamento, as cores, as etiquetas, os vínculos visíveis e a exibição de dias
+não úteis por usuário e visualização nos quadros compartilhados.
+
+Use **Avançado** na barra do quadro para combinar condições com **E** ou **OU**.
+Os atalhos de responsável e prazo acrescentam regras. Confira a contagem
+antes de aplicar. As regras acompanham a troca de abas até limpar ou recarregar,
+sem alterar as preferências dos colegas.
 
 No **Painel**, o panorama por grupo mostra o período, os atrasos pelo prazo
 original e a fração de tarefas concluídas entre as filtradas, sem canceladas.
