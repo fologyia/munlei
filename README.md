@@ -469,12 +469,28 @@ semana, próxima semana, mais tarde, sem data), no visual do quadro. Os chips
 (abertas, esta semana, atrasadas, bloqueadas, próximas entregas) e a busca
 filtram sem recarregar, as colunas ordenam ao clicar no título e o **status
 muda na própria linha** (grava no quadro). Não há cadastro separado: é uma
-projeção dos mesmos registros dos quadros. A **Carteira** da equipe (em *Mais do
-Órbita*) mostra cartões por saúde, projetos e quadros com células coloridas de
-saúde, prioridade e estado, % real e previsto, desvio, término, próxima entrega
-e impedimentos, usando a linha de base mais recente; filtre por saúde,
-prioridade e estado com chips, sem recarregar. Não há
-média global entre quadros, pois os escopos diferem. Quadros podem ser agrupados em projetos (seção seguinte).
+projeção dos mesmos registros dos quadros.
+
+A **Carteira** da equipe abre em **Por pessoa**. Cada linha principal de um
+quadro de OS como *Projetos Geral* conta como um projeto, mesmo sem NTI.
+Subtarefas ficam de fora. Quando há vários responsáveis, o projeto conta uma
+vez, na carteira do primeiro. Projetos cadastrados em **Novo projeto** também
+entram na contagem, exceto os arquivados. Use **Abertos** para ver apenas os
+projetos que ainda precisam de acompanhamento.
+
+Abra uma pessoa para consultar seus projetos. Cada projeto tem uma
+**disciplina predominante** independente da especialidade do responsável.
+Quem planeja pode classificar uma OS na linha ou marcar várias da mesma
+carteira e do mesmo quadro para classificá-las juntas. Na primeira alteração,
+o sistema acrescenta a coluna ao quadro de OS se ela ainda não existir.
+Projetos cadastrados têm o campo no formulário. Até a classificação, o
+projeto aparece em **A definir**. Aplique `python manage.py migrate` para
+instalar a migração `0022_disciplina_projeto`.
+
+Em **Projetos e quadros**, consulte saúde, prioridade, estado, avanço real
+e previsto, desvio, término, próxima entrega e impedimentos. Os indicadores
+usam a linha de base mais recente de cada quadro. Não há média global entre
+quadros, pois os escopos diferem.
 
 Ainda **não implementados** da especificação: carteiras personalizadas, alguns
 tipos de campo (moeda, percentual, período, múltipla seleção), restrições de data

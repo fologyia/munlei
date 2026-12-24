@@ -36,6 +36,17 @@ class ProjetosTestes(TestCase):
         self.client.force_login(self.dono)
         self.assertEqual(self.client.get(reverse("carteira", args=[self.equipe.id])).status_code, 200)
 
+    def test_projeto_na_carteira_da_pessoa_com_disciplina_propria(self):
+        self.criar(responsavel=self.membro.id, disciplina="civil")
+        projeto = Projeto.objects.get()
+        url = reverse("carteira", args=[self.equipe.id])
+        item, = self.client.get(url).context["carteiras"]["itens"]
+        self.assertEqual((item["pessoa"], item["disciplina"]), (str(self.membro.id), "Civil"))
+        self.assertEqual(self.equipe.eventos.get(objeto="projeto").mudancas["disciplina_projeto"]["depois"], "Civil")
+        projeto.estado = "arquivado"
+        projeto.save()
+        self.assertFalse(self.client.get(url).context["carteiras"]["itens"])
+
     def test_criar_projeto_audita_e_codigo_unico(self):
         resposta = self.criar()
         projeto = Projeto.objects.get()

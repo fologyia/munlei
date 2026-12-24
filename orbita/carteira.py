@@ -1,26 +1,123 @@
-"""Carteira (visão consolidada dos quadros da equipe) e Minhas atividades (todas as equipes)."""
+"""Carteiras por responsável, indicadores dos quadros e Minhas atividades."""
+from copy import deepcopy
 from datetime import date, timedelta
 
 from django.contrib.auth.decorators import login_required
-from django.shortcuts import render
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_GET, require_POST
 
 from . import avanco as calculo
-from .documentos import responsaveis_da_tarefa
+from .documentos import responsaveis_da_tarefa, validar_documento
 from .feriados import calendario_da_equipe
 from .models import Equipe, Projeto, Quadro
+from .ordens_servico import coluna_disciplina
+from .planilhas import normalizar
 from .projetos import resumo_do_projeto
-from .views import contexto_equipe, equipe_do_usuario
-from .status import STATUS, cancelada, encerrada
+from .quadros import RevisaoDesatualizada, salvar_documento
+from .views import contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
+from .status import STATUS, cancelada, encerrada, rotulos
 
 FILTROS_ATIVIDADES = (
     ("abertas", "Abertas"), ("semana", "Esta semana"), ("atrasadas", "Atrasadas"),
     ("bloqueadas", "Bloqueadas"), ("proximas", "Próximas entregas (14 dias)"),
 )
 SAUDES = ("Atrasado", "Em risco", "No prazo", "Adiantado", "Não avaliado")
+
+
+def quadro_de_os(doc):
+    # O título do quadro é livre. A coluna NTI identifica o modelo mesmo em linhas sem código.
+    return any(c["id"] == "nti" for c in doc.get("layout", {}).get("colunas", []))
+
+
+def disciplina_os(doc):
+    colunas = doc["layout"]["colunas"]
+    return next((c for c in colunas if c["id"] == "predominancia"), None) or next(
+        (c for c in colunas if c["tipo"] in ("lista", "texto") and
+         normalizar(c["nome"]) in ("disciplina predominante", "disciplina", "predominancia")), None)
+
+
+def carteiras(equipe, quadros, projetos, planejador):
+    nomes = {str(p): n for p, n in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
+    itens = []
+    for quadro in quadros:
+        doc = quadro.documento
+        if not quadro_de_os(doc):
+            continue
+        coluna = disciplina_os(doc)
+        status = rotulos(doc)
+        api = reverse("definir_disciplina", args=[equipe.id, quadro.id]) if planejador else ""
+        for t in doc["tarefas"]:
+            if t.get("pai"):
+                continue
+            campos = t.get("campos", {})
+            itens.append({
+                "id": t["id"], "quadro": str(quadro.id), "api": api, "origem": doc["titulo"], "nome": t["nome"],
+                "codigo": " · ".join(v for v in (campos.get("nti"), campos.get("mm")) if v),
+                "pessoa": t.get("pessoa") or "", "disciplina": campos.get(coluna["id"], "") if coluna else "",
+                "situacao": "cancelado" if cancelada(t) else "feito" if encerrada(t) else "aberto",
+                "status": status[t["status"]], "prazo": t.get("fim") or t.get("prazo") or "",
+                "url": reverse("quadro", args=[quadro.id], query={"tarefa": t["id"], "aba": "campos"}),
+            })
+    for p in projetos:
+        if p.estado != Projeto.Estado.ARQUIVADO:
+            itens.append({
+                "id": str(p.id), "nome": p.titulo, "codigo": p.codigo, "origem": "Projeto cadastrado",
+                "pessoa": str(p.responsavel_id or ""), "disciplina": p.get_disciplina_display(),
+                "situacao": "feito" if p.estado == Projeto.Estado.CONCLUIDO else "aberto",
+                "status": p.get_estado_display(), "url": reverse("projeto", args=[p.id]),
+            })
+    for item in itens:
+        if item["pessoa"] not in nomes:
+            item["pessoa"] = ""
+    return {"itens": itens, "pessoas": nomes, "disciplinas": Projeto.Disciplina.labels, "edita": planejador}
+
+
+@never_cache
+@login_required
+@require_POST
+def definir_disciplina(request, equipe_id, quadro_id):
+    """Uma ou mais OS do mesmo quadro. Só grava se a classificação ainda for a vista na tela."""
+    try:
+        dados = ler_json(request)
+        valor, antes = dados.get("valor"), dados.get("antes")
+        if valor not in ["", *Projeto.Disciplina.labels] or not isinstance(antes, dict) or not antes:
+            raise ValidationError("Confira a disciplina e os projetos selecionados.")
+        with transaction.atomic():
+            equipe = equipe_do_usuario(request.user, equipe_id, planejador=True, bloquear=True)
+            quadro = get_object_or_404(equipe.quadros.select_for_update(), pk=quadro_id)
+            doc = deepcopy(quadro.documento)
+            if not quadro_de_os(doc):
+                raise ValidationError("Selecione um quadro de ordens de serviço.")
+            coluna = disciplina_os(doc)
+            if not coluna:
+                coluna = coluna_disciplina()
+                doc["layout"]["colunas"].append(coluna)
+            if coluna["tipo"] not in ("lista", "texto"):
+                raise ValidationError("Confira o tipo da coluna de disciplina no quadro.")
+            if coluna["tipo"] == "lista" and valor and valor not in coluna.setdefault("opcoes", []):
+                coluna["opcoes"].append(valor)
+            tarefas = {t["id"]: t for t in doc["tarefas"] if not t.get("pai")}
+            for chave, anterior in antes.items():
+                if chave not in tarefas:
+                    raise RevisaoDesatualizada
+                campos = tarefas[chave].setdefault("campos", {})
+                if campos.get(coluna["id"], "") != anterior:
+                    raise RevisaoDesatualizada
+                campos[coluna["id"]] = valor
+            nomes = {p["id"]: p["nome"] for p in pessoas_da_equipe(equipe)}
+            doc = validar_documento(doc, set(nomes), preservar_vinculos_de=quadro.documento, autor_atual=request.user.first_name)
+            salvar_documento(quadro, doc, request.user, nomes)
+    except ValidationError as erro:
+        return JsonResponse({"erro": erro.messages[0]}, status=400)
+    except RevisaoDesatualizada:
+        return JsonResponse({"erro": "O projeto mudou no quadro. Atualize a carteira antes de tentar de novo."}, status=409)
+    return JsonResponse({"ok": True})
 
 
 def data_ou_none(valor):
@@ -163,7 +260,10 @@ def carteira(request, equipe_id):
     linhas.sort(key=lambda l: (SAUDES.index(l["saude"]), l["quadro"].documento["titulo"].lower()))
     linhas_projetos.sort(key=lambda l: (SAUDES.index(l["saude"]), l["projeto"].titulo.lower()))
     contagem = {s: sum(1 for l in linhas if l["saude"] == s) for s in SAUDES}
-    return render(request, "orbita/carteira.html", contexto_equipe(request, equipe) | {
+    contexto = contexto_equipe(request, equipe)
+    por_pessoa = request.GET.get("visao") != "quadros" and not (filtro or prioridade or estado)
+    return render(request, "orbita/carteira.html", contexto | {
+        "carteiras": carteiras(equipe, quadros, projetos, contexto["planejador"]) if por_pessoa else None,
         "linhas": linhas, "total": total, "saudes": SAUDES, "filtro": filtro, "status": status,
         "url": reverse("carteira", args=[equipe.id]), "linhas_projetos": linhas_projetos,
         "prioridades": Projeto.Prioridade.choices, "estados": Projeto.Estado.choices,

@@ -4,6 +4,7 @@
   const raiz = document.querySelector('[data-carteira],[data-atividades]');
   if (!raiz) return;
   const carteira = raiz.matches('[data-carteira]');
+  const pessoais = raiz.querySelector('[data-carteiras]');
   const $$ = (s, el = raiz) => [...el.querySelectorAll(s)];
   const csrf = () => document.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   const filtros = {};
@@ -23,6 +24,7 @@
     return !filtros.prioridade || pri === filtros.prioridade;
   }
   function aplicar() {
+    if (pessoais) return;
     let visiveis = 0;
     for (const tr of $$('[data-linha]')) {
       tr.hidden = !passa(tr);
@@ -198,6 +200,10 @@
     const html = await fetch(location.href, { credentials: 'same-origin' }).then((r) => r.text());
     const nova = new DOMParser().parseFromString(html, 'text/html').querySelector('[data-carteira]');
     if (!nova) return;
+    if (pessoais) {
+      window.iniciarCarteiras(pessoais, JSON.parse(nova.querySelector('#ct-dados').textContent));
+      return;
+    }
     for (const sel of ['.cx-resumo', '.cx-barra']) raiz.querySelector(sel)?.replaceWith(nova.querySelector(sel));
     $$('[data-grupo]').forEach((g) => g.remove());
     const ancora = raiz.querySelector('.cx-barra');
@@ -206,6 +212,7 @@
     aplicar();
   }
 
+  if (pessoais) window.iniciarCarteiras(pessoais, JSON.parse(pessoais.querySelector('#ct-dados').textContent));
   aplicar();
   if (raiz.dataset.abrir) abrirPainel(raiz.dataset.abrir, null);
   const u = new URL(location.href);

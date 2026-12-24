@@ -5,6 +5,13 @@ campos da tarefa: início = emissão da OS, término = previsão atual (CRO), pr
 Valores e contratos ficam de fora.
 """
 from .documentos import quadro_vazio
+from .models import Projeto
+
+
+def coluna_disciplina():
+    return {"id": "predominancia", "tipo": "lista", "nome": "Disciplina predominante",
+            "opcoes": Projeto.Disciplina.labels, "largura": 190}
+
 
 COLUNAS = (
     ("nti", "texto", "NTI"),
@@ -66,6 +73,8 @@ def carteira_vazia(titulo):
         if chave == "nti":
             coluna["chave"] = True
         colunas.append(coluna)
+        if chave == "engenharia":
+            colunas.append(coluna_disciplina())
     return quadro_vazio(titulo) | {
         "grupos": [{"id": "g1", "nome": "Ordens de serviço", "cor": "azul"}],
         "layout": {"colunas": colunas, "abas": [

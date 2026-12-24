@@ -111,12 +111,22 @@ class Projeto(models.Model):
         ALTA = "alta", "Alta"
         CRITICA = "critica", "Crítica"
 
+    class Disciplina(models.TextChoices):
+        MECANICA = "mecanica", "Mecânica"
+        ELETRICA = "eletrica", "Elétrica"
+        CIVIL = "civil", "Civil"
+        AUTOMACAO = "automacao", "Automação"
+        INSTRUMENTACAO = "instrumentacao", "Instrumentação"
+        TUBULACAO = "tubulacao", "Tubulação"
+        OUTRA = "outra", "Outra"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="projetos")
     codigo = models.CharField("código", max_length=30, blank=True)
     titulo = models.CharField("título", max_length=80)
     descricao = models.TextField("descrição", max_length=2000, blank=True)
     responsavel = models.ForeignKey(Pessoa, null=True, blank=True, on_delete=models.SET_NULL, related_name="projetos_responsavel")
+    disciplina = models.CharField("disciplina predominante", max_length=20, choices=Disciplina, blank=True, default="")
     prioridade = models.CharField(max_length=8, choices=Prioridade, default=Prioridade.MEDIA)
     estado = models.CharField(max_length=10, choices=Estado, default=Estado.ATIVO)
     criado_em = models.DateTimeField(default=timezone.now, editable=False)

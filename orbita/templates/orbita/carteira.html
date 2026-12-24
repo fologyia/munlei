@@ -8,11 +8,30 @@
     <div>
       <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
       <h1>Carteira</h1>
-      <p class="cx-sub">Situação de cada projeto e quadro em {{ status|date:"d/m/Y" }}, calculada pela linha de base de cada um. Sem linha de base o percentual fica N/D. Não existe média geral: cada escopo é diferente.</p>
+      {% if carteiras %}<p class="cx-sub">Abra a carteira de uma pessoa para ver os projetos e a disciplina predominante de cada um.</p>
+      {% else %}<p class="cx-sub">Situação dos projetos e quadros em {{ status|date:"d/m/Y" }}. Os indicadores de avanço dependem da linha de base de cada quadro.</p>{% endif %}
     </div>
     {% if planejador %}<button type="button" class="cx-btn cx-btn--primario" data-painel="{% url 'novo_projeto' equipe.id %}">Novo projeto</button>{% endif %}
   </header>
 
+  <nav class="orb-abas" aria-label="Visões da carteira">
+    <a href="{{ url }}"{% if carteiras %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="equipes" only %}Por pessoa</a>
+    <a href="{{ url }}?visao=quadros"{% if not carteiras %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="quadro" only %}Projetos e quadros</a>
+  </nav>
+  {% if carteiras %}
+  <section class="ct" data-carteiras aria-label="Carteiras por responsável">
+    {{ carteiras|json_script:"ct-dados" }}
+    <div class="ct-filtros">
+      <label class="cx-busca"><input type="search" placeholder="Pessoa, projeto, NTI ou MM" aria-label="Pesquisar pessoa, projeto, NTI ou MM" data-ct="busca"></label>
+      <select data-ct="pessoa" aria-label="Responsável"></select>
+      <select data-ct="disciplina" aria-label="Disciplina predominante"></select>
+      <button type="button" class="orb-link" data-limpar hidden>Limpar filtros</button>
+    </div>
+    <div class="ct-resumo" role="group" aria-label="Situação dos projetos"></div>
+    <div class="ct-lista"></div>
+    <noscript>Ative o JavaScript para consultar as carteiras por responsável.</noscript>
+  </section>
+  {% else %}
   <div class="cx-resumo" role="group" aria-label="Quadros por saúde">
     {% for s, n in contagem.items %}<button type="button" class="cx-saude-card" data-saude="{{ s }}" data-chip="saude" data-valor="{{ s }}" aria-pressed="{% if s == filtro %}true{% else %}false{% endif %}"><b>{{ n }}</b><span>{{ s }}</span></button>{% endfor %}
   </div>
@@ -80,7 +99,11 @@
     {% endif %}
     <p class="cx-vazio" data-vazio{% if linhas %} hidden{% endif %}>{% if total %}Nenhum quadro neste filtro.{% else %}A equipe ainda não tem quadros. Crie um quadro ou um projeto a partir de um molde.{% endif %}</p>
   </section>
+  {% endif %}
 </div>
 {% include "orbita/_painel_lateral.html" %}
 {% endblock %}
-{% block scripts %}<script src="{% estatico 'js/carteira.js' %}" defer></script>{% endblock %}
+{% block scripts %}
+{% if carteiras %}<script src="{% estatico 'js/carteiras-pessoais.js' %}" defer></script>{% endif %}
+<script src="{% estatico 'js/carteira.js' %}" defer></script>
+{% endblock %}

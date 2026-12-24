@@ -98,6 +98,51 @@ class CarteiraOSTestes(TestCase):
         # o modelo passa pela mesma validação de qualquer quadro, sem perder nada
         self.assertEqual(validar_documento(carteira, set()), carteira)
 
+    def test_carteiras_incluem_linhas_sem_nti_uma_vez_por_responsavel_principal(self):
+        a, b = str(self.dono.id), str(self.rui.id)
+        self.carteira(t("a", pessoa=a, pessoas=[a, b], campos={"nti": "NTI 10", "predominancia": "Civil"}),
+                      t("sub", pai="a", pessoa=b), t("b", pessoa=a, status="feito"),
+                      t("c", pessoa=b, status="cancelado"), t("d"))
+        Quadro.objects.create(equipe=self.equipe, documento=quadro_vazio("Etapas") | {"tarefas": [t("e", pessoa=b)]})
+        Membro.objects.filter(pessoa=self.dono).update(disciplina="mecanica")
+        url = reverse("carteira", args=[self.equipe.id])
+        dados = self.membro.get(url).context["carteiras"]
+        self.assertFalse(dados["edita"])
+        linhas = {i["id"]: i for i in dados["itens"]}
+        self.assertEqual(len(dados["itens"]), 4)
+        self.assertEqual({k: i["pessoa"] for k, i in linhas.items()}, {"a": a, "b": a, "c": b, "d": ""})
+        self.assertEqual([linhas[k]["situacao"] for k in "abc"], ["aberto", "feito", "cancelado"])
+        self.assertEqual(linhas["a"]["disciplina"], "Civil")
+        self.assertEqual(linhas["b"]["disciplina"], "")
+        self.assertIsNone(self.client.get(url, {"visao": "quadros"}).context["carteiras"])
+
+    def test_disciplina_em_lote_no_quadro_antigo_preserva_dados_e_detecta_conflito(self):
+        quadro = self.carteira(t("a", campos={"engenharia": "Básica"}), t("b"), t("sub", pai="b"))
+        colunas = quadro.documento["layout"]["colunas"]
+        colunas.remove(next(c for c in colunas if c["id"] == "predominancia"))
+        quadro.save()
+        api = reverse("definir_disciplina", args=[self.equipe.id, quadro.id])
+
+        def editar(antes, valor, cliente=self.client):
+            return cliente.post(api, {"antes": antes, "valor": valor}, content_type="application/json")
+
+        self.assertEqual(editar({"a": ""}, "Civil", self.membro).status_code, 404)
+        self.assertEqual(editar({"a": ""}, "Inexistente").status_code, 400)
+        self.assertEqual(editar({"a": "", "b": ""}, "Elétrica").status_code, 200)
+        self.assertEqual(editar({"a": "Elétrica", "b": ""}, "Civil").status_code, 409)
+        self.assertEqual(editar({"sub": ""}, "Civil").status_code, 409)
+        quadro.refresh_from_db()
+        a, b, sub = quadro.documento["tarefas"]
+        self.assertEqual(a["campos"], {"engenharia": "Básica", "predominancia": "Elétrica"})
+        self.assertEqual(b["campos"], {"predominancia": "Elétrica"})
+        self.assertNotIn("campos", sub)
+        self.assertEqual(quadro.revisao, 2)
+        self.assertEqual(self.equipe.eventos.filter(objeto="tarefa").count(), 2)
+        self.assertEqual(editar({"a": "Elétrica"}, "").status_code, 200)
+        quadro.refresh_from_db()
+        self.assertEqual(quadro.documento["tarefas"][0]["campos"], {"engenharia": "Básica"})
+        self.assertEqual(sum(c["id"] == "predominancia" for c in quadro.documento["layout"]["colunas"]), 1)
+
     def test_concluir_registra_a_data_e_reabrir_retira(self):
         quadro = self.carteira(t(status="andamento"), t("b", status="feito"))
         self.assertEqual(self.mudar(quadro, status="feito")["conclusao"], self.hoje.isoformat())

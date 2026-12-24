@@ -24,7 +24,7 @@ class ProjetoForm(forms.ModelForm):
 
     class Meta:
         model = Projeto
-        fields = ("codigo", "titulo", "descricao", "responsavel", "prioridade", "estado")
+        fields = ("codigo", "titulo", "descricao", "responsavel", "disciplina", "prioridade", "estado")
         widgets = {"descricao": forms.Textarea(attrs={"rows": 3})}
         help_texts = {"codigo": "Opcional. Se informado, não pode repetir dentro da equipe."}
 
@@ -70,6 +70,7 @@ def tela(request, contexto, status=200):
 def instantaneo(projeto):
     return {campo: getattr(projeto, campo) for campo in CAMPOS_AUDITADOS} | {
         "responsavel_projeto": projeto.responsavel.first_name if projeto.responsavel_id else None,
+        "disciplina_projeto": projeto.get_disciplina_display(),
     }
 
 

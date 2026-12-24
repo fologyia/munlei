@@ -66,6 +66,7 @@ CAMPOS = {
     "prioridade": "Prioridade",
     "estado": "Estado",
     "responsavel_projeto": "Responsável pelo projeto",
+    "disciplina_projeto": "Disciplina predominante",
     "quadros_projeto": "Quadros do projeto",
 }
 

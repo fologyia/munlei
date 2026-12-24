@@ -3,6 +3,8 @@
   {% for erro in erros %}<p class="cx-erro" role="alert">{{ erro }}</p>{% endfor %}
   {% if projeto %}
   <div class="cx-projeto__etiquetas">
+    <span class="cx-tag">{{ projeto.responsavel.first_name|default:"Sem responsável" }}</span>
+    <span class="cx-tag">{{ projeto.get_disciplina_display|default:"Disciplina a definir" }}</span>
     <span class="cx-pilula" data-estado="{{ projeto.estado }}">{{ projeto.get_estado_display }}</span>
     <span class="cx-pilula" data-prioridade="{{ projeto.prioridade }}">Prioridade {{ projeto.get_prioridade_display|lower }}</span>
     {% if resumo %}<span class="cx-pilula" data-saude="{{ resumo.saude.0 }}" title="{{ resumo.saude.1 }}">{{ resumo.saude.0 }}</span>{% endif %}
