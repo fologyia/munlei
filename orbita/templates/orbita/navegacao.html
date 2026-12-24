@@ -51,6 +51,9 @@
               </a>
             {% endif %}
             <div class="orb-nav-conteudo orb-nav-conteudo--visoes"><strong>Visões da equipe</strong></div>
+            <a class="orb-nav-link" href="{% url 'painel_equipe' equipe.id %}"{% if atual == 'painel_equipe' %} aria-current="page"{% endif %}>
+              {% include "orbita/icone.html" with nome="metricas" only %}<span>Todos os projetos</span>
+            </a>
             <a class="orb-nav-link" href="{% url 'calendario' equipe.id %}"{% if atual == 'calendario' %} aria-current="page"{% endif %}>
               {% include "orbita/icone.html" with nome="calendario" only %}<span>Calendário</span>
             </a>

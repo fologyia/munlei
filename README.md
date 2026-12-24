@@ -481,6 +481,20 @@ Limites: o aviso só sai com o Órbita aberto; não há lembrete minutos antes d
 reunião nem repetição automática (cada reunião é criada à parte; **Duplicar** ajuda).
 Aplique `python manage.py migrate` (`0021_afazeres`, que só acrescenta tabelas).
 
+### Todos os projetos
+
+Em **Visões da equipe**, o painel reúne os quadros selecionados e permite
+filtrar por pessoa, disciplina e texto. Cada linha principal de OS conta
+como projeto mesmo sem NTI. As demais linhas principais contam como tarefas.
+Os totais incluem cancelados, que ficam fora da conclusão, do período e da
+carga. A conclusão indica a fração de itens concluídos por quadro.
+
+Cada item aberto conta uma vez para seu responsável principal em cada semana
+do cronograma. Sem cronograma, vale a semana do prazo original. Os demais
+aparecem em **Sem data**. O total aberto abrange todas as semanas e conta
+cada item uma vez. Clique em uma célula ou indicador para conferir os itens.
+**Exportar CSV** baixa a lista em exibição.
+
 ### Carteira e Minhas atividades
 
 **Minhas atividades** (menu lateral) reúne as tarefas abertas atribuídas a você

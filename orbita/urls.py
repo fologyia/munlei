@@ -30,6 +30,7 @@ urlpatterns = [
     path("app/minhas-atividades/", carteira.minhas_atividades_view, name="minhas_atividades"),
     path("app/equipes/<uuid:equipe_id>/projetos/novo/", projetos.novo_projeto, name="novo_projeto"),
     path("app/projetos/<uuid:projeto_id>/", projetos.projeto, name="projeto"),
+    path("app/equipes/<uuid:equipe_id>/painel/", carteira.painel_equipe, name="painel_equipe"),
     path("app/equipes/<uuid:equipe_id>/carteira/", carteira.carteira, name="carteira"),
     path("api/v1/equipes/<uuid:equipe_id>/carteira/<uuid:quadro_id>/disciplina/", carteira.definir_disciplina, name="definir_disciplina"),
     path("app/equipes/<uuid:equipe_id>/metricas/", relatorios.metricas, name="metricas"),

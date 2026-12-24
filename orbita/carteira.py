@@ -270,3 +270,38 @@ def carteira(request, equipe_id):
         "prioridade": prioridade, "estado": estado, "tem_projetos": bool(projetos),
         "contagem": contagem, "abrir_projeto": request.GET.get("projeto", ""), "abrir_novo": request.GET.get("novo") == "1",
     })
+
+
+@never_cache
+@login_required
+@require_GET
+def painel_equipe(request, equipe_id):
+    """Panorama dos quadros da equipe, sem duplicar subtarefas ou atribuições."""
+    equipe = equipe_do_usuario(request.user, equipe_id)
+    hoje = timezone.localdate()
+    pessoas = {str(k): n for k, n in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
+    quadros = []
+    for q in equipe.quadros.order_by("documento__titulo"):
+        doc = q.documento
+        os = quadro_de_os(doc)
+        coluna = disciplina_os(doc) if os else None
+        nomes = rotulos(doc)
+        itens = []
+        for t in doc["tarefas"]:
+            if t.get("pai"):
+                continue
+            campos = t.get("campos", {})
+            pessoa = t.get("pessoa")
+            prazo = t.get("prazo") or ""
+            itens.append({
+                "nome": t["nome"], "codigo": " · ".join(campos[k] for k in ("nti", "mm") if campos.get(k)),
+                "pessoa": pessoa if pessoa in pessoas else "", "feito": encerrada(t) and not cancelada(t), "cancelado": cancelada(t),
+                "disciplina": campos.get(coluna["id"], "") if coluna else "",
+                "status": nomes[t["status"]], "inicio": t.get("inicio") or "",
+                "fim": t.get("fim") or "", "prazo": prazo,
+                "atraso": bool(not encerrada(t) and prazo and prazo < hoje.isoformat()),
+                "url": reverse("quadro", args=[q.id], query={"tarefa": t["id"], "aba": "campos"}),
+            })
+        quadros.append({"nome": doc["titulo"], "os": os, "itens": itens, "url": reverse("quadro", args=[q.id])})
+    painel = {"quadros": quadros, "pessoas": pessoas, "hoje": hoje.isoformat()}
+    return render(request, "orbita/painel_equipe.html", contexto_equipe(request, equipe) | {"painel": painel})

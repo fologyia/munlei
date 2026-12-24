@@ -1,0 +1,36 @@
+{% extends "orbita/base_operacao.html" %}
+{% load estaticos %}
+{% block titulo %}Todos os projetos · {{ equipe.nome }}{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'css/painel-equipe.css' %}">{% endblock %}
+{% block conteudo %}
+<div class="pe">
+  <header><div><a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a><h1>Todos os projetos</h1></div>
+    <button id="pe-exportar">Exportar CSV</button></header>
+  <div class="pe-filtros">
+    <details><summary id="pe-selecao">Quadros</summary><div id="pe-quadros">
+      <button id="pe-todos">Selecionar todos</button>
+      {% for q in painel.quadros %}<label><input type="checkbox" checked value="{{ forloop.counter0 }}">{{ q.nome }}</label>{% endfor %}
+    </div></details>
+    <input id="pe-busca" type="search" placeholder="Buscar projeto, tarefa, NTI ou MM" aria-label="Buscar no painel">
+    <select id="pe-pessoa" aria-label="Responsável"><option value="">Todas as pessoas</option>
+      {% for k,n in painel.pessoas.items %}<option value="{{ k }}">{{ n }}</option>{% endfor %}
+      <option value="-">Sem responsável</option></select>
+    <select id="pe-disc" aria-label="Disciplina"><option value="">Todas as disciplinas</option></select>
+    <button id="pe-limpar">Limpar filtros</button>
+  </div>
+  <div id="pe-indicadores" aria-live="polite"></div>
+  <section><header><h2>Panorama dos quadros</h2><a href="{% url 'carteira' equipe.id %}">Ver carteiras →</a></header>
+    <div id="pe-panorama" class="pe-scroll"></div>
+    <p>Conclusão por quantidade de itens principais, sem cancelados. O atraso considera o prazo original.</p>
+  </section>
+  <section><header><h2>Carga por responsável</h2><div class="pe-nav"><button data-passo="-1" aria-label="Semana anterior">‹</button><button data-passo="0">Hoje</button><button data-passo="1" aria-label="Próxima semana">›</button></div></header>
+    <div id="pe-carga" class="pe-scroll"></div>
+    <p>Cada item aberto conta uma vez por semana em que estiver programado, para o responsável principal. Quando falta o cronograma, usamos o prazo. Clique em um número para ver os itens.</p>
+  </section>
+  <section id="pe-detalhe" tabindex="-1"><header><h2>Itens</h2><button id="pe-voltar">Ver todos</button></header>
+    <div id="pe-lista" class="pe-scroll"></div>
+  </section>
+</div>
+{{ painel|json_script:"pe-dados" }}
+{% endblock %}
+{% block scripts %}<script src="{% estatico 'js/painel-equipe.js' %}" defer></script>{% endblock %}

@@ -98,6 +98,29 @@ class CarteiraOSTestes(TestCase):
         # o modelo passa pela mesma validação de qualquer quadro, sem perder nada
         self.assertEqual(validar_documento(carteira, set()), carteira)
 
+    def test_painel_da_equipe_separa_os_e_tarefas_e_respeita_acesso(self):
+        p = str(self.rui.id)
+        ontem = (self.hoje - timedelta(days=1)).isoformat()
+        self.carteira(t("a", pessoa=p, prazo=ontem, campos={"predominancia": "Civil"}),
+                      t("b", pai="a"), t("c", status="cancelado"))
+        Quadro.objects.create(equipe=self.equipe, documento=quadro_vazio("Obras") | {
+            "tarefas": [t("d", prazo=ontem, status="feito")]})
+        url = reverse("painel_equipe", args=[self.equipe.pk])
+        resposta = self.membro.get(url)
+        self.assertContains(resposta, "Todos os projetos")
+        quadros = {q["nome"]: q for q in resposta.context["painel"]["quadros"]}
+        self.assertEqual(set(quadros), {"OS", "Obras"})
+        self.assertTrue(quadros["OS"]["os"])
+        self.assertFalse(quadros["Obras"]["os"])
+        item, cancelado = quadros["OS"]["itens"]
+        self.assertTrue(cancelado["cancelado"])
+        self.assertFalse(cancelado["feito"])
+        self.assertEqual((item["disciplina"], item["pessoa"], item["atraso"]), ("Civil", p, True))
+        self.assertFalse(quadros["Obras"]["itens"][0]["atraso"])
+        self.assertEqual(Client().get(url).status_code, 302)
+        self.equipe.membros.filter(pessoa=self.rui).delete()
+        self.assertEqual(self.membro.get(url).status_code, 404)
+
     def test_carteiras_incluem_linhas_sem_nti_uma_vez_por_responsavel_principal(self):
         a, b = str(self.dono.id), str(self.rui.id)
         self.carteira(t("a", pessoa=a, pessoas=[a, b], campos={"nti": "NTI 10", "predominancia": "Civil"}),
