@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, gestao_quadros, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -55,6 +55,8 @@ urlpatterns = [
     path("app/equipes/<uuid:equipe_id>/quadros/", views.criar_quadro, name="criar_quadro"),
     path("app/equipes/<uuid:equipe_id>/responsaveis/", pessoas.criar_responsavel, name="criar_responsavel"),
     path("convites/<slug:token>/", views.aceitar_convite, name="aceitar_convite"),
+    path("app/equipes/<uuid:equipe_id>/biblioteca/", gestao_quadros.biblioteca, name="biblioteca_quadros"),
+    path("api/v1/equipes/<uuid:equipe_id>/quadros/<uuid:quadro_id>/gestao/", gestao_quadros.gerir, name="gerir_quadro"),
     path("app/quadros/<uuid:quadro_id>/", views.quadro, name="quadro"),
     path("app/quadros/<uuid:quadro_id>/planejamento/", planejamento.replanejar, name="replanejar"),
     path("app/quadros/<uuid:quadro_id>/avanco/", avanco_views.avanco, name="avanco"),

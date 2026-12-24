@@ -17,7 +17,7 @@
   }
 
   // menus suspensos: fecham com um clique fora ou com Esc, que devolve o foco ao botão
-  const MENUS = ':is(.orb-conta, .orb-seletor-area, .orb-novo-quadro, .orb-quadro-nav__acoes, .orb-graficos__menu, .orb-acoes-quadro)[open]';
+  const MENUS = ':is(.orb-conta, .orb-seletor-area, .orb-novo-quadro, .orb-menu-lista, .orb-quadro-nav__acoes, .orb-graficos__menu, .orb-acoes-quadro)[open]';
   document.addEventListener('pointerdown', evento => {
     for (const menu of document.querySelectorAll(MENUS)) if (!menu.contains(evento.target)) menu.open = false;
   });

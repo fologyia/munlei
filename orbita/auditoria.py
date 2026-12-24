@@ -68,6 +68,8 @@ CAMPOS = {
     "responsavel_projeto": "Responsável pelo projeto",
     "disciplina_projeto": "Disciplina predominante",
     "quadros_projeto": "Quadros do projeto",
+    "projeto_quadro": "Projeto do quadro",
+    "tipo_quadro": "Tipo de quadro",
 }
 
 

@@ -550,7 +550,7 @@
     async function avisarPresenca() {
       clearTimeout(timerPresenca);
       timerPresenca = setTimeout(avisarPresenca, 15000);
-      if (!painel.dataset.presenca || document.visibilityState !== 'visible' || falha) return;
+      if (!painel.dataset.presenca || document.visibilityState !== 'visible' || falha || painel.saindo) return;
       const ativo = document.activeElement;
       const foco = (raiz.contains(ativo) && ativo.closest('.qd-tabela, .qd-kanban') && ativo.getAttribute('data-k')) || '';
       focoEnviado = foco;
@@ -707,6 +707,15 @@
       else guardarRascunho();
     }
 
+    // A gestão pode trocar a página ou tirar o quadro da lista de ativos.
+    painel.aguardarSalvo = async () => {
+      if (pendente && !gravando && !falha) agendarEnvio(0);
+      const limite = Date.now() + 5000;
+      while (!falha && (pendente || gravando) && Date.now() < limite) {
+        await new Promise((resolve) => setTimeout(resolve, 60));
+      }
+      if (falha || pendente || gravando) throw new Error('Há alterações pendentes. Confira a sincronização do quadro e tente novamente.');
+    };
     return { inicial, iniciar, salvar, dadosDaInterface, podePlanejar: painel.dataset.planejador === 'sim' };
   };
 })();

@@ -38,6 +38,18 @@
 
   for (const nav of document.querySelectorAll('[data-ordem-quadros]')) {
     window.ordenarQuadros(nav);
+    for (const botao of nav.parentElement.querySelectorAll('[data-ordenar-quadros]')) {
+      botao.addEventListener('click', () => {
+        const itens = [...nav.querySelectorAll('[data-quadro-id]')];
+        const nome = (el) => el.querySelector('a span').textContent;
+        const favorito = (el) => Number(el.hasAttribute('data-favorito-ativo'));
+        itens.sort((a, b) => botao.dataset.ordenarQuadros === 'favorito'
+          ? favorito(b) - favorito(a) : nome(a).localeCompare(nome(b), 'pt-BR', { numeric: true }));
+        nav.append(...itens);
+        gravar('orbita-ordem-' + nav.dataset.ordemQuadros, JSON.stringify(itens.map((el) => el.dataset.quadroId)));
+        botao.closest('details').open = false;
+      });
+    }
     let origem = null;
     nav.addEventListener('dragstart', (e) => {
       origem = e.target.closest('[data-quadro-id]');
@@ -73,7 +85,7 @@
     const chave = `orbita-favorito:${item.closest('[data-ordem-quadros]').dataset.ordemQuadros}:${item.dataset.quadroId}`;
     let favorito = ler(chave) === '1';
     const atualizar = () => {
-      botao.textContent = favorito ? 'Remover dos favoritos' : 'Marcar como favorito';
+      (botao.querySelector('span') || botao).textContent = favorito ? 'Remover dos favoritos' : 'Marcar como favorito';
       item.toggleAttribute('data-favorito-ativo', favorito);
     };
     botao.addEventListener('click', () => {

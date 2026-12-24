@@ -14,6 +14,7 @@ from .auditoria import Acao, Objeto, registrar
 from .feriados import calendario_da_equipe
 from .forms import ResponsavelField
 from .models import Pessoa, Projeto
+from .tempo_real import avisar_quadro
 from .views import contexto_equipe, equipe_do_usuario
 
 CAMPOS_AUDITADOS = ("codigo", "titulo", "descricao", "prioridade", "estado")
@@ -154,7 +155,10 @@ def projeto(request, projeto_id):
                     elif quadro.projeto_id == projeto.id:
                         quadro.projeto = None
                     if not erros:
-                        quadro.save(update_fields=["projeto"])
+                        quadro.revisao += 1
+                        quadro.ultima_operacao = None
+                        quadro.save(update_fields=["projeto", "revisao", "ultima_operacao", "modificado_em"])
+                        avisar_quadro(quadro.pk, quadro.revisao)
                         registrar(equipe, request.user, Acao.ALTERACAO, Objeto.PROJETO, projeto.id, projeto.titulo, quadro=quadro,
                                   antes={"quadros_projeto": None if acao == "vincular" else quadro.documento["titulo"]},
                                   depois={"quadros_projeto": quadro.documento["titulo"] if acao == "vincular" else None})

@@ -172,10 +172,10 @@ def criar_projeto(request, equipe_id, chave):
             except OverflowError:
                 form.add_error("inicio", "Escolha uma data de início que comporte todas as etapas.")
             else:
-                quadro, criado = Quadro.objects.get_or_create(
+                quadro, criado = Quadro.todos.get_or_create(
                     id=form.cleaned_data["operacao"], defaults={"equipe": equipe, "documento": documento},
                 )
-                if quadro.equipe_id != equipe.id:
+                if quadro.equipe_id != equipe.id or quadro.estado != Quadro.Estado.ATIVO or quadro.modelo_quadro:
                     raise Http404
                 if criado:
                     registrar_quadro(quadro, request.user, None, {str(p.id): p.first_name for p in membros})

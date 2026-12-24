@@ -11,7 +11,7 @@ from django.contrib.auth.views import LoginView
 from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.core.handlers.asgi import ASGIRequest
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -198,7 +198,8 @@ def app(request):
                       depois={"papel": "Dono", "email": request.user.email})
         return redirect("equipe", equipe.id)
     equipes = Equipe.objects.filter(id__in=request.user.participacoes.values("equipe")).annotate(
-        total_quadros=Count("quadros", distinct=True), total_pessoas=Count("membros", distinct=True)).order_by("nome", "id")
+        total_quadros=Count("quadros", distinct=True, filter=Q(quadros__estado=Quadro.Estado.ATIVO, quadros__modelo_quadro=False)),
+        total_pessoas=Count("membros", distinct=True)).order_by("nome", "id")
     return render(request, "orbita/equipes.html", {"equipes": equipes, "form": form})
 
 
@@ -332,8 +333,8 @@ def importar_quadro(request, equipe_id):
         except (ValidationError, KeyError, ValueError, AttributeError, TypeError) as erro:
             mensagem = erro.messages[0] if isinstance(erro, ValidationError) else "Identificador de importação inválido."
             return JsonResponse({"erro": mensagem}, status=400)
-        quadro, criado = Quadro.objects.get_or_create(id=quadro_id, defaults={"equipe": equipe, "documento": documento})
-        if quadro.equipe_id != equipe.id:
+        quadro, criado = Quadro.todos.get_or_create(id=quadro_id, defaults={"equipe": equipe, "documento": documento})
+        if quadro.equipe_id != equipe.id or quadro.estado != Quadro.Estado.ATIVO or quadro.modelo_quadro:
             raise Http404
         if criado:
             registrar_quadro(quadro, request.user, None, {}, importado=True)

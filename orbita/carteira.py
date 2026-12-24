@@ -30,13 +30,8 @@ FILTROS_ATIVIDADES = (
 SAUDES = ("Atrasado", "Em risco", "No prazo", "Adiantado", "Não avaliado")
 
 
-def quadro_de_os(doc):
-    # O título do quadro é livre. A coluna NTI identifica o modelo mesmo em linhas sem código.
-    return any(c["id"] == "nti" for c in doc.get("layout", {}).get("colunas", []))
-
-
 def disciplina_os(doc):
-    colunas = doc["layout"]["colunas"]
+    colunas = doc.get("layout", {}).get("colunas", [])
     return next((c for c in colunas if c["id"] == "predominancia"), None) or next(
         (c for c in colunas if c["tipo"] in ("lista", "texto") and
          normalizar(c["nome"]) in ("disciplina predominante", "disciplina", "predominancia")), None)
@@ -47,7 +42,7 @@ def carteiras(equipe, quadros, projetos, planejador):
     itens = []
     for quadro in quadros:
         doc = quadro.documento
-        if not quadro_de_os(doc):
+        if not quadro.conta_projetos:
             continue
         coluna = disciplina_os(doc)
         status = rotulos(doc)
@@ -92,11 +87,21 @@ def definir_disciplina(request, equipe_id, quadro_id):
             equipe = equipe_do_usuario(request.user, equipe_id, planejador=True, bloquear=True)
             quadro = get_object_or_404(equipe.quadros.select_for_update(), pk=quadro_id)
             doc = deepcopy(quadro.documento)
-            if not quadro_de_os(doc):
+            if not quadro.conta_projetos:
                 raise ValidationError("Selecione um quadro de ordens de serviço.")
             coluna = disciplina_os(doc)
             if not coluna:
                 coluna = coluna_disciplina()
+                if "layout" not in doc:
+                    # Um quadro em branco ainda pode usar o layout implícito da tabela.
+                    doc["layout"] = {
+                        "colunas": [{"id": k, "tipo": k, "nome": nome} for k, nome in (
+                            ("pessoa", "Responsável"), ("crono", "Cronograma"), ("status", "Status"),
+                            ("prazo", "Prazo"), ("arquivos", "Arquivos"),
+                        )],
+                        "abas": [{"id": "tabela", "tipo": "tabela", "nome": "Quadro principal"},
+                                 {"id": "kanban", "tipo": "kanban", "nome": "Kanban"}],
+                    }
                 doc["layout"]["colunas"].append(coluna)
             if coluna["tipo"] not in ("lista", "texto"):
                 raise ValidationError("Confira o tipo da coluna de disciplina no quadro.")
@@ -283,7 +288,7 @@ def painel_equipe(request, equipe_id):
     quadros = []
     for q in equipe.quadros.order_by("documento__titulo"):
         doc = q.documento
-        os = quadro_de_os(doc)
+        os = q.conta_projetos
         coluna = disciplina_os(doc) if os else None
         nomes = rotulos(doc)
         itens = []

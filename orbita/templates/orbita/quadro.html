@@ -15,19 +15,25 @@
 {% endblock %}
 {% block conteudo %}
 <div class="orb-quadro__barra">
-  <details class="orb-acoes-quadro"><summary title="Opções do quadro">Opções do quadro</summary><div class="orb-relatorio-nav">
-    <a href="{% url 'equipe' quadro.equipe_id %}" class="orb-voltar orb-quadro__voltar">Quadros de {{ quadro.equipe.nome }}</a>
-    {% if planejador %}
-      <a href="{% url 'planejar_tarefas' equipe.id %}?quadro={{ quadro.id }}" class="orb-link">Planejamento do quadro</a>
-      <a href="{% url 'replanejar' quadro.id %}" class="orb-link">Planejar etapas</a>
-    {% endif %}
-    <a href="{% url 'calendario' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Calendário do quadro</a>
-    <a href="{% url 'quadro' quadro.id %}?visao=gantt" class="orb-link">Gantt do quadro</a>
-    {% if quadro.projeto_id %}<a href="{% url 'projeto' quadro.projeto_id %}" class="orb-link">Projeto: {{ quadro.projeto.titulo }}</a>{% endif %}
-    <a href="{% url 'arquivos_quadro' quadro.id %}" class="orb-link">Arquivos</a>
-    <a href="{% url 'assistente' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Consultar assistente</a>
-    <button type="button" class="orb-link" data-mod="registro">Registro do quadro</button>
-    <button type="button" class="orb-link" data-acao="atalhos">Atalhos do teclado</button>
+  <details class="orb-acoes-quadro"><summary title="Opções do quadro">Opções do quadro</summary><div class="orb-relatorio-nav gq-menu" data-gestao="{% url 'gerir_quadro' equipe.id quadro.id %}" data-id-quadro="{{ quadro.id }}">
+    <strong>Opções do quadro</strong>
+    <button type="button" data-mod="registro">{% include "orbita/icone.html" with nome="historico" only %}Registro do quadro</button>
+    <a href="{% url 'equipe' equipe.id %}">{% include "orbita/icone.html" with nome="equipes" only %}Pessoas e permissões</a>
+    <details class="gq-atalhos"><summary>{% include "orbita/icone.html" with nome="opcoes" only %}Mais ferramentas</summary>
+      <a href="{% url 'equipe' quadro.equipe_id %}" class="orb-voltar orb-quadro__voltar">Quadros de {{ quadro.equipe.nome }}</a>
+      {% if planejador %}
+        <a href="{% url 'planejar_tarefas' equipe.id %}?quadro={{ quadro.id }}" class="orb-link">Planejamento do quadro</a>
+        <a href="{% url 'replanejar' quadro.id %}" class="orb-link">Planejar etapas</a>
+      {% endif %}
+      <a href="{% url 'calendario' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Calendário do quadro</a>
+      <a href="{% url 'quadro' quadro.id %}?visao=gantt" class="orb-link">Gantt do quadro</a>
+      {% if quadro.projeto_id %}<a href="{% url 'projeto' quadro.projeto_id %}" class="orb-link">Projeto: {{ quadro.projeto.titulo }}</a>{% endif %}
+      <a href="{% url 'arquivos_quadro' quadro.id %}" class="orb-link">Arquivos</a>
+      <a href="{% url 'assistente' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Consultar assistente</a>
+      <button type="button" class="orb-link" data-acao="atalhos">Atalhos do teclado</button>
+    </details>
+    <hr>
+    {% include "orbita/_menu_quadro.html" %}
   </div></details>
   <div id="qd-compartilhado" data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planejador %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"
        {% if eventos_ativos %}data-eventos="{% url 'eventos_quadro' quadro.id %}"{% endif %}

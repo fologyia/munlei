@@ -47,6 +47,9 @@ def aplicar_vinculos(quadro, tarefas):
     for t in tarefas:
         if t["id"] in vinculos and t["id"] in leves:
             v = vinculos[t["id"]]
+            if v.origem_id not in linhas:  # preserva a última medição enquanto a origem estiver fora de uso
+                resultado.append(t)
+                continue
             valor = linhas[v.origem_id].get(v.origem_tarefa_id, {}).get("avanco")
             t = {k: x for k, x in t.items() if k != "avanco"} | ({} if valor is None else {"avanco": valor})
         resultado.append(t)
@@ -67,7 +70,7 @@ def vinculos_json(quadro):
         return {}
     linhas, resultado = origens(vinculos), {}
     for v in vinculos:
-        linha = linhas[v.origem_id].get(v.origem_tarefa_id)
+        linha = linhas.get(v.origem_id, {}).get(v.origem_tarefa_id)
         resultado[v.tarefa_id] = {
             "quadro": str(v.origem_id), "titulo": v.origem.documento["titulo"], "tarefa": v.origem_tarefa_id, "existe": linha is not None,
             "nome": linha["nome"] if linha else "", "fim": linha["fim"] if linha else "", "avanco": linha["avanco"] if linha else None,

@@ -55,6 +55,20 @@ quem cadastra, reatribui e exclui tarefas. Essas permissões também estão
 disponíveis para o dono e os administradores. O link de convite vence após
 sete dias e pode ser utilizado uma vez.
 
+No menu **⋯** do quadro, a equipe pode renomear e configurar a tabela.
+Altura das linhas, cabeçalho, coluna fixa e destaque de atrasos são preferências
+do usuário neste navegador. A prévia lateral permite pesquisar tarefas sem sair da página.
+
+O dono, administradores e planejadores podem mover quadros entre projetos da mesma
+equipe, duplicar, salvar modelos, arquivar e excluir. **Arquivados e lixeira**
+permite restaurar inclusive o último quadro da equipe. A exclusão é reversível e
+preserva tarefas, arquivos e histórico. As cópias começam sem projeto, histórico,
+anexos, conversas ou linhas de base. Os modelos guardam a estrutura sem tarefas.
+
+Em **Alterar tipo**, o modo automático reconhece a coluna NTI. **Carteira de projetos**
+conta cada linha principal como um projeto, mesmo sem NTI. **Quadro de tarefas**
+deixa as linhas fora da carteira por pessoa. Trocar de tipo preserva o conteúdo.
+
 Quadros compartilhados atualizam a cada cinco segundos enquanto a página está
 visível e o quadro está disponível para receber mudanças. Edições de tarefas
 (células, criação, exclusão, movimentação, novas atualizações e ações em lote)

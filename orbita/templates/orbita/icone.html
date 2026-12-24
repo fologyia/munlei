@@ -72,6 +72,18 @@
     <path d="m6 6 12 12M18 6 6 18"/>
   {% elif nome == "baixar" %}
     <path d="m6 9 6 6 6-6"/>
+  {% elif nome == "editar" %}
+    <path d="m4 16 12-12 4 4-12 12-5 1 1-5zm10-10 4 4"/>
+  {% elif nome == "duplicar" %}
+    <rect x="8" y="7" width="12" height="14" rx="2"/><path d="M15 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/>
+  {% elif nome == "configurar" %}
+    <path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.4"/><circle cx="15" cy="17" r="2.4"/>
+  {% elif nome == "abrir" %}
+    <path d="M14 4h6v6m0-6L10 14m0-9H4v15h15v-6"/>
+  {% elif nome == "favorito" %}
+    <path d="m12 3 3 6 6 .8-4.5 4.5 1 6-5.5-3-5.5 3 1-6L3 9.8 9 9Z"/>
+  {% elif nome == "arquivar" %}
+    <path d="M3 4h18v4H3zM5 8v12h14V8m-9 4h4"/>
   {% else %}
     <path d="M5 12h14m-5-5 5 5-5 5"/>
   {% endif %}

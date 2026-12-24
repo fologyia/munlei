@@ -323,7 +323,9 @@ def arquivos_quadro(request, quadro_id):
 @login_required
 @require_safe
 def baixar_arquivo(request, quadro_id, arquivo_id):
-    arquivo = get_object_or_404(ArquivoQuadro, id=arquivo_id, quadro_id=quadro_id, quadro__equipe__membros__pessoa=request.user)
+    arquivo = get_object_or_404(ArquivoQuadro, id=arquivo_id, quadro_id=quadro_id,
+                                quadro__estado=Quadro.Estado.ATIVO, quadro__modelo_quadro=False,
+                                quadro__equipe__membros__pessoa=request.user)
     try:
         conteudo = arquivo.conteudo.open("rb")
     except FileNotFoundError as erro:

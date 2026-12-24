@@ -4,7 +4,7 @@ from datetime import timedelta
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
-from .models import Membro, Notificacao
+from .models import Membro, Notificacao, Quadro
 from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoa_para_quadro
 
 AVISOS_POR_VEZ, MAX_MARCADOS = 20, 200
@@ -23,8 +23,12 @@ REGRAS = ("avisar_atribuicao", "avisar_bloqueio", "avisar_prazo", "antecedencia_
 MAX_ANTECEDENCIA, PERIODO_USO = 30, timedelta(days=30)
 
 
+def avisos_visiveis(pessoa):
+    return Notificacao.objects.filter(Q(quadro=None) | Q(quadro__estado=Quadro.Estado.ATIVO), destinatario__pessoa=pessoa)
+
+
 def avisos_pendentes(pessoa):
-    return Notificacao.objects.filter(destinatario__pessoa=pessoa, lida_em__isnull=True).count()
+    return avisos_visiveis(pessoa).filter(lida_em__isnull=True).count()
 
 
 def topo(request):
@@ -73,7 +77,7 @@ def endereco(aviso):
 def api_avisos(request):
     if not request.user.is_authenticated:
         return api_login()
-    avisos = Notificacao.objects.filter(destinatario__pessoa=request.user)
+    avisos = avisos_visiveis(request.user)
     if request.method == "POST":
         try:
             mudaram = marcar_avisos(avisos, ler_json(request))

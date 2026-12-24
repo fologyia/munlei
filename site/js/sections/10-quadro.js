@@ -553,7 +553,7 @@
 
   function htmlLinha(t, colunas, totalFilhos = 0, nivel = 0) {
     const nome = esc(t.nome);
-    return `<tr data-id="${t.id}" class="${t.pai ? 'qd-subitem' : ''}"${nivel ? ` style="--nivel:${nivel}"` : ''} draggable="true">
+    return `<tr data-id="${t.id}"${atrasada(t) ? ' data-atrasada' : ''} class="${t.pai ? 'qd-subitem' : ''}"${nivel ? ` style="--nivel:${nivel}"` : ''} draggable="true">
       <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button><input type="checkbox" class="qd-sel" data-sel="${t.id}" data-k="sel:${t.id}" aria-label="Selecionar ${nome}"${ui.selecionados.has(t.id) ? ' checked' : ''}></div></td>
       <th scope="row" class="qd-c-tarefa"><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
       ${colunas.map((c) => `<td class="qd-c-${c.tipo}">${htmlCelula(c, t)}</td>`).join('')}

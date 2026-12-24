@@ -138,7 +138,37 @@ class Projeto(models.Model):
         indexes = [models.Index(fields=("equipe", "estado"), name="orb_projeto_equipe_estado")]
 
 
+class QuadrosAtivos(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(estado=Quadro.Estado.ATIVO, modelo_quadro=False)
+
+
 class Quadro(models.Model):
+    class Estado(models.TextChoices):
+        ATIVO = "ativo", "Ativo"
+        ARQUIVADO = "arquivado", "Arquivado"
+        LIXEIRA = "lixeira", "Lixeira"
+
+    class Tipo(models.TextChoices):
+        AUTO = "auto", "Automático"
+        PROJETOS = "projetos", "Carteira de projetos"
+        TAREFAS = "tarefas", "Quadro de tarefas"
+
+    tipo = models.CharField(max_length=10, choices=Tipo, default=Tipo.AUTO, db_default="auto")
+
+    @property
+    def conta_projetos(self):
+        if self.tipo != self.Tipo.AUTO:
+            return self.tipo == self.Tipo.PROJETOS
+        # Mantém a regra dos quadros anteriores, mesmo quando o valor da NTI estiver em branco.
+        return any(c["id"] == "nti" for c in self.documento.get("layout", {}).get("colunas", []))
+
+    # Também se aplica às relações equipe.quadros e projeto.quadros.
+    objects = QuadrosAtivos()
+    todos = models.Manager()
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.ATIVO, db_default="ativo")
+    modelo_quadro = models.BooleanField(default=False, db_default=False)
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="quadros")
     projeto = models.ForeignKey(Projeto, null=True, blank=True, on_delete=models.SET_NULL, related_name="quadros")

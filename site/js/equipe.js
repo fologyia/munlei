@@ -290,7 +290,14 @@
         { url: q.url, nome: 'Abrir' }, { url: q.url, nome: 'Abrir em outra aba', fora: true }, '-',
         { url: `${calendario}?quadro=${id}`, nome: 'Ver no calendário' }, { url: q.arquivos, nome: 'Arquivos' },
         E.administrador && { url: `${historico}?quadro=${id}`, nome: 'Histórico de alterações' },
-      ]);
+        '-', { op: 'renomear', nome: 'Renomear' }, { op: 'config', nome: 'Configurar tabela' },
+        ...(E.planejador ? [
+          { op: 'mover', nome: 'Mover para projeto' }, { op: 'tipo', nome: 'Alterar tipo' },
+          { op: 'duplicar', nome: 'Duplicar quadro' },
+          { op: 'modelo', nome: 'Salvar como modelo' }, '-', { op: 'arquivar', nome: 'Arquivar quadro' },
+          { op: 'excluir', nome: 'Excluir quadro', perigo: true },
+        ] : []),
+      ], (op) => window.gerirQuadro(id, op));
     } else if (tipo === 'p') {
       const p = pessoaDe(id);
       tela.menu(b, `Opções de ${p.nome}`, [

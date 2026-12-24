@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="{% estatico 'css/interface.css' %}">
   {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% estatico 'css/resumo-dia.css' %}">{% endif %}
   {% block head %}{% endblock %}
+  {% if equipe %}<link rel="stylesheet" href="{% estatico 'css/gestao-quadros.css' %}">{% endif %}
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
   <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
@@ -72,6 +73,7 @@
   <script src="{% estatico 'js/resumo-dia.js' %}" data-api="{% url 'api_afazeres' %}" data-pagina="{% url 'afazeres' %}" data-pessoa="{{ request.user.id }}" data-aviso="{% estatico 'js/aviso-navegador.js' %}" data-icone="{% estatico 'img/aviso.png' %}" defer></script>
   {% endif %}
   <script src="{% estatico 'js/app.js' %}" defer></script>
+  {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/gestao-quadros.js' %}" defer></script>{% endif %}
   {% block scripts %}{% endblock %}
 </body>
 </html>
