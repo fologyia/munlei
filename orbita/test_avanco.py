@@ -1,13 +1,9 @@
 from datetime import date
 from decimal import Decimal
 
-from django.test import SimpleTestCase, TestCase, override_settings
-from django.urls import reverse
+from django.test import SimpleTestCase
 
 from . import avanco
-from .documentos import quadro_vazio
-from .models import Equipe, LinhaBase, MedicaoAvanco, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA
 
 
 def folha(chave, nome, dias, status, **extra):

@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -34,8 +34,9 @@ urlpatterns = [
     path("api/v1/equipes/<uuid:equipe_id>/carteira/<uuid:quadro_id>/disciplina/", carteira.definir_disciplina, name="definir_disciplina"),
     path("app/equipes/<uuid:equipe_id>/metricas/", relatorios.metricas, name="metricas"),
     path("app/equipes/<uuid:equipe_id>/metricas/graficos/", relatorios.graficos, name="graficos"),
-    path("app/equipes/<uuid:equipe_id>/auditoria/", relatorios.auditoria, name="auditoria"),
-    path("app/equipes/<uuid:equipe_id>/atividade/", relatorios.atividade, name="atividade"),
+    path("app/equipes/<uuid:equipe_id>/auditoria/", historico.auditoria, name="auditoria"),
+    path("app/equipes/<uuid:equipe_id>/atividade/", historico.atividade, name="atividade"),
+    path("api/v1/equipes/<uuid:equipe_id>/atividade/", historico.api_atividade, name="api_atividade"),
     path("app/equipes/<uuid:equipe_id>/capacidade/", capacidade.capacidade, name="capacidade"),
     path("app/equipes/<uuid:equipe_id>/capacidade/configurar/", capacidade.capacidade, {"visao": "ausencias"}, name="configurar_capacidade"),
     path("app/equipes/<uuid:equipe_id>/notificacoes/", notificacoes.notificacoes, name="notificacoes"),

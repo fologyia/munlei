@@ -208,14 +208,16 @@ window.orbitaTela = (() => {
   }
   /**
    * Traz o que mudou em outro lugar: de tempos em tempos e ao voltar para a aba, nunca no meio de uma edição.
-   * `ocupada` diz que a tela está gravando ou arrastando; `venceu`, que não dá para esperar o intervalo.
+   * `ocupada` diz que a tela está gravando ou arrastando; `venceu`, que não dá para esperar o intervalo; `dentro`, a parte da
+   * tela que se atualiza mesmo com uma janela aberta, por estar nela.
    */
-  function manterAtual(ler, { ocupada = () => false, venceu = () => false, intervalo = 60000 } = {}) {
+  function manterAtual(ler, { ocupada = () => false, venceu = () => false, intervalo = 60000, dentro = null } = {}) {
     let lidoEm = Date.now();
     async function conferir() {
       const ativo = document.activeElement;
       if (document.hidden || (Date.now() - lidoEm < intervalo && !venceu()) || ocupada()) return;
-      if (document.querySelector('.orb-pop, dialog[open]') || (ativo?.matches('input, textarea') && ativo.value !== ativo.defaultValue)) return;
+      if ([...document.querySelectorAll('.orb-pop, dialog[open]')].some((x) => !x.contains(dentro))) return;
+      if (!dentro && ativo?.matches('input, textarea') && ativo.value !== ativo.defaultValue) return;
       lidoEm = Date.now();
       await ler().catch(() => {}); // sem conexão: tenta na próxima vez
     }

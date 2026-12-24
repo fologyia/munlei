@@ -11,7 +11,7 @@ from .farol import farol
 from .models import Equipe, Membro, Pessoa, Quadro
 from .ordens_servico import carteira_vazia
 from .quadros import salvar_documento
-from .tests import HASHERS, SENHA, gravar
+from .tests import HASHERS, SENHA, gravar, historico
 
 HOJE = date(2026, 12, 22)
 CABECALHO = ("Gerência Área;MM;NTI;Solicitante;RESP.;Projeto;Projetista;Prazo OS;Data emissão OS;Data prevista OS (PO);"
@@ -171,7 +171,7 @@ class CarteiraOSTestes(TestCase):
         self.assertEqual(enviar(self.membro, motivo="verba").status_code, 409)  # nada pendente
         self.assertEqual(enviar(self.membro, id=item["id"], motivo="verba").status_code, 403)  # já informado por outra pessoa
         self.assertEqual(enviar(self.client, id=item["id"], motivo="verba").status_code, 200)
-        self.assertContains(self.client.get(reverse("auditoria", args=[self.equipe.id])), "Motivo da reprogramação")
+        self.assertIn("Motivo da reprogramação", [m["nome"] for e in historico(self.client, self.equipe) for m in e["mudancas"]])
         self.mudar(quadro, fim="2027-01-10")  # depois do motivo, é outra mudança
         self.assertEqual(self.plano(quadro)["reprogramacoes"]["tarefas"]["a"], {"n": 2, "pendentes": 1, "dias": 21})
 

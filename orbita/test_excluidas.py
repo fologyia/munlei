@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from .documentos import quadro_vazio
 from .models import Equipe, EventoAuditoria, Membro, Notificacao, Pessoa, Quadro
-from .tests import HASHERS, SENHA, gravar
+from .tests import HASHERS, SENHA, gravar, historico
 
 
 def t(chave, **extra):
@@ -96,11 +96,12 @@ class DesfazerExclusaoTestes(TestCase):
         self.assertFalse(Notificacao.objects.exists())
         evento = EventoAuditoria.objects.filter(alvo_id="b", acao="criacao").get()
         self.assertTrue(evento.contexto["restaurada"])
-        self.assertContains(self.client.get(reverse("auditoria", args=[self.equipe.id])), "Exclusão desfeita")
-        url = reverse("atividade", args=[self.equipe.id])
-        self.assertEqual(list(self.client.get(url, {"acao": "restaurada"}).context["pagina"]), [evento])
-        self.assertNotIn(evento, self.client.get(url, {"acao": "criacao"}).context["pagina"])
-        self.assertNotContains(self.client.get(url, {"acao": "exclusao"}), "Abrir tarefa")
+        voltou, = historico(self.client, self.equipe, acao="restaurada")
+        self.assertEqual((voltou["id"], voltou["etiqueta"], voltou["tarefa"]), (evento.id, "Restaurada", "b"))
+        self.assertEqual(historico(self.client, self.equipe, acao="criacao"), [])
+        excluida, = historico(self.client, self.equipe, acao="exclusao")
+        self.assertNotIn("url", excluida)  # não há mais o que abrir, só o quadro
+        self.assertEqual(excluida["url_quadro"], reverse("quadro", args=[self.quadro.id]))
 
     def test_conversa_antiga_ou_falsificada_nao_substitui_a_guardada(self):
         copia = deepcopy(self.quadro.documento["tarefas"][1]) | {"conversa": [self.nota | {"texto": "Outro texto"}]}

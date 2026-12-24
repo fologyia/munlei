@@ -10,7 +10,7 @@ from .auditoria import Acao, Objeto
 from .documentos import quadro_vazio
 from .metricas import conclusoes_do_periodo, inicio_do_dia
 from .models import Convite, Equipe, EventoAuditoria, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA, gravar, mudar_equipe, tarefa
+from .tests import HASHERS, SENHA, gravar, historico, mudar_equipe, tarefa
 
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
@@ -79,40 +79,12 @@ class AuditoriaTestes(TestCase):
         self.assertEqual(gravar(self.client, self.quadro, documento, revisao=2).status_code, 409)
         self.assertEqual(eventos.count(), 3)
 
-        resposta = self.client.get(self.rota("auditoria"), {"autor": self.pessoa.id, "objeto": "tarefa", "acao": "alteracao"})
-        self.assertContains(resposta, "Preparar agenda")
-        self.assertContains(resposta, "Em andamento")
-        self.assertNotContains(resposta, "Revisar API")
+        linha, = historico(self.client, self.equipe, autor=self.pessoa.id, objeto="tarefa", acao="alteracao")
+        self.assertEqual((linha["nome"], linha["mudancas"][0]["antes"]["nome"]), ("Preparar agenda", "Em andamento"))
         documento["tarefas"].pop()
         self.assertEqual(gravar(self.client, self.quadro, documento, revisao=3).status_code, 200)
         excluida = self.equipe.eventos.get(acao=Acao.EXCLUSAO, objeto=Objeto.TAREFA)
         self.assertEqual(excluida.mudancas["nome"], {"antes": "Preparar agenda", "depois": None})
-
-    def test_atividade_por_dia_com_pesquisa_e_paginacao(self):
-        documento = quadro_vazio("Plataforma")
-        documento["tarefas"] = [tarefa(str(self.pessoa.id)) | {"id": f"t{i}", "nome": f"Desenho {i}"} for i in range(27)]
-        self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
-        url = self.rota("atividade")
-        filtros = {"busca": "DESENHO", "objeto": "tarefa", "acao": "criacao", "pessoa": str(self.pessoa.id)}
-        resposta = self.membro.get(url, filtros)
-        self.assertContains(resposta, "Hoje, ")
-        self.assertContains(resposta, 'class="at-evento"', count=25)
-        self.assertContains(resposta, "busca=DESENHO&amp;objeto=tarefa&amp;acao=criacao&amp;pessoa=" + filtros["pessoa"] + "&amp;pagina=2")
-        self.assertContains(resposta, reverse("quadro", args=[self.quadro.id]) + "?tarefa=t26&amp;aba=campos")
-        self.assertNotContains(resposta, self.dono.email)
-        segunda = self.membro.get(url, filtros | {"pagina": 2})
-        self.assertContains(segunda, 'class="at-evento"', count=2)
-        self.assertContains(segunda, "Desenho 0")
-        self.assertNotContains(segunda, "Desenho 26")
-        self.assertContains(self.membro.get(url, filtros | {"acao": "alteracao"}), "Nenhuma alteração")
-
-    def test_atividade_nao_permite_consultar_registros_administrativos(self):
-        mudar_equipe(self.client, self.equipe, "convidar", email="reservado@example.com")
-        for filtro in ({"objeto": "convite"}, {"acao": "aceitacao"}, {"fim": "2024-01-01", "inicio": "2024-02-01"}):
-            resposta = self.membro.get(self.rota("atividade"), filtro)
-            self.assertTrue(resposta.context["form"].errors)
-            self.assertNotContains(resposta, 'class="at-evento"')
-            self.assertNotContains(resposta, "reservado@example.com")
 
     def test_auditoria_e_gravacao_fazem_parte_da_mesma_transacao(self):
         eventos = self.equipe.eventos.count()

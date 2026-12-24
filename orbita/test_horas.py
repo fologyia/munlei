@@ -11,7 +11,7 @@ from .auditoria import Acao, Objeto
 from .capacidade import calcular_capacidade
 from .documentos import quadro_vazio
 from .models import Equipe, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA, gravar
+from .tests import HASHERS, SENHA, gravar, historico
 
 
 def t(chave, **extra):
@@ -55,7 +55,8 @@ class HorasTestes(TestCase):
         self.assertEqual(self.enviar({"remover": resposta["itens"][0]["id"]}).json()["hh"]["realizado"], 2.5)
         acoes = self.equipe.eventos.filter(objeto=Objeto.APONTAMENTO).order_by("id").values_list("acao", flat=True)
         self.assertEqual(list(acoes), [Acao.CRIACAO, Acao.CRIACAO, Acao.EXCLUSAO])
-        self.assertContains(self.client.get(reverse("auditoria", args=[self.equipe.id])), "Horas apontadas")
+        linhas = [(e["tipo"], e["etiqueta"]) for e in historico(self.client, self.equipe, objeto=Objeto.APONTAMENTO)]
+        self.assertEqual(linhas, [("Apontamento de horas", x) for x in ("Excluído", "Lançado", "Lançado")])
 
     def test_membro_so_mexe_nas_proprias_horas(self):
         do_dono = self.lancar("1").json()["itens"][0]["id"]

@@ -12,7 +12,7 @@ from .dependencias import ajustar_dependencias, violada
 from .documentos import quadro_vazio, validar_documento
 from .metricas import inicio_do_dia
 from .models import Equipe, Membro, Pessoa, Quadro
-from .tests import HASHERS, SENHA, gravar, mudar_equipe, tarefa
+from .tests import HASHERS, SENHA, gravar, historico, mudar_equipe, tarefa
 
 
 def payload_passos(passos, iniciais=None):
@@ -79,7 +79,7 @@ class PlanejamentoTestes(TestCase):
         self.assertEqual(self.client.post(rota, pedido).status_code, 302)
         molde = self.equipe.moldes.get()
         self.assertContains(self.planejador.get(self.rota("criar_projeto", molde.id)), "Conferir entregáveis")
-        self.assertContains(self.client.get(self.rota("auditoria")), "Revisão de entregáveis")
+        self.assertEqual([e["nome"] for e in historico(self.client, self.equipe, objeto="molde")], ["Revisão de entregáveis"])
         self.assertEqual(self.planejador.get(self.rota("editar_molde", molde.id)).status_code, 404)
 
     def test_replanejamento_preserva_datas_concluidas_e_protege_versao(self):
@@ -113,7 +113,7 @@ class PlanejamentoTestes(TestCase):
         self.assertEqual([(t["nome"], t.get("conclusao")) for t in agenda], [("Medir", "2026-11-27"), ("Dimensionar", None)])
 
         mudar_equipe(self.client, self.equipe, "convidar", email="convite-privado@example.com")
-        atividade = self.membro.get(self.rota("atividade"), {"pessoa": self.projetista.id})
+        atividade = self.membro.get(self.rota("api_atividade"), {"pessoa": self.projetista.id})
         self.assertContains(atividade, "Medir")
         self.assertNotContains(atividade, "convite-privado@example.com")
         self.assertNotContains(atividade, self.dono.email)

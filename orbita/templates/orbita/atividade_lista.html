@@ -1,0 +1,15 @@
+{# A barra de filtros e a lista de atividade.js. Com `registro`, a janela de um quadro só; com `completo`, o Histórico. #}
+<section class="td td-lista at" data-atividade="{% url 'api_atividade' equipe.id %}"{% if registro %} data-quadro="{{ registro }}"{% endif %}{% if completo %} data-completo{% endif %} aria-label="Alterações registradas">
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" maxlength="120" aria-label="Pesquisar itens, quadros e pessoas" autocomplete="off" spellcheck="false"></label>
+    {% if not registro %}<button type="button" class="orb-filtro" data-filtro="quadro" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="quadro" only %}<span>Quadro</span></button>{% endif %}
+    <button type="button" class="orb-filtro" data-filtro="pessoa" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="equipes" only %}<span>{{ completo|yesno:"Autor,Pessoa" }}</span></button>
+    <button type="button" class="orb-filtro" data-filtro="acao" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="etiqueta" only %}<span>O que mudou</span></button>
+    <button type="button" class="orb-filtro" data-filtro="objeto" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="planejamento" only %}<span>Registro</span></button>
+    <button type="button" class="orb-filtro" data-filtro="periodo" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="calendario" only %}<span>Período</span></button>
+    <button type="button" class="orb-filtro" data-filtro="eu" aria-pressed="false">{% include "orbita/icone.html" with nome="pessoa" only %}<span>Minha atividade</span></button>
+    <button type="button" class="orb-link" data-filtro="limpar" hidden>Limpar filtros</button>
+  </div>
+  <span class="at-total" role="status"></span>
+  <div data-palco></div>
+</section>

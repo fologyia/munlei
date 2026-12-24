@@ -79,8 +79,10 @@ def comparar(antes, depois):
     }
 
 
-def registrar(equipe, autor, acao, objeto, alvo_id, alvo_nome, *, antes=None, depois=None, quadro=None, contexto=None):
+def registrar(equipe, autor, acao, objeto, alvo_id, alvo_nome, *, antes=None, depois=None, quadro=None, contexto=None, quando=None):
+    """`quando`: o mesmo instante para tudo o que foi mudado de uma vez, que o histórico mostra junto."""
     return equipe.eventos.create(
+        ocorrido_em=quando or timezone.now(),
         autor_id=autor.id, autor_nome=autor.first_name, autor_email=autor.email, acao=acao, objeto=objeto,
         alvo_id=str(alvo_id), alvo_nome=alvo_nome, mudancas=comparar(antes or {}, depois or {}),
         contexto=contexto or {}, quadro_id=quadro.id if quadro else None, quadro_nome=quadro.documento["titulo"] if quadro else "",

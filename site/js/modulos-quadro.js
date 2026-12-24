@@ -345,22 +345,12 @@ window.criarModulosQuadro = function (ctx) {
       },
     );
   }
-  async function registro() {
-    const dlg = document.querySelector('#qd-registro'),
-      corpo = dlg.querySelector('[data-eventos]');
-    corpo.textContent = 'Carregando atividade…';
+  let atividade = null;
+  function registro() {
+    const dlg = document.querySelector('#qd-registro');
     dlg.showModal();
-    try {
-      const res = await fetch(dlg.dataset.url, { cache: 'no-store' });
-      const historico = new DOMParser()
-        .parseFromString(await res.text(), 'text/html')
-        .querySelector('.orb-historico');
-      if (!res.ok || !historico) throw new Error();
-      historico.querySelector('.orb-paginacao')?.remove();
-      corpo.replaceChildren(historico);
-    } catch {
-      corpo.textContent = 'Não foi possível carregar a atividade.';
-    }
+    if (atividade) void atividade.atualizar();
+    else atividade = window.criarAtividade(dlg.querySelector('[data-atividade]'));
   }
   const chaveModelos =
     'orbita-colunas-salvas:' + (document.querySelector('#qd-compartilhado')?.dataset.pessoa || 'demo');
@@ -1972,7 +1962,7 @@ window.criarModulosQuadro = function (ctx) {
         menuAba(b);
         break;
       case 'registro':
-        void registro();
+        registro();
         break;
       case 'referencia':
         abrirReferencia(b, tarefa(b.dataset.tarefa), Number(b.dataset.i));

@@ -111,8 +111,7 @@
 .qm-registro { position:fixed; inset:0 0 0 auto; margin:0; width:min(680px,95vw); height:100dvh; max-height:none; padding:20px; border:0; border-left:1px solid #d7dbe8; box-shadow:-8px 0 35px #24294120; }
 .qm-registro::backdrop { background:rgb(32 41 66 / .14); }
 .qm-registro>header { display:flex; align-items:center; justify-content:space-between; margin-bottom:15px; }
-.qm-registro header button { font-size:24px; padding:3px 10px; }
-.qm-registro .orb-card { border:0; box-shadow:none; padding:8px 0 16px; }
+.qm-registro>header button { font-size:24px; padding:3px 10px; }
 .quadro .qd-grupo__cab>strong { color:var(--g-txt); font-size:18px; }
 .quadro .qd-app:has(.qm-demo-nav:not([hidden])) { grid-template-columns:clamp(150px,17vw,205px) minmax(0,1fr); }
 .qm-demo-nav { padding:18px 10px; border-right:1px solid var(--qd-linha); }

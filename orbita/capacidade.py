@@ -221,12 +221,12 @@ def criar_periodos(equipe, autor, dados):
     itens = dados.get("itens")
     if not isinstance(itens, list) or not 0 < len(itens) <= MAX_PERIODOS:
         raise ValidationError("Os períodos enviados são inválidos.")
-    ids = []
+    ids, agora = [], timezone.now()
     for item in itens:
         campos = ler_periodo(equipe, item).cleaned_data
         if not equipe.indisponibilidades.filter(**campos).exists():
             ausencia = equipe.indisponibilidades.create(**campos)
-            registrar(equipe, autor, Acao.CRIACAO, Objeto.AUSENCIA, ausencia.id, ausencia.nome, depois=dados_ausencia(ausencia))
+            registrar(equipe, autor, Acao.CRIACAO, Objeto.AUSENCIA, ausencia.id, ausencia.nome, depois=dados_ausencia(ausencia), quando=agora)
             ids.append(ausencia.id)
     return ids
 
@@ -249,8 +249,9 @@ def remover_periodos(equipe, autor, dados):
     ids = dados.get("ids")
     if not isinstance(ids, list) or len(ids) > MAX_PERIODOS:
         raise ValidationError("Os períodos enviados são inválidos.")
+    agora = timezone.now()
     for ausencia in equipe.indisponibilidades.select_related("membro__pessoa").filter(id__in=[chave_inteira(i) for i in ids]):
-        registrar(equipe, autor, Acao.EXCLUSAO, Objeto.AUSENCIA, ausencia.id, ausencia.nome, antes=dados_ausencia(ausencia))
+        registrar(equipe, autor, Acao.EXCLUSAO, Objeto.AUSENCIA, ausencia.id, ausencia.nome, antes=dados_ausencia(ausencia), quando=agora)
         ausencia.delete()
     return []
 

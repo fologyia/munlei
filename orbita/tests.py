@@ -39,6 +39,12 @@ def mudar_equipe(cliente, equipe, acao, **dados):
     return cliente.post(reverse("api_pessoas", args=[equipe.id]), json.dumps({"acao": acao} | dados), content_type="application/json")
 
 
+def historico(cliente, equipe, **filtros):
+    """O que a tela Histórico de alterações lista com esses filtros."""
+    resposta = cliente.get(reverse("api_atividade", args=[equipe.id]), {"tudo": 1} | filtros)
+    return [evento for lote in resposta.json()["lotes"] for evento in lote["eventos"]]
+
+
 def tarefa(pessoa=""):
     return {
         "id": "t1", "grupo": "g1", "nome": "Preparar agenda", "pessoa": pessoa,
