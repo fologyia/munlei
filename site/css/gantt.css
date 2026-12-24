@@ -133,7 +133,7 @@
 .qm-g-regua>div>span { overflow:hidden; }
 .qm-g-regua b { justify-content:center; font-weight:600; }
 .qg-auto :is(.qm-g-cab,.qm-g-corpo) { min-width:100%; }
-.qm-g-trilho { min-width:0; overflow:clip; overflow-clip-margin:4px; }
+.qm-g-trilho { min-width:0; overflow:clip; }
 .qm-g-linha.is-grupo { background:transparent; border-top:1px solid var(--g-borda); border-bottom:0; }
 .qm-g-linha.is-grupo .qm-g-nome { background:white; box-shadow:none; }
 .qm-g-linha.is-grupo button::before { content:''; order:1; width:9px; height:9px; background:var(--cor); border-radius:100%; flex:none; }
