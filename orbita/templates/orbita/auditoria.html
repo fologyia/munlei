@@ -1,11 +1,10 @@
 {% extends "orbita/base.html" %}
-{% block titulo %}{% if atividade %}Atividade{% else %}Histórico{% endif %} · {{ equipe.nome }} · Órbita{% endblock %}
+{% block titulo %}Histórico · {{ equipe.nome }} · Órbita{% endblock %}
 {% block largura %}container--xl{% endblock %}
 {% block conteudo %}
 <div class="orb-titulo">
   <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
-  <h1>{% if atividade %}Atividade do time{% else %}Histórico de alterações{% endif %}</h1>
-  {% if atividade %}<p>Filtre por pessoa para ver o trabalho que ela atualizou ou pelo qual foi responsável.</p>{% endif %}
+  <h1>Histórico de alterações</h1>
 </div>
 {% include "orbita/filtros_relatorio.html" %}
 <section class="orb-card orb-historico" aria-labelledby="orb-historico-titulo">
@@ -21,41 +20,19 @@
             </div>
             <div class="orb-evento__autor">
               <p>{{ evento.autor_nome }}{% if mostrar_email %} <span class="orb-nota">{{ evento.autor_email }}</span>{% endif %}</p>
-              {% if atividade and evento.contexto.responsavel.nome %}
-                <p class="orb-nota">Responsável pela tarefa · {{ evento.contexto.responsavel.nome }}</p>
-              {% endif %}
               <time class="orb-nota" datetime="{{ evento.ocorrido_em|date:'c' }}">{{ evento.ocorrido_em|date:"d/m/Y H:i:s" }}</time>
             </div>
           </div>
           {% if evento.detalhes %}
             <details class="orb-metodologia">
               <summary>Ver alterações<span class="sr-only"> em {{ evento.alvo_nome }}</span></summary>
-              <div class="orb-tabela-rolagem">
-                <table class="orb-tabela orb-tabela--mudancas">
-                  <thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Depois</th></tr></thead>
-                  <tbody>
-                    {% for campo, antes, depois in evento.detalhes %}
-                      <tr><th scope="row">{{ campo }}</th><td>{{ antes }}</td><td>{{ depois }}</td></tr>
-                    {% endfor %}
-                  </tbody>
-                </table>
-              </div>
+              {% include "orbita/mudancas.html" %}
             </details>
           {% endif %}
         </li>
       {% endfor %}
     </ol>
-    {% if pagina.has_other_pages %}
-      <nav class="orb-paginacao" aria-label="Páginas do histórico">
-        {% if pagina.has_previous %}
-          <a class="orb-link" rel="prev" href="?{% if filtros %}{{ filtros }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>
-        {% endif %}
-        <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
-        {% if pagina.has_next %}
-          <a class="orb-link" rel="next" href="?{% if filtros %}{{ filtros }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Próxima</a>
-        {% endif %}
-      </nav>
-    {% endif %}
+    {% include "orbita/paginacao.html" %}
   {% else %}
     <p class="orb-nota">Nenhuma alteração registrada para estes filtros.</p>
   {% endif %}

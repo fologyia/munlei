@@ -1,0 +1,11 @@
+{% if pagina.has_other_pages %}
+  <nav class="orb-paginacao" aria-label="Páginas do histórico">
+    {% if pagina.has_previous %}
+      <a class="orb-link" rel="prev" href="?{% if filtros %}{{ filtros }}&amp;{% endif %}pagina={{ pagina.previous_page_number }}">Anterior</a>
+    {% endif %}
+    <span>Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}</span>
+    {% if pagina.has_next %}
+      <a class="orb-link" rel="next" href="?{% if filtros %}{{ filtros }}&amp;{% endif %}pagina={{ pagina.next_page_number }}">Próxima</a>
+    {% endif %}
+  </nav>
+{% endif %}

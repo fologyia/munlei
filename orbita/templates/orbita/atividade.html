@@ -1,0 +1,68 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}Atividade · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/atividade.css' %}">
+{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+  <h1>Atividade do time</h1>
+  <p>Pesquise por item, quadro ou autor. Abra uma linha para comparar as alterações.</p>
+</div>
+<div class="at-filtros">
+  {% include "orbita/filtros_relatorio.html" %}
+  <div class="orb-barra">
+    <a class="orb-filtro" href="{% querystring inicio=hoje|date:'Y-m-d' fim=hoje|date:'Y-m-d' pagina=None %}">Hoje</a>
+    <a class="orb-filtro" href="{% querystring pessoa=request.user.id pagina=None %}">Minha atividade</a>
+    {% if form.has_changed %}<a class="orb-link" href="{% url 'atividade' equipe.id %}">Limpar filtros</a>{% endif %}
+    {% if not form.errors %}<span class="orb-barra__info">{{ pagina.paginator.count }} registro{{ pagina.paginator.count|pluralize }}</span>{% endif %}
+  </div>
+</div>
+{# O registro do quadro também exibe esta seção, sem a paginação. #}
+<section class="orb-historico td td-lista at-lista" aria-label="Alterações registradas">
+  {% regroup pagina by dia as dias %}
+  {% for dia, eventos in dias %}
+    <details class="td-grupo" open>
+      <summary>
+        {% include "orbita/icone.html" with nome="baixar" only %}
+        <time datetime="{{ dia|date:'Y-m-d' }}">{% if dia == hoje %}Hoje{% elif dia == ontem %}Ontem{% else %}{{ dia|date:"l"|capfirst }}{% endif %}, {{ dia|date:"d/m/Y" }}</time>
+        <span class="td-conta">{{ eventos|length }} nesta página</span>
+      </summary>
+      <div class="td-tabela">
+        <div class="td-cab" aria-hidden="true"><span>Item</span><span>Quadro</span><span>Autor</span><span>Ação</span><span>Hora</span></div>
+        {% for evento in eventos %}
+          <details class="at-evento">
+            <summary class="td-linha">
+              <span class="td-nome">
+                {% include "orbita/icone.html" with nome="baixar" only %}
+                <span class="at-item">
+                  <span>{{ evento.alvo_nome }}</span>
+                  <small>{{ evento.get_objeto_display }}{% if evento.acao == 'alteracao' and evento.detalhes %} · {{ evento.detalhes.0.0 }}{% if evento.detalhes|length > 1 %} +{{ evento.detalhes|length|add:"-1" }}{% endif %}{% endif %}</small>
+                </span>
+              </span>
+              <span class="td-cel at-quadro" data-rotulo="Quadro">{{ evento.quadro_nome|default:"—" }}</span>
+              <span class="td-cel at-autor" data-rotulo="Autor">{{ evento.autor_nome }}</span>
+              <span class="td-cel at-acao"><span class="orb-tag orb-tag--{{ evento.acao }}">{% if evento.contexto.restaurada %}Exclusão desfeita{% else %}{{ evento.get_acao_display }}{% endif %}</span></span>
+              <time class="td-cel" datetime="{{ evento.ocorrido_em|date:'c' }}">{{ evento.ocorrido_em|date:"H:i:s" }}</time>
+            </summary>
+            <div class="at-detalhes">
+              {% if evento.detalhes %}{% include "orbita/mudancas.html" %}{% else %}<p class="orb-nota">Sem campos alterados.</p>{% endif %}
+              <div>
+                {% if evento.contexto.responsavel.nome %}<span>Responsável pela tarefa · {{ evento.contexto.responsavel.nome }}</span>{% endif %}
+                {% if evento.url_tarefa %}<a class="orb-link" href="{{ evento.url_tarefa }}">Abrir tarefa</a>{% endif %}
+                {% if evento.url_quadro %}<a class="orb-link" href="{{ evento.url_quadro }}">Abrir quadro</a>{% endif %}
+              </div>
+            </div>
+          </details>
+        {% endfor %}
+      </div>
+    </details>
+  {% empty %}
+    {% if not form.errors %}<p class="td-recado">Nenhuma alteração registrada para estes filtros.</p>{% endif %}
+  {% endfor %}
+  {% include "orbita/paginacao.html" %}
+</section>
+{% endblock %}

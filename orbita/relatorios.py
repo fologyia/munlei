@@ -29,7 +29,7 @@ def pessoas_da_atividade(equipe):
 
 
 def opcoes_de_pessoas(nomes):
-    return [("", "Todas as pessoas"), *sorted(nomes.items(), key=lambda item: item[1].casefold())]
+    return [("", "Todas"), *sorted(nomes.items(), key=lambda item: item[1].casefold())]
 
 
 class FiltroQuadro(forms.ModelChoiceField):
@@ -93,9 +93,21 @@ class FiltroAuditoria(FiltroPeriodo):
 
 class FiltroAtividade(FiltroPeriodo):
     pessoa = forms.ChoiceField(required=False, label="Pessoa")
+    objeto = forms.ChoiceField(required=False, label="Registro", choices=[
+        ("", "Todos"), *((objeto.value, objeto.label) for objeto in OBJETOS_TRABALHO),
+    ])
+    acao = forms.ChoiceField(required=False, label="Ação", choices=[
+        ("", "Todas"), (Acao.CRIACAO, "Criação"), (Acao.ALTERACAO, "Alteração"),
+        (Acao.IMPORTACAO, "Importação"), (Acao.EXCLUSAO, "Exclusão"), ("restaurada", "Exclusão desfeita"),
+    ])
+    busca = forms.CharField(required=False, max_length=120, label="Pesquisar", widget=forms.TextInput(
+        attrs={"type": "search", "placeholder": "Buscar…", "aria-label": "Pesquisar item, quadro ou autor", "autocomplete": "off"},
+    ))
+    field_order = ("busca", "quadro", "pessoa", "objeto", "acao", "inicio", "fim")
 
     def __init__(self, dados, equipe, hoje):
         super().__init__(dados, equipe, hoje)
+        self.fields["quadro"].empty_label = "Todos"
         self.fields["pessoa"].choices = opcoes_de_pessoas(pessoas_da_atividade(equipe))
 
 
@@ -208,6 +220,15 @@ def atividade(request, equipe_id):
     if form.is_valid():
         dados = form.cleaned_data
         eventos = eventos_do_periodo(equipe.eventos.filter(objeto__in=OBJETOS_TRABALHO), dados)
+        if busca := dados["busca"]:
+            eventos = eventos.filter(Q(alvo_nome__icontains=busca) | Q(quadro_nome__icontains=busca)
+                                     | Q(autor_nome__icontains=busca))
+        if objeto := dados["objeto"]:
+            eventos = eventos.filter(objeto=objeto)
+        if (acao := dados["acao"]) == "restaurada":
+            eventos = eventos.filter(contexto__restaurada=True)
+        elif acao:
+            eventos = eventos.filter(acao=acao, contexto__restaurada__isnull=True)
         if pessoa := dados["pessoa"]:
             eventos = eventos.filter(
                 Q(autor_id=pessoa)
@@ -216,7 +237,16 @@ def atividade(request, equipe_id):
                 | Q(mudancas__pessoa__antes__id=pessoa)
                 | Q(mudancas__pessoa__depois__id=pessoa)
             )
-    return render(request, "orbita/auditoria.html", contexto_equipe(request, equipe) | {
-        "atividade": True,
-        "form": form, **lista_de_eventos(request, eventos),
+    contexto = contexto_equipe(request, equipe)
+    lista = lista_de_eventos(request, eventos)
+    quadros = {q["id"] for q in contexto["quadros_equipe"]}
+    for evento in lista["pagina"]:
+        evento.dia = timezone.localdate(evento.ocorrido_em)
+        if evento.quadro_id in quadros:
+            evento.url_quadro = reverse("quadro", args=[evento.quadro_id])
+            if evento.objeto == Objeto.TAREFA and evento.acao != Acao.EXCLUSAO:
+                evento.url_tarefa = reverse("quadro", args=[evento.quadro_id],
+                                            query={"tarefa": evento.alvo_id, "aba": "campos"})
+    return render(request, "orbita/atividade.html", contexto | lista | {
+        "form": form, "hoje": form.hoje, "ontem": form.hoje - timedelta(days=1),
     })

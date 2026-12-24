@@ -97,6 +97,10 @@ class DesfazerExclusaoTestes(TestCase):
         evento = EventoAuditoria.objects.filter(alvo_id="b", acao="criacao").get()
         self.assertTrue(evento.contexto["restaurada"])
         self.assertContains(self.client.get(reverse("auditoria", args=[self.equipe.id])), "Exclusão desfeita")
+        url = reverse("atividade", args=[self.equipe.id])
+        self.assertEqual(list(self.client.get(url, {"acao": "restaurada"}).context["pagina"]), [evento])
+        self.assertNotIn(evento, self.client.get(url, {"acao": "criacao"}).context["pagina"])
+        self.assertNotContains(self.client.get(url, {"acao": "exclusao"}), "Abrir tarefa")
 
     def test_conversa_antiga_ou_falsificada_nao_substitui_a_guardada(self):
         copia = deepcopy(self.quadro.documento["tarefas"][1]) | {"conversa": [self.nota | {"texto": "Outro texto"}]}

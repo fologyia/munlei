@@ -50,7 +50,7 @@ As capturas brutas da análise ficam em `analise/`, ignorada pelo Git.
 
 A página inicial abre a demonstração. O link **Entrar** leva à área autenticada
 em `/app/`. Os membros acompanham os quadros da equipe e atualizam o andamento.
-O dono gerencia os perfis em **Membros** e pode escolher **Planejador** para
+O dono gerencia os perfis em **Equipe** e pode escolher **Planejador** para
 quem cadastra, reatribui e exclui tarefas. Essas permissões também estão
 disponíveis para o dono e os administradores. O link de convite vence após
 sete dias e pode ser utilizado uma vez.
@@ -103,10 +103,11 @@ esse volume no mesmo backup do PostgreSQL e restaure os dois juntos.
 
 ### Projetos com moldes e calendário
 
-Em **Planejamento**, selecione o quadro e a etapa, dê um nome à tarefa e
-escolha um responsável da equipe. Cargo, dias úteis estimados e prazo são
-opcionais. O responsável vê a tarefa no quadro e em **Minhas atividades**. O
-cadastro e as mudanças de responsabilidade ficam no histórico.
+Em **Planejamento**, agrupe as tarefas por quadro ou pessoa. Use **Criar tarefa**
+ou edite diretamente as células de responsáveis, cargo, dias úteis, horas,
+cronograma, prazo e status. Selecione várias linhas para editar em lote.
+O responsável vê a tarefa no quadro e em **Minhas atividades**. O cadastro
+e as mudanças de responsabilidade ficam no histórico.
 
 Em **Moldes de projeto**, escolha um ponto de partida como **Estrutura
 metálica**. Na criação do projeto, o planejador pode acrescentar, remover
@@ -135,8 +136,12 @@ quadro ou pessoa; puxe o ponto no fim de uma barra para vincular tarefas do mesm
 quadro. O que outras pessoas mudam aparece em até 30 segundos. A página carrega
 todas as tarefas da equipe de uma vez.
 
-A página **Atividade do time** traz o histórico de trabalho com filtros por
-quadro, pessoa e período. O histórico administrativo continua na área de auditoria.
+Em **Atividade**, o histórico aparece por dia. Pesquise pelo nome do item,
+quadro ou autor e filtre por quadro, pessoa, tipo de registro, ação e período.
+O filtro de pessoa inclui as mudanças feitas por ela e aquelas em tarefas sob
+sua responsabilidade. Abra uma linha para comparar os valores anteriores e
+atuais ou acessar o quadro. O botão **Registro** no quadro abre as últimas
+mudanças dele. O histórico administrativo continua na área de auditoria.
 
 Em instalações existentes, aplique as migrações com `python manage.py migrate`
 antes de iniciar a nova versão. A migração preserva os perfis atuais.
@@ -507,10 +512,12 @@ fica disponível.
 
 ### Capacidade e notificações
 
-Em **Capacidade**, planejadores e administradores consultam a carga semanal por
-pessoa e disciplina. Em **Configurar disponibilidade**, atribua a disciplina
-e ajuste a jornada, que começa em 40 horas por semana por pessoa. Cadastre
-folgas individuais ou feriados da equipe para reduzir a disponibilidade.
+Em **Capacidade**, planejadores e administradores consultam a carga por
+pessoa e disciplina em dias ou semanas. Escolha **Tarefas** ou **Horas** e
+abra uma bolha para ver e redistribuir o trabalho. Ajuste a disciplina e a
+jornada de cada pessoa na tela da equipe. A jornada começa em 40 horas por
+semana. Em **Feriados e folgas**, cadastre ausências individuais ou feriados
+da equipe para reduzir a disponibilidade.
 O painel usa as horas planejadas da tarefa ou, sem elas, 8 horas por dia
 estimado, distribuídas pelos dias úteis do
 cronograma e destaca sobrecarga, conflitos de disponibilidade e tarefas

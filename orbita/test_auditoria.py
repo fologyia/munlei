@@ -88,6 +88,32 @@ class AuditoriaTestes(TestCase):
         excluida = self.equipe.eventos.get(acao=Acao.EXCLUSAO, objeto=Objeto.TAREFA)
         self.assertEqual(excluida.mudancas["nome"], {"antes": "Preparar agenda", "depois": None})
 
+    def test_atividade_por_dia_com_pesquisa_e_paginacao(self):
+        documento = quadro_vazio("Plataforma")
+        documento["tarefas"] = [tarefa(str(self.pessoa.id)) | {"id": f"t{i}", "nome": f"Desenho {i}"} for i in range(27)]
+        self.assertEqual(gravar(self.client, self.quadro, documento).status_code, 200)
+        url = self.rota("atividade")
+        filtros = {"busca": "DESENHO", "objeto": "tarefa", "acao": "criacao", "pessoa": str(self.pessoa.id)}
+        resposta = self.membro.get(url, filtros)
+        self.assertContains(resposta, "Hoje, ")
+        self.assertContains(resposta, 'class="at-evento"', count=25)
+        self.assertContains(resposta, "busca=DESENHO&amp;objeto=tarefa&amp;acao=criacao&amp;pessoa=" + filtros["pessoa"] + "&amp;pagina=2")
+        self.assertContains(resposta, reverse("quadro", args=[self.quadro.id]) + "?tarefa=t26&amp;aba=campos")
+        self.assertNotContains(resposta, self.dono.email)
+        segunda = self.membro.get(url, filtros | {"pagina": 2})
+        self.assertContains(segunda, 'class="at-evento"', count=2)
+        self.assertContains(segunda, "Desenho 0")
+        self.assertNotContains(segunda, "Desenho 26")
+        self.assertContains(self.membro.get(url, filtros | {"acao": "alteracao"}), "Nenhuma alteração")
+
+    def test_atividade_nao_permite_consultar_registros_administrativos(self):
+        mudar_equipe(self.client, self.equipe, "convidar", email="reservado@example.com")
+        for filtro in ({"objeto": "convite"}, {"acao": "aceitacao"}, {"fim": "2024-01-01", "inicio": "2024-02-01"}):
+            resposta = self.membro.get(self.rota("atividade"), filtro)
+            self.assertTrue(resposta.context["form"].errors)
+            self.assertNotContains(resposta, 'class="at-evento"')
+            self.assertNotContains(resposta, "reservado@example.com")
+
     def test_auditoria_e_gravacao_fazem_parte_da_mesma_transacao(self):
         eventos = self.equipe.eventos.count()
         with patch("orbita.quadros.registrar_quadro", side_effect=RuntimeError("Auditoria indisponível")):

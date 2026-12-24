@@ -1,0 +1,10 @@
+<div class="orb-tabela-rolagem">
+  <table class="orb-tabela orb-tabela--mudancas">
+    <thead><tr><th scope="col">Campo</th><th scope="col">Antes</th><th scope="col">Depois</th></tr></thead>
+    <tbody>
+      {% for campo, antes, depois in evento.detalhes %}
+        <tr><th scope="row">{{ campo }}</th><td>{{ antes }}</td><td>{{ depois }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
