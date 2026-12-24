@@ -55,6 +55,36 @@ class ModulosDoQuadroTestes(SimpleTestCase):
             with self.subTest(campos=invalido), self.assertRaises(ValidationError):
                 validar_documento(self.documento, set())
 
+    def test_kanban_ordem_independente_por_aba_e_agrupamento(self):
+        layout = self.documento["layout"]
+        layout["colunas"].append({"id": "p", "tipo": "prioridade", "nome": "Prioridade"})
+        tarefas = self.documento["tarefas"]
+        tarefas.extend([tarefas[0] | {"id": "t2", "pai": "t1"}, tarefas[0] | {"id": "t3"}])
+        layout["abas"].extend([
+            {"id": "k1", "tipo": "kanban", "nome": "Fila", "ordem_cartoes": {
+                "status": ["t2", "t3", "t1"], "pessoa": ["t3", "t2", "t1"], "p": ["t2", "t1"]}},
+            {"id": "k2", "tipo": "kanban", "nome": "Equipe", "ordem_cartoes": {"status": ["t3", "t1", "t2"]}},
+        ])
+        salvo = validar_documento(self.documento, set())
+        self.assertEqual(salvo["layout"], layout)
+        self.assertEqual(salvo["tarefas"], tarefas)
+        tarefas.pop()
+        layout["colunas"].pop()
+        salvo = validar_documento(self.documento, set())
+        self.assertEqual(salvo["layout"]["abas"][-2]["ordem_cartoes"],
+                         {"status": ["t2", "t1"], "pessoa": ["t2", "t1"]})
+
+    def test_kanban_valida_identificadores_da_ordem_manual(self):
+        aba = {"id": "k", "tipo": "kanban", "nome": "Fila"}
+        self.documento["layout"]["abas"].append(aba)
+        for invalido in (None, [], {"status": "t1"}, {"status": ["t1", "t1"]},
+                         {"pessoa": [1]}, {"status": ["<script>"]}):
+            aba["ordem_cartoes"] = invalido
+            with self.subTest(invalido=invalido), self.assertRaises(ValidationError):
+                validar_documento(self.documento, set())
+        aba["ordem_cartoes"] = {"status": ["removida"]}
+        self.assertNotIn("ordem_cartoes", validar_documento(self.documento, set())["layout"]["abas"][-1])
+
     def test_cores_e_nomes_das_colunas_acompanham_a_configuracao(self):
         layout = self.documento["layout"]
         layout["abas"][0]["nome_tarefa"] = "Projeto"

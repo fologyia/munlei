@@ -74,12 +74,13 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       });
     if (!tarefa) form.elements.cor.oninput = () => { form.elements.destacar.checked = true; };
   }
-  /** A mesma alça ordena as linhas do editor e as colunas do Kanban. */
-  function ordenarEtiquetas(raizLista, horizontal, confirmar) {
+  /** Arraste por ponteiro e teclado para opções, colunas e cartões. */
+  function ordenarPorAlca(raizLista, tipo, confirmar) {
+    const horizontal = tipo === 'coluna', cartao = tipo === 'cartao';
     const eixo = horizontal ? 'clientX' : 'clientY', inicio = horizontal ? 'left' : 'top';
     const tamanho = horizontal ? 'width' : 'height', rolagem = horizontal ? 'scrollLeft' : 'scrollTop';
-    const seletor = horizontal ? '[data-drop-status]' : '.cfg-item';
-    const alca = e => e.target.closest('[data-ordenar-etiqueta]');
+    const seletor = horizontal ? '[data-drop-status]' : cartao ? '.qd-card' : '.cfg-item';
+    const alca = e => e.target.closest(cartao ? '[data-ordenar-cartao]' : '[data-ordenar-etiqueta]');
     const mover = (item, pos) => {
       const lista = item.parentElement;
       const alvo = lista.children[pos];
@@ -89,7 +90,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     function salvar(item) {
       const itens = [...item.parentElement.children];
       ctx.anunciar(`Posição ${itens.indexOf(item) + 1} de ${itens.length}.`);
-      confirmar(itens, item.dataset.dropStatus || item.dataset.chave);
+      confirmar(itens, cartao ? item.dataset.id : item.dataset.dropStatus || item.dataset.chave);
     }
     raizLista.addEventListener('keydown', e => {
       const botao = alca(e);
@@ -112,7 +113,10 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       e.preventDefault();
       const item = botao.closest(seletor), lista = item.parentElement;
       const itens = [...lista.children], original = itens.indexOf(item);
-      const base = item.getBoundingClientRect()[inicio], deslocamento = lista[rolagem];
+      // No layout móvel, a página pode rolar no lugar da lista de cartões.
+      const rolarPagina = cartao && lista.scrollHeight <= lista.clientHeight;
+      const area = rolarPagina ? document.scrollingElement : lista;
+      const base = item.getBoundingClientRect()[inicio], deslocamento = area[rolagem];
       const centros = itens.map(x => {
         const r = x.getBoundingClientRect();
         return r[inicio] + r[tamanho] / 2;
@@ -122,11 +126,15 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       let ponto = e[eixo], quadro, pos = original, ativo = false;
       function pintar() {
         if (!lista.isConnected) return terminar(true);
-        const r = lista.getBoundingClientRect(), borda = ponto - r[inicio];
-        const velocidade = borda < 32 ? -1 : borda > r[tamanho] - 32 ? 1 : 0;
-        if (velocidade) lista[rolagem] += velocidade * (horizontal ? 12 : 6);
+        const r = lista.getBoundingClientRect();
+        const min = rolarPagina ? 0 : r[inicio];
+        const max = rolarPagina ? window.innerHeight : min + r[tamanho];
+        const velocidade = ponto < min + 32 ? -1 : ponto > max - 32 ? 1 : 0;
+        if (velocidade && (!rolarPagina || (velocidade > 0 ? r.bottom > max : r.top < min))) {
+          area[rolagem] += velocidade * (horizontal ? 12 : 6);
+        }
         // A alça do Kanban fica na borda. Compare o centro da coluna com as divisões.
-        const local = centros[original] + ponto - e[eixo] + lista[rolagem] - deslocamento;
+        const local = centros[original] + ponto - e[eixo] + area[rolagem] - deslocamento;
         while (pos < centros.length - 1 && local > (centros[pos] + centros[pos + 1]) / 2) pos++;
         while (pos > 0 && local < (centros[pos] + centros[pos - 1]) / 2) pos--;
         mover(item, pos);
@@ -277,7 +285,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       lista.lastElementChild.querySelector('[type=text]').focus();
       atualizar();
     };
-    ordenarEtiquetas(lista, false, atualizar);
+    ordenarPorAlca(lista, 'opcao', atualizar);
     lista.oninput = atualizar;
     lista.onclick = e => {
       const remover = e.target.closest('[data-retirar]');
@@ -463,6 +471,10 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
               if (a.tipo === 'kanban' && !['prioridade', 'status'].includes(nova.tipo) && nova.id !== 'pessoa') delete a.agrupar;
               else a.agrupar = nova.id;
             }
+            if (a.ordem_cartoes?.[c.id]) {
+              delete a.ordem_cartoes[c.id];
+              if (!Object.keys(a.ordem_cartoes).length) delete a.ordem_cartoes;
+            }
             if (a.limites?.[c.id]) {
               delete a.limites[c.id];
               if (!Object.keys(a.limites).length) delete a.limites;
@@ -532,5 +544,5 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     form.elements.backup.onchange = preparar;
     preparar();
   }
-  return { ordenarEtiquetas, estiloOpcao, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
+  return { ordenarPorAlca, estiloOpcao, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
 };

@@ -425,6 +425,12 @@ a coluna de prioridade, o menu permite adicioná-la ao quadro. Cada aba guarda
 seu próprio agrupamento, os campos dos cartões, os filtros rápidos e a
 ordenação. Essas escolhas são compartilhadas com quem acessa o quadro.
 
+- Para reordenar na mesma coluna, arraste o cartão ou a alça ao lado dos
+  três pontos. Com a alça em foco, use ↑, ↓, Home ou End. A ordem fica salva
+  por aba e agrupamento e não altera a tabela. Com filtros, os cartões ocultos
+  mantêm suas posições. Mover um cartão na coluna substitui a classificação
+  automática. Use **Desfazer** para voltar à ordem anterior ou **Ordenar →
+  Restaurar ordem da tabela neste agrupamento** para remover a ordem manual.
 - Em **Personalizar cartões**, pesquise e marque os campos desejados. O nome
   da tarefa permanece visível. Também é possível ocultar colunas vazias.
 - Use o **+** da coluna para criar uma tarefa com o valor correspondente.

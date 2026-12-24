@@ -170,6 +170,18 @@ def validar_modulos(layout):
                 aba["vazios"] = False
             if limites := validar_limites(original.get("limites", {}), colunas):
                 aba["limites"] = limites
+            if "ordem_cartoes" in original:
+                ordens = original["ordem_cartoes"]
+                if not isinstance(ordens, dict) or len(ordens) > 82:
+                    raise ValidationError("Ordem de cartões inválida.")
+                for campo, ids in ordens.items():
+                    if campo not in agrupaveis:
+                        continue  # a coluna pode ter sido removida em outra aba
+                    if not isinstance(ids, list):
+                        raise ValidationError("A ordem dos cartões deve ser uma lista.")
+                    vistos = set()
+                    if ids:
+                        aba.setdefault("ordem_cartoes", {})[campo] = [ident(chave, vistos) for chave in ids]
             if "cartao" in original:
                 campos = original["cartao"]
                 if (not isinstance(campos, list) or len(campos) > 90
@@ -516,6 +528,13 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
     ordenar_dependencias(tarefas_validas)
     resultado = {"titulo": titulo, "grupos": grupos_validos, "tarefas": tarefas_validas}
     if layout is not None:
+        # A sequência da tabela e os vínculos de subitens não dependem do Kanban.
+        for aba in layout["abas"]:
+            if "ordem_cartoes" in aba:
+                ordens = {k: [i for i in ids if i in ids_tarefas] for k, ids in aba["ordem_cartoes"].items()}
+                aba["ordem_cartoes"] = {k: ids for k, ids in ordens.items() if ids}
+                if not aba["ordem_cartoes"]:
+                    del aba["ordem_cartoes"]
         resultado["layout"] = layout
     if inicio_planejado := data_opcional(documento.get("inicio_planejado", "")):
         resultado["inicio_planejado"] = inicio_planejado

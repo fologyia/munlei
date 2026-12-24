@@ -50,6 +50,7 @@ def copiar(q, nome, autor, *, estrutura, modelo):
         for aba in doc.get("layout", {}).get("abas", []):
             aba.pop("conteudo", None)
             aba.pop("filtros", None)
+            aba.pop("ordem_cartoes", None)
     else:
         for t in doc["tarefas"]:
             for chave in ("conversa", "referencias", "ref_externa"):

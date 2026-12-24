@@ -559,6 +559,10 @@ window.criarModulosQuadro = function (ctx) {
           if (a.data?.split(':')[0] === c.id) delete a.data;
           for (const w of a.widgets || []) if (w.coluna === c.id) delete w.coluna;
           if (a.agrupar === c.id) delete a.agrupar;
+          if (a.ordem_cartoes?.[c.id]) {
+            delete a.ordem_cartoes[c.id];
+            if (!Object.keys(a.ordem_cartoes).length) delete a.ordem_cartoes;
+          }
           if (a.limites?.[c.id]) {
             delete a.limites[c.id];
             if (!Object.keys(a.limites).length) delete a.limites;
@@ -591,7 +595,7 @@ window.criarModulosQuadro = function (ctx) {
             });
             for (const era of abasAntes) {
               const a = layout().abas.find((x) => x.id === era.id);
-              for (const k of ['limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
+              for (const k of ['ordem_cartoes', 'limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
             }
             return { msg: 'coluna restaurada' };
           },
@@ -1597,6 +1601,29 @@ window.criarModulosQuadro = function (ctx) {
       .map((v) => [v, rotuloCampo(a.agrupar, v)])
       .sort((x, y) => !x[0] - !y[0] || comparar(x, y) * (a.grupo_desc ? -1 : 1));
   }
+  function aplicarOrdemCartoes(aba, campo, sequencia, msg, foco) {
+    const anterior = { ordem_cartoes: aba.ordem_cartoes, ordens: aba.ordens, ordenar: aba.ordenar, desc: aba.desc };
+    const ordens = { ...aba.ordem_cartoes };
+    if (sequencia) ordens[campo] = sequencia;
+    else delete ordens[campo];
+    if (Object.keys(ordens).length) aba.ordem_cartoes = ordens;
+    else delete aba.ordem_cartoes;
+    delete aba.ordenar;
+    delete aba.desc;
+    delete aba.ordens;
+    concluir(foco);
+    registrarDesfazer({
+      msg,
+      desfazer: () => {
+        for (const [k, v] of Object.entries(anterior)) {
+          if (v === undefined) delete aba[k];
+          else aba[k] = v;
+        }
+        return { foco, msg: 'ordem anterior dos cartões restaurada' };
+      },
+    });
+  }
+
   function ordenar(ts) {
     const a = aba(),
       regras = a.ordens || (a.ordenar ? [{ coluna: a.ordenar, desc: a.desc }] : []);
@@ -1791,9 +1818,13 @@ window.criarModulosQuadro = function (ctx) {
         .join('');
     const filtros = (config.filtros ||= {});
     const ocultas = new Set(config.ocultas ?? cols.filter((c) => c.oculta).map((c) => c.id));
+    const campoKanban = atual.agrupar || 'status';
+    const manual = atual.tipo === 'kanban' && atual.ordem_cartoes?.[campoKanban]?.length;
     const corpo = {
       ordenar: () =>
-        `<div data-regras>${ordemHTML()}</div><button type="button" data-nova-regra>＋ Nova classificação</button>`,
+        `${atual.tipo === 'kanban' ? `<p class="qm-nota">Arrastar um cartão dentro da coluna substitui a classificação desta aba pela ordem manual.</p>` : ''}
+        ${manual ? '<button class="qd-link" type="button" data-ordem-quadro>Restaurar ordem da tabela neste agrupamento</button>' : ''}
+        <div data-regras>${ordemHTML()}</div><button type="button" data-nova-regra>＋ Nova classificação</button>`,
       visibilidade: () =>
         `<input type="search" data-acha-coluna aria-label="Encontrar colunas" placeholder="Encontrar colunas"><div class="qm-col-check"><label><input type="checkbox" data-todas> Todas as colunas</label>${[...cols, ...(ctx.colunasPlano?.() || [])].map((c) => `<label data-col="${esc(c.id)}"><input type="checkbox" value="${esc(c.id)}" ${ocultas.has(c.id) ? '' : 'checked'}> ${esc(c.nome)}</label>`).join('')}</div>`,
       agrupar: () =>
@@ -1891,6 +1922,10 @@ window.criarModulosQuadro = function (ctx) {
       if (!e.target.matches('[data-acha-coluna]')) aplicar();
     };
     form.onclick = (e) => {
+      if (e.target.matches('[data-ordem-quadro]')) {
+        aplicarOrdemCartoes(atual, campoKanban, null, 'Ordem da tabela restaurada.');
+        return;
+      }
       if (e.target.matches('[data-limpar-filtros]'))
         form.querySelectorAll('.qm-faceta input').forEach((x) => {
           x.checked = false;
@@ -2163,7 +2198,8 @@ window.criarModulosQuadro = function (ctx) {
     cabecalho,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
-    ordenarEtiquetas: cfg.ordenarEtiquetas,
+    ordenarPorAlca: cfg.ordenarPorAlca,
+    aplicarOrdemCartoes,
     categoria,
     celula,
     etiquetas,

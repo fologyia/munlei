@@ -1091,23 +1091,64 @@
   }
   function htmlCard(t, cfg) {
     const g = grupo(t.grupo), nome = esc(t.nome), late = atrasada(t);
-    const { tem, detalhes, mover, subitens } = cfg;
+    const { tem, detalhes, subitens } = cfg;
     const ps = tem.has('pessoa') ? responsaveis(t).map(pessoa).filter(Boolean) : [];
     const pessoas = ps.map(p => p.nome).join(', ');
     const chips = detalhes.map(c => detalheCartao(c, t)).join('');
     const n = subitens.get(t.id) || 0;
-    return `<li class="qd-card" data-id="${t.id}" draggable="${mover}" style="${estiloGrupo(g)}">
+    return `<li class="qd-card" data-id="${t.id}" draggable="true" style="${estiloGrupo(g)}">
       ${tem.has('@grupo') ? `<p class="qd-card__grupo"><span class="qd-card__ponto" aria-hidden="true"></span><span class="sr-only">Grupo: </span><span class="qd-card__gnome" title="${esc(g.nome)}">${esc(g.nome)}</span></p>` : ''}
       <button type="button" class="qd-card__nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span data-txt>${nome}</span></button>
       ${chips ? `<div class="kb-dados">${chips}</div>` : ''}
       <div class="qd-card__meta">${tem.has('pessoa') ? `${ps[0] ? htmlAvatar(ps[0], 23) : ''}<span class="qd-card__pessoa" title="${esc(pessoas)}">${esc(pessoas || 'Sem responsável')}</span>` : ''}${tem.has('prazo') && t.prazo ? `<span class="qd-card__prazo${late ? ' is-atrasado' : ''}">${ico(late ? 'alerta' : 'calendario')}<span class="sr-only">Prazo: </span>${curta(t.prazo)}${late ? '<span class="sr-only"> (atrasado)</span>' : ''}</span>` : ''}</div>
       <div class="kb-rodape">${tem.has('@sub') && n ? `<button type="button" data-acao="editar-nome" data-id="${t.id}" class="kb-sub">${plural(n, 'subitem', 'subitens')}</button>` : ''}${tem.has('arquivos') ? btnArquivos(t) : ''}${tem.has('@notas') ? htmlConversa(t) : ''}</div>
+      <button type="button" class="cfg-alca kb-alca" data-ordenar-cartao data-k="kpos:${t.id}" title="Arrastar ou usar ↑ e ↓ para reordenar" aria-label="Reordenar cartão ${nome}">${ico('alca')}</button>
       <button type="button" class="qd-ibtn qd-card__mover" data-acao="menu-card" data-id="${t.id}" data-k="mover:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Ações do cartão ${nome}" aria-describedby="qd-dica-card" title="Ações do cartão">${ico('pontos')}</button>
     </li>`;
   }
 
+  // A ordem manual existe só na aba e no agrupamento atuais. Cada cartão novo
+  // conserva seu lugar na tabela até participar de uma ordenação do Kanban.
+  function listaKanban() {
+    const aba = modulos.aba(), campo = aba.agrupar || 'status';
+    const ids = aba.ordem_cartoes?.[campo];
+    let lista = dados.tarefas.slice();
+    if (ids?.length) {
+      const porId = new Map(lista.map(t => [t.id, t]));
+      const ordenadas = ids.map(id => porId.get(id)).filter(Boolean);
+      const conhecidas = new Set(ids);
+      let i = 0;
+      lista = lista.map(t => conhecidas.has(t.id) ? ordenadas[i++] : t);
+    }
+    return modulos.ordenar(lista);
+  }
+
+  function guardarOrdemCartoes(itens, id, alca = false) {
+    const aba = modulos.aba(), campo = aba.agrupar || 'status';
+    const nova = itens.map(el => el.dataset.id), visiveis = new Set(nova);
+    const ordem = listaKanban().map(t => t.id);
+    const antes = ordem.filter(chave => visiveis.has(chave));
+    if (antes.length !== nova.length || antes.every((v, i) => v === nova[i])) return;
+    // Substitui só as posições visíveis da coluna. Uma busca ou filtro nunca
+    // traz os cartões ocultos para a frente ou para o fim da fila.
+    let proximo = 0;
+    const sequencia = ordem.map(chave => visiveis.has(chave) ? nova[proximo++] : chave);
+    const classificada = aba.ordenar || aba.ordens?.length;
+    const foco = `${alca ? 'kpos' : 'mover'}:${id}`;
+    const msg = `${classificada ? 'Ordem manual aplicada. ' : ''}Cartão na posição ${nova.indexOf(id) + 1} de ${nova.length}.`;
+    modulos.aplicarOrdemCartoes(aba, campo, sequencia, msg, foco);
+  }
+
+  function deslocarCartao(card, destino) {
+    const itens = [...card.parentElement.children], atual = itens.indexOf(card);
+    if (atual === destino || !itens[destino]) return;
+    itens.splice(atual, 1);
+    itens.splice(destino, 0, card);
+    guardarOrdemCartoes(itens, card.dataset.id);
+  }
+
   function htmlKanban() {
-    const lista = modulos.ordenar(dados.tarefas.filter(passa)), aba = modulos.aba(), c = agrupamentoKanban();
+    const lista = listaKanban().filter(passa), aba = modulos.aba(), c = agrupamentoKanban();
     const campos = camposCartao(), tem = new Set(aba.cartao || padraoCartao(campos));
     const especiais = ['@grupo', 'pessoa', 'prazo', 'arquivos', '@notas', '@sub'];
     const cfg = { tem, detalhes: campos.filter(x => tem.has(x.id) && !especiais.includes(x.id)),
@@ -2560,6 +2601,12 @@
       moverRelativo(alvo.dataset.id, e.key === 'ArrowUp' ? -1 : 1);
       return;
     }
+    if (e.altKey && alvo.matches('.qd-card__mover') && ['ArrowUp', 'ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      const card = alvo.closest('.qd-card'), pos = [...card.parentElement.children].indexOf(card);
+      deslocarCartao(card, pos + (e.key === 'ArrowUp' ? -1 : 1));
+      return;
+    }
     if (e.altKey && alvo.matches('.qd-card__mover') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       const t = tarefa(alvo.dataset.id);
@@ -2736,7 +2783,7 @@
   painelTabela.addEventListener('dragend', encerrarArraste);
 
   // A alça do cabeçalho ordena as etiquetas. Arrastar um cartão continua movendo só a tarefa.
-  modulos.ordenarEtiquetas(painelKanban, true, (itens, id) => {
+  modulos.ordenarPorAlca(painelKanban, 'coluna', (itens, id) => {
     const c = agrupamentoKanban();
     if (c.id === 'pessoa') return;
     // Mantém as posições de opções ocultas e não grava a coluna sem valor como etiqueta.
@@ -2747,35 +2794,68 @@
     salvar();
     render({ foco: `kordem:${id}` });
   });
-  // Kanban: o campo alterado depende do agrupamento.
-  painelKanban.addEventListener('dragstart', (e) => {
+  // A alça oferece arraste por toque e setas sem interferir na rolagem do resto do cartão.
+  modulos.ordenarPorAlca(painelKanban, 'cartao', (itens, id) => guardarOrdemCartoes(itens, id, true));
+
+  // Arrastar pelo corpo do cartão permite trocar de posição ou de coluna.
+  painelKanban.addEventListener('dragstart', e => {
     const card = e.target instanceof Element ? e.target.closest('.qd-card[data-id]') : null;
-    if (!card || card.querySelector('.qd-edit')) { if (card) e.preventDefault(); return; }
+    if (!card || card.querySelector('.qd-edit') || card.parentElement.classList.contains('cfg-movendo')) {
+      if (card) e.preventDefault();
+      return;
+    }
     fecharPop(false);
-    arrastando = { id: card.dataset.id, tipo: 'card' };
+    arrastando = { id: card.dataset.id, tipo: 'card', card, origem: card.closest('[data-drop-status]') };
     e.dataTransfer.effectAllowed = 'move';
-    try { e.dataTransfer.setData('text/plain', card.dataset.id); } catch (_) { /* ignora */ }
-    requestAnimationFrame(() => card.classList.add('is-arrastando'));
+    e.dataTransfer.setData('text/plain', card.dataset.id);
+    requestAnimationFrame(() => { if (arrastando?.card === card) card.classList.add('is-arrastando'); });
   });
-  painelKanban.addEventListener('dragover', (e) => {
-    if (!arrastando || arrastando.tipo !== 'card' || !(e.target instanceof Element)) return;
+
+  function destinoCartao(e) {
+    if (arrastando?.tipo !== 'card' || !(e.target instanceof Element)) return null;
     const col = e.target.closest('[data-drop-status]');
-    if (!col) return;
+    if (!col) return null;
+    const { origem, card } = arrastando;
+    if (col !== origem) return agrupamentoKanban().id === 'pessoa' && !podePlanejar ? null : { col };
+    const itens = [...card.parentElement.children], de = itens.indexOf(card);
+    // Localiza a divisão mais próxima, inclusive sobre o espaço entre cartões
+    // de alturas diferentes. No centro exato, vale a posição do cartão alvo.
+    let inicio = 0, fim = itens.length;
+    while (inicio < fim) {
+      const i = (inicio + fim) >> 1, r = itens[i].getBoundingClientRect();
+      if (e.clientY < r.top + r.height / 2 + (i < de ? 2 : -2)) fim = i;
+      else inicio = i + 1;
+    }
+    const pos = inicio > de ? inicio - 1 : inicio;
+    return { col, pos, marca: itens[pos], classe: pos < de ? 'is-drop-antes' : 'is-drop-depois' };
+  }
+  painelKanban.addEventListener('dragover', e => {
+    if (arrastando?.tipo !== 'card') return;
+    const alvo = destinoCartao(e);
+    if (!alvo) { limparMarcas(); return; }
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    if (!col.classList.contains('is-drop-alvo')) { limparMarcas(); col.classList.add('is-drop-alvo'); }
+    const { col, marca, classe } = alvo;
+    if (marca === arrastando.card) limparMarcas();
+    else if (marca && !marca.classList.contains(classe)) {
+      limparMarcas();
+      marca.classList.add(classe);
+    } else if (!marca && !col.classList.contains('is-drop-alvo')) {
+      limparMarcas();
+      col.classList.add('is-drop-alvo');
+    }
   });
-  painelKanban.addEventListener('dragleave', (e) => {
+  painelKanban.addEventListener('dragleave', e => {
     if (!e.relatedTarget || !painelKanban.contains(e.relatedTarget)) limparMarcas();
   });
-  painelKanban.addEventListener('drop', (e) => {
-    if (!arrastando || arrastando.tipo !== 'card' || !(e.target instanceof Element)) return;
-    const col = e.target.closest('[data-drop-status]');
+  painelKanban.addEventListener('drop', e => {
+    if (arrastando?.tipo !== 'card') return;
+    const alvo = destinoCartao(e), { card, id } = arrastando;
     e.preventDefault();
-    const id = arrastando.id;
     encerrarArraste();
-    if (!col) return;
-    moverCartao(id, col.dataset.dropStatus);
+    if (!alvo) return;
+    if (alvo.pos !== undefined) deslocarCartao(card, alvo.pos);
+    else moverCartao(id, alvo.col.dataset.dropStatus);
   });
   painelKanban.addEventListener('dragend', encerrarArraste);
 
