@@ -97,16 +97,31 @@ window.criarVistasQuadro = function (ctx) {
   const DOS_SUBITENS = 'As datas desta tarefa vêm dos subitens. Mude as datas deles.';
   const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
   const ganttUi = new Map(); // por aba ou ferramenta do painel: { base, criticas }
+  raiz.addEventListener('change', (ev) => {
+    const campo = ev.target.closest('[data-g-config]');
+    if (!campo) return;
+    const cfg = ganttUi.get(campo.closest('[data-gantt]').dataset.gantt);
+    cfg[campo.dataset.gConfig] = campo.type === 'checkbox' ? campo.checked : campo.value;
+    ctx.render({ foco: campo.dataset.k });
+  });
   const linhaDoTempo = window.criarGantt({
     raiz, esc, feriado, hoje: () => ctx.hoje(),
     desenhar: ctx.render, fecharPop: ctx.fecharPop,
+    recolher(id, chave) {
+      const fechados = ganttUi.get(chave).fechados;
+      if (fechados.has(id)) fechados.delete(id); else fechados.add(id);
+    },
     abrir: (id) => ctx.abrirItem(id),
     avisar: ctx.avisar || anunciar,
     mudar: (id, datas, foco) => ctx.mudarDatas(id, datas, foco),
     ligar: (de, para) => ctx.ligarTarefas(ctx.tarefa(de), ctx.tarefa(para)),
   });
   function gantt(ts, chave = aba().id) {
-    const cfg = ganttUi.get(chave) || { base: true, criticas: false };
+    const carteira = ctx.layout().colunas.some(c => c.id === 'nti');
+    const cfg = ganttUi.get(chave) || {
+      base: true, criticas: false, agrupar: carteira ? 'pessoa' : 'grupo', cor: carteira ? 'status' : 'grupo', etiqueta: 'nome',
+      setas: true, folgas: true, fechados: new Set(),
+    };
     ganttUi.set(chave, cfg);
     const d = P(), base = (cfg.base && d?.linha_base?.itens) || {}, nos = d?.cpm?.tarefas || {};
     const podeLigar = Boolean(d && ctx.podePlanejar);
@@ -118,23 +133,52 @@ window.criarVistasQuadro = function (ctx) {
     };
     const linhas = ts.flatMap((t) => {
       const inicio = t.inicio || t.prazo, pacote = ctx.temSubitens(t), n = nos[t.id], b = base[t.id], vinculos = ctx.vinculosDe(t);
-      if (cfg.criticas ? !n?.critica || !inicio : !inicio && (encerrada(t) || pacote)) return [];
+      if (cfg.abertas && encerrada(t)) return [];
+      if (cfg.criticas ? !n?.critica || !inicio || encerrada(t) : !inicio && (encerrada(t) || pacote)) return [];
+      const pessoa = ctx.pessoa(t.pessoa)?.nome || 'Sem responsável';
+      const cores = { grupo: ctx.corDoGrupo(t), status: ST[t.status].cor };
+      const etiquetas = { nome: t.nome, pessoa, status: ST[t.status].rotulo, nenhuma: '' };
       return [{
-        id: t.id, nome: t.nome, inicio, fim: t.fim || t.prazo, soPrazo: !t.inicio, cor: ST[t.status].cor, detalhe: ST[t.status].rotulo,
+        grupo: t.grupo, pessoa: t.pessoa || '', status: t.status, etiqueta: etiquetas[cfg.etiqueta],
+        id: t.id, nome: t.nome, inicio, fim: t.fim || t.prazo, soPrazo: !t.inicio, cor: cores[cfg.cor], detalhe: ST[t.status].rotulo,
         avanco: ctx.avancoDe(t), marco: t.marco && !pacote, pacote, fixo: ctx.datasDosSubitens(t) ? DOS_SUBITENS : '', riscado: t.status === 'cancelado',
         critica: Boolean(n?.critica && t.status !== 'feito'), folga: n?.folga, base: b?.inicio ? b : null, vinculos, depois: elo(t, vinculos),
       }];
     });
     const caminhos = d?.cpm?.caminhos.length;
+    const grupos = new Map();
+    const inserir = (valor, nome) => {
+      const id = cfg.agrupar + '-' + valor;
+      grupos.set(valor, { id, nome, aberto: !cfg.fechados.has(id), linhas: [] });
+    };
+    if (cfg.agrupar === 'grupo') dados().grupos.forEach(g => inserir(g.id, g.nome));
+    for (const l of linhas) {
+      const valor = l[cfg.agrupar] || '';
+      if (!grupos.has(valor)) {
+        const nome = cfg.agrupar === 'pessoa' ? ctx.pessoa(valor)?.nome || 'Sem responsável'
+          : cfg.agrupar === 'status' ? ST[valor].rotulo : '';
+        inserir(valor, nome);
+      }
+      const grupo = grupos.get(valor);
+      grupo.cor = cfg.agrupar === 'status' ? ST[valor].cor : cfg.agrupar === 'grupo' ? ctx.corDoGrupo(l) : '#0073ea';
+      grupo.linhas.push(l);
+    }
+    const selecionar = (campo, nome, valores) => `<label>${nome}<select data-g-config="${campo}" data-k="gantt-${campo}:${esc(chave)}">
+      ${Object.entries(valores).map(([id, texto]) => `<option value="${id}"${id === cfg[campo] ? ' selected' : ''}>${texto}</option>`).join('')}</select></label>`;
+    const marcar = (campo, nome) => `<label><input type="checkbox" data-g-config="${campo}" data-k="gantt-${campo}:${esc(chave)}"${cfg[campo] ? ' checked' : ''}>${nome}</label>`;
     return linhaDoTempo.html(chave, {
-      grupos: [{ linhas }], ligar: podeLigar,
+      grupos: [...grupos.values()].filter(g => g.linhas.length), ligar: podeLigar, setasVisiveis: cfg.setas, folgas: cfg.folgas,
+      ajustes: `${selecionar('agrupar', 'Agrupar por', { grupo: 'Grupo', pessoa: 'Responsável', status: 'Status', nenhum: 'Sem grupos' })}
+        ${selecionar('cor', 'Colorir por', { grupo: 'Grupo', status: 'Status' })}
+        ${selecionar('etiqueta', 'Etiquetar por', { nome: 'Tarefa', pessoa: 'Responsável', status: 'Status', nenhuma: 'Sem etiqueta' })}
+        ${marcar('abertas', 'Só abertas')}${marcar('setas', 'Vínculos')}${marcar('folgas', 'Dias não úteis')}`,
       vazio: cfg.criticas ? 'Nenhuma tarefa aberta no caminho crítico.' : 'Nenhuma tarefa para exibir.',
-      controles: `<button type="button" class="qc-chip" data-mod="gantt-base" data-id="${esc(chave)}" data-k="gantt-base:${esc(chave)}" aria-pressed="${cfg.base}"${d?.linha_base ? '' : ' disabled title="Salve uma linha de base na aba Avanço e saúde"'}><i class="qg-e-base" aria-hidden="true"></i>Linha de base${d?.linha_base ? ' v' + d.linha_base.versao : ''}</button>
+      controles: `<button type="button" class="qc-chip" data-mod="gantt-base" data-id="${esc(chave)}" data-k="gantt-base:${esc(chave)}" aria-pressed="${!!(cfg.base && d?.linha_base)}"${d?.linha_base ? '' : ' disabled title="Salve uma linha de base na aba Avanço e saúde"'}><i class="qg-e-base" aria-hidden="true"></i>Linha de base${d?.linha_base ? ' v' + d.linha_base.versao : ''}</button>
         <button type="button" class="qc-chip" data-mod="gantt-criticas" data-id="${esc(chave)}" data-k="gantt-criticas:${esc(chave)}" aria-pressed="${cfg.criticas}"${plano.disponivel ? '' : ' disabled'}><i class="qg-e-critica" aria-hidden="true"></i>Só caminho crítico</button>`,
       info: (plano.disponivel ? `<button type="button" class="qc-chip" data-mod="feriados" data-k="gantt-feriados" aria-haspopup="dialog" aria-expanded="false"${d ? '' : ' disabled'}><i class="qg-e-feriado" aria-hidden="true"></i>Feriados${d?.feriados.length ? ` (${d.feriados.length})` : ''}</button>` : '') +
         (d?.cpm?.fim ? `<span class="qg-info">Término calculado <strong>${dataBR(d.cpm.fim)}</strong> · ${caminhos} caminho${caminhos === 1 ? '' : 's'} crítico${caminhos === 1 ? '' : 's'}</span>` : '') +
         (d?.cpm?.erro ? `<span class="qg-info is-erro" role="alert">${esc(d.cpm.erro)}</span>` : ''),
-      legenda: `<span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base ? '<span><i class="qg-e-base"></i>Linha de base</span>' : ''}<span><i class="qg-e-critica"></i>Caminho crítico</span>${linhas.some((l) => l.marco) ? '<span><i class="qg-e-marco"></i>Marco</span>' : ''}${d?.feriados.length ? '<span><i class="qg-e-feriado"></i>Feriado</span>' : ''}<span><i class="qg-e-hoje"></i>Hoje</span>`,
+      legenda: `<span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base && d?.linha_base ? '<span><i class="qg-e-base"></i>Linha de base</span>' : ''}<span><i class="qg-e-critica"></i>Caminho crítico</span>${linhas.some((l) => l.marco) ? '<span><i class="qg-e-marco"></i>Marco</span>' : ''}${d?.feriados.length ? '<span><i class="qg-e-feriado"></i>Feriado</span>' : ''}<span><i class="qg-e-hoje"></i>Hoje</span>`,
     });
   }
   /* ------------------------------------------------------------ curva S */
@@ -393,6 +437,36 @@ window.criarVistasQuadro = function (ctx) {
     const biblioteca = document.querySelector('[data-biblioteca]');
     return `<div class="qm-galeria">${links.join('') || '<p class="qm-vazio">Os anexos das tarefas aparecem aqui.</p>'}</div>${biblioteca ? `<a class="qd-link" href="${esc(biblioteca.getAttribute('href').split('?')[0])}">Abrir biblioteca do quadro</a>` : ''}`;
   }
+  let panoramaAberto = true;
+  raiz.addEventListener('toggle', e => {
+    if (e.target.matches('.qm-panorama') && e.target.isConnected) panoramaAberto = e.target.open;
+  }, true);
+  function panorama(ts) {
+    const porGrupo = new Map(dados().grupos.map(g => [g.id, []]));
+    for (const t of ts) if (t.status !== 'cancelado') porGrupo.get(t.grupo)?.push(t);
+    const hoje = ctx.hoje();
+    const linhas = dados().grupos.map(g => {
+      const tarefas = porGrupo.get(g.id);
+      if (!tarefas.length) return '';
+      const feitas = tarefas.filter(t => t.status === 'feito').length;
+      const pct = Math.round(100 * feitas / tarefas.length);
+      const atrasadas = tarefas.filter(t => !encerrada(t) && t.prazo && t.prazo < hoje).length;
+      const datas = tarefas.flatMap(t => [t.inicio, t.fim || t.prazo]).filter(Boolean).sort();
+      const periodo = datas.length ? window.orbitaDatas.periodo(datas[0], datas.at(-1)) : 'Sem data';
+      const situacao = feitas === tarefas.length ? 'feito' : atrasadas ? 'atraso' : 'aberto';
+      const texto = atrasadas ? `${atrasadas} em atraso` : situacao === 'feito' ? 'Concluído' : 'Em aberto';
+      return `<div class="qm-pan-linha" style="--tom:${ctx.corDoGrupo(tarefas[0])}">
+        <strong>${esc(g.nome)}</strong><span data-situacao="${situacao}">${texto}</span>
+        <span class="qm-pan-avanco"><progress value="${feitas}" max="${tarefas.length}"></progress>${pct}% <small>${feitas}/${tarefas.length}</small></span>
+        <span>${esc(periodo)}</span></div>`;
+    }).join('');
+    if (!linhas) return '';
+    return `<details class="qm-panorama" ${panoramaAberto ? 'open' : ''}><summary>Panorama por grupo</summary>
+      <div class="qm-pan-linha qm-pan-titulo"><span>Grupo</span><span>Situação</span><span>Tarefas concluídas</span><span>Período</span></div>
+      ${linhas}<footer><small>Canceladas ficam fora da contagem. O atraso considera o prazo original.</small>
+      <button type="button" class="qd-link" data-mod="ir-gantt">Ver no Gantt →</button></footer></details>`;
+  }
+
   function widget(w, ts, config) {
     if (w.status) ts = ts.filter((t) => t.status === w.status);
     const contagem = ['total', 'andamento', 'feito', 'parado', 'numero'].includes(w.tipo);
@@ -406,7 +480,7 @@ window.criarVistasQuadro = function (ctx) {
         ? `<div class="qm-contagem">${soma.toLocaleString('pt-BR')}</div><small>${esc(c.nome)}</small>`
         : '<p class="qm-vazio">Adicione uma coluna de números para calcular a soma.</p>';
     } else if (contagem)
-      conteudo = `<div class="qm-contagem">${w.tipo === 'total' ? ts.length : ts.filter((t) => t.status === w.tipo).length}</div>`;
+      conteudo = `<div class="qm-contagem" style="--tom:${ST[w.tipo]?.cor || '#0073ea'}">${w.tipo === 'total' ? ts.length : ts.filter((t) => t.status === w.tipo).length}</div>`;
     else if (w.tipo === 'status') conteudo = pizza(ts);
     else if (w.tipo === 'bateria') {
       const escopo = ts.filter((t) => t.status !== 'cancelado').length;
@@ -426,7 +500,7 @@ window.criarVistasQuadro = function (ctx) {
       ts = lista();
     switch (a.tipo) {
       case 'painel':
-        return `<div class="qm-painel"><button class="qd-btn qd-btn--primario" data-mod="ferramentas">＋ Adicionar ferramenta</button><div class="qm-widgets">${a.widgets.map((w) => widget(w, ts, true)).join('')}</div></div>`;
+        return `<div class="qm-painel"><button class="qd-btn qd-btn--primario" data-mod="ferramentas">＋ Adicionar ferramenta</button>${panorama(ts)}<div class="qm-widgets">${a.widgets.map((w) => widget(w, ts, true)).join('')}</div></div>`;
       case 'grafico':
         return `<div class="qm-widgets">${['status', 'pessoas', 'tempo'].map((tipo) => widget({ tipo, nome: nomes[tipo] }, ts, false)).join('')}</div>`;
       case 'calendario':

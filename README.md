@@ -189,6 +189,17 @@ com centenas de quadros.
 
 ### Calendário e Gantt do quadro
 
+No Gantt, **Ajustar** enquadra o período na tela. Use **Dias**, **Semanas**
+ou **Meses** para examinar um trecho. A seta ao lado de **Tarefa** recolhe
+a lista e as setas de cada grupo deixam só o resumo com início, fim e duração.
+Em **Exibição**, escolha agrupamento, cores e etiquetas ou ative **Só abertas**.
+Quadros de OS começam por responsável, com cores de status. Nos demais,
+a divisão e as cores seguem os grupos do quadro. Os ajustes são locais e
+duram até recarregar a página.
+
+No **Painel**, o panorama por grupo mostra o período, os atrasos pelo prazo
+original e a fração de tarefas concluídas entre as filtradas, sem canceladas.
+
 As duas visualizações mudam datas com o mouse, com o dedo (segure e arraste) ou
 com o teclado, e cada mudança tem **Desfazer**:
 
