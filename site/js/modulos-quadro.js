@@ -260,32 +260,19 @@ window.criarModulosQuadro = function (ctx) {
     valorCampo: (t, id) => valorCampo(t, id),
     rotuloCampo: (id, v) => rotuloCampo(id, v),
   });
-  function abrirPainel() {
-    if (raiz.inert) return;
-    let painel = layout().abas.find((a) => a.tipo === 'painel');
-    if (!painel) {
-      if (layout().abas.length >= 80) {
-        anunciar('Limite de visualizações atingido.');
-        return;
-      }
-      painel = catalogo('painel', 'Painéis e relatórios');
-      painel.widgets = vis.padrao();
-      layout().abas.push(painel);
-    }
-    trocarVisao(painel.id, true);
-  }
   /** Abre a aba do tipo pedido, criando-a se o quadro ainda não tiver. */
   function abrirTipo(tipo) {
+    if (raiz.inert) return;
     let a = layout().abas.find((x) => x.tipo === tipo);
     if (!a) {
-      if (layout().abas.length >= 80) return anunciar('Limite de visualizações atingido.');
-      a = catalogo(tipo, vistas[tipo]);
+      if (layout().abas.length >= 80) return avisar('Limite de visualizações atingido.');
+      a = catalogo(tipo, tipo === 'painel' ? 'Painéis e relatórios' : vistas[tipo]);
+      if (tipo === 'painel') a.widgets = vis.padrao();
       layout().abas.push(a);
     }
     trocarVisao(a.id, true);
   }
-  document.querySelector('[data-painel-quadro]')?.addEventListener('click', abrirPainel);
-  raiz.querySelector('[data-painel-demo]').addEventListener('click', abrirPainel);
+  raiz.querySelector('[data-painel-demo]').addEventListener('click', () => abrirTipo('painel'));
   const indiceDemo = 'orbita-quadros-demo';
   function listaDemo() {
     try {

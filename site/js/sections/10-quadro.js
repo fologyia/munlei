@@ -819,8 +819,15 @@
     info.innerHTML = `<span>Mostrando <strong>${n}</strong> de ${plural(dados.tarefas.length, 'tarefa', 'tarefas')}</span><button type="button" class="qd-link" data-acao="limpar-filtros" data-k="limpar-info">Limpar filtros</button>`;
   }
 
+  const linkPainel = document.querySelector('[data-painel-quadro]');
+  const linkQuadro = document.querySelector('[data-titulo-quadro]')?.closest('a');
   function sincronizarAbas() {
     modulos.abas();
+    if (linkPainel && linkQuadro) {
+      const noPainel = modulos.aba().tipo === 'painel';
+      (noPainel ? linkQuadro : linkPainel).removeAttribute('aria-current');
+      (noPainel ? linkPainel : linkQuadro).setAttribute('aria-current', 'page');
+    }
     $$('[role="tab"]').forEach((a) => {
       const sel = a.dataset.visao === ui.visao;
       a.setAttribute('aria-selected', String(sel));
@@ -2021,12 +2028,33 @@
   }
 
   function trocarVisao(v, focarAba) {
-    if (!modulos.layout().abas.some(a => a.id === v)) return;
+    const destino = modulos.layout().abas.find(a => a.id === v);
+    if (!destino) return;
     fecharPop(false);
+    if (v === ui.visao && destino.tipo === 'painel') {
+      painelModular.scrollTop = 0;
+      if (focarAba) porChave(`aba:${v}`)?.focus();
+      if (toast.hidden || toastDesfazer.hidden) avisar(`Painel aberto · ${dados.titulo}`);
+      return;
+    }
     ui.visao = v;
     salvar();
     render(focarAba ? { foco: `aba:${v}` } : {});
+    if (destino.tipo === 'painel') painelModular.scrollTop = 0;
   }
+
+  // A navegação lateral acompanha a aba, inclusive quando o quadro restaura a última visita.
+  function navegarNoQuadro(e, visao) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || raiz.inert) return;
+    e.preventDefault();
+    document.querySelector('.orb-menu-mobile[aria-expanded="true"]')?.click();
+    if (visao === 'tabela') trocarVisao('tabela', true);
+    else modulos.abrirTipo('painel');
+  }
+  linkPainel?.addEventListener('click', e => navegarNoQuadro(e, 'painel'));
+  linkQuadro?.addEventListener('click', e => {
+    if (modulos.aba().tipo === 'painel') navegarNoQuadro(e, 'tabela');
+  });
 
   let contagemTimer = 0;
   function anunciarContagem() {
@@ -2699,9 +2727,9 @@
     fecharPop(false);
     painelItem.abrir(id, conversa ? 0 : painelItem.CAMPOS);
   });
-  // ?visao=saude|curva|gantt abre (ou cria) a aba do planejamento
+  // Abre a visualização pedida mesmo quando o navegador guardou outra aba.
   const visaoDaUrl = new URLSearchParams(location.search).get('visao');
-  if (compartilhado && ['saude', 'curva', 'gantt'].includes(visaoDaUrl)) {
+  if (compartilhado && ['saude', 'curva', 'gantt', 'painel'].includes(visaoDaUrl)) {
     modulos.abrirTipo(visaoDaUrl);
     const url = new URL(location.href);
     url.searchParams.delete('visao');

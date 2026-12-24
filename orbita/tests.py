@@ -72,6 +72,15 @@ class AplicativoTestes(TestCase):
         cliente.force_login(pessoa)
         return pessoa, cliente
 
+    def test_atalho_do_painel_aponta_para_o_quadro_atual(self):
+        url = reverse("quadro", args=[self.quadro.id])
+        painel = url + "?visao=painel"
+        _, membro = self.novo_membro()
+        for cliente in (self.client, membro):
+            self.assertContains(cliente.get(url), f'href="{painel}" data-painel-quadro')
+            self.assertContains(cliente.get(painel), 'id="qd-painel-modular"')
+        self.assertEqual(Client().get(painel).status_code, 302)
+
     def test_login_sem_cadastro_aberto(self):
         anonimo = Client()
         self.assertRedirects(anonimo.get(reverse("app")), "/entrar/?next=/app/")

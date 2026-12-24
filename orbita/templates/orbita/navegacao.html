@@ -45,7 +45,7 @@
               {% empty %}<p class="orb-nota">Nenhum quadro ainda.</p>
               {% endfor %}</div>
             {% if quadro %}
-              {% if atual == 'quadro' %}<button class="orb-nav-link" type="button" data-painel-quadro>{% include "orbita/icone.html" with nome="metricas" only %}<span>Painéis e relatórios</span></button>{% endif %}
+              {% if atual == 'quadro' %}<a class="orb-nav-link" href="{% url 'quadro' quadro.id %}?visao=painel" data-painel-quadro>{% include "orbita/icone.html" with nome="metricas" only %}<span>Painéis e relatórios</span></a>{% endif %}
               <a class="orb-nav-link" href="{% url 'arquivos_quadro' quadro.id %}"{% if atual == 'arquivos_quadro' %} aria-current="page"{% endif %}>
                 {% include "orbita/icone.html" with nome="arquivo" only %}<span>Arquivos</span>
               </a>
