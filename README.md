@@ -83,6 +83,20 @@ a partir de qualquer dia dela.
   ativo da mesma área e exclui subitens e cancelamentos. Com a página visível,
   consulta o quadro conectado a cada 30 segundos.
 
+Use **⋯** no cabeçalho de uma coluna para configurar o nome, a largura e a
+cor de destaque. Em **Editar opções e cores**, escolha a cor ao lado de cada
+nome. Listas e tags aceitam novas opções. Status e prioridade preservam o
+significado das etapas ao alterar seus nomes e cores.
+
+- **Mover coluna** permite escolher a posição de destino em todo o quadro.
+- **Duplicar coluna** oferece uma cópia com ou sem valores. Para campos únicos
+  do planejamento e indicadores calculados, cria um retrato em texto.
+- **Alterar tipo de coluna** verifica os valores em todas as tarefas. Quando há
+  incompatibilidades, preserva a coluna original e cria uma cópia só com os
+  valores convertidos. **Excluir coluna** pede confirmação e permite desfazer.
+- A primeira coluna identifica as tarefas. Seu título e largura podem mudar
+  por visualização. Cargo e duração são definidos pelo planejamento.
+
 No menu **⋯** do quadro, a equipe pode renomear e configurar a tabela.
 Altura das linhas, cabeçalho, coluna fixa e destaque de atrasos são preferências
 do usuário neste navegador. A prévia lateral permite pesquisar tarefas sem sair da página.

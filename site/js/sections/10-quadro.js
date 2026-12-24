@@ -86,6 +86,8 @@
   const AVATARES = ['a', 'b', 'c', 'd', 'e', 'f'];
 
   const ICONES = {
+    ajustes: '<path d="M3 6h4m4 0h6M3 14h8m4 0h2"/><circle cx="9" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>',
+    ocultar: '<path d="M2 10q8-12 16 0-8 12-16 0M3 3l14 14"/><circle cx="10" cy="10" r="3"/>',
     alca: '<g fill="currentColor" stroke="none"><circle cx="7.5" cy="5" r="1.3"/><circle cx="12.5" cy="5" r="1.3"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="12.5" cy="10" r="1.3"/><circle cx="7.5" cy="15" r="1.3"/><circle cx="12.5" cy="15" r="1.3"/></g>',
     pontos: '<g fill="currentColor" stroke="none"><circle cx="4.5" cy="10" r="1.4"/><circle cx="10" cy="10" r="1.4"/><circle cx="15.5" cy="10" r="1.4"/></g>',
     seta: '<path d="m5.5 8 4.5 4.5L14.5 8"/>',
@@ -474,6 +476,7 @@
     raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, passaSimples, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens,
+    edicao: () => edicao,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
   });
@@ -481,10 +484,7 @@
   $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
     `<button type="button" class="qd-btn qd-btn--sutil cc-abrir" data-mod="colunas" data-k="central-colunas" aria-haspopup="dialog" title="Central de colunas">${ico('mais')}Coluna</button>`);
   const ordemColunas = () => [...modulos.layout().colunas, ...colunasPlano()].filter(modulos.visivel);
-  const cabecalhoColuna = (c, gid) => c.plano
-    ? `<th scope="col" class="qd-cab-col qd-cab-plano" title="${esc(c.nome)}: definido em Planejar etapas"><span>${esc(c.nome)}</span></th>`
-    : modulos.cabecalho(c, gid);
-
+  const cabecalhoColuna = modulos.cabecalho;
   function htmlPlano(t) {
     const detalhes = [CARGOS[t.cargo], t.dias && plural(t.dias, 'dia útil', 'dias úteis')].filter(Boolean);
     return detalhes.length ? `<span class="qd-detalhe-plano">${esc(detalhes.join(' · '))}</span>` : '';
@@ -616,7 +616,7 @@
       <table class="qd-tabela" style="--qd-cols:${cols.length}" aria-labelledby="${idT}" ${g.recolhido ? 'hidden' : ''}>
         <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa" data-col="tarefa"${modulos.aba().largura_tarefa ? ` style="width:${modulos.aba().largura_tarefa}px"` : ''}>${cols.map((c) => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${c.largura ? ` style="width:${c.largura}px"` : ''}>`).join('')}<col class="qd-col-fim"></colgroup>
         <thead><tr>
-            <td class="qd-c-alca"><div class="qd-alca-cel"><input type="checkbox" class="qd-sel" data-sel-grupo="${g.id}" data-k="selg:${g.id}" aria-label="Selecionar as tarefas de ${nome}"></div></td><th scope="col" class="qd-c-tarefa">Tarefa<span class="qd-redim" data-redim="tarefa" aria-hidden="true"></span></th>
+            <td class="qd-c-alca"><div class="qd-alca-cel"><input type="checkbox" class="qd-sel" data-sel-grupo="${g.id}" data-k="selg:${g.id}" aria-label="Selecionar as tarefas de ${nome}"></div></td><th scope="col" class="qd-c-tarefa">${modulos.tituloTarefa(g.id)}<span class="qd-redim" data-redim="tarefa" aria-hidden="true"></span></th>
             ${cols.map((c) => cabecalhoColuna(c, g.id)).join('')}
             <th scope="col" class="qd-c-fim"><button type="button" class="qd-ibtn" data-mod="colunas" data-k="colunas:${g.id}" aria-label="Adicionar coluna" title="Adicionar coluna">${ico('mais')}</button></th>
           </tr>
@@ -873,8 +873,8 @@
     const rolagens = lerRolagens();
 
     const statusColuna=modulos.layout().colunas.find(c=>c.id==='status') || {tipo:'status'};
-    for(const [id,nome] of modulos.etiquetas(statusColuna)){
-      ST[id].rotulo=nome;
+    for (const [id, nome] of modulos.etiquetas(statusColuna)) {
+      Object.assign(ST[id], { rotulo: nome }, modulos.estiloOpcao(statusColuna, id));
       const opcao=selStatus.querySelector('option[value="'+id+'"]'); if(opcao)opcao.textContent=nome;
     }
     sincronizarAbas();

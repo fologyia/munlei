@@ -163,7 +163,6 @@ window.criarModulosQuadro = function (ctx) {
     curva: ['curva', 'Previsto e real acumulados'],
     farol: ['farol', 'O que venceu, o que vence e por quê'],
   };
-  const CORES_PRIORIDADE = { Urgente: '#333', Alta: '#482098', Média: '#565bce', Baixa: '#377bc9' };
   const painel = document.getElementById('qd-compartilhado');
   const quadros = JSON.parse(document.getElementById('qd-quadros')?.textContent || '[]').filter((q) => q.id !== painel?.dataset.quadro);
   const catalogo = (tipo, nome, id = uid('m')) => ({ id, tipo, nome });
@@ -223,10 +222,15 @@ window.criarModulosQuadro = function (ctx) {
   const escolha = (rotulo, nome, itens, v, vazio = 'Selecionar…') =>
     `<label>${esc(rotulo)}<select name="${nome}"><option value="">${esc(vazio)}</option>${itens.map(([id, txt]) => `<option value="${esc(id)}"${v === id ? ' selected' : ''}>${esc(txt)}</option>`).join('')}</select></label>`;
   function inserir(lista, item, depois) {
-    lista.splice(depois ? lista.indexOf(depois) + 1 : lista.length, 0, item);
+    lista.splice(depois === null ? 0 : depois ? lista.indexOf(depois) + 1 : lista.length, 0, item);
+  }
+  function botaoColuna(c, gid) {
+    const estilo = cfg.hex(c.cor) ? ` style="box-shadow:inset 0 3px ${c.cor}"` : '';
+    return `<button type="button" class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="Opções da coluna ${esc(c.nome)}" aria-haspopup="menu" aria-label="Opções da coluna ${esc(c.nome)}"${estilo}><span>${esc(c.nome)}</span><i aria-hidden="true">${ico('pontos')}</i></button>`;
   }
   function cabecalho(c, gid) {
-    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}"><button class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="${esc(c.nome)}" aria-label="Opções da coluna ${esc(c.nome)}"><span>${esc(c.nome)}</span><i aria-hidden="true">${ico('seta')}</i></button><span class="qd-redim" data-redim="${esc(c.id)}" aria-hidden="true"></span></th>`;
+    if (c.plano) return `<th scope="col" class="qd-cab-col qd-cab-plano">${botaoColuna(c, gid)}</th>`;
+    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}">${botaoColuna(c, gid)}<span class="qd-redim" data-redim="${esc(c.id)}" aria-hidden="true"></span></th>`;
   }
   let ultimasAbas;
   function abas() {
@@ -378,8 +382,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   function salvarModeloColuna(c) {
     const modelos = modelosColuna();
-    const { nome, tipo, opcoes } = c;
-    const pronto = { nome, tipo, opcoes };
+    const { nome, tipo, opcoes, cores, cor } = c;
+    const pronto = { nome, tipo, opcoes, cores, cor };
     const outras = modelos.filter((item) => item.nome !== nome || item.tipo !== tipo);
     try {
       localStorage.setItem(chaveModelos, JSON.stringify([...outras.slice(-49), pronto]));
@@ -420,6 +424,8 @@ window.criarModulosQuadro = function (ctx) {
       const nova = catalogo(tipo, modelo?.nome || tipos[tipo][0], original ? tipo : uid('c'));
       if (tipo === 'lista') nova.opcoes = modelo?.opcoes || ['Opção 1', 'Opção 2'];
       else if (modelo?.opcoes) nova.opcoes = modelo.opcoes;
+      if (cfg.hex(modelo?.cor)) nova.cor = modelo.cor;
+      if (Array.isArray(modelo?.cores) && modelo.cores.every(cfg.hex)) nova.cores = modelo.cores;
       if (larguras[tipo]) nova.largura = larguras[tipo];
       if (conectar) {
         const conexao = catalogo('quadro', tipos.quadro[0], uid('c'));
@@ -466,45 +472,47 @@ window.criarModulosQuadro = function (ctx) {
     const ids = c.tipo === 'status' ? statusIds : prioridades;
     return ids.map((id, i) => [id, c.opcoes?.[i] || (c.tipo === 'status' ? statusNomes[i] : id)]);
   }
-  function editarEtiquetas(b, c) {
-    formulario(
-      b,
-      'Editar etiquetas',
-      etiquetas(c)
-        .map(([id, n], i) => entrada(n, 'r' + i, n, 'text', 'maxlength="80" required'))
-        .join(''),
-      (f) => {
-        c.opcoes = etiquetas(c).map(([, n], i) => f.get('r' + i).trim() || n);
-        concluir();
-      },
-    );
-  }
+  const cfg = window.criarConfiguracaoColunas(ctx, {
+    layout, aba, tipos, unicas: UNICAS, quadros, etiquetas, tagsDe, valor, visivel: c => visivel(c), concluir, escolha, entrada,
+    escolhasDe: v => escolhasDe(v),
+  });
+  const editarEtiquetas = cfg.editarOpcoes, editarOpcoes = cfg.editarOpcoes;
+  const principal = () => ({ id: 'nome', nome: aba().nome_tarefa || 'Tarefa', tipo: 'texto' });
   function menuColuna(b, c) {
-    const itens = [
-      op('nome', 'Renomear', 'lapis'),
-      op('nova', 'Adicionar coluna à direita'),
-      op('ocultar', 'Ocultar coluna', 'seta'),
-      op('asc', 'Ordenar crescente', 'subir'),
-      op('desc', 'Ordenar decrescente', 'descer'),
-    ];
-    if (['status', 'prioridade'].includes(c.tipo))
-      itens.unshift(op('etiquetas', 'Editar etiquetas', 'lapis'));
-    if (c.tipo === 'lista') itens.push(op('opcoes', 'Editar opções', 'lapis'));
+    const tarefaFixa = c.id === 'nome', livre = !tarefaFixa && !c.plano;
+    const separador = '<hr role="separator">';
+    const itens = [`<div class="cfg-titulo"><strong>${esc(c.nome)}</strong><small>${esc(c.plano ? 'Planejamento' : tarefaFixa ? 'Coluna principal' : tipos[c.tipo][0])}</small></div>`];
+    if (!c.plano) itens.push(op('config', 'Configurações', 'ajustes'));
+    if (['lista','tags','status','prioridade'].includes(c.tipo))
+      itens.push(op('opcoes', 'Editar opções e cores', 'lapis'));
     if (c.tipo === 'formula') itens.push(op('formula', 'Configurar fórmula', 'lapis'));
-    if (c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
+    if (livre && c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
       itens.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
-    if (!UNICAS.includes(c.tipo)) itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'));
-    if (![...UNICAS, 'formula'].includes(c.tipo))
-      itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
-    if (!UNICAS.includes(c.tipo)) itens.push(op('duplicar', 'Duplicar coluna', 'trocar'));
-    itens.push(
-      op('esquerda', 'Mover para a esquerda', 'subir'),
-      op('direita', 'Mover para a direita', 'descer'),
-      op('excluir', 'Excluir coluna', 'lixeira'),
-    );
+    itens.push(separador, op('asc', 'Ordenar crescente', 'subir'), op('desc', 'Ordenar decrescente', 'descer'));
+    if (aba().ordenar === c.id || aba().ordens?.some(r => r.coluna === c.id)) itens.push(op('limpar', 'Remover ordenação', 'fechar'));
+    itens.push(separador, op('duplicar', 'Duplicar coluna', 'copiar'));
+    if (!c.plano) itens.push(op('nova', 'Adicionar coluna à direita'));
+    if (livre) {
+      itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'), op('mover', 'Mover coluna', 'alca'));
+      if (![...UNICAS, 'formula'].includes(c.tipo)) itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
+    }
+    itens.push(separador);
+    if (livre) itens.push(op('nome', 'Renomear', 'lapis'));
+    if (!tarefaFixa) itens.push(op('ocultar', 'Ocultar coluna', 'ocultar'));
+    if (livre) itens.push(op('excluir', 'Excluir coluna', 'lixeira'));
+    if (!livre) itens.push(`<p class="qm-nota">${c.plano ? 'Definida em Planejar etapas.' : 'A primeira coluna identifica cada tarefa e fica fixa.'}</p>`);
     menu(b, c.nome, itens, (acao) => {
+      if (acao === 'config') return cfg.configurar(b, c);
+      if (acao === 'opcoes') return editarOpcoes(b, c);
+      if (acao === 'tipo') return cfg.alterarTipo(b, c);
+      if (acao === 'mover') return cfg.mover(b, c);
+      if (acao === 'duplicar') return cfg.duplicar(b, c);
+      if (acao === 'limpar') {
+        if (aba().ordenar === c.id) { delete aba().ordenar; delete aba().desc; }
+        if (aba().ordens) aba().ordens = aba().ordens.filter(r => r.coluna !== c.id);
+        return concluir();
+      }
       if (acao === 'modelo') return salvarModeloColuna(c);
-      if (acao === 'etiquetas') return editarEtiquetas(b, c);
       if (acao === 'nome') return renomear(b, c);
       if (acao === 'chave') {
         const usar = !c.chave;
@@ -521,50 +529,16 @@ window.criarModulosQuadro = function (ctx) {
         concluir();
         return;
       }
-      if (acao === 'nova') return adicionarColuna(b, c);
+      if (acao === 'nova') return adicionarColuna(b, tarefaFixa ? null : c);
       if (acao === 'formula') return configurarFormula(b, c);
-      if (acao === 'tipo') {
-        const compat = Object.entries(tipos).filter(
-          ([id]) => !UNICAS.includes(id) && id !== c.tipo && (id !== 'quadro' || quadros.length),
-        );
-        return menu(
-          b,
-          'Alterar tipo da coluna',
-          compat.map(([id, [nome]]) => op(id, nome, 'trocar')),
-          (tipo) => {
-            // A representação de uma coluna convertida é independente dos campos de planejamento.
-            if (['pessoa', 'status', 'prazo', 'crono'].includes(c.id)) {
-              const antiga = c.id;
-              c.id = uid('c');
-              for (const t of dados().tarefas) {
-                const v = antiga === 'crono' ? [t.inicio, t.fim].filter(Boolean).join('/') : t[antiga];
-                if (v) (t.campos ||= {})[c.id] = v;
-              }
-              for (const a of layout().abas) if (a.ordenar === antiga) a.ordenar = c.id;
-            }
-            c.tipo = tipo;
-            delete c.chave;
-            if (tipo === 'lista')
-              c.opcoes ||= [
-                ...new Set(
-                  dados()
-                    .tarefas.map((t) => valor(c, t))
-                    .filter(Boolean),
-                ),
-              ]
-                .slice(0, 80)
-                .map((x) => x.slice(0, 80));
-            concluir();
-          },
-        );
-      }
-      if (acao === 'opcoes')
-        return editarOpcoes(b, c);
       const lista = layout().colunas;
-      if (acao === 'excluir') {
+      if (acao === 'excluir') return cfg.excluir(b, c, () => {
         // as visualizações param de agrupar, ordenar e filtrar por ela; o desfazer devolve esses ajustes
         const abasAntes = structuredClone(layout().abas);
+        if (ui.avancado?.regras.some(r => r.campo === c.id)) ui.avancado = null;
         for (const a of layout().abas) {
+          if (a.data?.split(':')[0] === c.id) delete a.data;
+          for (const w of a.widgets || []) if (w.coluna === c.id) delete w.coluna;
           if (a.agrupar === c.id) delete a.agrupar;
           if (a.ordenar === c.id) {
             delete a.ordenar;
@@ -593,45 +567,18 @@ window.criarModulosQuadro = function (ctx) {
             });
             for (const era of abasAntes) {
               const a = layout().abas.find((x) => x.id === era.id);
-              for (const k of ['agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas']) if (a && k in era) a[k] = era[k];
+              for (const k of ['agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
             }
             return { msg: 'coluna restaurada' };
           },
         });
-        return;
-      }
+      });
       if (acao === 'ocultar') {
-        if (aba().ocultas) aba().ocultas.push(c.id);
-        else c.oculta = true;
-      }
-      if (acao === 'duplicar' && lista.length < 80) {
-        const copia = { ...structuredClone(c), id: uid('c'), nome: (c.nome + ' (cópia)').slice(0, 80) };
-        delete copia.chave;
-        inserir(lista, copia, c);
-        for (const t of dados().tarefas) {
-          const v = Object.hasOwn(t, c.id)
-            ? t[c.id]
-            : c.id === 'crono'
-              ? [t.inicio, t.fim].filter(Boolean).join('/')
-              : valor(c, t);
-          if (v) (t.campos ||= {})[copia.id] = v;
-        }
+        if (!aba().ocultas) aba().ocultas = lista.filter(x => x.oculta).map(x => x.id);
+        aba().ocultas.push(c.id);
         concluir();
-        registrarDesfazer({
-          manter: true,
-          msg: `Coluna “${c.nome}” duplicada.`,
-          desfazer: () => {
-            const i = layout().colunas.findIndex((x) => x.id === copia.id);
-            if (i >= 0) layout().colunas.splice(i, 1);
-            for (const t of dados().tarefas) if (t.campos) delete t.campos[copia.id];
-            return { msg: 'cópia da coluna retirada' };
-          },
-        });
-        return;
       }
-      if (acao === 'esquerda' || acao === 'direita') deslocar(lista, c, acao === 'esquerda' ? -1 : 1);
-      concluir();
-    });
+    }, 'cfg-menu');
   }
   function configurarFormula(b, c) {
     const numeros = layout()
@@ -1113,12 +1060,16 @@ window.criarModulosQuadro = function (ctx) {
     }
     return [...unicas.values()];
   }
-  const chipTag = (tag) => `<span data-cor="${ctx.normalizar(tag).charCodeAt(0) % 5}">${esc(tag)}</span>`;
+  function estiloChip(c, v) {
+    const { cor, texto } = cfg.estiloOpcao(c, v);
+    return cor ? ` style="background:${cor};color:${texto}"` : '';
+  }
+  const chipTag = (c, tag) => `<span${estiloChip(c, tag)} data-cor="${ctx.normalizar(tag).charCodeAt(0) % 5}">${esc(tag)}</span>`;
   function editarTags(b, c, v, gravar) {
-    const sugestoes = tagsDe(dados().tarefas.flatMap((t) => tagsDe(valor(c, t))).join(',')).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const sugestoes = tagsDe([...(c.opcoes || []), ...dados().tarefas.flatMap((t) => tagsDe(valor(c, t)))].join(',')).sort((a, b) => a.localeCompare(b, 'pt-BR'));
     const usadas = new Map(sugestoes.map((tag) => [ctx.normalizar(tag), tag]));
     const el = formulario(b, c.nome, entrada('Separe as tags por vírgula', 'v', v, 'text', 'maxlength="4000" placeholder="Ex. Campo, Parada"') +
-      `<div class="cc-sugestoes">${sugestoes.map((tag, i) => `<button type="button" data-tag="${i}">${esc(tag)}</button>`).join('')}</div>`,
+      `<div class="cc-sugestoes">${sugestoes.map((tag, i) => `<button type="button" data-tag="${i}"${estiloChip(c, tag)}>${esc(tag)}</button>`).join('')}</div>`,
       (f) => {
         const texto = tagsDe(f.get('v')).map((tag) => usadas.get(ctx.normalizar(tag)) || tag).join(', ');
         if (texto.length > 4000) return avisar('Use até 4.000 caracteres nas tags.');
@@ -1271,11 +1222,10 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'link' && /^https?:\/\//i.test(v))
       return `<span class="qm-link"><a href="${esc(v)}" target="_blank" rel="noopener noreferrer" title="${esc(v)}">${esc(v.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, ''))}</a><button ${base} class="qd-ibtn" aria-haspopup="dialog" aria-label="Editar ${esc(rotulo)}: ${esc(v)}">${ico('lapis')}</button></span>`;
     let classe = '', estilo = '', miolo = esc(texto);
-    if (c.tipo === 'status' && ST[v]) [classe, estilo] = [' is-cor', ` style="background:${ST[v].cor};color:${ST[v].texto}"`];
-    if (c.tipo === 'prioridade' && v) classe = ' is-cor';
+    if (['status', 'prioridade'].includes(c.tipo) && v) [classe, estilo] = [' is-cor', estiloChip(c, v)];
     if (['texto', 'doc', 'longo'].includes(c.tipo)) classe = ' is-texto';
-    if (c.tipo === 'tags' && v) miolo = `<span class="cc-tags">${tagsDe(v).map(chipTag).join('')}</span>`;
-    if (texto && c.tipo === 'lista') miolo = `<span class="qm-chip-valor">${esc(texto)}</span>`;
+    if (c.tipo === 'tags' && v) miolo = `<span class="cc-tags">${tagsDe(v).map(tag => chipTag(c, tag)).join('')}</span>`;
+    if (texto && c.tipo === 'lista') miolo = `<span class="qm-chip-valor"${estiloChip(c, v)}>${esc(texto)}</span>`;
     if (texto && c.tipo === 'crono') miolo = `<span class="qm-periodo">${esc(texto)}</span>`;
     if (texto && c.tipo === 'pessoa') [classe, miolo] = [' is-pessoa', `${ctx.htmlAvatar(pessoa(v), 24)}<span>${esc(texto)}</span>`];
     const abre = ['prazo', 'crono', 'link', 'doc', 'tags', 'semana', 'longo'].includes(c.tipo) ? 'dialog' : ['status', 'prioridade', 'pessoa', 'lista', 'quadro'].includes(c.tipo) ? 'menu' : '';
@@ -1306,9 +1256,14 @@ window.criarModulosQuadro = function (ctx) {
         return lista.length ? `<span class="qd-sum-num"><span><strong>${lista.filter((t) => valor(c, t)).length}</strong> / ${lista.length}</span></span>` : '';
       case 'farol':
         return bateria(Object.keys(FAROL).flatMap((k) => lista.filter((t) => farolDe(t)?.[0] === k).map(() => [FAROL[k][0], FAROL[k][2]])));
+      case 'lista':
+        return c.cores?.length ? bateria(lista.flatMap(t => {
+          const v = valor(c, t);
+          return v ? [[v, cfg.estiloOpcao(c, v).cor || '#c4c4c4']] : [];
+        })) : '';
       case 'status':
       case 'prioridade': {
-        const cor = (id) => (c.tipo === 'status' ? ST[id].cor : CORES_PRIORIDADE[id]);
+        const cor = id => cfg.estiloOpcao(c, id).cor;
         return bateria(etiquetas(c).flatMap(([id, nome]) => lista.filter((t) => valor(c, t) === id).map(() => [nome, cor(id)])));
       }
       case 'prazo':
@@ -1372,8 +1327,9 @@ window.criarModulosQuadro = function (ctx) {
     const item = ([id, nome]) => {
       const base = `type="button" role="menuitemradio" tabindex="-1" aria-checked="${id === v}" data-op="v:${esc(id)}" data-nome="${esc(ctx.normalizar(nome))}"`;
       const marca = ico('check', 'qd-check');
-      if (c.tipo === 'status') return `<button ${base} class="qd-op-status" style="--st:${ST[id].cor};--st-txt:${ST[id].texto}">${esc(nome)}${marca}</button>`;
-      if (c.tipo === 'prioridade') return `<button ${base} class="qd-op-status" style="--st:${CORES_PRIORIDADE[id]};--st-txt:#fff">${esc(nome)}${marca}</button>`;
+      const { cor, texto } = cfg.estiloOpcao(c, id);
+      if (cores) return `<button ${base} class="qd-op-status" style="--st:${cor};--st-txt:${texto}">${esc(nome)}${marca}</button>`;
+      if (cor) return `<button ${base} class="qd-menu-item"><i class="cfg-ponto" style="background:${cor}"></i><span>${esc(nome)}</span>${marca}</button>`;
       return `<button ${base} class="qd-menu-item">${c.tipo === 'pessoa' ? ctx.htmlAvatar(pessoa(id), 26) : ''}<span>${esc(nome)}</span>${marca}</button>`;
     };
     const lista = c.tipo === 'lista', busca = lista || (!cores && itens.length > 7);
@@ -1424,26 +1380,6 @@ window.criarModulosQuadro = function (ctx) {
       if (campo.value.trim()) (el.querySelector('[data-livres] [data-nome]:not([hidden])') || (criar?.hidden ? null : criar))?.click();
     });
     filtrar();
-  }
-  /** Renomear uma opção vale para as tarefas que já a usam; apagar o texto tira a opção da lista. */
-  function editarOpcoes(b, c) {
-    const antes = [...(c.opcoes || [])];
-    formulario(
-      b,
-      'Editar opções',
-      `<div class="qm-opcoes">${antes.map((n, i) => `<input name="o${i}" value="${esc(n)}" maxlength="80" aria-label="Opção ${i + 1}">`).join('')}</div>` +
-        area('Novas opções (uma por linha)', 'novas', '', 4000),
-      (f) => {
-        const depois = antes.map((_, i) => f.get('o' + i).trim());
-        for (const t of dados().tarefas) {
-          const i = antes.indexOf(valor(c, t));
-          if (i >= 0 && depois[i] && depois[i] !== antes[i]) t.campos[c.id] = depois[i];
-        }
-        const novas = f.get('novas').split('\n').map((s) => s.trim().slice(0, 80));
-        c.opcoes = [...new Set([...depois, ...novas].filter(Boolean))].slice(0, 80);
-        concluir(b.dataset.k);
-      },
-    );
   }
   function editarValor(b, c, t) {
     if (c.tipo === 'formula') return configurarFormula(b, c);
@@ -1597,8 +1533,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   /** Cor da etiqueta: filtros e grupos usam a mesma da célula. */
   function corDaOpcao(id, v) {
-    const tipo = coluna(id)?.tipo;
-    return id === 'farol' ? FAROL[v]?.[2] : id === 'status' || tipo === 'status' ? ST[v]?.cor : tipo === 'prioridade' ? CORES_PRIORIDADE[v] : '';
+    const c = coluna(id);
+    return id === 'farol' ? FAROL[v]?.[2] : c ? cfg.estiloOpcao(c, v).cor : id === 'status' ? ST[v]?.cor : '';
   }
   /** Um bloco por coluna, com as opções e quantas tarefas têm cada uma. */
   function facetas(campos, filtros) {
@@ -2072,7 +2008,7 @@ window.criarModulosQuadro = function (ctx) {
         novoDemo(b);
         break;
       case 'coluna':
-        menuColuna(b, c);
+        menuColuna(b, b.dataset.id === 'nome' ? principal() : c || ctx.colunasPlano().find(x => x.id === b.dataset.id));
         break;
       case 'valor':
         editarValor(b, c, tarefa(b.dataset.tarefa));
@@ -2207,6 +2143,8 @@ window.criarModulosQuadro = function (ctx) {
     gruposDaVisao,
     corDaOpcao,
     cabecalho,
+    tituloTarefa: gid => botaoColuna(principal(), gid),
+    estiloOpcao: cfg.estiloOpcao,
     celula,
     etiquetas,
     editarEtiquetas,

@@ -29,6 +29,25 @@ class ModulosDoQuadroTestes(SimpleTestCase):
             "referencias": [{"tipo": "link", "nome": "Proposta", "valor": "https://exemplo.com/p"}],
         })
 
+    def test_cores_e_nomes_das_colunas_acompanham_a_configuracao(self):
+        layout = self.documento["layout"]
+        layout["abas"][0]["nome_tarefa"] = "Projeto"
+        for tipo in ("status", "prioridade", "lista", "tags"):
+            layout["colunas"].append({
+                "id": tipo, "nome": tipo, "tipo": tipo, "largura": 190,
+                "cor": "#32a7c1", "opcoes": ["A", "B"], "cores": ["#0022AA", "#DDAA22"],
+            })
+        salvo = validar_documento(self.documento, set())
+        self.assertEqual(salvo["layout"], layout)
+
+    def test_cor_deve_ser_hexadecimal_e_corresponder_a_uma_opcao(self):
+        coluna = {"id": "fase", "nome": "Fase", "tipo": "lista", "opcoes": ["Obra"]}
+        for dados in ({"cor": "red"}, {"cor": 1}, {"cores": ["#fffffe; display:none"]},
+                      {"cores": [None]}, {"cores": ["#000000", "#111111"]}, {"cores": "#112233"}):
+            with self.subTest(dados=dados), self.assertRaises(ValidationError):
+                self.documento["layout"]["colunas"] = [coluna | dados]
+                validar_documento(self.documento, set())
+
     def test_cliente_anterior_preserva_layout_valores_e_anexos(self):
         antigo = deepcopy(self.documento)
         del antigo["layout"]

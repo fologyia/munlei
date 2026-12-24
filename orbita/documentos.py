@@ -103,11 +103,22 @@ def validar_modulos(layout):
             coluna["oculta"] = True
         if original.get("chave") is True and coluna["tipo"] == "texto" and not any(c.get("chave") for c in colunas):
             coluna["chave"] = True  # identifica a linha ao reimportar uma planilha
-        if coluna["tipo"] == "lista" or (coluna["tipo"] in ("status", "prioridade") and "opcoes" in original):
+        if coluna["tipo"] == "lista" or (coluna["tipo"] in ("status", "prioridade", "tags") and "opcoes" in original):
             opcoes = original.get("opcoes", [])
             if not isinstance(opcoes, list) or len(opcoes) > 80:
                 raise ValidationError("Lista de opções inválida.")
             coluna["opcoes"] = [texto(opcao, 80, "Opção") for opcao in opcoes]
+            if "cores" in original:
+                cores = original["cores"]
+                if (not isinstance(cores, list) or len(cores) > len(opcoes)
+                        or any(not isinstance(c, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in cores)):
+                    raise ValidationError("Cores das opções inválidas.")
+                coluna["cores"] = cores
+        if "cor" in original:
+            cor = original["cor"]
+            if not isinstance(cor, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", cor):
+                raise ValidationError("Cor da coluna inválida.")
+            coluna["cor"] = cor
         if original.get("formula"):
             coluna["formula"] = texto(original["formula"], 160, "Fórmula")
         largura = original.get("largura")
@@ -117,6 +128,8 @@ def validar_modulos(layout):
     abas = []
     for original, aba in itens(layout.get("abas"), TIPOS_ABA):
         if aba["tipo"] == "tabela":
+            if "nome_tarefa" in original:
+                aba["nome_tarefa"] = texto(original["nome_tarefa"], 80, "Título da tarefa")
             largura = original.get("largura_tarefa")
             if type(largura) is int and LARGURA_TAREFA[0] <= largura <= LARGURA_TAREFA[1]:
                 aba["largura_tarefa"] = largura
