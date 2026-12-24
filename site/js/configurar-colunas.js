@@ -454,7 +454,11 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
           lista.splice(lista.indexOf(c), 1, nova);
           for (const a of layout().abas) {
             if (a.filtros) delete a.filtros[c.id];
-            if (a.agrupar === c.id) a.agrupar = nova.id;
+            if (a.agrupar === c.id) {
+              if (a.tipo === 'kanban' && !['prioridade', 'status'].includes(nova.tipo) && nova.id !== 'pessoa') delete a.agrupar;
+              else a.agrupar = nova.id;
+            }
+            if (a.cartao) a.cartao = a.cartao.map(id => id === c.id ? nova.id : id);
             if (a.ordenar === c.id) a.ordenar = nova.id;
             for (const ordem of a.ordens || []) if (ordem.coluna === c.id) ordem.coluna = nova.id;
             if (a.ocultas) a.ocultas = a.ocultas.map(id => id === c.id ? nova.id : id);

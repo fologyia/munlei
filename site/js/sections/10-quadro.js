@@ -483,11 +483,6 @@
     `<button type="button" class="qd-btn qd-btn--sutil cc-abrir" data-mod="colunas" data-k="central-colunas" aria-haspopup="dialog" title="Central de colunas">${ico('mais')}Coluna</button>`);
   const ordemColunas = () => [...modulos.layout().colunas, ...colunasPlano()].filter(modulos.visivel);
   const cabecalhoColuna = modulos.cabecalho;
-  function htmlPlano(t) {
-    const detalhes = [CARGOS[t.cargo], t.dias && plural(t.dias, 'dia útil', 'dias úteis')].filter(Boolean);
-    return detalhes.length ? `<span class="qd-detalhe-plano">${esc(detalhes.join(' · '))}</span>` : '';
-  }
-
   const htmlCelula = (c, t) => (Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t));
   /** No painel aparecem todas as colunas, inclusive as que a visualização esconde. */
   const colunasDoPainel = () => [...modulos.layout().colunas, ...colunasPlano()];
@@ -745,42 +740,231 @@
     }
   }
 
-  function htmlCard(t) {
-    const g = grupo(t.grupo);
-    const p = pessoa(t.pessoa);
-    const nome = esc(t.nome);
-    const late = atrasada(t);
-    return `<li class="qd-card" data-id="${t.id}" draggable="true" style="${estiloGrupo(g)}">
-      ${dados.grupos.length > 1 ? `<p class="qd-card__grupo"><span class="qd-card__ponto" aria-hidden="true"></span><span class="sr-only">Grupo: </span><span class="qd-card__gnome" title="${esc(g.nome)}">${esc(g.nome)}</span></p>` : ''}
+  // Cada aba guarda a dimensão do Kanban e os campos visíveis de seus cartões.
+  const barraKanban = document.createElement('div');
+  barraKanban.className = 'kb-barra';
+  barraKanban.hidden = true;
+  painelKanban.before(barraKanban);
+
+  function agrupamentosKanban() {
+    const colunas = modulos.layout().colunas;
+    const status = colunas.find(c => c.id === 'status') || { id: 'status', tipo: 'status', nome: 'Status' };
+    const responsavel = { id: 'pessoa', tipo: 'pessoa', nome: 'Responsável' };
+    return [status, ...colunas.filter(c => c.tipo === 'prioridade'), responsavel,
+      ...colunas.filter(c => c.tipo === 'status' && c.id !== 'status')];
+  }
+  function agrupamentoKanban() {
+    const campos = agrupamentosKanban();
+    return campos.find(c => c.id === modulos.aba().agrupar) || campos[0];
+  }
+  function nomeAgrupamento(c) {
+    const tipo = c.tipo === 'prioridade' ? 'Prioridade' : 'Status';
+    return c.tipo === 'pessoa' || c.nome === tipo ? c.nome : `${tipo} · ${c.nome}`;
+  }
+  function escolherAgrupamento(b) {
+    const campos = agrupamentosKanban(), atual = agrupamentoKanban();
+    const itens = campos.map(c => `<button type="button" class="qd-menu-item" role="menuitemradio" aria-checked="${c.id === atual.id}" data-op="${esc(c.id)}">
+      ${ico(c.tipo === 'pessoa' ? 'usuario' : 'kanban')}<span>${esc(nomeAgrupamento(c))}</span>${c.id === atual.id ? ico('check') : ''}</button>`);
+    if (!campos.some(c => c.tipo === 'prioridade') && podePlanejar)
+      itens.splice(1, 0, itemMenu('@nova', 'Adicionar coluna Prioridade', 'mais'));
+    abrirPop(b, { rotulo: 'Agrupar por', classe: 'qd-pop--menu kb-menu', html: itens.join(''), alinhar: 'inicio',
+      aoAcao: id => {
+        fecharPop(true);
+        if (id === '@nova') {
+          const cols = modulos.layout().colunas;
+          if (cols.length >= 80) return avisar('O quadro já tem 80 colunas. Remova uma para incluir Prioridade.');
+          id = uid('c');
+          cols.push({ id, tipo: 'prioridade', nome: 'Prioridade' });
+        }
+        if (id === atual.id) return;
+        modulos.aba().agrupar = id;
+        salvar();
+        render({ foco: 'kb-grupo' });
+        $('[data-rolagem-k]')?.scrollTo(0, 0);
+        anunciar('Kanban agrupado por ' + nomeAgrupamento(agrupamentoKanban()));
+      },
+    });
+  }
+
+  function camposCartao() {
+    const cols = modulos.layout().colunas;
+    const itens = [{ id: '@grupo', nome: 'Grupo' }];
+    for (const id of ['status', 'pessoa', 'prazo', 'crono'])
+      itens.push(cols.find(c => c.id === id) || { id, tipo: id, nome: COLUNAS[id].rotulo });
+    itens.push(...cols.filter(c => !Object.hasOwn(COLUNAS, c.id)), ...COLUNAS_PLANO,
+      { id: 'arquivos', nome: 'Arquivos' }, { id: '@notas', nome: 'Atualizações' }, { id: '@sub', nome: 'Subitens' });
+    return itens;
+  }
+  function padraoCartao(campos) {
+    const agrupamento = agrupamentoKanban();
+    return campos.filter(c => c.chave || ['prioridade', 'farol'].includes(c.tipo) ||
+      (c.id === 'status' && agrupamento.id !== 'status') ||
+      ['@grupo', 'pessoa', 'prazo', 'cargo', 'dias', 'arquivos', '@notas', '@sub'].includes(c.id)).map(c => c.id);
+  }
+  function personalizarCartoes(b) {
+    const aba = modulos.aba(), campos = camposCartao(), padrao = padraoCartao(campos);
+    const ativos = new Set(aba.cartao || padrao);
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: 'Personalizar cartões', focar: 'input[type=search]',
+      html: `<form>
+        <strong>Personalizar cartões</strong>
+        <p>O nome da tarefa sempre aparece. As escolhas valem para todos nesta aba.</p>
+        <input class="qd-input" type="search" aria-label="Pesquisar campos" placeholder="Pesquisar campos">
+        <div class="kb-acoes"><button type="button" data-todos>Selecionar todos</button><button type="button" data-padrao>Restaurar padrão</button></div>
+        <div class="kb-campos">${campos.map(c => `<label><input type="checkbox" name="campo" value="${esc(c.id)}" ${ativos.has(c.id) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('')}
+          <p hidden>Nenhum campo encontrado.</p></div>
+        <label class="kb-vazios"><input type="checkbox" name="vazios" ${aba.vazios !== false ? 'checked' : ''}>Mostrar colunas vazias</label>
+        <footer><button type="button" class="qd-btn qd-btn--sutil" data-cancelar>Cancelar</button>
+        <button class="qd-btn qd-btn--primario" type="submit">Salvar</button></footer></form>` });
+    const form = el.querySelector('form'), busca = form.querySelector('[type=search]');
+    const caixas = [...form.querySelectorAll('[name=campo]')], todos = form.querySelector('[data-todos]');
+    const visiveis = () => caixas.filter(x => !x.parentElement.hidden);
+    function atualizar() {
+      const lista = visiveis();
+      todos.disabled = !lista.length;
+      todos.textContent = lista.every(x => x.checked) ? 'Desmarcar todos' : 'Selecionar todos';
+      form.querySelector('.kb-campos p').hidden = !!lista.length;
+    }
+    busca.oninput = () => {
+      caixas.forEach(x => { x.parentElement.hidden = !normalizar(x.parentElement.textContent).includes(normalizar(busca.value)); });
+      atualizar();
+    };
+    form.onchange = atualizar;
+    todos.onclick = () => {
+      const lista = visiveis(), marcar = !lista.every(x => x.checked);
+      lista.forEach(x => { x.checked = marcar; });
+      atualizar();
+    };
+    form.querySelector('[data-padrao]').onclick = () => {
+      caixas.forEach(x => { x.checked = padrao.includes(x.value); });
+      form.elements.vazios.checked = true;
+      busca.value = '';
+      busca.oninput();
+    };
+    form.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
+    form.onsubmit = e => {
+      e.preventDefault();
+      aba.cartao = new FormData(form).getAll('campo');
+      if (form.elements.vazios.checked) delete aba.vazios;
+      else aba.vazios = false;
+      fecharPop(false);
+      salvar();
+      render({ foco: 'kb-campos' });
+      anunciar('Cartões atualizados.');
+    };
+    atualizar();
+  }
+
+  function colunasKanban(c = agrupamentoKanban()) {
+    if (c.id === 'status') return STATUS;
+    const vazio = { id: '', rotulo: c.id === 'pessoa' ? 'Sem responsável' : c.tipo === 'prioridade' ? 'Sem prioridade' : 'Em branco',
+      cor: '#e1e5f0', texto: '#394363' };
+    if (c.id === 'pessoa') {
+      const cores = ['#2466bd', '#8840ab', '#08776c', '#aa4b27', '#4550a8', '#a03464'];
+      return [vazio, ...dados.pessoas.map((p, i) => ({ id: p.id, rotulo: p.nome, cor: cores[i % cores.length], texto: '#fff' }))];
+    }
+    return [vazio, ...modulos.etiquetas(c).map(([id, rotulo]) => ({ id, rotulo, ...modulos.estiloOpcao(c, id) }))];
+  }
+  function valorKanban(t, c) {
+    return c.id === 'status' ? etiquetaStatus(t) : c.id === 'pessoa' ? t.pessoa : t.campos?.[c.id] || '';
+  }
+  function novaNaColuna(valor) {
+    const c = agrupamentoKanban();
+    if (c.id === 'status') return novaTarefa({ status: valor });
+    if (c.id === 'pessoa') return novaTarefa({ pessoa: valor });
+    novaTarefa({ campos: { [c.id]: valor } });
+  }
+  function moverCartao(id, destino) {
+    const c = agrupamentoKanban(), t = tarefa(id);
+    if (!t || valorKanban(t, c) === destino) return;
+    if (c.id === 'status') return definirStatus(id, destino);
+    const coluna = colunasKanban(c).find(s => s.id === destino);
+    if (!coluna) return;
+    if (c.id === 'pessoa') {
+      if (!podePlanejar) return;
+      // Troca o responsável principal e mantém os demais sem duplicar nomes.
+      const outros = responsaveis(t).slice(1).filter(x => x !== destino);
+      definirResponsaveis(t, destino ? [destino, ...outros] : []);
+    } else if (destino) (t.campos ||= {})[c.id] = destino;
+    else if (t.campos) delete t.campos[c.id];
+    salvar();
+    render({ foco: `mover:${id}` });
+    registrarDesfazer({ msg: `“${t.nome}” movida para ${coluna.rotulo}.` });
+  }
+  function menuMoverCartao(b, id) {
+    const c = agrupamentoKanban(), t = tarefa(id);
+    if (c.id === 'status') return abrirStatus(b, id, true);
+    const opcoes = colunasKanban(c);
+    const html = opcoes.map((s, i) => `<button type="button" class="qd-menu-item" role="menuitemradio" data-op="${i}" aria-checked="${s.id === valorKanban(t, c)}">
+      <i style="background:${s.cor}"></i><span>${esc(s.rotulo)}</span>${s.id === valorKanban(t, c) ? ico('check') : ''}</button>`).join('');
+    abrirPop(b, { classe: 'qd-pop--menu kb-menu', rotulo: 'Mover para outra coluna', html,
+      aoAcao: i => { fecharPop(true); moverCartao(id, opcoes[i].id); } });
+  }
+
+  function detalheCartao(c, t) {
+    let texto = edicao.textoCelula(c, t);
+    if (texto === '' || texto == null) return '';
+    const titulo = esc(c.nome + ' · ' + texto);
+    if (['prioridade', 'status'].includes(c.tipo)) {
+      const v = c.id === 'status' ? etiquetaStatus(t) : t.campos?.[c.id];
+      const cor = modulos.corDaOpcao(c.id, v) || '#8590aa';
+      return `<span class="kb-tag" title="${titulo}" style="--kb-cor:${cor}"><span class="sr-only">${esc(c.nome)} </span>${esc(texto)}</span>`;
+    }
+    if (c.id === 'crono')
+      return `<span class="kb-crono${t.status === 'feito' ? ' feito' : !encerrada(t) && t.fim && t.fim < hoje() ? ' vencido' : ''}" title="${titulo}">${ico(t.status === 'feito' ? 'check' : 'calendario')}${esc(intervalo(t.inicio, t.fim || t.inicio))}</span>`;
+    if (c.id === 'dias') texto = ehMarco(t) ? 'Marco' : plural(t.dias, 'dia útil', 'dias úteis');
+    if (['hh', 'realizado'].includes(c.id)) texto += ' h';
+    const cor = c.id === 'farol' ? modulos.corDaOpcao(c.id, modulos.valorCampo(t, c.id)) : '';
+    return `<span class="kb-dado${cor ? ' kb-tag' : ''}" style="--kb-cor:${cor}" title="${titulo}"><small>${esc(c.nome)}</small> ${esc(texto)}</span>`;
+  }
+  function htmlCard(t, cfg) {
+    const g = grupo(t.grupo), nome = esc(t.nome), late = atrasada(t);
+    const { tem, detalhes, mover, subitens } = cfg;
+    const ps = tem.has('pessoa') ? responsaveis(t).map(pessoa).filter(Boolean) : [];
+    const pessoas = ps.map(p => p.nome).join(', ');
+    const chips = detalhes.map(c => detalheCartao(c, t)).join('');
+    const n = subitens.get(t.id) || 0;
+    return `<li class="qd-card" data-id="${t.id}" draggable="${mover}" style="${estiloGrupo(g)}">
+      ${tem.has('@grupo') ? `<p class="qd-card__grupo"><span class="qd-card__ponto" aria-hidden="true"></span><span class="sr-only">Grupo: </span><span class="qd-card__gnome" title="${esc(g.nome)}">${esc(g.nome)}</span></p>` : ''}
       <button type="button" class="qd-card__nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span data-txt>${nome}</span></button>
-      ${modulos.cartao(t)}
-      ${htmlPlano(t)}
-      <div class="qd-card__meta">
-        ${p ? `${htmlAvatar(p, 24)}<span class="qd-card__pessoa">${esc(p.nome)}${responsaveis(t).length > 1 ? ` +${responsaveis(t).length - 1}` : ''}</span>` : '<span class="qd-card__pessoa is-vazio">Sem responsável</span>'}
-        ${t.prazo ? `<span class="qd-card__prazo${late ? ' is-atrasado' : ''}">${ico(late ? 'alerta' : 'calendario')}<span class="sr-only">Prazo: </span>${curta(t.prazo)}${late ? '<span class="sr-only"> (atrasado)</span>' : ''}</span>` : ''}
-        ${btnArquivos(t)}
-        <button type="button" class="qd-ibtn qd-card__mover" data-acao="mover-card" data-id="${t.id}" data-k="mover:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Mover ${nome} para outra coluna" aria-describedby="qd-dica-card" title="Mover para outra coluna">${ico('trocar')}</button>
-      </div>
+      ${chips ? `<div class="kb-dados">${chips}</div>` : ''}
+      <div class="qd-card__meta">${tem.has('pessoa') ? `${ps[0] ? htmlAvatar(ps[0], 23) : ''}<span class="qd-card__pessoa" title="${esc(pessoas)}">${esc(pessoas || 'Sem responsável')}</span>` : ''}${tem.has('prazo') && t.prazo ? `<span class="qd-card__prazo${late ? ' is-atrasado' : ''}">${ico(late ? 'alerta' : 'calendario')}<span class="sr-only">Prazo: </span>${curta(t.prazo)}${late ? '<span class="sr-only"> (atrasado)</span>' : ''}</span>` : ''}</div>
+      <div class="kb-rodape">${tem.has('@sub') && n ? `<button type="button" data-acao="editar-nome" data-id="${t.id}" class="kb-sub">${plural(n, 'subitem', 'subitens')}</button>` : ''}${tem.has('arquivos') ? btnArquivos(t) : ''}${tem.has('@notas') ? htmlConversa(t) : ''}</div>
+      ${mover ? `<button type="button" class="qd-ibtn qd-card__mover" data-acao="mover-card" data-id="${t.id}" data-k="mover:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Mover ${nome} para outra coluna" aria-describedby="qd-dica-card" title="Mover para outra coluna">${ico('trocar')}</button>` : ''}
     </li>`;
   }
 
-  const colunasKanban = () => STATUS;
-
   function htmlKanban() {
-    const lista = dados.tarefas.filter(passa);
+    const lista = modulos.ordenar(dados.tarefas.filter(passa)), aba = modulos.aba(), c = agrupamentoKanban();
+    const campos = camposCartao(), tem = new Set(aba.cartao || padraoCartao(campos));
+    const especiais = ['@grupo', 'pessoa', 'prazo', 'arquivos', '@notas', '@sub'];
+    const cfg = { tem, detalhes: campos.filter(x => tem.has(x.id) && !especiais.includes(x.id)),
+      mover: c.id !== 'pessoa' || podePlanejar, subitens: new Map() };
+    if (tem.has('@sub')) for (const t of dados.tarefas) if (t.pai)
+      cfg.subitens.set(t.pai, (cfg.subitens.get(t.pai) || 0) + 1);
+    const todas = colunasKanban(c), porColuna = new Map(todas.map(s => [s.id, []]));
+    for (const t of lista) {
+      const valor = valorKanban(t, c);
+      (porColuna.get(valor) || porColuna.get('') || porColuna.get('nao')).push(t);
+    }
+    const exibidas = todas.filter(s => aba.vazios !== false || porColuna.get(s.id).length);
+    barraKanban.innerHTML = `<button type="button" class="qd-btn qd-btn--sutil kb-grupo" data-acao="kb-grupo" data-k="kb-grupo" aria-haspopup="menu">${ico('kanban')}Agrupar por <b>${esc(nomeAgrupamento(c))}</b>${ico('seta')}</button>
+      <span class="kb-contagem">${plural(lista.length, 'cartão', 'cartões')}${c.id === 'pessoa' ? ' · Por responsável principal' : ''}</span>
+      <button type="button" class="qd-btn qd-btn--sutil" data-acao="kb-campos" data-k="kb-campos" aria-haspopup="dialog">${ico('ajustes')}Personalizar cartões</button>`;
     if (filtrando() && !lista.length) return htmlVazio();
-    const principal = modulos.layout().colunas.find(c => c.id === 'status');
-    const colunas = colunasKanban().map((s) => {
-      const cards = lista.filter((t) => etiquetaStatus(t) === s.id);
-      return `<div class="qd-coluna" role="group" aria-labelledby="qd-kc-${s.id}" data-drop-status="${s.id}" style="${estiloStatus(s)}">
+    if (!exibidas.length) return '<p class="kb-vazio">Crie uma tarefa ou ative “Mostrar colunas vazias” em Personalizar cartões.</p>';
+    const editavel = c.tipo !== 'pessoa' && modulos.layout().colunas.includes(c);
+    const colunas = exibidas.map((s, i) => {
+      const cards = porColuna.get(s.id);
+      return `<div class="qd-coluna" role="group" aria-labelledby="qd-kc-${i}" data-drop-status="${esc(s.id)}" style="${estiloStatus(s)}">
         <div class="qd-coluna__cab">
-          ${principal ? `<button type="button" data-ordenar-etiqueta class="cfg-alca" data-k="kordem:${s.id}" title="Arrastar ou usar as setas para mover" aria-label="Mover coluna ${esc(s.rotulo)}">${ico('alca')}</button>` : ''}
-          <h4 class="qd-coluna__titulo" title="${esc(s.rotulo)}" id="qd-kc-${s.id}">${esc(s.rotulo)}</h4>
+          ${editavel && s.id ? `<button type="button" data-ordenar-etiqueta class="cfg-alca" data-k="kordem:${esc(s.id)}" title="Arrastar ou usar as setas para mover" aria-label="Mover coluna ${esc(s.rotulo)}">${ico('alca')}</button>` : ''}
+          <h4 class="qd-coluna__titulo" title="${esc(s.rotulo)}" id="qd-kc-${i}">${esc(s.rotulo)}</h4>
           <span class="qd-coluna__qtd">${cards.length}<span class="sr-only"> ${cards.length === 1 ? 'tarefa' : 'tarefas'}</span></span>
-          ${principal ? `<button type="button" class="qd-ibtn" data-acao="editar-status" data-k="kcfg:${s.id}" aria-label="Configurar status ${esc(s.rotulo)}" title="Editar status e padrão">${ico('pontos')}</button>` : ''}
+          ${editavel ? `<button type="button" class="qd-ibtn" data-acao="editar-status" data-k="kcfg:${esc(s.id)}" aria-label="Configurar ${esc(c.nome)} · ${esc(s.rotulo)}" title="Editar opções e padrão">${ico('pontos')}</button>` : ''}
+          ${podePlanejar ? `<button type="button" class="qd-ibtn" data-acao="nova-tarefa-status" data-status="${esc(s.id)}" title="Criar tarefa em ${esc(s.rotulo)}" aria-label="Criar tarefa em ${esc(s.rotulo)}">${ico('mais')}</button>` : ''}
         </div>
-        <ul class="qd-coluna__lista">${cards.map(htmlCard).join('') || '<li class="qd-coluna__vazia">Solte um cartão aqui</li>'}</ul>
-        ${podePlanejar ? `<button type="button" class="qd-coluna__add" data-acao="nova-tarefa-status" data-status="${s.id}" data-k="kadd:${s.id}" aria-label="Nova tarefa com status ${esc(s.rotulo)}">${ico('mais')}Nova tarefa</button>` : ''}
+        <ul class="qd-coluna__lista">${cards.map(t => htmlCard(t, cfg)).join('') || `<li class="qd-coluna__vazia">${cfg.mover ? 'Solte um cartão aqui' : 'Sem tarefas'}</li>`}</ul>
+        ${podePlanejar ? `<button type="button" class="qd-coluna__add" data-acao="nova-tarefa-status" data-status="${esc(s.id)}" data-k="kadd:${esc(s.id)}" aria-label="Nova tarefa em ${esc(s.rotulo)}">${ico('mais')}Nova tarefa</button>` : ''}
       </div>`;
     });
     return `<div class="qd-kanban" data-rolagem-k>${colunas.join('')}</div>`;
@@ -874,6 +1058,7 @@
     const rolX = rol ? rol.scrollLeft : 0;
     const kan = $('[data-rolagem-k]');
     const kanX = kan ? kan.scrollLeft : 0;
+    const alturasKanban = new Map($$('.qd-coluna__lista', painelKanban).map(el => [el.parentElement.dataset.dropStatus, el.scrollTop]));
     const rolagens = lerRolagens();
 
     const statusColuna = modulos.layout().colunas.find(c => c.id === 'status') || { tipo: 'status' };
@@ -896,7 +1081,7 @@
     const central = $('.cc-abrir');
     if (central) central.hidden = tipo !== 'tabela';
     $$('[data-tabela]').forEach((b) => {
-      b.hidden = tipo !== 'tabela';
+      b.hidden = tipo !== 'tabela' && !(tipo === 'kanban' && ['filtros', 'ordenar'].includes(b.dataset.mod));
       const n = modulos.ajustes(b.dataset.mod);
       b.classList.toggle('is-ativo', n > 0);
       if (n) b.dataset.n = n; else delete b.dataset.n;
@@ -921,13 +1106,16 @@
     }
     if (tipo === 'tabela' || tipo === 'kanban') painelModular.replaceChildren();
     painelTabela.hidden = tipo !== 'tabela';
-    painelKanban.hidden = tipo !== 'kanban';
+    painelKanban.hidden = barraKanban.hidden = tipo !== 'kanban';
     painelModular.hidden = painelTabela === painelAtual() || painelKanban === painelAtual();
     painelAtual().setAttribute('aria-labelledby', `qd-aba-${ui.visao}`);
     const rol2 = $('[data-rolagem]');
     if (rol2) rol2.scrollLeft = rolX;
     const kan2 = $('[data-rolagem-k]');
-    if (kan2) kan2.scrollLeft = kanX;
+    if (kan2) {
+      kan2.scrollLeft = kanX;
+      for (const el of $$('.qd-coluna__lista', kan2)) el.scrollTop = alturasKanban.get(el.parentElement.dataset.dropStatus) || 0;
+    }
     devolverRolagens(rolagens);
     if (painelModular === painelAtual()) modulos.vistaDesenhada();
     renderInfo();
@@ -1833,10 +2021,10 @@
     return nova;
   }
 
-  function novaTarefa({ status = '' } = {}) {
+  function novaTarefa(extras = {}) {
     if (!['tabela', 'kanban'].includes(modulos.aba().tipo)) ui.visao = 'tabela';
     const g = dados.grupos[0];
-    const t = novaTarefaBase(g, status ? { status } : {});
+    const t = novaTarefaBase(g, extras);
     const idx = dados.tarefas.findIndex((x) => x.grupo === g.id);
     dados.tarefas.splice(idx === -1 ? dados.tarefas.length : idx, 0, t);
     g.recolhido = false;
@@ -2141,7 +2329,9 @@
       case 'editar-grupo': editarGrupo(b, id); break;
       case 'recolher': alternarGrupo(id); break;
       case 'status': abrirStatus(b, id, false); break;
-      case 'mover-card': abrirStatus(b, id, true); break;
+      case 'mover-card': menuMoverCartao(b, id); break;
+      case 'kb-grupo': escolherAgrupamento(b); break;
+      case 'kb-campos': personalizarCartoes(b); break;
       case 'pessoa': abrirPessoa(b, id); break;
       case 'crono': abrirCrono(b, id); break;
       case 'prazo': abrirPrazo(b, id); break;
@@ -2153,8 +2343,8 @@
       case 'menu-criar': abrirMenuCriar(b); break;
       case 'conversa': painelItem.abrir(id); break;
       case 'lote': acaoEmLote(b, b.dataset.op); break;
-      case 'editar-status': modulos.editarEtiquetas(b, modulos.layout().colunas.find(c => c.id === 'status')); break;
-      case 'nova-tarefa-status': novaTarefa({ status: b.dataset.status }); break;
+      case 'editar-status': modulos.editarEtiquetas(b, agrupamentoKanban()); break;
+      case 'nova-tarefa-status': novaNaColuna(b.dataset.status); break;
       case 'restaurar': restaurar(); break;
       case 'limpar-filtros': limparFiltros(); break;
       case 'desfazer': desfazer(); break;
@@ -2192,10 +2382,10 @@
       e.preventDefault();
       const t = tarefa(alvo.dataset.id);
       if (!t) return;
-      const colunas = colunasKanban();
-      const i = colunas.findIndex((s) => s.id === etiquetaStatus(t)) + (e.key === 'ArrowLeft' ? -1 : 1);
+      const colunas = [...painelKanban.querySelectorAll('[data-drop-status]')];
+      const i = colunas.indexOf(alvo.closest('[data-drop-status]')) + (e.key === 'ArrowLeft' ? -1 : 1);
       if (i < 0 || i >= colunas.length) { anunciar('Não há coluna nessa direção'); return; }
-      definirStatus(t.id, colunas[i].id);
+      moverCartao(t.id, colunas[i].dataset.dropStatus);
       return;
     }
 
@@ -2266,7 +2456,7 @@
     if (topo > 0 && r.top < topo + 8) window.scrollBy({ top: r.top - topo - 16, behavior: 'instant' });
   });
   raiz.addEventListener('scroll', (e) => {
-    if (!(e.target instanceof Element) || !e.target.matches('[data-rolagem], [data-rolagem-k], .qd-vista')) return;
+    if (!(e.target instanceof Element) || !e.target.matches('[data-rolagem], [data-rolagem-k], .qd-coluna__lista, .qd-vista')) return;
     if (e.target.matches('[data-rolagem]')) atualizarRolagem();
     // no app a tabela rola dentro da própria área: o popover acompanha o gatilho
     if (pop && e.target.contains(pop.gatilho)) posicionar();
@@ -2362,15 +2552,19 @@
   });
   painelTabela.addEventListener('dragend', encerrarArraste);
 
-  // A alça do cabeçalho ordena status. Arrastar um cartão continua movendo só a tarefa.
+  // A alça do cabeçalho ordena as etiquetas. Arrastar um cartão continua movendo só a tarefa.
   modulos.ordenarEtiquetas(painelKanban, true, (itens, id) => {
-    const c = modulos.layout().colunas.find(c => c.id === 'status');
-    if (!c) return;
-    c.ordem = itens.map(x => x.dataset.dropStatus);
+    const c = agrupamentoKanban();
+    if (c.id === 'pessoa') return;
+    // Mantém as posições de opções ocultas e não grava a coluna sem valor como etiqueta.
+    const movidas = itens.map(x => x.dataset.dropStatus).filter(Boolean);
+    const visiveis = new Set(movidas);
+    let i = 0;
+    c.ordem = modulos.etiquetas(c).map(([v]) => visiveis.has(v) ? movidas[i++] : v);
     salvar();
     render({ foco: `kordem:${id}` });
   });
-  // Kanban: cartões entre colunas (muda o status)
+  // Kanban: o campo alterado depende do agrupamento.
   painelKanban.addEventListener('dragstart', (e) => {
     const card = e.target instanceof Element ? e.target.closest('.qd-card[data-id]') : null;
     if (!card || card.querySelector('.qd-edit')) { if (card) e.preventDefault(); return; }
@@ -2398,10 +2592,7 @@
     const id = arrastando.id;
     encerrarArraste();
     if (!col) return;
-    const t = tarefa(id);
-    if (t && etiquetaStatus(t) !== col.dataset.dropStatus) {
-      definirStatus(id, col.dataset.dropStatus);
-    }
+    moverCartao(id, col.dataset.dropStatus);
   });
   painelKanban.addEventListener('dragend', encerrarArraste);
 

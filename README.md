@@ -415,9 +415,24 @@ Aplique `python manage.py migrate` (`0018` e `0019`).
 ### Status
 
 Além de Não iniciado, Em andamento, Parado e Feito, há **Em verificação**,
-**Em aprovação**, **Em correção** e **Cancelado**. No Kanban, a coluna
-desses quatro aparece quando alguma tarefa os usa; para levar o primeiro cartão,
-use o menu dele. Os nomes podem ser trocados por quadro em **Editar etiquetas**.
+**Em aprovação**, **Em correção** e **Cancelado**. Os nomes podem ser
+trocados por quadro em **Editar etiquetas**.
+
+### Kanban
+
+Use **Agrupar por** para escolher status, prioridade ou responsável. Se faltar
+a coluna de prioridade, o menu permite adicioná-la ao quadro. Cada aba guarda
+seu próprio agrupamento, os campos dos cartões, os filtros rápidos e a
+ordenação. Essas escolhas são compartilhadas com quem acessa o quadro.
+
+- Em **Personalizar cartões**, pesquise e marque os campos desejados. O nome
+  da tarefa permanece visível. Também é possível ocultar colunas vazias.
+- Use o **+** da coluna para criar uma tarefa com o valor correspondente.
+  Arraste o cartão, use o botão de mover ou pressione Alt e uma seta lateral
+  nesse botão. A lista de destinos inclui também as colunas vazias ocultas.
+- Cada tarefa aparece uma vez, na coluna do responsável principal. Movê-la
+  para outra pessoa troca o principal e mantém os demais responsáveis.
+  Movê-la para **Sem responsável** remove todas as atribuições.
 
 As regras seguem categorias internas (`orbita/status.py`): aberto, ativo,
 bloqueado e encerrado. Verificação, aprovação e correção contam como trabalho em

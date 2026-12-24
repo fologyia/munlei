@@ -154,7 +154,7 @@ window.criarModulosQuadro = function (ctx) {
     gantt: ['gantt', 'Barras no tempo: arraste, estique e vincule'],
     grafico: ['grafico', 'Tarefas por status, pessoa e prazo'],
     calendario: ['calendario', 'Tarefas no mês: arraste para mudar o dia'],
-    kanban: ['kanban', 'Cartões por status'],
+    kanban: ['kanban', 'Cartões por status, prioridade ou responsável'],
     doc: ['documento', 'Texto livre junto do quadro'],
     galeria: ['galeria', 'Todos os anexos em um lugar'],
     formulario: ['formulario', 'Criar tarefas por um formulário'],
@@ -559,6 +559,7 @@ window.criarModulosQuadro = function (ctx) {
           if (a.data?.split(':')[0] === c.id) delete a.data;
           for (const w of a.widgets || []) if (w.coluna === c.id) delete w.coluna;
           if (a.agrupar === c.id) delete a.agrupar;
+          if (a.cartao) a.cartao = a.cartao.filter(id => id !== c.id);
           if (a.ordenar === c.id) {
             delete a.ordenar;
             delete a.desc;
@@ -586,7 +587,7 @@ window.criarModulosQuadro = function (ctx) {
             });
             for (const era of abasAntes) {
               const a = layout().abas.find((x) => x.id === era.id);
-              for (const k of ['agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
+              for (const k of ['cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
             }
             return { msg: 'coluna restaurada' };
           },
@@ -1293,14 +1294,6 @@ window.criarModulosQuadro = function (ctx) {
       default: return '';
     }
   }
-  /** Código da OS e farol, para reconhecer o cartão sem abrir. */
-  function cartao(t) {
-    const cols = layout().colunas, chave = cols.find((c) => c.chave);
-    const codigo = chave ? textoCelula(chave, t) : '', farol = cols.some((c) => c.tipo === 'farol') && farolDe(t);
-    if (!codigo && !farol) return '';
-    return `<p class="qd-card__extra">${codigo ? `<span class="qm-chip-valor">${esc(codigo)}</span>` : ''}${
-      farol ? `<span class="qd-card__farol${FAROL[farol[0]][3] ? ' is-escuro' : ''}" style="--cor:${FAROL[farol[0]][2]}">${esc(FAROL[farol[0]][1](farol[1]))}</span>` : ''}</p>`;
-  }
   /** Quantos ajustes de cada tipo a visualização tem, para a barra mostrar "Filtro / 2". */
   function ajustes(tipo) {
     const a = aba();
@@ -1548,7 +1541,7 @@ window.criarModulosQuadro = function (ctx) {
     return atuais.some((x) => 'valor:' + x === v);
   }
   function filtrada(t) {
-    if (aba().tipo !== 'tabela') return true;
+    if (!['tabela', 'kanban'].includes(aba().tipo)) return true;
     return Object.entries(aba().filtros || {}).every(([id, v]) => escolhasDe(v).some((x) => combina(t, id, x)));
   }
   /** Cor da etiqueta: filtros e grupos usam a mesma da célula. */
@@ -1918,7 +1911,7 @@ window.criarModulosQuadro = function (ctx) {
         formulario(
           b,
           'Nova visualização',
-          entrada('Nome', 'nome', 'Tabela personalizada', 'text', 'maxlength="80" required'),
+          entrada('Nome', 'nome', atual.tipo === 'kanban' ? 'Kanban personalizado' : 'Tabela personalizada', 'text', 'maxlength="80" required'),
           (fd) => {
             const nome = fd.get('nome').trim();
             if (!nome) return;
@@ -2162,6 +2155,7 @@ window.criarModulosQuadro = function (ctx) {
     valorAgrupado,
     gruposDaVisao,
     corDaOpcao,
+    valorCampo,
     cabecalho,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
@@ -2183,7 +2177,6 @@ window.criarModulosQuadro = function (ctx) {
     temSubitens: (t) => subitens(t).length > 0,
     folhasDe,
     resumo,
-    cartao,
     ajustes,
     textoCelula,
     linkValido, tagsDe, segunda,

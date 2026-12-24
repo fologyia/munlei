@@ -4,7 +4,10 @@
     const copia = structuredClone(layout);
     for (const c of copia.colunas) for (const k of ['oculta', 'chave', 'formula']) if (!c[k]) delete c[k];
     for (const a of copia.abas) {
-      if (a.agrupar) Object.assign(a, { vazios: !!a.vazios, grupo_desc: !!a.grupo_desc });
+      if (a.tipo === 'kanban') {
+        if (a.vazios !== false) delete a.vazios;
+        delete a.grupo_desc;
+      } else if (a.agrupar) Object.assign(a, { vazios: !!a.vazios, grupo_desc: !!a.grupo_desc });
       else for (const k of ['agrupar', 'vazios', 'grupo_desc']) delete a[k];
       if (a.ordenar) a.desc = !!a.desc;
       else for (const k of ['ordenar', 'desc']) delete a[k];

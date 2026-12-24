@@ -29,6 +29,32 @@ class ModulosDoQuadroTestes(SimpleTestCase):
             "referencias": [{"tipo": "link", "nome": "Proposta", "valor": "https://exemplo.com/p"}],
         })
 
+    def test_kanban_guarda_agrupamento_cartoes_filtros_e_ordem_por_aba(self):
+        layout = self.documento["layout"]
+        layout["colunas"].append({"id": "p", "tipo": "prioridade", "nome": "Criticidade"})
+        layout["abas"].extend([
+            {"id": "k1", "tipo": "kanban", "nome": "Equipe", "agrupar": "pessoa", "cartao": []},
+            {"id": "k2", "tipo": "kanban", "nome": "Fila", "agrupar": "p", "vazios": False,
+             "cartao": ["status", "@grupo", "c1", "p", "crono", "@notas", "@sub"],
+             "filtros": {"status": "valor:nao"}, "ordens": [{"coluna": "nome", "desc": True}]},
+            {"id": "k3", "tipo": "kanban", "nome": "Original"},
+        ])
+        salvo = validar_documento(self.documento, set())
+        self.assertEqual(salvo["layout"], layout)
+        self.assertEqual(salvo["tarefas"], self.documento["tarefas"])
+
+    def test_kanban_descarta_referencias_removidas_e_recusa_campos_invalidos(self):
+        aba = {"id": "k", "tipo": "kanban", "nome": "Quadro", "agrupar": "c1",
+               "cartao": ["c1", "status", "removida"]}
+        self.documento["layout"]["abas"].append(aba)
+        salvo = validar_documento(self.documento, set())["layout"]["abas"][-1]
+        self.assertNotIn("agrupar", salvo)
+        self.assertEqual(salvo["cartao"], ["c1", "status"])
+        for invalido in ("status", [1], ["pessoa", "pessoa"], [{}], list(map(str, range(91)))):
+            aba["cartao"] = invalido
+            with self.subTest(campos=invalido), self.assertRaises(ValidationError):
+                validar_documento(self.documento, set())
+
     def test_cores_e_nomes_das_colunas_acompanham_a_configuracao(self):
         layout = self.documento["layout"]
         layout["abas"][0]["nome_tarefa"] = "Projeto"

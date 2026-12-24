@@ -158,8 +158,23 @@ def validar_modulos(layout):
             coluna["largura"] = largura
         colunas.append(coluna)
     status_validos = set(STATUS) | set(coluna_status({"layout": {"colunas": colunas}}).get("extras", []))
+    chaves = ["nome", "pessoa", "status", "prazo", "cargo", "dias", *(c["id"] for c in colunas)]
     abas = []
     for original, aba in itens(layout.get("abas"), TIPOS_ABA):
+        if aba["tipo"] == "kanban":
+            agrupaveis = ["status", "pessoa", *(c["id"] for c in colunas if c["tipo"] in ("prioridade", "status"))]
+            if original.get("agrupar") in agrupaveis:
+                aba["agrupar"] = original["agrupar"]
+            if original.get("vazios") is False:
+                aba["vazios"] = False
+            if "cartao" in original:
+                campos = original["cartao"]
+                if (not isinstance(campos, list) or len(campos) > 90
+                        or not all(isinstance(k, str) for k in campos) or len(set(campos)) != len(campos)):
+                    raise ValidationError("Campos do cartão inválidos.")
+                disponiveis = {"@grupo", "@notas", "@sub", "pessoa", "status", "prazo", "crono", "arquivos",
+                               "cargo", "dias", *(c["id"] for c in colunas)}
+                aba["cartao"] = [k for k in campos if k in disponiveis]
         if aba["tipo"] == "tabela":
             if "nome_tarefa" in original:
                 aba["nome_tarefa"] = texto(original["nome_tarefa"], 80, "Título da tarefa")
@@ -167,11 +182,11 @@ def validar_modulos(layout):
             if type(largura) is int and LARGURA_TAREFA[0] <= largura <= LARGURA_TAREFA[1]:
                 aba["largura_tarefa"] = largura
             # cargo e dias: colunas derivadas do planejamento, que a tabela pode ocultar
-            chaves = ["nome", "pessoa", "status", "prazo", "cargo", "dias", *(c["id"] for c in colunas)]
             if original.get("agrupar") in chaves:
                 aba["agrupar"] = original["agrupar"]
                 aba["vazios"] = original.get("vazios") is True
                 aba["grupo_desc"] = original.get("grupo_desc") is True
+        if aba["tipo"] in ("tabela", "kanban"):
             if original.get("ordenar") in chaves:
                 aba["ordenar"] = original["ordenar"]
                 aba["desc"] = original.get("desc") is True
