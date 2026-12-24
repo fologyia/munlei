@@ -103,6 +103,74 @@ class OperacoesApiTestes(TestCase):
         return cliente.post(self.url, json.dumps({"operacao": str(operacao or uuid.uuid4()), "operacoes": operacoes}),
                             content_type="application/json")
 
+    def preparar_kanban(self, limites, agrupar="status"):
+        self.quadro.documento["layout"] = {
+            "colunas": [{"id": "prio", "nome": "Prioridade", "tipo": "prioridade"}],
+            "abas": [{"id": "tabela", "tipo": "tabela", "nome": "Principal"},
+                     {"id": "k", "tipo": "kanban", "nome": "Fila", "agrupar": agrupar,
+                      "limites": limites, "filtros": {"nome": "valor:Não aparece"}}],
+        }
+        self.quadro.save(update_fields=["documento"])
+
+    def test_ultima_vaga_e_disputada_sem_ultrapassar_limite_mesmo_com_filtro(self):
+        self.preparar_kanban({"status": {"andamento": 1}})
+        op = {"tipo": "campo", "campo": "etiqueta", "antes": "nao", "valor": "andamento"}
+        self.assertEqual(self.enviar(self.client, [op | {"tarefa": "t1"}]).status_code, 200)
+        resposta = self.enviar(self.outro, [op | {"tarefa": "t2"}])
+        self.assertEqual(resposta.status_code, 400)
+        self.assertEqual(resposta.json()["codigo"], "limite_kanban")
+        self.quadro.refresh_from_db()
+        self.assertEqual([t["status"] for t in self.quadro.documento["tarefas"]], ["andamento", "nao"])
+
+    def test_coluna_acima_do_limite_permite_editar_e_sair_mas_nao_adicionar(self):
+        self.preparar_kanban({"prio": {"": 1}, "status": {"feito": 1}}, "prio")
+        criar = {"tipo": "criar", "tarefa": tarefa("t3")}
+        self.assertEqual(self.enviar(self.client, [criar]).status_code, 400)
+        op = {"tipo": "campo", "tarefa": "t1", "campo": "nome", "antes": "Tarefa t1", "valor": "Novo"}
+        self.assertEqual(self.enviar(self.client, [op]).status_code, 200)
+        sair = {"tipo": "campo", "campo": "campos.prio", "antes": "", "valor": "Alta"}
+        self.assertEqual(self.enviar(self.client, [sair | {"tarefa": "t1"}, sair | {"tarefa": "t2"}]).status_code, 200)
+        self.assertEqual(self.enviar(self.client, [criar]).status_code, 200)
+
+    def test_limites_invalidos_e_responsavel_principal(self):
+        for invalido in [0, -1, 1.5, True, "1", 100000]:
+            self.preparar_kanban({"pessoa": {"": invalido}}, "pessoa")
+            with self.subTest(valor=invalido), self.assertRaises(ValidationError):
+                validar_documento(self.quadro.documento, set())
+        pessoa_id = str(self.membro.pk)
+        self.preparar_kanban({"pessoa": {pessoa_id: 1}}, "pessoa")
+        atribuir = {"tipo": "campo", "campo": "pessoas", "antes": [], "valor": [pessoa_id]}
+        resposta = self.enviar(self.client, [atribuir | {"tarefa": "t1"}, atribuir | {"tarefa": "t2"}])
+        self.assertEqual(resposta.status_code, 400)
+        self.quadro.refresh_from_db()
+        self.assertTrue(all(not t["pessoa"] for t in self.quadro.documento["tarefas"]))
+
+    def test_arquivo_duravel_restaura_bloco_e_vinculos_com_limite_e_permissoes(self):
+        doc = self.quadro.documento
+        doc["tarefas"] = [tarefa("t1"), tarefa("filho", pai="t1"), tarefa("t2", predecessoras=["filho"])]
+        self.preparar_kanban({"status": {"nao": 3}})
+        op = {"tipo": "arquivar", "tarefa": "t1", "revisao": self.quadro.revisao}
+        self.assertEqual(self.enviar(self.outro, [op]).status_code, 403)
+        self.assertEqual(self.enviar(self.client, [op | {"revisao": 0}]).status_code, 409)
+        r = self.enviar(self.client, [op])
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["arquivadas"], [{"id": "t1", "nome": "Tarefa t1", "total": 2}])
+        self.assertEqual(r.json()["documento"]["tarefas"], [tarefa("t2")])
+        self.quadro.refresh_from_db()
+        for item in self.quadro.excluidas:
+            item["em"] = "2020-01-01T00:00:00+00:00"
+        self.quadro.save(update_fields=["excluidas"])
+        self.assertEqual(self.enviar(self.client, [{"tipo": "criar", "tarefa": tarefa("t1")}]).status_code, 400)
+        r = self.enviar(self.client, [{"tipo": "criar", "tarefa": tarefa("t3")}])
+        self.assertEqual(len(r.json()["arquivadas"]), 1)
+        voltar = op | {"tipo": "restaurar_arquivo", "revisao": r.json()["revisao"]}
+        self.assertEqual(self.enviar(self.client, [voltar]).status_code, 400)
+        r = self.enviar(self.client, [{"tipo": "excluir", "tarefa": "t3"}])
+        r = self.enviar(self.client, [voltar | {"revisao": r.json()["revisao"]}])
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertNotIn("arquivadas", r.json())
+        self.assertEqual(r.json()["documento"]["tarefas"], doc["tarefas"])
+
     def test_cargo_e_duracao_sao_celulas_de_quem_planeja(self):
         def campo(nome, antes, valor):
             return {"tipo": "campo", "tarefa": "t1", "campo": nome, "antes": antes, "valor": valor}

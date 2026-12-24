@@ -84,6 +84,8 @@
   const AVATARES = ['a', 'b', 'c', 'd', 'e', 'f'];
 
   const ICONES = {
+    arquivar: '<rect x="2.5" y="3" width="15" height="4" rx="1"/><path d="M4 7v10h12V7M8 10h4"/>',
+    limite: '<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 13V9m3 4V6m3 7v-2"/>',
     ajustes: '<path d="M3 6h4m4 0h6M3 14h8m4 0h2"/><circle cx="9" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>',
     ocultar: '<path d="M2 10q8-12 16 0-8 12-16 0M3 3l14 14"/><circle cx="10" cy="10" r="3"/>',
     alca: '<g fill="currentColor" stroke="none"><circle cx="7.5" cy="5" r="1.3"/><circle cx="12.5" cy="5" r="1.3"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="12.5" cy="10" r="1.3"/><circle cx="7.5" cy="15" r="1.3"/><circle cx="12.5" cy="15" r="1.3"/></g>',
@@ -247,6 +249,7 @@
       });
     const titulo = typeof d.titulo === 'string' && d.titulo.trim() ? d.titulo.slice(0, MAX_TITULO) : TITULO_EXEMPLO;
     return {
+      arquivadas: !compartilhado && Array.isArray(d.arquivadas) ? clonar(d.arquivadas) : [],
       titulo, visao: idOk(d.visao) ? d.visao : 'tabela', layout: d.layout ? clonar(d.layout) : undefined, pessoas, grupos, tarefas,
       inicio_planejado: isoOk(d.inicio_planejado) ? d.inicio_planejado : undefined,
       molde: typeof d.molde === 'string' && d.molde.trim() ? d.molde.slice(0, MAX_TITULO) : undefined,
@@ -264,6 +267,16 @@
 
   function salvar() {
     const emLote = replicarNaSelecao();
+    const limite = verificarLimites();
+    if (limite) {
+      dados = structuredClone(foto.quadro);
+      painelItem.sincronizar();
+      modulos.recalcularArvore();
+      automatica = null;
+      render();
+      queueMicrotask(() => avisar(limite));
+      return false;
+    }
     painelItem.registrar(); dados.visao = ui.visao;
     if (!compartilhado) consolidarDatas();
     registrarEdicao();
@@ -886,7 +899,7 @@
       definirResponsaveis(t, destino ? [destino, ...outros] : []);
     } else if (destino) (t.campos ||= {})[c.id] = destino;
     else if (t.campos) delete t.campos[c.id];
-    salvar();
+    if (salvar() === false) return;
     render({ foco: `mover:${id}` });
     registrarDesfazer({ msg: `“${t.nome}” movida para ${coluna.rotulo}.` });
   }
@@ -898,6 +911,166 @@
       <i style="background:${s.cor}"></i><span>${esc(s.rotulo)}</span>${s.id === valorKanban(t, c) ? ico('check') : ''}</button>`).join('');
     abrirPop(b, { classe: 'qd-pop--menu kb-menu', rotulo: 'Mover para outra coluna', html,
       aoAcao: i => { fecharPop(true); moverCartao(id, opcoes[i].id); } });
+  }
+
+  // Limites da dimensão atual de cada Kanban, inclusive das abas que não estão abertas.
+  function limitesAtivos() {
+    return modulos.layout().abas.filter(a => a.tipo === 'kanban' && a.limites?.[a.agrupar || 'status']);
+  }
+  function contarCartoes(lista, campo) {
+    const totais = new Map();
+    for (const t of lista) {
+      const valor = valorKanban(t, { id: campo });
+      totais.set(valor, (totais.get(valor) || 0) + 1);
+    }
+    return totais;
+  }
+  function verificarLimites() {
+    if (!foto?.quadro) return '';
+    for (const a of limitesAtivos()) {
+      const campo = a.agrupar || 'status', limites = a.limites[campo];
+      const antes = contarCartoes(foto.quadro.tarefas, campo), depois = contarCartoes(dados.tarefas, campo);
+      for (const [valor, n] of Object.entries(limites)) {
+        if ((depois.get(valor) || 0) <= Math.max(n, antes.get(valor) || 0)) continue;
+        const c = agrupamentosKanban().find(c => c.id === campo);
+        const nome = c && colunasKanban(c).find(s => s.id === valor)?.rotulo;
+        return `“${nome || a.nome}” atingiu o limite de ${plural(n, 'cartão', 'cartões')}. Libere espaço ou ajuste o limite em “${a.nome}”.`;
+      }
+    }
+    return '';
+  }
+
+  function editarLimite(b, c, s) {
+    const aba = modulos.aba(), atual = aba.limites?.[c.id]?.[s.id];
+    const total = contarCartoes(dados.tarefas, c.id).get(s.id) || 0;
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: 'Limite de cartões', focar: 'input',
+      html: `<form><strong>Limite de cartões · ${esc(s.rotulo)}</strong>
+        <p>${plural(total, 'cartão nesta coluna', 'cartões nesta coluna')}, incluindo subitens e cartões ocultos por filtros.</p>
+        <label class="kb-max">Máximo de cartões
+          <input type="number" class="qd-input" min="1" max="99999" step="1" name="maximo" required value="${atual || ''}" placeholder="Ex. 10">
+        </label>
+        <p>Ao atingir o limite, a coluna bloqueia novas entradas em todo o quadro enquanto esta aba estiver agrupada por ${esc(c.nome)}. Os cartões atuais permanecem.</p>
+        <footer>${atual ? '<button type="button" class="qd-link" data-retirar-limite>Remover limite</button>' : ''}
+        <button type="button" class="qd-btn qd-btn--sutil" data-cancelar>Cancelar</button>
+        <button type="submit" class="qd-btn qd-btn--primario">Salvar</button></footer></form>` });
+    const form = el.querySelector('form');
+    function aplicar(n) {
+      const limites = { ...aba.limites?.[c.id] };
+      if (n) limites[s.id] = n;
+      else delete limites[s.id];
+      aba.limites = { ...aba.limites, [c.id]: limites };
+      if (!Object.keys(limites).length) delete aba.limites[c.id];
+      if (!Object.keys(aba.limites).length) delete aba.limites;
+      fecharPop(false);
+      salvar();
+      render({ foco: b.dataset.k });
+      avisar(n ? `Limite de ${plural(n, 'cartão', 'cartões')} em “${s.rotulo}”.` : 'Limite removido.');
+    }
+    form.onsubmit = e => { e.preventDefault(); aplicar(form.elements.maximo.valueAsNumber); };
+    form.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
+    form.querySelector('[data-retirar-limite]')?.addEventListener('click', () => aplicar(null));
+  }
+  function menuColunaKanban(b) {
+    const c = agrupamentoKanban(), s = colunasKanban(c).find(x => x.id === b.dataset.valor);
+    if (!s) return;
+    const limite = modulos.aba().limites?.[c.id]?.[s.id];
+    const editar = c.tipo !== 'pessoa' && modulos.layout().colunas.includes(c);
+    const html = (podePlanejar ? itemMenu('nova', 'Adicionar cartão', 'mais') +
+      itemMenu('limite', limite ? 'Editar limite de cartões' : 'Definir limite de cartões', 'limite') : '') +
+      (editar ? itemMenu('opcoes', 'Editar opções e padrão', 'lapis') : '') +
+      itemMenu('campos', 'Personalizar cartões', 'ajustes');
+    abrirPop(b, { classe: 'qd-pop--menu', rotulo: 'Opções da coluna', html, aoAcao: op => {
+      fecharPop(false);
+      if (op === 'nova') novaNaColuna(s.id);
+      if (op === 'limite') editarLimite(b, c, s);
+      if (op === 'opcoes') modulos.editarEtiquetas(b, c);
+      if (op === 'campos') personalizarCartoes(b);
+    } });
+  }
+
+  const arquivadas = () => compartilhado ? compartilhado.arquivadas() : dados.arquivadas || [];
+  async function alterarArquivo(tipo, id) {
+    const arquivar = tipo === 'arquivar';
+    fecharPop(false);
+    if (compartilhado) {
+      try { await compartilhado.alterarArquivo(tipo, id); }
+      catch (erro) { avisar(erro.message || 'Não foi possível atualizar o arquivo.'); return; }
+    } else {
+      // A demonstração local não usa o serviço de sincronização.
+      if (arquivar) {
+        const t = tarefa(id), bloco = retirarBloco(t);
+        (dados.arquivadas ||= []).unshift({ id, nome: t.nome, total: bloco.length, bloco });
+      } else {
+        const item = arquivadas().find(x => x.id === id);
+        if (!item) return;
+        const principal = item.bloco.find(t => t.id === id);
+        const pai = tarefa(principal.pai);
+        if (!pai) delete principal.pai;
+        const gid = pai?.grupo || grupo(principal.grupo)?.id || dados.grupos[0].id;
+        for (const t of item.bloco) dados.tarefas.push({ ...paraDevolver(t), grupo: gid });
+        dados.arquivadas = arquivadas().filter(x => x !== item);
+      }
+      if (salvar() === false) return;
+      render();
+    }
+    if (!arquivar && tarefa(id) && garantirVisivel(tarefa(id))) { salvar(); render(); }
+    porChave(arquivar ? 'kb-arquivo' : `mover:${id}`)?.focus();
+    avisar(arquivar ? 'Cartão arquivado. Você pode restaurá-lo em Arquivados.' : 'Cartão restaurado.');
+  }
+  function abrirArquivo(b) {
+    const lista = arquivadas();
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config kb-arquivo', rotulo: 'Cartões arquivados', focar: 'input',
+      html: `<strong>Cartões arquivados · ${lista.length}</strong>
+        <input class="qd-input" type="search" placeholder="Pesquisar no arquivo" aria-label="Pesquisar no arquivo">
+        <div class="kb-campos">${lista.map(item => `<div class="kb-arquivado">
+          <span>${esc(item.nome)}${item.total > 1 ? `<small>${plural(item.total - 1, 'subitem', 'subitens')}</small>` : ''}</span>
+          <button class="qd-link" type="button" data-voltar="${esc(item.id)}">Restaurar</button></div>`).join('')}
+        <p ${lista.length ? 'hidden' : ''}>Nenhum cartão encontrado.</p></div>
+        <footer><button type="button" class="qd-btn qd-btn--contorno" data-cancelar>Fechar</button></footer>` });
+    const busca = el.querySelector('input');
+    busca.oninput = () => {
+      for (const linha of el.querySelectorAll('.kb-arquivado')) linha.hidden = !normalizar(linha.firstElementChild.textContent).includes(normalizar(busca.value));
+      el.querySelector('p').hidden = !!el.querySelector('.kb-arquivado:not([hidden])');
+    };
+    el.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
+    el.addEventListener('click', e => {
+      const voltar = e.target.closest('[data-voltar]');
+      if (voltar) alterarArquivo('restaurar_arquivo', voltar.dataset.voltar);
+    });
+  }
+  function confirmarSaida(b, t, arquivar) {
+    const n = descendentes(t.id).length;
+    const acao = arquivar ? 'Arquivar' : 'Excluir';
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: acao + ' cartão', focar: '[data-cancelar]',
+      html: `<form><strong>${acao} cartão?</strong>
+        <p>“${esc(t.nome)}”${n ? ` e ${plural(n, 'subitem', 'subitens')}` : ''} ${n ? 'sairão' : 'sairá'} do quadro em todas as visualizações.</p>
+        <p>${arquivar ? 'Você poderá restaurar pelo botão Arquivados do Kanban.' : 'O cartão não vai para Arquivados. Para recuperar, use Desfazer logo após a exclusão.'}</p>
+        <footer><button type="button" data-cancelar class="qd-btn qd-btn--sutil">Cancelar</button>
+        <button type="submit" class="qd-btn qd-btn--primario${arquivar ? '' : ' kb-perigo'}">${acao}</button></footer></form>` });
+    el.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
+    el.querySelector('form').onsubmit = e => {
+      e.preventDefault();
+      fecharPop(false);
+      if (arquivar) alterarArquivo('arquivar', t.id);
+      else excluirTarefa(t.id, 'mover');
+    };
+  }
+  function menuCartao(b, id) {
+    const t = tarefa(id);
+    if (!t) return;
+    const html = itemMenu('abrir', 'Abrir tarefa', 'lapis') +
+      (podePlanejar || agrupamentoKanban().id !== 'pessoa' ? itemMenu('mover', 'Mover para…', 'trocar') : '') +
+      (podePlanejar ? itemMenu('duplicar', 'Duplicar', 'copiar') : '') +
+      itemMenu('campos', 'Personalizar cartões', 'ajustes') +
+      (podePlanejar ? SEP + itemMenu('arquivar', 'Arquivar', 'arquivar') + itemMenu('excluir', 'Excluir', 'lixeira', { perigo: true }) : '');
+    abrirPop(b, { classe: 'qd-pop--menu', rotulo: 'Ações do cartão', html, aoAcao: op => {
+      fecharPop(false);
+      if (op === 'abrir') painelItem.abrir(id, painelItem.CAMPOS);
+      if (op === 'mover') menuMoverCartao(b, id);
+      if (op === 'duplicar') duplicarEmLote([t], true);
+      if (op === 'campos') personalizarCartoes(b);
+      if (op === 'arquivar' || op === 'excluir') confirmarSaida(b, t, op === 'arquivar');
+    } });
   }
 
   function detalheCartao(c, t) {
@@ -929,7 +1102,7 @@
       ${chips ? `<div class="kb-dados">${chips}</div>` : ''}
       <div class="qd-card__meta">${tem.has('pessoa') ? `${ps[0] ? htmlAvatar(ps[0], 23) : ''}<span class="qd-card__pessoa" title="${esc(pessoas)}">${esc(pessoas || 'Sem responsável')}</span>` : ''}${tem.has('prazo') && t.prazo ? `<span class="qd-card__prazo${late ? ' is-atrasado' : ''}">${ico(late ? 'alerta' : 'calendario')}<span class="sr-only">Prazo: </span>${curta(t.prazo)}${late ? '<span class="sr-only"> (atrasado)</span>' : ''}</span>` : ''}</div>
       <div class="kb-rodape">${tem.has('@sub') && n ? `<button type="button" data-acao="editar-nome" data-id="${t.id}" class="kb-sub">${plural(n, 'subitem', 'subitens')}</button>` : ''}${tem.has('arquivos') ? btnArquivos(t) : ''}${tem.has('@notas') ? htmlConversa(t) : ''}</div>
-      ${mover ? `<button type="button" class="qd-ibtn qd-card__mover" data-acao="mover-card" data-id="${t.id}" data-k="mover:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Mover ${nome} para outra coluna" aria-describedby="qd-dica-card" title="Mover para outra coluna">${ico('trocar')}</button>` : ''}
+      <button type="button" class="qd-ibtn qd-card__mover" data-acao="menu-card" data-id="${t.id}" data-k="mover:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Ações do cartão ${nome}" aria-describedby="qd-dica-card" title="Ações do cartão">${ico('pontos')}</button>
     </li>`;
   }
 
@@ -947,22 +1120,28 @@
       (porColuna.get(valor) || porColuna.get('') || porColuna.get('nao')).push(t);
     }
     const exibidas = todas.filter(s => aba.vazios !== false || porColuna.get(s.id).length);
-    barraKanban.innerHTML = `<button type="button" class="qd-btn qd-btn--sutil kb-grupo" data-acao="kb-grupo" data-k="kb-grupo" aria-haspopup="menu">${ico('kanban')}Agrupar por <b>${esc(nomeAgrupamento(c))}</b>${ico('seta')}</button>
+    barraKanban.innerHTML = `<button type="button" class="qd-btn qd-btn--sutil kb-grupo" data-acao="kb-grupo" data-k="kb-grupo" aria-haspopup="menu">${ico('kanban')}<span>Agrupar por</span> <b>${esc(nomeAgrupamento(c))}</b>${ico('seta')}</button>
       <span class="kb-contagem">${plural(lista.length, 'cartão', 'cartões')}${c.id === 'pessoa' ? ' · Por responsável principal' : ''}</span>
+      ${podePlanejar ? `<button type="button" class="qd-btn qd-btn--sutil kb-arquivos" data-acao="kb-arquivo" data-k="kb-arquivo" aria-haspopup="dialog" aria-label="Cartões arquivados" title="Cartões arquivados">${ico('arquivar')}<span>Arquivados${arquivadas().length ? ' · ' + arquivadas().length : ''}</span></button>` : ''}
       <button type="button" class="qd-btn qd-btn--sutil" data-acao="kb-campos" data-k="kb-campos" aria-haspopup="dialog">${ico('ajustes')}Personalizar cartões</button>`;
     if (filtrando() && !lista.length) return htmlVazio();
     if (!exibidas.length) return '<p class="kb-vazio">Crie uma tarefa ou ative “Mostrar colunas vazias” em Personalizar cartões.</p>';
     const editavel = c.tipo !== 'pessoa' && modulos.layout().colunas.includes(c);
+    const totais = contarCartoes(dados.tarefas, c.id);
     const colunas = exibidas.map((s, i) => {
       const cards = porColuna.get(s.id);
+      const limite = aba.limites?.[c.id]?.[s.id], total = totais.get(s.id) || 0;
+      const classe = total > limite ? ' excedido' : total === limite ? ' cheio' : '';
+      const dica = limite ? `${total} de ${limite} cartões no total. ${cards.length} visíveis.` : plural(cards.length, 'cartão', 'cartões');
       return `<div class="qd-coluna" role="group" aria-labelledby="qd-kc-${i}" data-drop-status="${esc(s.id)}" style="${estiloStatus(s)}">
         <div class="qd-coluna__cab">
           ${editavel && s.id ? `<button type="button" data-ordenar-etiqueta class="cfg-alca" data-k="kordem:${esc(s.id)}" title="Arrastar ou usar as setas para mover" aria-label="Mover coluna ${esc(s.rotulo)}">${ico('alca')}</button>` : ''}
           <h4 class="qd-coluna__titulo" title="${esc(s.rotulo)}" id="qd-kc-${i}">${esc(s.rotulo)}</h4>
-          <span class="qd-coluna__qtd">${cards.length}<span class="sr-only"> ${cards.length === 1 ? 'tarefa' : 'tarefas'}</span></span>
-          ${editavel ? `<button type="button" class="qd-ibtn" data-acao="editar-status" data-k="kcfg:${esc(s.id)}" aria-label="Configurar ${esc(c.nome)} · ${esc(s.rotulo)}" title="Editar opções e padrão">${ico('pontos')}</button>` : ''}
+          <span class="qd-coluna__qtd${limite ? ' kb-ocupacao' + classe : ''}" title="${esc(dica)}" aria-label="${esc(dica)}">${limite ? `${total}/${limite}` : cards.length}</span>
+          <button type="button" class="qd-ibtn" data-acao="menu-coluna-k" aria-haspopup="menu" data-valor="${esc(s.id)}" data-k="kcfg:${esc(s.id)}" aria-label="Opções da coluna ${esc(s.rotulo)}" title="Opções da coluna">${ico('pontos')}</button>
           ${podePlanejar ? `<button type="button" class="qd-ibtn" data-acao="nova-tarefa-status" data-status="${esc(s.id)}" title="Criar tarefa em ${esc(s.rotulo)}" aria-label="Criar tarefa em ${esc(s.rotulo)}">${ico('mais')}</button>` : ''}
         </div>
+        ${limite ? `<div class="kb-medidor${classe}" title="${esc(dica)}"><i style="width:${Math.min(100, 100 * total / limite)}%"></i></div>` : ''}
         <ul class="qd-coluna__lista">${cards.map(t => htmlCard(t, cfg)).join('') || `<li class="qd-coluna__vazia">${cfg.mover ? 'Solte um cartão aqui' : 'Sem tarefas'}</li>`}</ul>
         ${podePlanejar ? `<button type="button" class="qd-coluna__add" data-acao="nova-tarefa-status" data-status="${esc(s.id)}" data-k="kadd:${esc(s.id)}" aria-label="Nova tarefa em ${esc(s.rotulo)}">${ico('mais')}Nova tarefa</button>` : ''}
       </div>`;
@@ -1204,6 +1383,7 @@
     else por(chave, v);
   }
   const fotografar = () => ({
+    quadro: limitesAtivos().length ? structuredClone(dados) : null,
     itens: new Map(dados.tarefas.map((t) => [t.id, retratar(t)])),
     colunas: modulos.layout().colunas.map((c) => ({ id: c.id, tipo: c.tipo, opcoes: [...(c.opcoes || [])], regras: JSON.stringify([c.extras, c.concluidos]) })),
   });
@@ -1418,8 +1598,9 @@
     const aberto = !toast.hidden && !toastDesfazer.hidden;
     desfazendo = true;
     const r = acao.desfazer() || {};
-    salvar();
+    const resultado = salvar();
     desfazendo = false;
+    if (resultado === false) { pilha.push(acao); return; }
     preencherPessoas();
     renderTitulo();
     renderEquipe();
@@ -1595,7 +1776,7 @@
     const mudou = etiquetaStatus(t) !== st;
     if (mudou && st === 'cancelado' && descendentes(id).some((x) => !encerrada(x))) { statusEmLote([t], st); return; } // com desfazer
     aplicarStatus(t, st);
-    if (mudou) salvar();
+    if (mudou && salvar() === false) return;
     render({ foco: modulos.aba().tipo === 'kanban' && !$('.qi-drawer[open]') ? `mover:${id}` : `status:${id}` });
     anunciar(mudou ? `Status alterado para ${ST[st].rotulo}` : `Status mantido: ${ST[st].rotulo}`);
   }
@@ -2029,7 +2210,7 @@
     dados.tarefas.splice(idx === -1 ? dados.tarefas.length : idx, 0, t);
     g.recolhido = false;
     const limpou = garantirVisivel(t);
-    salvar();
+    if (salvar() === false) return;
     render({ foco: `nome:${t.id}` });
     anunciar(`Tarefa criada em ${g.nome}${limpou ? ', filtros limpos para exibi-la' : ''}. Digite o nome e pressione Enter.`);
     const b = porChave(`nome:${t.id}`);
@@ -2329,7 +2510,8 @@
       case 'editar-grupo': editarGrupo(b, id); break;
       case 'recolher': alternarGrupo(id); break;
       case 'status': abrirStatus(b, id, false); break;
-      case 'mover-card': menuMoverCartao(b, id); break;
+      case 'menu-card': menuCartao(b, id); break;
+      case 'kb-arquivo': abrirArquivo(b); break;
       case 'kb-grupo': escolherAgrupamento(b); break;
       case 'kb-campos': personalizarCartoes(b); break;
       case 'pessoa': abrirPessoa(b, id); break;
@@ -2343,7 +2525,7 @@
       case 'menu-criar': abrirMenuCriar(b); break;
       case 'conversa': painelItem.abrir(id); break;
       case 'lote': acaoEmLote(b, b.dataset.op); break;
-      case 'editar-status': modulos.editarEtiquetas(b, agrupamentoKanban()); break;
+      case 'menu-coluna-k': menuColunaKanban(b); break;
       case 'nova-tarefa-status': novaNaColuna(b.dataset.status); break;
       case 'restaurar': restaurar(); break;
       case 'limpar-filtros': limparFiltros(); break;
@@ -2382,6 +2564,7 @@
       e.preventDefault();
       const t = tarefa(alvo.dataset.id);
       if (!t) return;
+      if (agrupamentoKanban().id === 'pessoa' && !podePlanejar) return;
       const colunas = [...painelKanban.querySelectorAll('[data-drop-status]')];
       const i = colunas.indexOf(alvo.closest('[data-drop-status]')) + (e.key === 'ArrowLeft' ? -1 : 1);
       if (i < 0 || i >= colunas.length) { anunciar('Não há coluna nessa direção'); return; }
@@ -2746,10 +2929,12 @@
     registrarDesfazer({ msg: `${plural(movidas.length, 'tarefa movida', 'tarefas movidas')} para ${destino.nome}.` });
   }
 
-  function duplicarEmLote(lista) {
-    const copias = [];
-    for (const t of raizesDaSelecao(lista)) {
+  function duplicarEmLote(lista, cartao = false) {
+    const copias = [], raizes = cartao ? lista : raizesDaSelecao(lista);
+    let foco;
+    for (const t of raizes) {
       const ids = new Map([t, ...descendentes(t.id)].map((x) => [x.id, uid('t')]));
+      if (cartao) foco = `mover:${ids.get(t.id)}`;
       const bloco = dados.tarefas.filter((x) => ids.has(x.id));
       const clones = bloco.map((x) => {
         const c = clonar(x);
@@ -2757,7 +2942,7 @@
         delete c.ref_externa; // a cópia não é a linha da planilha
         delete c.conclusao;
         c.id = ids.get(x.id);
-        if (x === t) c.nome = `${t.nome} (cópia)`.slice(0, MAX_NOME);
+        if (x === t) c.nome = `${t.nome.slice(0, MAX_NOME - 8)} (cópia)`;
         else c.pai = ids.get(x.pai);
         return c;
       });
@@ -2765,10 +2950,10 @@
       dados.tarefas.splice(ultimo + 1, 0, ...clones);
       copias.push(...clones.map((c) => c.id));
     }
-    ui.selecionados = new Set(copias.filter((id) => !tarefa(id)?.pai || !copias.includes(tarefa(id).pai)));
-    salvar();
-    render();
-    registrarDesfazer({ msg: `${plural(raizesDaSelecao(lista).length, 'tarefa duplicada', 'tarefas duplicadas')}.` });
+    if (!cartao) ui.selecionados = new Set(copias.filter((id) => !tarefa(id)?.pai || !copias.includes(tarefa(id).pai)));
+    if (salvar() === false) return;
+    render(cartao ? { foco } : {});
+    registrarDesfazer({ msg: `${plural(raizes.length, 'tarefa duplicada', 'tarefas duplicadas')}.` });
   }
 
   function excluirEmLote(lista) {
@@ -2927,6 +3112,7 @@
     }
   }
 
+  raiz.addEventListener('qd-limite', e => avisar(e.detail));
   compartilhado?.iniciar({
     disponivel: () => {
       const ativo = document.activeElement;

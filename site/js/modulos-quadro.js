@@ -559,6 +559,10 @@ window.criarModulosQuadro = function (ctx) {
           if (a.data?.split(':')[0] === c.id) delete a.data;
           for (const w of a.widgets || []) if (w.coluna === c.id) delete w.coluna;
           if (a.agrupar === c.id) delete a.agrupar;
+          if (a.limites?.[c.id]) {
+            delete a.limites[c.id];
+            if (!Object.keys(a.limites).length) delete a.limites;
+          }
           if (a.cartao) a.cartao = a.cartao.filter(id => id !== c.id);
           if (a.ordenar === c.id) {
             delete a.ordenar;
@@ -587,7 +591,7 @@ window.criarModulosQuadro = function (ctx) {
             });
             for (const era of abasAntes) {
               const a = layout().abas.find((x) => x.id === era.id);
-              for (const k of ['cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
+              for (const k of ['limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets']) if (a && k in era) a[k] = era[k];
             }
             return { msg: 'coluna restaurada' };
           },

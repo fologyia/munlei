@@ -32,6 +32,7 @@ from .views import api_login, contexto_equipe, equipe_do_usuario, pessoa_para_qu
 LOTES, POR_LOTE, RESTO, RESUMIR = 30, 20, 100, 4
 MAX_BUSCA, MAX_ESCOLHAS, MAX_PALAVRAS = 120, 60, 8
 
+ARQUIVADA = "arquivada"
 RESTAURADA = "restaurada"  # uma criação que devolveu o que tinha sido excluído
 TRABALHO = (Objeto.TAREFA, Objeto.GRUPO, Objeto.QUADRO, Objeto.ARQUIVO, Objeto.MOLDE)
 # como a tela chama cada registro: no filtro, um, vários e a terminação ("tarefa criada", "grupos criados")
@@ -51,11 +52,11 @@ REGISTROS = {
 }
 FEITO = {
     Acao.CRIACAO: "criad", Acao.IMPORTACAO: "importad", Acao.ALTERACAO: "alterad", Acao.EXCLUSAO: "excluíd",
-    Acao.ACEITACAO: "aceit", Acao.REVOGACAO: "cancelad", RESTAURADA: "restaurad",
+    Acao.ACEITACAO: "aceit", Acao.REVOGACAO: "cancelad", RESTAURADA: "restaurad", ARQUIVADA: "arquivad",
 }
 # o filtro "O que mudou": as ações e, dentro das alterações, os campos
 ACOES = {
-    Acao.CRIACAO: "Criação", Acao.IMPORTACAO: "Importação", Acao.EXCLUSAO: "Exclusão", RESTAURADA: "Exclusão desfeita",
+    Acao.CRIACAO: "Criação", Acao.IMPORTACAO: "Importação", Acao.EXCLUSAO: "Exclusão", RESTAURADA: "Restauração", ARQUIVADA: "Arquivamento",
     Acao.ALTERACAO: "Qualquer alteração",
 }
 ACOES_CONVITE = {Acao.ACEITACAO: "Convite aceito", Acao.REVOGACAO: "Convite cancelado"}
@@ -286,6 +287,8 @@ def mudancas_json(evento, contexto):
 
 # ---------------------------------------------------------------- eventos e lotes
 def acao_de(evento):
+    if evento.contexto.get("arquivada"):
+        return ARQUIVADA
     return RESTAURADA if evento.contexto.get("restaurada") else evento.acao
 
 
@@ -374,10 +377,16 @@ def lotes_json(equipe, eventos, completo):
         por_lote.setdefault((evento.ocorrido_em, evento.autor_id), []).append(evento)
     contagens = {}
     if any(chave["n"] > POR_LOTE for chave in chaves):  # os que não vieram inteiros
-        for quando, autor, objeto, acao, n, voltaram in periodo.order_by().values_list("ocorrido_em", "autor_id", "objeto", "acao").annotate(
+        for quando, autor, objeto, acao, n, voltaram, arquivadas in periodo.order_by().values_list("ocorrido_em", "autor_id", "objeto", "acao").annotate(
             n=Count("id"), voltaram=Count("id", filter=Q(contexto__restaurada=True)),
+            arquivadas=Count("id", filter=Q(contexto__arquivada=True)),
         ):
-            contagens.setdefault((quando, autor), {}).update({(acao, objeto): n - voltaram} | ({(RESTAURADA, objeto): voltaram} if voltaram else {}))
+            totais = contagens.setdefault((quando, autor), {})
+            totais[acao, objeto] = n - voltaram - arquivadas
+            if voltaram:
+                totais[RESTAURADA, objeto] = voltaram
+            if arquivadas:
+                totais[ARQUIVADA, objeto] = arquivadas
 
     contexto, lotes = contexto_dos_eventos(equipe, [evento for lista in por_lote.values() for evento in lista]), []
     for chave in chaves:
@@ -461,6 +470,10 @@ def filtrar(equipe, filtros, completo):
         for acao in filtros["acao"]:
             if acao in CAMPOS_FILTRO:
                 mudou |= Q(acao=Acao.ALTERACAO, mudancas__has_any_keys=list(CAMPOS_FILTRO[acao][1]))
+            elif acao == ARQUIVADA:
+                mudou |= Q(contexto__arquivada=True)
+            elif acao == Acao.EXCLUSAO:
+                mudou |= Q(acao=acao, contexto__arquivada__isnull=True)
             elif acao == RESTAURADA:
                 mudou |= Q(contexto__restaurada=True)
             else:

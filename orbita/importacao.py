@@ -24,6 +24,7 @@ from .documentos import MAX_DIAS, MAX_RESPONSAVEIS, responsaveis_da_tarefa, text
 from .feriados import calendario_da_equipe
 from .models import LinhaBase, Quadro
 from .planilhas import MAX_BYTES, MAX_LINHAS, ler_data, ler_numero, ler_planilha, normalizar
+from .kanban import verificar_limites
 from .quadros import salvar_documento
 from .pessoas import cadastrar_sem_acesso
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
@@ -571,6 +572,7 @@ def api_importar(request, quadro_id):
         resposta |= {"linhas": relatorio, "totais": totais, "revisao": quadro.revisao, "linha_base": len(itens_base) if criar_base else 0}
         try:
             validado = validar_documento(novo, {p["id"] for p in pessoas})
+            verificar_limites(quadro.documento, validado)
             if len(json.dumps(validado)) > 1_800_000:
                 raise ValidationError("O quadro ficaria grande demais. Divida a planilha em mais de um quadro.")
         except ValidationError as erro:

@@ -237,6 +237,11 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
           } else if (antes !== depois) (t.campos ||= {})[c.id] = depois;
         }
         for (const a of layout().abas) {
+          if (a.limites?.[c.id]) {
+            for (const id of trocas.keys()) delete a.limites[c.id][id];
+            if (!Object.keys(a.limites[c.id]).length) delete a.limites[c.id];
+            if (!Object.keys(a.limites).length) delete a.limites;
+          }
           if (principal) for (const w of a.widgets || []) if (trocas.has(w.status)) {
             if (trocas.get(w.status)) w.status = trocas.get(w.status); else delete w.status;
           }
@@ -457,6 +462,10 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
             if (a.agrupar === c.id) {
               if (a.tipo === 'kanban' && !['prioridade', 'status'].includes(nova.tipo) && nova.id !== 'pessoa') delete a.agrupar;
               else a.agrupar = nova.id;
+            }
+            if (a.limites?.[c.id]) {
+              delete a.limites[c.id];
+              if (!Object.keys(a.limites).length) delete a.limites;
             }
             if (a.cartao) a.cartao = a.cartao.map(id => id === c.id ? nova.id : id);
             if (a.ordenar === c.id) a.ordenar = nova.id;

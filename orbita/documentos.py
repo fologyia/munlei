@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
 from .excluidas import devolver_vinculos
+from .kanban import validar_limites, verificar_limites
 from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, coluna_status, etiqueta, operacional, padroes_tarefa
 
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
@@ -167,6 +168,8 @@ def validar_modulos(layout):
                 aba["agrupar"] = original["agrupar"]
             if original.get("vazios") is False:
                 aba["vazios"] = False
+            if limites := validar_limites(original.get("limites", {}), colunas):
+                aba["limites"] = limites
             if "cartao" in original:
                 campos = original["cartao"]
                 if (not isinstance(campos, list) or len(campos) > 90
@@ -275,7 +278,7 @@ def ligar(registros, vinculos, tipos):
                 registro["tipos_vinculo"] = dados
 
 
-def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None, excluidas=()):
+def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None, excluidas=(), restaurar=None):
     if not isinstance(documento, dict):
         raise ValidationError("O quadro precisa conter título, grupos e tarefas.")
     titulo = texto(documento.get("titulo"), 80, "Título")
@@ -365,6 +368,8 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         if pai:
             registro["pai"] = ident(pai, set())
         voltou = lembradas.get(registro["id"])
+        if voltou and voltou.get("arquivo") and voltou["arquivo"] != restaurar:
+            raise ValidationError("Restaure o cartão pelo arquivo do Kanban.")
         antiga = voltou["tarefa"] if voltou else antigas.get(registro["id"], {})
         lembrada = antiga if voltou else {}  # quem devolve uma tarefa excluída pode não conhecer todos os campos dela
         cargo = tarefa.get("cargo", lembrada.get("cargo", ""))
@@ -516,4 +521,6 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         resultado["inicio_planejado"] = inicio_planejado
     if molde := documento.get("molde"):
         resultado["molde"] = texto(molde, 80, "Molde")
+    if preservar_vinculos_de is not None:
+        verificar_limites(preservar_vinculos_de, resultado)
     return resultado

@@ -32,7 +32,7 @@ def datar_conclusoes(anterior, tarefas):
     ]
 
 
-def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False):
+def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False, arquivar=None):
     """Grava uma nova revisão e registra seus efeitos na mesma transação.
 
     Na importação a data de conclusão vem só da planilha: sem ela, a tarefa fica sem data.
@@ -50,7 +50,7 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
     voltaram = que_voltam(quadro, documento)
     campos = {
         "documento": documento,
-        "excluidas": guardar(quadro, documento),
+        "excluidas": guardar(quadro, documento, arquivar),
         "revisao": quadro.revisao + 1,
         "ultima_operacao": operacao,
         "modificado_em": timezone.now(),
@@ -60,7 +60,7 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
             raise RevisaoDesatualizada
         for campo, valor in campos.items():
             setattr(quadro, campo, valor)
-        registrar_quadro(quadro, autor, anterior, nomes, restauradas=voltaram)
+        registrar_quadro(quadro, autor, anterior, nomes, restauradas=voltaram, arquivando=bool(arquivar))
         if avanco_mudou(anterior, documento):
             registrar_medicao(quadro, nomes.get(str(autor.id), autor.first_name) if autor else "Órbita")
         registrar_mudancas(quadro, anterior, autor)

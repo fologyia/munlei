@@ -25,6 +25,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from .auditoria import Acao, Objeto, registrar, registrar_quadro
 from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_documento
+from .excluidas import restaurar_arquivo, resumo_arquivo
 from .operacoes import ConflitoOperacao, aplicar_operacoes
 from .ordens_servico import MODELOS
 from .forms import ContaConvidadaForm, EntrarForm, NomeForm, PrimeiraContaForm
@@ -144,7 +145,10 @@ def pessoas_da_equipe(equipe):
 
 
 def estado_quadro(quadro, pessoas):
-    return {"documento": quadro.documento, "revisao": quadro.revisao, "pessoas": pessoas}
+    estado = {"documento": quadro.documento, "revisao": quadro.revisao, "pessoas": pessoas}
+    if arquivo := resumo_arquivo(quadro):
+        estado["arquivadas"] = arquivo
+    return estado
 
 
 def etag_quadro(quadro, pessoas):
@@ -387,7 +391,7 @@ def api_quadro(request, quadro_id):
                 excluidas=quadro.excluidas,
             )
         except ValidationError as erro:
-            return JsonResponse({"erro": erro.messages[0]}, status=400)
+            return erro_documento(erro)
         if not contexto_equipe(request, equipe)["planejador"] and planejamento_alterado(anterior, documento):
             return planejamento_restrito()
         try:
@@ -399,6 +403,13 @@ def api_quadro(request, quadro_id):
 
 
 PRESENCA_SEGUNDOS = 45
+
+
+def erro_documento(erro):
+    dados = {"erro": erro.messages[0]}
+    if getattr(erro, "code", None) == "limite_kanban":
+        dados["codigo"] = erro.code
+    return JsonResponse(dados, status=400)
 
 
 def planejamento_restrito():
@@ -431,21 +442,40 @@ def api_operacoes(request, quadro_id):
         if quadro.ultima_operacao == operacao:
             return resposta_quadro(quadro, pessoas)
         anterior = quadro.documento
+        arquivar = restaurar = None
         try:
-            alterado = aplicar_operacoes(anterior, operacoes)
+            unica = operacoes[0] if isinstance(operacoes, list) and len(operacoes) == 1 else None
+            if isinstance(unica, dict) and unica.get("tipo") in ("arquivar", "restaurar_arquivo"):
+                if not contexto_equipe(request, equipe)["planejador"]:
+                    return planejamento_restrito()
+                if unica.get("revisao") != quadro.revisao:
+                    raise ConflitoOperacao
+                chave = unica.get("tarefa")
+                if not isinstance(chave, str) or not chave:
+                    raise ValidationError("Identificador de tarefa inválido.")
+                if unica["tipo"] == "arquivar":
+                    if not any(t["id"] == chave for t in anterior["tarefas"]):
+                        raise ConflitoOperacao
+                    arquivar = chave
+                    alterado = aplicar_operacoes(anterior, [{"tipo": "excluir", "tarefa": chave}])
+                else:
+                    restaurar = chave
+                    alterado = restaurar_arquivo(quadro, chave, {p["id"] for p in pessoas})
+            else:
+                alterado = aplicar_operacoes(anterior, operacoes)
             documento = validar_documento(
                 alterado, {pessoa["id"] for pessoa in pessoas}, preservar_vinculos_de=anterior,
-                autor_atual=request.user.first_name or "Membro", excluidas=quadro.excluidas,
+                autor_atual=request.user.first_name or "Membro", excluidas=quadro.excluidas, restaurar=restaurar,
             )
         except ConflitoOperacao:
             return resposta_quadro(quadro, pessoas, status=409)
         except ValidationError as erro:
-            return JsonResponse({"erro": erro.messages[0]}, status=400)
+            return erro_documento(erro)
         if not contexto_equipe(request, equipe)["planejador"] and planejamento_alterado(anterior, documento):
             return planejamento_restrito()
         try:
             salvar_documento(quadro, documento, request.user, {pessoa["id"]: pessoa["nome"] for pessoa in pessoas},
-                             operacao=operacao)
+                             operacao=operacao, arquivar=arquivar)
         except RevisaoDesatualizada:
             quadro.refresh_from_db()
             return resposta_quadro(quadro, pessoas, status=409)

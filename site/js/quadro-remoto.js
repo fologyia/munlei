@@ -442,6 +442,15 @@
           conflito = resposta;
           return;
         }
+        if (codigo === 400 && dados?.codigo === 'limite_kanban' && pendente === envio.documento) {
+          envio = null;
+          definirPendente(null);
+          guardarRascunho();
+          exibir(confirmado);
+          raiz.dispatchEvent(new CustomEvent('qd-limite', { detail: dados.erro }));
+          marcarAtualizacao();
+          return;
+        }
         if (codigo === 400) {
           bloquear('invalido', dados?.erro || 'O servidor recusou estas alterações.');
           return;
@@ -485,6 +494,34 @@
         gravando = false;
         if (pendente && !falha && (navigator.onLine || !espera)) agendarEnvio(espera);
         else if (atualizarPendente && !falha && !pendente) marcarAtualizacao();
+      }
+    }
+
+    // Arquivar e restaurar são operações atômicas sobre a revisão vista pelo usuário.
+    async function alterarArquivo(tipo, tarefa) {
+      if (pendente && !gravando && !falha) await enviar();
+      if (gravando || pendente || falha || reexibir) throw new Error('Aguarde a sincronização do quadro e tente novamente.');
+      gravando = true;
+      raiz.inert = true;
+      estado('Atualizando arquivo…');
+      try {
+        const { codigo, dados, etag } = await requisitar({
+          operacao: crypto.randomUUID(), operacoes: [{ tipo, tarefa, revisao: confirmado.revisao }],
+        });
+        if (codigo === 409) throw new Error('O quadro mudou. Confira o cartão e tente novamente.');
+        if (codigo !== 200 || !dados?.documento) throw new Error(dados?.erro || 'Não foi possível atualizar o arquivo.');
+        confirmar(dados, etag);
+        exibir(dados);
+        canal?.postMessage(dados.revisao);
+        raiz.dispatchEvent(new CustomEvent('qd-salvo'));
+        estado('Alterações salvas');
+      } catch (erro) {
+        estado('Conferindo o quadro…', true);
+        throw erro;
+      } finally {
+        gravando = false;
+        raiz.inert = !!falha;
+        marcarAtualizacao();
       }
     }
 
@@ -727,6 +764,6 @@
       }
       if (falha || pendente || gravando) throw new Error('Há alterações pendentes. Confira a sincronização do quadro e tente novamente.');
     };
-    return { inicial, iniciar, salvar, dadosDaInterface, podePlanejar: painel.dataset.planejador === 'sim' };
+    return { inicial, iniciar, salvar, dadosDaInterface, alterarArquivo, arquivadas: () => confirmado.arquivadas || [], podePlanejar: painel.dataset.planejador === 'sim' };
   };
 })();

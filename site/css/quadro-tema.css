@@ -903,7 +903,7 @@
 .quadro .kb-barra .kb-grupo { background:#edf4ff; color:#225591; max-width:55%; }
 .quadro .kb-grupo b { min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .quadro .kb-contagem,.quadro .kb-vazio { color:var(--qd-mudo); font-size:13px; }
-.quadro .kb-barra [data-acao=kb-campos] { margin-left:auto; }
+.quadro .kb-barra .kb-arquivos,.quadro .kb-barra .kb-contagem + [data-acao=kb-campos] { margin-left:auto; }
 .quadro .kb-menu [aria-checked=true] { background:#e5f1ff; color:#16589e; }
 .quadro .kb-menu i { width:12px; height:12px; border-radius:4px; }
 .quadro .qd-pop.kb-config { width:354px; padding:16px; max-height:calc(100dvh - 16px); }
@@ -948,4 +948,31 @@
   .quadro .kb-barra .qd-btn { font-size:13px; padding-inline:5px; gap:4px; }
   .quadro .kb-barra .kb-grupo { max-width:calc(100% - 147px); }
   .quadro .kb-grupo .qd-ico:first-child { display:none; }
+}
+
+/* Ocupação e arquivo do Kanban */
+.quadro .qd-coluna__cab .kb-ocupacao { padding:2px 6px; border-radius:5px; background:#fff; color:#39435a; font-size:12px; font-weight:650; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.quadro .qd-coluna__cab .kb-ocupacao.cheio { background:#fff1c2; color:#854400; }
+.quadro .qd-coluna__cab .kb-ocupacao.excedido { background:#fff; color:#be1738; }
+.quadro .kb-medidor { height:4px; flex:none; background:#e0e5ef; }
+.quadro .kb-medidor i { display:block; height:100%; background:#357bea; }
+.quadro .kb-medidor.cheio i { background:#f5a21d; }
+.quadro .kb-medidor.excedido i { background:#d92c50; }
+.quadro .kb-config label.kb-max { display:grid; padding:0; background:transparent; }
+.quadro .kb-config form { overflow-wrap:anywhere; }
+.quadro .kb-config [data-retirar-limite] { margin-right:auto; font-size:13px; }
+.quadro .kb-config .qd-btn.kb-perigo { background:#c72846; color:#fff; }
+.quadro .kb-config .qd-btn.kb-perigo:hover { background:#a51633; }
+.quadro .kb-config.kb-arquivo { width:400px; display:grid; gap:12px; grid-template-columns:minmax(0,1fr); }
+.quadro .kb-arquivado { display:flex; gap:16px; align-items:center; justify-content:space-between; padding:10px 3px; border-bottom:1px solid var(--qd-linha); }
+.quadro .kb-arquivado span { overflow-wrap:anywhere; }
+.quadro .kb-arquivado small { display:block; color:var(--qd-mudo); }
+.quadro .kb-arquivado .qd-link { flex:none; }
+@media (max-width:767px) {
+  .quadro .kb-arquivos span { display:none; }
+  .quadro .kb-barra:has(.kb-arquivos) .kb-grupo { max-width:calc(100% - 185px); }
+}
+@media (max-width:420px) {
+  .quadro .kb-grupo span { display:none; }
+  .quadro .kb-grupo .qd-ico:first-child { display:block; }
 }

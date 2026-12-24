@@ -434,6 +434,20 @@ ordenação. Essas escolhas são compartilhadas com quem acessa o quadro.
   para outra pessoa troca o principal e mantém os demais responsáveis.
   Movê-la para **Sem responsável** remove todas as atribuições.
 
+No menu **⋯** da coluna, escolha **Definir limite de cartões**. A ocupação
+inclui subitens e cartões fora do filtro. O contador fica amarelo quando a
+coluna está cheia e vermelho se o limite for reduzido abaixo do total atual.
+Nesse caso, é possível editar e retirar cartões. Novas entradas ficam
+bloqueadas até haver vaga. Os limites são salvos por aba e agrupamento.
+Cada aba aplica os limites do seu agrupamento atual ao quadro inteiro.
+
+No menu **⋯** do cartão, use **Mover para**, **Duplicar**, **Arquivar** ou
+**Excluir**. Duplicar copia os subitens com novos identificadores e deixa o
+histórico de conversas no original. Arquivar retira o cartão e seus subitens
+das visões ativas. Em **Arquivados**, procure o nome e clique em **Restaurar**.
+Excluir oferece **Desfazer** e não envia o cartão ao arquivo. As ações de
+planejamento exigem o perfil correspondente na equipe.
+
 As regras seguem categorias internas (`orbita/status.py`): aberto, ativo,
 bloqueado e encerrado. Verificação, aprovação e correção contam como trabalho em
 andamento e não mudam o avanço sozinhas. **Cancelado** sai do escopo: não conta
