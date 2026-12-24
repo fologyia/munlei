@@ -70,9 +70,6 @@
   const ST = Object.fromEntries(STATUS.map((s) => [s.id, s]));
   const etiquetaStatus = t => t.campos?.status && Object.hasOwn(ST, t.campos.status) ? t.campos.status : t.status;
   const estiloStatus = (s) => `--st:${s.cor};--st-txt:${s.texto}`;
-  const ORDEM_BATERIA = ['feito', 'aprovacao', 'verificacao', 'andamento', 'correcao', 'parado', 'nao', 'cancelado'];
-  // os quatro de sempre; os demais viram coluna no Kanban quando alguma tarefa os usa
-  const STATUS_BASE = ['nao', 'andamento', 'parado', 'feito'];
   const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
   // cor: faixa, pontos e barras; texto: tom escuro da mesma cor, com 4,5:1 ou mais sobre o branco
   // paleta vívida dos grupos; o nome usa um tom mais fechado da mesma cor
@@ -542,7 +539,7 @@
     const pai = tarefa(form.dataset.subform);
     const nome = form.elements.nome.value.trim();
     if (!podePlanejar || !pai || !nome || ancestrais(pai).length + 2 > MAX_NIVEIS) return;
-    dados.tarefas.push(novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:'', status:'nao'}));
+    dados.tarefas.push(novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:''}));
     salvar();
     render();
     const campo = $(`[data-subform="${CSS.escape(pai.id)}"] input`);
@@ -567,7 +564,7 @@
   }
 
   function htmlResumo(g, lista, cols) {
-    const contagem = [...ORDEM_BATERIA, ...STATUS.filter(s => s.extra).map(s => s.id)].map((id) => [id, lista.filter((t) => etiquetaStatus(t) === id).length]).filter(([, n]) => n);
+    const contagem = STATUS.map(({ id }) => [id, lista.filter((t) => etiquetaStatus(t) === id).length]).filter(([, n]) => n);
     const desc = contagem.length ? contagem.map(([id, n]) => `${ST[id].rotulo}: ${n}`).join(', ') : 'sem tarefas';
     const bateria = contagem
       .map(([id, n]) => `<span style="flex-grow:${n};background:${ST[id].cor}" title="${esc(ST[id].rotulo)}: ${n}"></span>`)
@@ -767,15 +764,21 @@
     </li>`;
   }
 
-  const colunasKanban = () => STATUS.filter((s) => s.extra || STATUS_BASE.includes(s.id) || dados.tarefas.some((t) => etiquetaStatus(t) === s.id));
+  const colunasKanban = () => STATUS;
 
   function htmlKanban() {
     const lista = dados.tarefas.filter(passa);
     if (filtrando() && !lista.length) return htmlVazio();
+    const principal = modulos.layout().colunas.find(c => c.id === 'status');
     const colunas = colunasKanban().map((s) => {
       const cards = lista.filter((t) => etiquetaStatus(t) === s.id);
       return `<div class="qd-coluna" role="group" aria-labelledby="qd-kc-${s.id}" data-drop-status="${s.id}" style="${estiloStatus(s)}">
-        <div class="qd-coluna__cab"><h4 class="qd-coluna__titulo" id="qd-kc-${s.id}">${esc(s.rotulo)}</h4><span class="qd-coluna__qtd">${cards.length}<span class="sr-only"> ${cards.length === 1 ? 'tarefa' : 'tarefas'}</span></span></div>
+        <div class="qd-coluna__cab">
+          ${principal ? `<button type="button" data-ordenar-etiqueta class="cfg-alca" data-k="kordem:${s.id}" title="Arrastar ou usar as setas para mover" aria-label="Mover coluna ${esc(s.rotulo)}">${ico('alca')}</button>` : ''}
+          <h4 class="qd-coluna__titulo" title="${esc(s.rotulo)}" id="qd-kc-${s.id}">${esc(s.rotulo)}</h4>
+          <span class="qd-coluna__qtd">${cards.length}<span class="sr-only"> ${cards.length === 1 ? 'tarefa' : 'tarefas'}</span></span>
+          ${principal ? `<button type="button" class="qd-ibtn" data-acao="editar-status" data-k="kcfg:${s.id}" aria-label="Configurar status ${esc(s.rotulo)}" title="Editar status e padrão">${ico('pontos')}</button>` : ''}
+        </div>
         <ul class="qd-coluna__lista">${cards.map(htmlCard).join('') || '<li class="qd-coluna__vazia">Solte um cartão aqui</li>'}</ul>
         ${podePlanejar ? `<button type="button" class="qd-coluna__add" data-acao="nova-tarefa-status" data-status="${s.id}" data-k="kadd:${s.id}" aria-label="Nova tarefa com status ${esc(s.rotulo)}">${ico('mais')}Nova tarefa</button>` : ''}
       </div>`;
@@ -874,13 +877,14 @@
     const rolagens = lerRolagens();
 
     const statusColuna = modulos.layout().colunas.find(c => c.id === 'status') || { tipo: 'status' };
-    while (STATUS.at(-1).extra) delete ST[STATUS.pop().id];
+    for (const s of STATUS) if (s.extra) delete ST[s.id];
+    STATUS.length = 0;
     for (const [id, nome] of modulos.etiquetas(statusColuna)) {
       if (!Object.hasOwn(ST, id)) {
         if (!/^e_[a-zA-Z0-9_-]{1,38}$/.test(id)) continue;
         ST[id] = { id, extra: true };
-        STATUS.push(ST[id]);
       }
+      STATUS.push(ST[id]);
       Object.assign(ST[id], { rotulo: nome, concluido: modulos.categoria(statusColuna, id) === 'feito' },
         modulos.estiloOpcao(statusColuna, id));
     }
@@ -1810,16 +1814,22 @@
   }
 
   function novaTarefaBase(g, extras = {}) {
+    const colunas = modulos.layout().colunas;
+    const inicial = colunas.find(c => c.id === 'status')?.padrao;
     const nova = {
       id: uid('t'),
       grupo: g.id,
       nome: 'Nova tarefa',
       pessoa: ui.pessoa && ui.pessoa !== '-' ? ui.pessoa : '',
-      status: ui.status || 'nao',
+      status: ui.status || inicial || 'nao',
       inicio: '', fim: '', prazo: '',
       ...extras,
     };
+    for (const c of colunas) {
+      if (c.id !== 'status' && c.padrao && !Object.hasOwn(nova.campos || {}, c.id)) (nova.campos ||= {})[c.id] = c.padrao;
+    }
     aplicarStatus(nova, nova.status);
+    if (nova.status === 'feito') nova.conclusao = hoje();
     return nova;
   }
 
@@ -2143,6 +2153,7 @@
       case 'menu-criar': abrirMenuCriar(b); break;
       case 'conversa': painelItem.abrir(id); break;
       case 'lote': acaoEmLote(b, b.dataset.op); break;
+      case 'editar-status': modulos.editarEtiquetas(b, modulos.layout().colunas.find(c => c.id === 'status')); break;
       case 'nova-tarefa-status': novaTarefa({ status: b.dataset.status }); break;
       case 'restaurar': restaurar(); break;
       case 'limpar-filtros': limparFiltros(); break;
@@ -2351,6 +2362,14 @@
   });
   painelTabela.addEventListener('dragend', encerrarArraste);
 
+  // A alça do cabeçalho ordena status. Arrastar um cartão continua movendo só a tarefa.
+  modulos.ordenarEtiquetas(painelKanban, true, (itens, id) => {
+    const c = modulos.layout().colunas.find(c => c.id === 'status');
+    if (!c) return;
+    c.ordem = itens.map(x => x.dataset.dropStatus);
+    salvar();
+    render({ foco: `kordem:${id}` });
+  });
   // Kanban: cartões entre colunas (muda o status)
   painelKanban.addEventListener('dragstart', (e) => {
     const card = e.target instanceof Element ? e.target.closest('.qd-card[data-id]') : null;

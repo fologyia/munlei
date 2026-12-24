@@ -10,6 +10,7 @@ STATUS = {
 }
 # ordem em que o quadro guarda os nomes trocados em "Editar etiquetas" (a mesma de modulos-quadro.js)
 ORDEM_ETIQUETAS = ("feito", "andamento", "parado", "nao", "verificacao", "aprovacao", "correcao", "cancelado")
+ORDEM_PRIORIDADES = ("Urgente", "Alta", "Média", "Baixa")
 CATEGORIA = {
     "nao": "aberto", "andamento": "ativo", "verificacao": "ativo", "aprovacao": "ativo", "correcao": "ativo",
     "parado": "bloqueado", "feito": "encerrado", "cancelado": "encerrado",
@@ -36,7 +37,17 @@ def rotulos(documento):
     """O nome de cada status neste quadro, com as etiquetas que a equipe renomeou."""
     coluna = coluna_status(documento)
     ids = (*ORDEM_ETIQUETAS, *coluna.get("extras", ()))
-    return STATUS | dict(zip(ids, coluna.get("opcoes") or ()))
+    nomes = STATUS | dict(zip(ids, coluna.get("opcoes") or ()))
+    return {k: nomes[k] for k in coluna.get("ordem", nomes)}
+
+
+def padroes_tarefa(layout):
+    """Valores de criação. Os demais campos de uma tarefa nunca herdam mudanças de padrão."""
+    campos = {}
+    for c in (layout or {}).get("colunas", ()):
+        if c.get("padrao") and c["tipo"] in ("status", "prioridade"):
+            campos[c["id"]] = c["padrao"]
+    return campos
 
 
 def configuracao_status(documento):

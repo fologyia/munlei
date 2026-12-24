@@ -31,7 +31,7 @@ window.criarTarefasDaEquipe = function (op) {
     for (const q of E.quadros) {
       for (const t of q.tarefas) {
         t.q = q;
-        t.etiqueta ||= t.status;
+        t.etiqueta ||= t.campos?.status || t.status;
         t.pessoas ||= [];
         t.vinculos ||= [];
         indice.set(chaveDe(t), t);
@@ -323,7 +323,14 @@ window.criarTarefasDaEquipe = function (op) {
   // ------------------------------------------------------------ criar
   /** Cria no fim do grupo. `foco`: a partir da chave, o data-k de quem recebe o foco; `fica`: os filtros não escondem a nova. */
   function criar(q, { pessoa = '', ...campos }, { foco, fica = false } = {}) {
-    const tarefa = { id: crypto.randomUUID(), status: 'nao', inicio: '', fim: '', prazo: '', ...campos, pessoa, ...(pessoa && { pessoas: [pessoa] }) };
+    const { status: inicial, ...padroes } = q.padroes || {};
+    const etiqueta = campos.status || inicial || 'nao';
+    const status = q.categorias[etiqueta] || etiqueta;
+    const valores = { ...padroes, ...campos.campos };
+    if (status !== etiqueta) valores.status = etiqueta;
+    const tarefa = { id: crypto.randomUUID(), inicio: '', fim: '', prazo: '', ...campos, pessoa,
+      ...(pessoa && { pessoas: [pessoa] }), status, campos: valores };
+    if (status === 'feito') tarefa.conclusao = E.hoje;
     const chave = `${q.id}:${tarefa.id}`, ultima = q.tarefas.findLast((t) => t.grupo === tarefa.grupo);
     aplicar(q.id, [{ tipo: 'criar', tarefa, depois: ultima?.id || 'fim' }], {
       foco: foco?.(chave), volta: [{ tipo: 'excluir', tarefa: tarefa.id }],

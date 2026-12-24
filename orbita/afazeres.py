@@ -112,6 +112,8 @@ def prazo_da_tarefa(tarefa):
 def quadro_json(quadro, prioridade, acompanhado):
     chaves = [*PRIORIDADES_DO_QUADRO.values(), *(prioridade or {}).get("extras", [])]
     nomes = prioridade and dict(zip(chaves, PRIORIDADES_DO_QUADRO)) | dict(zip(chaves, prioridade.get("opcoes", ())))
+    if prioridade and prioridade.get("ordem"):
+        nomes = {PRIORIDADES_DO_QUADRO.get(k, k): nomes[PRIORIDADES_DO_QUADRO.get(k, k)] for k in prioridade["ordem"]}
     return {
         "id": str(quadro.id), "titulo": quadro.documento["titulo"], "equipe": quadro.equipe.nome,
         "url": reverse("quadro", args=[quadro.id]), "operacoes": reverse("api_operacoes", args=[quadro.id]),

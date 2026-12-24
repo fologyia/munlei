@@ -27,7 +27,7 @@ from .planilhas import MAX_BYTES, MAX_LINHAS, ler_data, ler_numero, ler_planilha
 from .quadros import salvar_documento
 from .pessoas import cadastrar_sem_acesso
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
-from .status import cancelada, coluna_status, operacional, rotulos
+from .status import cancelada, coluna_status, operacional, padroes_tarefa, rotulos
 
 # campo: (rótulo, títulos de coluna reconhecidos, já normalizados)
 CAMPOS = {
@@ -344,6 +344,8 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario, ligadas=fr
     relatorio, aceitas, vistas, bases = [], [], {}, {}
     colunas = colunas_importaveis(novo)
     principal = coluna_status(novo)
+    padroes = padroes_tarefa(novo.get("layout"))
+    inicial = padroes.pop("status", "nao")
     etiquetas = {normalizar(nome): chave for chave, nome in rotulos(novo).items()}
     # a coluna-chave do quadro (a NTI, na carteira de OS) identifica a linha como um ID externo
     chave = next((c for c in colunas if c.get("chave") and f"col:{c['id']}" in mapa), None) if "id" not in mapa else None
@@ -424,6 +426,12 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario, ligadas=fr
             campos["grupo"] = grupo["id"]
         if tarefa is None:
             tarefa = {"id": f"t{uuid4().hex[:16]}", "status": "nao", "pessoa": "", "inicio": "", "fim": "", "prazo": ""}
+            if padroes:
+                tarefa["campos"] = padroes.copy()
+            if "status" not in campos and not valores.get("status"):
+                tarefa["status"] = operacional(principal, inicial)
+                if tarefa["status"] != inicial:
+                    tarefa.setdefault("campos", {})["status"] = inicial
             tarefas.append(tarefa)
         proprios, avisos = ler_colunas(valores, colunas)
         item["avisos"] += avisos

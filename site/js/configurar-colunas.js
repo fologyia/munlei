@@ -21,7 +21,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
   }
   function estiloOpcao(c, v) {
     if (!fixa(c) && !c.cores?.length) return { cor: '', texto: '' };
-    const i = fixa(c) ? etiquetas(c).findIndex(([id]) => id === v)
+    const i = fixa(c) ? etiquetas(c, true).findIndex(([id]) => id === v)
       : c.opcoes?.findIndex(x => normalizar(x) === normalizar(v)) ?? -1;
     const cor = hex(c.cores?.[i]) ? c.cores[i] : fixa(c) && hex(padrao[v]) ? padrao[v] : '';
     return { cor, texto: cor ? contraste(cor) : '' };
@@ -74,9 +74,112 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       });
     if (!tarefa) form.elements.cor.oninput = () => { form.elements.destacar.checked = true; };
   }
+  /** A mesma alça ordena as linhas do editor e as colunas do Kanban. */
+  function ordenarEtiquetas(raizLista, horizontal, confirmar) {
+    const eixo = horizontal ? 'clientX' : 'clientY', inicio = horizontal ? 'left' : 'top';
+    const tamanho = horizontal ? 'width' : 'height', rolagem = horizontal ? 'scrollLeft' : 'scrollTop';
+    const seletor = horizontal ? '[data-drop-status]' : '.cfg-item';
+    const alca = e => e.target.closest('[data-ordenar-etiqueta]');
+    const mover = (item, pos) => {
+      const lista = item.parentElement;
+      const alvo = lista.children[pos];
+      if (!alvo || alvo === item) return;
+      lista.insertBefore(item, [...lista.children].indexOf(item) < pos ? alvo.nextSibling : alvo);
+    };
+    function salvar(item) {
+      const itens = [...item.parentElement.children];
+      ctx.anunciar(`Posição ${itens.indexOf(item) + 1} de ${itens.length}.`);
+      confirmar(itens, item.dataset.dropStatus || item.dataset.chave);
+    }
+    raizLista.addEventListener('keydown', e => {
+      const botao = alca(e);
+      if (!botao) return;
+      const item = botao.closest(seletor), itens = [...item.parentElement.children], i = itens.indexOf(item);
+      const pos = { Home: 0, End: itens.length - 1,
+        [horizontal ? 'ArrowLeft' : 'ArrowUp']: i - 1, [horizontal ? 'ArrowRight' : 'ArrowDown']: i + 1 }[e.key];
+      if (pos == null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!itens[pos] || i === pos) return;
+      mover(item, pos);
+      botao.focus({ preventScroll: true });
+      botao.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      salvar(item);
+    });
+    raizLista.addEventListener('pointerdown', e => {
+      const botao = alca(e);
+      if (!botao || e.button !== 0 || !e.isPrimary) return;
+      e.preventDefault();
+      const item = botao.closest(seletor), lista = item.parentElement;
+      const itens = [...lista.children], original = itens.indexOf(item);
+      const base = item.getBoundingClientRect()[inicio], deslocamento = lista[rolagem];
+      const centros = itens.map(x => {
+        const r = x.getBoundingClientRect();
+        return r[inicio] + r[tamanho] / 2;
+      });
+      const eventos = new AbortController(), opt = { signal: eventos.signal };
+      const id = e.pointerId;
+      let ponto = e[eixo], quadro, pos = original, ativo = false;
+      function pintar() {
+        if (!lista.isConnected) return terminar(true);
+        const r = lista.getBoundingClientRect(), borda = ponto - r[inicio];
+        const velocidade = borda < 32 ? -1 : borda > r[tamanho] - 32 ? 1 : 0;
+        if (velocidade) lista[rolagem] += velocidade * (horizontal ? 12 : 6);
+        // A alça do Kanban fica na borda. Compare o centro da coluna com as divisões.
+        const local = centros[original] + ponto - e[eixo] + lista[rolagem] - deslocamento;
+        while (pos < centros.length - 1 && local > (centros[pos] + centros[pos + 1]) / 2) pos++;
+        while (pos > 0 && local < (centros[pos] + centros[pos - 1]) / 2) pos--;
+        mover(item, pos);
+        item.style.transform = '';
+        const delta = base + ponto - e[eixo] - item.getBoundingClientRect()[inicio];
+        item.style.transform = `translate${horizontal ? 'X' : 'Y'}(${delta}px)`;
+      }
+      function rolar() {
+        pintar();
+        if (!eventos.signal.aborted) quadro = requestAnimationFrame(rolar);
+      }
+      function terminar(cancelado) {
+        eventos.abort();
+        cancelAnimationFrame(quadro);
+        if (lista.hasPointerCapture(id)) lista.releasePointerCapture(id);
+        lista.classList.remove('cfg-movendo');
+        item.classList.remove('cfg-arrastando');
+        item.style.transform = '';
+        if (!lista.isConnected) return;
+        if (cancelado) mover(item, original);
+        else if (ativo && pos !== original) salvar(item);
+      }
+      lista.setPointerCapture(id);
+      lista.addEventListener('pointermove', ev => {
+        if (ev.pointerId !== id) return;
+        ponto = ev[eixo];
+        if (!ativo && Math.abs(ponto - e[eixo]) >= 4) {
+          ativo = true;
+          lista.classList.add('cfg-movendo');
+          item.classList.add('cfg-arrastando');
+          rolar();
+        }
+      }, opt);
+      lista.addEventListener('pointerup', ev => {
+        if (ev.pointerId !== id) return;
+        if (ativo) { ponto = ev[eixo]; pintar(); }
+        terminar(false);
+      }, opt);
+      lista.addEventListener('lostpointercapture', ev => { if (ev.pointerId === id) terminar(true); }, opt);
+      lista.addEventListener('pointercancel', ev => { if (ev.pointerId === id) terminar(true); }, opt);
+      window.addEventListener('blur', () => terminar(true), opt);
+      window.addEventListener('keydown', ev => {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        terminar(true);
+      }, { capture: true, ...opt });
+    });
+  }
   function editarEtiquetas(b, c) {
     const status = c.tipo === 'status', principal = c.id === 'status';
-    const base = etiquetas({ tipo: c.tipo }), atuais = etiquetas(c);
+    const base = new Map(etiquetas({ tipo: c.tipo }, true)), atuais = etiquetas(c);
+    const idsBase = [...base.keys()];
     const chave = t => principal ? ctx.etiquetaStatus(t) : valor(c, t);
     const contagem = new Map();
     for (const t of dados().tarefas) {
@@ -87,19 +190,21 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       const cor = estiloOpcao(c, id).cor || paleta[i % paleta.length];
       const n = contagem.get(id) || 0, bloqueio = id === 'nao' || id === 'cancelado';
       const tipo = status ? 'status' : 'prioridade';
-      const dica = bloqueio ? 'Reservado para ' + base[i][1] : 'Conta como concluído';
+      const dica = bloqueio ? 'Reservado para ' + base.get(id) : 'Conta como concluído';
       return `<div class="cfg-item" data-chave="${esc(id)}">
+        <button type="button" class="cfg-alca" data-ordenar-etiqueta title="Arrastar ou usar ↑ e ↓ para mover" aria-label="Mover ${esc(nome || tipo)}">${ico('alca')}</button>
         <input type="color" value="${cor}" aria-label="Cor de ${esc(nome || tipo)}">
         <input type="text" required maxlength="80" value="${esc(nome)}" placeholder="Nome do ${tipo === 'status' ? 'status' : 'nível'}" aria-label="${status ? 'Status' : 'Prioridade'} ${i + 1}">
-        <small title="${esc(base[i]?.[1] || 'Personalizado')}">${n}</small>
+        <small title="${esc(base.get(id) || 'Personalizado')}">${n}</small>
         ${status ? `<label title="${dica}" class="cfg-fim"><input type="checkbox" data-concluido aria-label="${dica} · ${esc(nome || 'novo status')}" ${bloqueio ? 'disabled' : ''} ${categoria(c,id) === 'feito' ? 'checked' : ''}></label>` : ''}
-        ${i >= base.length ? `<button type="button" data-retirar class="qd-ibtn" aria-label="Remover ${esc(nome || tipo)}">${ico('fechar')}</button>` : '<span class="cfg-reserva"></span>'}
+        ${!base.has(id) ? `<button type="button" data-retirar class="qd-ibtn" aria-label="Remover ${esc(nome || tipo)}">${ico('fechar')}</button>` : '<span class="cfg-reserva"></span>'}
       </div>`;
     };
-    const nota = principal ? 'Marque os status que concluem a tarefa. Não iniciado e Cancelado têm funções reservadas.'
-      : status ? 'Os status marcados contam no Progresso por etapas. O status principal controla a conclusão da tarefa.'
-      : 'Use as prioridades para indicar urgência. Elas não alteram o andamento da tarefa.';
+    const nota = principal ? 'Arraste para ordenar também no Kanban. Marque Conclui para encerrar a tarefa.'
+      : status ? 'Arraste para ordenar. As opções marcadas contam no Progresso por etapas.'
+      : 'Arraste para ordenar as prioridades. Elas não alteram o andamento da tarefa.';
     const form = dialogo(b, 'Opções e cores · ' + c.nome, `<p class="qm-nota">${nota}</p>
+      <div class="cfg-padrao"><label for="cfg-inicial">Padrão para novas tarefas</label><select name="padrao" id="cfg-inicial"></select></div>
       <div class="cfg-legenda"><span>Cor e nome</span><span>Uso</span>${status ? '<span>Conclui</span>' : ''}</div>
       <div class="cfg-itens">${atuais.map(linha).join('')}</div>
       <button type="button" data-adicionar class="qd-btn qd-btn--sutil">+ Adicionar ${status ? 'status' : 'prioridade'}</button>
@@ -116,10 +221,15 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
           if (!destino && contagem.get(id)) return 'Escolha o destino das tarefas que usam a opção removida.';
           trocas.set(id, destino || '');
         }
-        c.opcoes = nomes;
-        c.cores = linhas.map(x => x.querySelector('[type=color]').value);
-        c.extras = ids.slice(base.length);
-        if (status) c.concluidos = fechados;
+        // A ordem de exibição é independente das posições usadas por importações e históricos.
+        c.extras = [...(c.extras || []).filter(id => ids.includes(id)), ...ids.filter(id => !base.has(id) && !c.extras?.includes(id))];
+        const chaves = [...idsBase, ...c.extras];
+        c.ordem = ids;
+        c.opcoes = chaves.map(id => nomes[ids.indexOf(id)]);
+        c.cores = chaves.map(id => linhas[ids.indexOf(id)].querySelector('[type=color]').value);
+        if (status) c.concluidos = chaves.filter(id => fechados.includes(id));
+        if (padrao.value) c.padrao = padrao.value;
+        else delete c.padrao;
         for (const t of dados().tarefas) {
           const antes = chave(t), depois = trocas.get(antes) || antes;
           if (principal) {
@@ -140,11 +250,16 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
         concluir(b.dataset.k);
       }, 'cfg-etiquetas');
     const lista = form.querySelector('.cfg-itens'), adicionar = form.querySelector('[data-adicionar]');
+    const padrao = form.elements.padrao;
     const itens = () => [...lista.children], nome = x => x.querySelector('[type=text]').value.trim();
     const marcada = x => !!x.querySelector('[data-concluido]')?.checked;
     function atualizar() {
       adicionar.disabled = lista.childElementCount >= 80;
       const linhas = itens(), opcoes = linhas.map(x => [x.dataset.chave, nome(x) || 'Nova opção']);
+      const antes = padrao.options.length ? padrao.value : c.padrao;
+      const opcional = principal ? [] : [new Option('Em branco', '')];
+      padrao.replaceChildren(...opcional, ...opcoes.map(([id, n]) => new Option(n, id)));
+      padrao.value = opcoes.some(([id]) => id === antes) ? antes : principal ? 'nao' : '';
       const destino = form.querySelector('.cfg-substituir');
       const retiradas = atuais.filter(([id]) => contagem.get(id) && !opcoes.some(([k]) => k === id));
       destino.innerHTML = retiradas.map(([id, n]) => escolha(`Mover ${contagem.get(id)} tarefa(s) de “${n}” para`,
@@ -157,10 +272,18 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       lista.lastElementChild.querySelector('[type=text]').focus();
       atualizar();
     };
+    ordenarEtiquetas(lista, false, atualizar);
     lista.oninput = atualizar;
     lista.onclick = e => {
       const remover = e.target.closest('[data-retirar]');
-      if (remover) { remover.closest('.cfg-item').remove(); atualizar(); }
+      if (remover) {
+        const item = remover.closest('.cfg-item');
+        const inicial = padrao.value === item.dataset.chave;
+        item.remove();
+        atualizar();
+        if (inicial) form.querySelector('.cfg-impacto').textContent = principal ?
+          'Padrão removido. Confira o novo status inicial antes de salvar.' : 'Padrão removido. Novas tarefas começarão com este campo em branco.';
+      }
     };
     atualizar();
   }
@@ -396,5 +519,5 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     form.elements.backup.onchange = preparar;
     preparar();
   }
-  return { estiloOpcao, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
+  return { ordenarEtiquetas, estiloOpcao, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
 };

@@ -382,8 +382,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   function salvarModeloColuna(c) {
     const modelos = modelosColuna();
-    const { nome, tipo, opcoes, cores, cor, extras, concluidos } = c;
-    const pronto = { nome, tipo, opcoes, cores, cor, extras, concluidos };
+    const { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao } = c;
+    const pronto = { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao };
     const outras = modelos.filter((item) => item.nome !== nome || item.tipo !== tipo);
     try {
       localStorage.setItem(chaveModelos, JSON.stringify([...outras.slice(-49), pronto]));
@@ -424,6 +424,8 @@ window.criarModulosQuadro = function (ctx) {
       const nova = catalogo(tipo, modelo?.nome || tipos[tipo][0], original ? tipo : uid('c'));
       if (tipo === 'lista') nova.opcoes = modelo?.opcoes || ['Opção 1', 'Opção 2'];
       else if (modelo?.opcoes) nova.opcoes = modelo.opcoes;
+      if (modelo?.ordem) nova.ordem = [...modelo.ordem];
+      if (modelo?.padrao) nova.padrao = modelo.padrao;
       if (modelo?.extras) nova.extras = [...modelo.extras];
       if (modelo?.concluidos) nova.concluidos = [...modelo.concluidos];
       if (cfg.hex(modelo?.cor)) nova.cor = modelo.cor;
@@ -470,9 +472,16 @@ window.criarModulosQuadro = function (ctx) {
   const statusIds = ['feito', 'andamento', 'parado', 'nao', 'verificacao', 'aprovacao', 'correcao', 'cancelado'];
   const prioridades = ['Urgente', 'Alta', 'Média', 'Baixa'];
   const statusNomes = ['Feito', 'Em andamento', 'Parado', 'Não iniciado', 'Em verificação', 'Em aprovação', 'Em correção', 'Cancelado'];
-  function etiquetas(c) {
-    const ids = [...(c.tipo === 'status' ? statusIds : prioridades), ...(c.extras || [])];
-    return ids.map((id, i) => [id, c.opcoes?.[i] || (c.tipo === 'status' ? statusNomes[i] : id)]);
+  // As posições de armazenamento são estáveis, mesmo ao arrastar opções nativas.
+  const ordemInicial = Object.keys(ST);
+  function etiquetas(c, armazenadas = false) {
+    const status = c.tipo === 'status', extras = c.extras || [];
+    const ids = [...(status ? statusIds : prioridades), ...extras];
+    const itens = ids.map((id, i) => [id, c.opcoes?.[i] || (status ? statusNomes[i] : id)]);
+    if (armazenadas) return itens;
+    const ordem = c.ordem || (status ? [...ordemInicial, ...extras] : ids);
+    const porId = new Map(itens.map(item => [item[0], item]));
+    return ordem.map(id => porId.get(id)).filter(Boolean);
   }
   // O rótulo guarda a escolha do usuário. A categoria estável alimenta o planejamento.
   function categoria(c, id) {
@@ -1486,7 +1495,7 @@ window.criarModulosQuadro = function (ctx) {
   const visivel = (c) => (aba().ocultas ? !aba().ocultas.includes(c.id) : !c.oculta);
   function opcoesCampo(id) {
     if (id === 'pessoa') return [['', 'Sem responsável'], ...dados().pessoas.map((p) => [p.id, p.nome])];
-    if (id === 'status') return Object.entries(ST).map(([key, item]) => [key, item.rotulo]);
+    if (id === 'status') return etiquetas(coluna('status') || { tipo: 'status' });
     const c = coluna(id);
     if (c?.tipo === 'prioridade' || c?.tipo === 'status') return [['', c.tipo === 'status' ? 'Em branco' : 'Sem prioridade'], ...etiquetas(c)];
     if (c?.tipo === 'pessoa') return [['', 'Em branco'], ...dados().pessoas.map((p) => [p.id, p.nome])];
@@ -2156,6 +2165,7 @@ window.criarModulosQuadro = function (ctx) {
     cabecalho,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
+    ordenarEtiquetas: cfg.ordenarEtiquetas,
     categoria,
     celula,
     etiquetas,

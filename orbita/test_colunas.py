@@ -5,8 +5,9 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .avanco import avanco_da_tarefa
+from .cronogramas import SEG_A_SEX
 from .documentos import quadro_vazio, validar_modulos
-from .importacao import colunas_importaveis, ler_colunas
+from .importacao import colunas_importaveis, ler_colunas, planejar
 from .models import Equipe, Membro, Pessoa, Quadro
 from .status import ORDEM_ETIQUETAS, STATUS, encerrada, etiqueta, rotulos
 from .tests import HASHERS, SENHA, gravar, tarefa
@@ -128,6 +129,63 @@ class ColunasTestes(TestCase):
         t = self.q.documento["tarefas"][0]
         self.assertEqual(t["status"], "andamento")
         self.assertNotIn("conclusao", t)
+
+    def test_ordem_e_padroes_para_novas_tarefas(self):
+        c = self.configurar_status()
+        c.update(ordem=["e_campo", *ORDEM_ETIQUETAS, "e_aceito"], padrao="e_aceito")
+        self.doc["layout"]["colunas"].extend([
+            {"id": "prio", "tipo": "prioridade", "nome": "Prioridade", "padrao": "Baixa",
+             "ordem": ["Baixa", "Média", "Alta", "Urgente"]},
+            {"id": "revisao", "tipo": "status", "nome": "Revisão", "padrao": "verificacao"},
+        ])
+        self.assertEqual(gravar(self.client, self.q, self.doc).status_code, 200)
+        nova = tarefa() | {"id": "t2"}
+        del nova["status"]
+        explicita = tarefa() | {"id": "t3", "status": "parado", "campos": {"prio": "Alta"}}
+        resposta = self.client.post(reverse("api_operacoes", args=[self.q.pk]), {
+            "operacao": str(uuid4()), "operacoes": [
+                {"tipo": "criar", "tarefa": nova, "depois": "t1"},
+                {"tipo": "criar", "tarefa": explicita, "depois": "t2"},
+            ],
+        }, content_type="application/json")
+        self.assertEqual(resposta.status_code, 200, resposta.content)
+        self.q.refresh_from_db()
+        doc = self.q.documento
+        self.assertEqual(list(rotulos(doc)), c["ordem"])
+        self.assertEqual(rotulos(doc)["e_campo"], "Em campo")
+        self.assertEqual(doc["layout"]["colunas"][-3], c)
+        original, criada, escolhida = doc["tarefas"]
+        self.assertEqual(etiqueta(original), "andamento")
+        self.assertNotIn("prio", original["campos"])
+        self.assertEqual(criada["campos"], {"status": "e_aceito", "prio": "Baixa", "revisao": "verificacao"})
+        self.assertEqual(criada["status"], "feito")
+        self.assertTrue(criada["conclusao"])
+        self.assertEqual(etiqueta(escolhida), "parado")
+        self.assertEqual(escolhida["campos"]["prio"], "Alta")
+
+    def test_importacao_respeita_escolhas_e_nao_reaplica_padroes(self):
+        self.configurar_status()["padrao"] = "e_campo"
+        self.doc["layout"]["colunas"].append({
+            "id": "prio", "nome": "Prioridade", "tipo": "prioridade", "padrao": "Média",
+        })
+        linhas = [["ID", "Nome", "Status", "Prioridade"], ["1", "Teste"], ["2", "Inspeção", "Parado", "Alta"]]
+        mapa = {"id": 0, "nome": 1, "status": 2, "col:prio": 3}
+        doc, _, _ = planejar(self.doc, linhas, 0, mapa, [], SEG_A_SEX)
+        _, nova, explicita = doc["tarefas"]
+        self.assertEqual((etiqueta(nova), nova["campos"]["prio"]), ("e_campo", "Média"))
+        self.assertEqual((etiqueta(explicita), explicita["campos"]["prio"]), ("parado", "Alta"))
+        doc["layout"]["colunas"][-1]["padrao"] = "Urgente"
+        doc["layout"]["colunas"][-2]["padrao"] = "feito"
+        salvo, _, _ = planejar(doc, linhas, 0, mapa, [], SEG_A_SEX)
+        self.assertEqual(salvo["tarefas"], doc["tarefas"])
+
+    def test_ordem_incompleta_duplicada_ou_padrao_inexistente(self):
+        c = {"id": "prio", "tipo": "prioridade", "nome": "Urgência"}
+        for mudanca in ({"ordem": ["Alta"]}, {"ordem": ["Alta", "Média", "Alta", "Baixa"]},
+                        {"ordem": ["Alta", "Média", "Baixa", "Outra"]}, {"ordem": "Baixa"},
+                        {"padrao": "e_removida"}, {"padrao": []}):
+            with self.subTest(mudanca=mudanca), self.assertRaises(ValidationError):
+                validar_modulos(self.doc["layout"] | {"colunas": [c | mudanca]})
 
     def test_configuracao_de_status_invalida(self):
         c = self.configurar_status()

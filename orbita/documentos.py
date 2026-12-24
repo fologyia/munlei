@@ -2,10 +2,11 @@ import re
 from datetime import date
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
 from .excluidas import devolver_vinculos
-from .status import ORDEM_ETIQUETAS, STATUS, coluna_status, etiqueta, operacional
+from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, coluna_status, etiqueta, operacional, padroes_tarefa
 
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
 IDENTIFICADOR = re.compile(r"[a-zA-Z0-9_-]{1,40}")
@@ -131,6 +132,20 @@ def validar_modulos(layout):
                         or len(set(fechados)) != len(fechados)):
                     raise ValidationError("Selecione pelo menos um status válido para conclusão.")
                 coluna["concluidos"] = fechados
+        if coluna["tipo"] in ("status", "prioridade"):
+            base = ORDEM_ETIQUETAS if coluna["tipo"] == "status" else ORDEM_PRIORIDADES
+            chaves_etiquetas = set(base) | set(coluna.get("extras", ()))
+            if "ordem" in original:
+                ordem = original["ordem"]
+                if (not isinstance(ordem, list) or len(ordem) != len(chaves_etiquetas)
+                        or not all(isinstance(k, str) for k in ordem) or set(ordem) != chaves_etiquetas):
+                    raise ValidationError("A ordem precisa incluir cada opção da coluna uma única vez.")
+                coluna["ordem"] = ordem
+            if "padrao" in original:
+                padrao = original["padrao"]
+                if not isinstance(padrao, str) or padrao not in chaves_etiquetas:
+                    raise ValidationError("Escolha um padrão entre as opções desta coluna.")
+                coluna["padrao"] = padrao
         if "cor" in original:
             cor = original["cor"]
             if not isinstance(cor, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", cor):
@@ -256,6 +271,8 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         layout = validar_modulos(layout)
     colunas = {col["id"] for col in layout["colunas"]} if layout else set()
     principal = coluna_status({"layout": layout})
+    padroes = padroes_tarefa(layout)
+    padrao_status = padroes.pop("status", None)
     anteriores = coluna_status(anterior)
     regras_mudaram = principal.get("concluidos", ["feito"]) != anteriores.get("concluidos", ["feito"])
     antigas = {t["id"]: t for t in anterior.get("tarefas", [])}
@@ -289,7 +306,10 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             raise ValidationError("Há uma tarefa inválida no quadro.")
         grupo = tarefa.get("grupo")
         responsavel = "" if importacao else tarefa.get("pessoa")
-        status = tarefa.get("status")
+        nova = (preservar_vinculos_de is not None and isinstance(tarefa.get("id"), str)
+                and tarefa["id"] not in antigas and tarefa["id"] not in lembradas)
+        iniciar_status = nova and "status" not in tarefa and padrao_status
+        status = operacional(principal, padrao_status) if iniciar_status else tarefa.get("status")
         if not isinstance(grupo, str) or grupo not in ids_grupos:
             raise ValidationError("Toda tarefa precisa pertencer a um grupo do quadro.")
         if not isinstance(responsavel, str) or (responsavel and responsavel not in membros):
@@ -365,6 +385,12 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             raise ValidationError("Valores de coluna inválidos.")
         valores = {chave: texto(valor, 4000, "Valor da coluna") for chave, valor in campos.items()
                    if chave in colunas and valor != ""}
+        # Clientes que já enviaram o mapa de campos podem ter deixado células
+        # vazias de propósito, por exemplo numa cópia ou ao colar uma planilha.
+        if nova and ("campos" not in tarefa or "status" not in tarefa):
+            valores = padroes | valores
+        if iniciar_status and padrao_status != status:
+            valores.setdefault("status", padrao_status)
         # A mesma categoria operacional pode ter várias etiquetas no quadro.
         # Uma alteração por outro aplicativo pode fornecer só a categoria.
         if principal:
@@ -439,6 +465,8 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             registro["avanco"] = avanco
         # data real de conclusão: só existe enquanto a tarefa está concluída
         conclusao = data_opcional(tarefa.get("conclusao", antiga.get("conclusao")) or "")
+        if iniciar_status and status == "feito" and not importacao and not conclusao:
+            conclusao = timezone.localdate().isoformat()
         if conclusao and status == "feito":
             registro["conclusao"] = conclusao
         if vinculos_existentes is None:

@@ -90,6 +90,13 @@ personalizadas têm identificadores estáveis para que renomear ou trocar uma
 cor preserve tarefas e filtros. Ao remover uma opção em uso, escolha outra
 para receber as tarefas.
 
+Em **Editar opções e cores**, arraste as alças dos status e prioridades ou
+use as setas do teclado. Escolha o **Padrão para novas tarefas** e clique em
+**Salvar**. A prioridade e os status secundários podem começar em branco.
+A ordem do status principal também vale para o Kanban. Arrastar a alça do
+cabeçalho no Kanban atualiza essa mesma ordem. Criar um cartão diretamente
+em uma coluna usa o status dela. Mudar o padrão preserva as tarefas existentes.
+
 Na coluna principal de status, marque **Conclui** em todas as etapas que
 encerram a tarefa. O quadro recalcula as linhas existentes, inclusive datas
 de conclusão e avanço. Mantenha ao menos um status de conclusão. Não iniciado
