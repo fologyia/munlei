@@ -197,10 +197,20 @@ def app(request):
             registrar(equipe, request.user, Acao.CRIACAO, Objeto.MEMBRO, request.user.id, request.user.first_name,
                       depois={"papel": "Dono", "email": request.user.email})
         return redirect("equipe", equipe.id)
-    equipes = Equipe.objects.filter(id__in=request.user.participacoes.values("equipe")).annotate(
+    aba = request.GET.get("aba", "ativas") if request.method == "GET" else "ativas"
+    if aba in ("arquivadas", "lixeira"):
+        estado = Equipe.Estado.ARQUIVADA if aba == "arquivadas" else Equipe.Estado.LIXEIRA
+        areas = Equipe.todas.filter(dono=request.user, estado=estado)
+    else:
+        aba = "ativas"
+        areas = Equipe.objects.filter(id__in=request.user.participacoes.values("equipe"))
+    areas = areas.annotate(
         total_quadros=Count("quadros", distinct=True, filter=Q(quadros__estado=Quadro.Estado.ATIVO, quadros__modelo_quadro=False)),
         total_pessoas=Count("membros", distinct=True)).order_by("nome", "id")
-    return render(request, "orbita/equipes.html", {"equipes": equipes, "form": form})
+    return render(request, "orbita/equipes.html", {
+        "areas_pagina": True, "aba": aba, "areas": areas, "form": form,
+        "nova": request.GET.get("nova") == "1" or request.method == "POST",
+    })
 
 
 @never_cache
@@ -254,7 +264,8 @@ def pagina_convite(request, convite=None, form=None, erro=None, status=200):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def aceitar_convite(request, token):
-    convite = Convite.objects.select_related("equipe").filter(assinatura=assinar(token)).first() if len(token) == 43 else None
+    convites = Convite.objects.select_related("equipe").filter(equipe__estado=Equipe.Estado.ATIVA)
+    convite = convites.filter(assinatura=assinar(token)).first() if len(token) == 43 else None
     if convite is None or not convite.ativo:
         return pagina_convite(request, erro="Este convite venceu ou já foi encerrado.", status=410)
 
@@ -271,9 +282,9 @@ def aceitar_convite(request, token):
 
     try:
         with transaction.atomic():
-            Equipe.objects.select_for_update().get(id=convite.equipe_id)
+            ativa = Equipe.objects.select_for_update().filter(id=convite.equipe_id).first()
             convite.refresh_from_db()
-            if not convite.ativo:
+            if not ativa or not convite.ativo:
                 return pagina_convite(request, erro="Este convite venceu ou já foi encerrado.", status=410)
             if not autenticado:
                 pessoa = form.save()

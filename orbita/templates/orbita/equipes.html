@@ -1,27 +1,60 @@
 {% extends "orbita/base.html" %}
 {% load estaticos %}
-{% block titulo %}Equipes · Órbita{% endblock %}
+{% block titulo %}Áreas de trabalho · Órbita{% endblock %}
 {% block largura %}container--xl{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% estatico 'css/equipe.css' %}">{% endblock %}
 {% block conteudo %}
-<div class="orb-titulo">
-  <h1>Suas equipes</h1>
-</div>
-<ul class="eq-equipes">
-  {% for equipe in equipes %}
-    <li><a class="eq-cartao" href="{% url 'equipe' equipe.id %}">
-      <span class="eq-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span>
-      <strong>{{ equipe.nome }}</strong>
-      <small>{{ equipe.total_quadros }} {{ equipe.total_quadros|pluralize:"quadro,quadros" }} · {{ equipe.total_pessoas }} {{ equipe.total_pessoas|pluralize:"pessoa,pessoas" }}</small>
-    </a></li>
-  {% endfor %}
-  <li><form method="post" class="eq-cartao eq-cartao--nova">
-    {% csrf_token %}
-    <span class="eq-inicial" aria-hidden="true">+</span>
-    <label for="id_nome">Criar equipe</label>
-    <div><input type="text" name="nome" id="id_nome" maxlength="80" required autocomplete="off" placeholder="Nome da equipe" value="{{ form.nome.value|default:'' }}"{% if not equipes %} autofocus{% endif %}><button class="orb-botao">Criar</button></div>
-    {% for erro in form.nome.errors %}<p class="orb-erro" role="alert">{{ erro }}</p>{% endfor %}
-  </form></li>
-</ul>
-{% if not equipes %}<p class="orb-nota">Crie sua primeira equipe, ou abra o link do convite que você recebeu.</p>{% endif %}
+<section class="ga-pagina">
+  <header class="orb-titulo">
+    <div class="ga-cabecalho">
+      <h1>Áreas de trabalho</h1>
+      <a class="orb-botao" href="{% url 'app' %}?nova=1">+ Nova área</a>
+    </div>
+    <p>Cada área reúne pessoas, permissões, quadros e relatórios próprios.</p>
+  </header>
+  <nav aria-label="Áreas de trabalho">
+    <a href="{% url 'app' %}"{% if aba == 'ativas' %} aria-current="page"{% endif %}>Ativas</a>
+    <a href="?aba=arquivadas"{% if aba == 'arquivadas' %} aria-current="page"{% endif %}>Arquivadas</a>
+    <a href="?aba=lixeira"{% if aba == 'lixeira' %} aria-current="page"{% endif %}>Lixeira</a>
+  </nav>
+  {% if aba == 'ativas' %}
+    {% if nova or not areas %}
+      <form method="post" action="{% url 'app' %}" class="ga-nova">
+        {% csrf_token %}
+        <label for="id_nome">Nome da nova área de trabalho</label>
+        <div><input type="text" name="nome" id="id_nome" maxlength="80" required autocomplete="off" placeholder="Ex. Engenharia" value="{{ form.nome.value|default:'' }}" autofocus>
+          <button class="orb-botao">Criar área</button>
+          {% if areas %}<a href="{% url 'app' %}">Cancelar</a>{% endif %}</div>
+        {% for erro in form.nome.errors %}<p class="orb-erro" role="alert">{{ erro }}</p>{% endfor %}
+      </form>
+    {% endif %}
+  {% else %}
+    <p class="ga-aviso">Aqui aparecem apenas as áreas que você criou. Ao restaurar, os membros recuperam o acesso.</p>
+  {% endif %}
+  {% if areas|length > 1 %}<input type="search" class="gq-busca" data-filtrar-areas placeholder="Procurar área por nome" aria-label="Procurar área por nome">{% endif %}
+  <ul class="eq-equipes">
+    {% for area in areas %}
+      <li class="ga-item" data-area-nome="{{ area.nome }}">
+        {% if aba == "ativas" %}<a class="eq-cartao" href="{% url 'equipe' area.id %}">{% else %}<div class="eq-cartao">{% endif %}
+          <span class="eq-inicial" data-cor-area="{{ area.cor }}" aria-hidden="true">{{ area.nome|slice:":1"|upper }}</span>
+          <strong>{{ area.nome }}</strong>
+          <small>{{ area.total_quadros }} {{ area.total_quadros|pluralize:"quadro,quadros" }} · {{ area.total_pessoas }} {{ area.total_pessoas|pluralize:"pessoa,pessoas" }}</small>
+          {% if area.descricao %}<p class="ga-descricao">{{ area.descricao }}</p>{% endif %}
+        {% if aba == "ativas" %}
+          </a>
+          {% include "orbita/_menu_area.html" %}
+        {% else %}
+          <footer data-area-api="{% url 'gerir_area' area.id %}" data-areas-url="{% url 'app' %}" data-area-url="{% url 'equipe' area.id %}">
+            <button type="button" class="orb-botao" data-acao-area="restaurar">Restaurar</button>
+            {% if aba == 'arquivadas' %}<button type="button" data-acao-area="excluir">Excluir</button>{% endif %}
+          </footer>
+          </div>
+        {% endif %}
+      </li>
+    {% empty %}
+      <li class="ga-vazio">{% if aba == 'ativas' %}Crie sua primeira área ou use o convite que recebeu.{% elif aba == 'arquivadas' %}Nenhuma área arquivada.{% else %}A lixeira de áreas está vazia.{% endif %}</li>
+    {% endfor %}
+  </ul>
+  <p class="ga-vazio" data-busca-vazia hidden>Nenhuma área encontrada.</p>
+</section>
 {% endblock %}

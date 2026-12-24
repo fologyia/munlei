@@ -12,9 +12,13 @@
          {% if planejador %}data-criar-quadro="{% url 'criar_quadro' equipe.id %}" data-importar="{% url 'importar_quadro' equipe.id %}" data-moldes="{% url 'moldes' equipe.id %}" data-capacidade="{% url 'capacidade' equipe.id %}"{% endif %}
          {% if administrador %}data-historico="{% url 'auditoria' equipe.id %}"{% endif %} aria-label="Pessoas e quadros">
   <div class="orb-titulo">
-    <a class="orb-voltar" href="{% url 'app' %}">Todas as equipes</a>
-    <h1{% if dono %} class="sr-only"{% endif %} data-nome-equipe>{{ equipe.nome }}</h1>
-    {% if dono %}<input class="eq-nome" value="{{ equipe.nome }}" maxlength="80" size="{{ equipe.nome|length }}" autocomplete="off" spellcheck="false" aria-label="Nome da equipe" title="Clique para renomear" data-nome>{% endif %}
+    <a class="orb-voltar" href="{% url 'app' %}">Todas as áreas de trabalho</a>
+    <div class="ga-cabecalho">
+      <h1{% if dono %} class="sr-only"{% endif %} data-nome-equipe>{{ equipe.nome }}</h1>
+      {% if dono %}<input class="eq-nome" value="{{ equipe.nome }}" maxlength="80" size="{{ equipe.nome|length }}" autocomplete="off" spellcheck="false" aria-label="Nome da área de trabalho" title="Clique para renomear" data-nome>{% endif %}
+      {% include "orbita/_menu_area.html" with area=equipe %}
+    </div>
+    {% if equipe.descricao %}<p class="ga-descricao">{{ equipe.descricao }}</p>{% endif %}
   </div>
   <div class="orb-barra" role="toolbar" aria-label="Ações da equipe">
     {% if planejador %}<button type="button" class="orb-botao" data-eq="criar-quadro" aria-haspopup="dialog" aria-expanded="false">Criar quadro</button>{% endif %}

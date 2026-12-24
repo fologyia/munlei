@@ -1,9 +1,11 @@
 <aside class="orb-lateral" id="orb-menu-lateral">
   <nav class="orb-lateral__nav" aria-label="Espaço de trabalho">
     {% with atual=request.resolver_match.url_name %}
+      {% if not equipe %}
       <a class="orb-nav-link" href="{% url 'app' %}"{% if atual == 'app' %} aria-current="page"{% endif %}>
-        {% include "orbita/icone.html" with nome="equipes" only %}<span>Equipes</span>
+        {% include "orbita/icone.html" with nome="equipes" only %}<span>Áreas de trabalho</span>
       </a>
+      {% endif %}
       <a class="orb-nav-link" href="{% url 'afazeres' %}"{% if atual == 'afazeres' %} aria-current="page"{% endif %}>
         {% include "orbita/icone.html" with nome="status" only %}<span>Meu To Do</span>
       </a>
@@ -12,14 +14,16 @@
       </a>
       {% if equipe %}
         <div class="orb-lateral__equipe">
+          <div class="ga-titulo"><span>Área de trabalho</span>
+            {% include "orbita/_menu_area.html" with area=equipe lateral=True %}
+          </div>
           <details class="orb-seletor-area">
-            <summary><span class="orb-nav-inicial" aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span data-nome-equipe>{{ equipe.nome }}</span>{% include "orbita/icone.html" with nome="baixar" only %}</summary>
+            <summary title="Trocar de área de trabalho"><span class="orb-nav-inicial" data-cor-area="{{ equipe.cor }}" data-inicial-area aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span data-nome-equipe>{{ equipe.nome }}</span>{% include "orbita/icone.html" with nome="baixar" only %}</summary>
             <div class="orb-seletor-area__opcoes">
-              <label><span>Área de trabalho</span><input type="search" placeholder="Procurar por nome" data-busca-areas></label>
-              {% for area in areas_de_trabalho %}<a href="{% url 'equipe' area.id %}" data-area{% if area.id == equipe.id %} aria-current="true"{% endif %}>{{ area.nome }}</a>{% endfor %}
-              <a href="{% url 'equipe' equipe.id %}">Pessoas e quadros da equipe</a>
-              {% if planejador %}<a href="{% url 'biblioteca_quadros' equipe.id %}">Arquivados e lixeira</a>{% endif %}
-              <a href="{% url 'app' %}">Gerenciar áreas de trabalho</a>
+              {% if areas_de_trabalho|length > 1 %}<label><span>Trocar de área</span><input type="search" placeholder="Procurar por nome" data-busca-areas></label>{% endif %}
+              {% for area in areas_de_trabalho %}<a href="{% url 'equipe' area.id %}" data-area{% if area.id == equipe.id %} aria-current="true" data-nome-equipe{% endif %}>{{ area.nome }}</a>{% endfor %}
+              <a href="{% url 'app' %}?nova=1">+ Nova área de trabalho</a>
+              <a href="{% url 'app' %}">Todas as áreas</a>
             </div>
           </details>
           <div class="orb-lateral__atalhos">
@@ -70,7 +74,7 @@
                 {% include "orbita/icone.html" with nome="arquivo" only %}<span>Arquivos</span>
               </a>
             {% endif %}
-            <div class="orb-nav-conteudo orb-nav-conteudo--visoes"><strong>Visões da equipe</strong></div>
+            <div class="orb-nav-conteudo orb-nav-conteudo--visoes"><strong>Visões da área</strong></div>
             <a class="orb-nav-link" href="{% url 'painel_equipe' equipe.id %}"{% if atual == 'painel_equipe' %} aria-current="page"{% endif %}>
               {% include "orbita/icone.html" with nome="metricas" only %}<span>Todos os projetos</span>
             </a>
@@ -130,7 +134,7 @@
         <ul class="orb-lateral__equipes">
           {% for item in equipes %}
             <li><a class="orb-nav-link orb-nav-link--equipe" href="{% url 'equipe' item.id %}" title="{{ item.nome }}">
-              <span class="orb-nav-inicial" aria-hidden="true">{{ item.nome|slice:":1"|upper }}</span><span>{{ item.nome }}</span>
+              <span class="orb-nav-inicial" data-cor-area="{{ item.cor }}" aria-hidden="true">{{ item.nome|slice:":1"|upper }}</span><span>{{ item.nome }}</span>
             </a></li>
           {% endfor %}
         </ul>

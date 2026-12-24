@@ -17,7 +17,7 @@
   }
 
   // menus suspensos: fecham com um clique fora ou com Esc, que devolve o foco ao botão
-  const MENUS = ':is(.orb-conta, .orb-seletor-area, .orb-novo-quadro, .orb-menu-lista, .orb-quadro-nav__acoes, .orb-graficos__menu, .orb-acoes-quadro)[open]';
+  const MENUS = ':is(.orb-conta, .ga-opcoes, .orb-seletor-area, .orb-novo-quadro, .orb-menu-lista, .orb-quadro-nav__acoes, .orb-graficos__menu, .orb-acoes-quadro)[open]';
   document.addEventListener('pointerdown', evento => {
     for (const menu of document.querySelectorAll(MENUS)) if (!menu.contains(evento.target)) menu.open = false;
   });
@@ -27,9 +27,45 @@
     menu.open = false;
     menu.querySelector('summary').focus();
   });
-  document.querySelector('.orb-acoes-quadro .orb-relatorio-nav')?.addEventListener('click', evento => {
-    if (evento.target.closest('a, button')) evento.currentTarget.parentElement.open = false;
-  });
+  // Os menus precisam sair da área de rolagem lateral, inclusive na última linha.
+  for (const menu of document.querySelectorAll('.gq-menu, .orb-novo-quadro > form')) {
+    const caixa = menu.parentElement;
+    const gatilho = caixa.querySelector('summary');
+    const topo = caixa.matches('.orb-acoes-quadro, .ga-opcoes:not(.ga-opcoes--lateral)');
+    if (menu.showPopover) menu.popover = 'manual';
+    function posicionar() {
+      const r = gatilho.getBoundingClientRect();
+      const x = topo ? r.right - menu.offsetWidth : r.right + 12;
+      const y = topo ? r.bottom + 6 : r.top;
+      menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 12)) + 'px';
+      menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 12)) + 'px';
+    }
+    caixa.addEventListener('toggle', () => {
+      if (!caixa.open) {
+        menu.hidePopover?.();
+        window.removeEventListener('resize', posicionar);
+        document.removeEventListener('scroll', rolar, true);
+        return;
+      }
+      menu.showPopover?.();
+      menu.scrollTop = 0;
+      posicionar();
+      window.addEventListener('resize', posicionar);
+      document.addEventListener('scroll', rolar, true);
+    });
+    function rolar(e) {
+      if (!menu.contains(e.target)) posicionar();
+    }
+    menu.querySelector('.gq-atalhos')?.addEventListener('toggle', posicionar);
+    if (menu.classList.contains('gq-menu')) {
+      menu.addEventListener('click', (e) => {
+        if (e.target.closest('button, a')) {
+          caixa.open = false;
+          gatilho.focus({ preventScroll: true });
+        }
+      });
+    }
+  }
 
   // filtros valem na hora: a página recarrega e o foco volta ao campo que mudou
   const FOCO_FILTRO = 'orbita-foco-filtro';

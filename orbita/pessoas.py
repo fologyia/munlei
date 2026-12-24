@@ -142,7 +142,8 @@ def renomear_equipe(request, equipe, dados):
     nome, anterior = validado(NomeForm(dados))["nome"], equipe.nome
     if nome != anterior:
         equipe.nome = nome
-        equipe.save(update_fields=["nome"])
+        equipe.revisao_area += 1
+        equipe.save(update_fields=["nome", "revisao_area"])
         registrar(equipe, request.user, Acao.ALTERACAO, Objeto.EQUIPE, equipe.id, nome,
                   antes={"nome": anterior}, depois={"nome": nome})
     return {}

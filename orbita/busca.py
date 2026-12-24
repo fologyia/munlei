@@ -14,7 +14,7 @@ from django.utils.http import urlencode
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from .models import Membro, Quadro
+from .models import Equipe, Membro, Quadro
 from .status import encerrada, rotulos
 from .views import api_login
 
@@ -93,7 +93,7 @@ def api_busca(request):
         return api_login()
     termo = " ".join(simplificar(request.GET.get("q", "")[:MAX_TERMO]).split())
     palavras = termo.split()
-    varias = Membro.objects.filter(pessoa=request.user).count() > 1
+    varias = Membro.objects.filter(pessoa=request.user, equipe__estado=Equipe.Estado.ATIVA).count() > 1
     quadros = Quadro.objects.filter(equipe__membros__pessoa=request.user).order_by("-modificado_em", "id")
 
     def linha(quadro_id, titulo, equipe):

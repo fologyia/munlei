@@ -1,4 +1,4 @@
-/* Pessoas e quadros da equipe, e a página "Suas equipes". Grupos, linhas e células vêm de tabela.css. */
+/* Pessoas e quadros da equipe, e as áreas de trabalho. Grupos, linhas e células vêm de tabela.css. */
 .eq-nome {
   field-sizing: content; justify-self: start; min-width: 140px; max-width: 100%; margin-left: -9px; padding: 1px 8px; border: 1px solid transparent; border-radius: 4px;
   background: transparent; color: inherit; font: inherit; font-size: 24px; font-weight: 600; letter-spacing: -.01em; line-height: 1.3; text-overflow: ellipsis;
@@ -33,7 +33,7 @@
 }
 @media (max-width: 480px) { .eq-link { flex-wrap: wrap; } .eq-link > input { flex-basis: 100%; } }
 
-/* ---------- suas equipes ---------- */
+/* ---------- áreas de trabalho ---------- */
 .eq-equipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }
 .eq-equipes > li { display: grid; }
 .eq-cartao { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 18px; border: 1px solid #d0d4e4; border-radius: 8px; background: #fff; color: inherit; overflow-wrap: anywhere; text-decoration: none; transition: box-shadow .12s, border-color .12s; }
@@ -41,11 +41,10 @@ a.eq-cartao:is(:hover, :focus-visible) { border-color: #0073ea; box-shadow: 0 4p
 .eq-cartao > :is(strong, label) { font-size: 16px; font-weight: 600; }
 .eq-cartao > small { color: #676879; font-size: 13px; }
 .eq-inicial { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 8px; border-radius: 8px; background: #0073ea; color: #fff; font-size: 18px; font-weight: 600; }
-.eq-equipes > li:nth-child(4n + 2) .eq-inicial { background: #7e3b8a; }
-.eq-equipes > li:nth-child(4n + 3) .eq-inicial { background: #037f4c; }
-.eq-equipes > li:nth-child(4n + 4) .eq-inicial { background: #b86b00; }
-.eq-cartao--nova { border-style: dashed; }
-.eq-equipes > li > .eq-cartao--nova > .eq-inicial { background: #eceff8; color: #676879; font-size: 24px; font-weight: 400; }
-.eq-cartao--nova > div { display: flex; gap: 8px; margin-top: 4px; }
-.eq-cartao--nova input[type=text] { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #fff; color: inherit; font: inherit; }
-.eq-cartao--nova input[type=text]:focus { outline: none; border-color: #0073ea; box-shadow: 0 0 0 1px #0073ea; }
+
+@media (max-width: 680px) {
+  .orb-app--equipe .orb-barra { flex-wrap: wrap; gap: 6px; }
+  .orb-app--equipe .orb-barra__busca { flex: 1 1 125px; min-width: 0; }
+  .orb-app--equipe .orb-barra__busca > input { width: 100%; min-width: 0; }
+  .orb-app--equipe .orb-barra > .orb-botao { margin: 0; }
+}

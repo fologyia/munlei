@@ -47,7 +47,32 @@ class Pessoa(AbstractUser):
         constraints = [models.UniqueConstraint(Lower("email"), name="orbita_email_unico")]
 
 
+class AreasAtivas(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(estado=Equipe.Estado.ATIVA)
+
+
 class Equipe(models.Model):
+    class Estado(models.TextChoices):
+        ATIVA = "ativa", "Ativa"
+        ARQUIVADA = "arquivada", "Arquivada"
+        LIXEIRA = "lixeira", "Lixeira"
+
+    class Cor(models.TextChoices):
+        AZUL = "azul", "Azul"
+        VIOLETA = "violeta", "Violeta"
+        VERDE = "verde", "Verde"
+        LARANJA = "laranja", "Laranja"
+        ROSA = "rosa", "Rosa"
+        CINZA = "cinza", "Cinza"
+
+    objects = AreasAtivas()
+    todas = models.Manager()
+    estado = models.CharField(max_length=10, choices=Estado, default=Estado.ATIVA, db_default="ativa")
+    cor = models.CharField(max_length=10, choices=Cor, default=Cor.AZUL, db_default="azul")
+    descricao = models.CharField(max_length=240, blank=True, default="", db_default="")
+    revisao_area = models.PositiveBigIntegerField(default=1, db_default=1)
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     nome = models.CharField(max_length=80)
     dono = models.ForeignKey(Pessoa, on_delete=models.PROTECT, related_name="equipes_criadas")
@@ -140,7 +165,9 @@ class Projeto(models.Model):
 
 class QuadrosAtivos(models.Manager):
     def get_queryset(self):
-        return super().get_queryset().filter(estado=Quadro.Estado.ATIVO, modelo_quadro=False)
+        return super().get_queryset().filter(
+            estado=Quadro.Estado.ATIVO, modelo_quadro=False, equipe__estado=Equipe.Estado.ATIVA,
+        )
 
 
 class Quadro(models.Model):

@@ -8,7 +8,7 @@
 .orb-app :is(.orb-menu-lista, .orb-quadro-nav__acoes, .orb-novo-quadro)[open] > summary,
 .orb-menu-lista > summary:hover { background: var(--orb-selecionado); color: var(--orb-texto); }
 .orb-app .orb-novo-quadro > form,
-.orb-app .orb-lateral .gq-menu,
+.orb-app :is(.orb-lateral, .ga-opcoes) .gq-menu,
 .orb-app .quadro .orb-acoes-quadro .gq-menu {
   position: fixed; inset: auto; z-index: 150; margin: 0; padding: 8px; width: min(260px, 100vw - 24px);
   max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
@@ -18,7 +18,7 @@
 .orb-app .orb-novo-quadro > form { display: grid; gap: 12px; padding: 16px; }
 .orb-app .orb-novo-quadro > form a { color: #0066bb; }
 .orb-app .orb-novo-quadro > form a:hover, .gq-dialogo a:hover { text-decoration: underline; }
-.orb-app .orb-lateral .gq-menu :is(button, a),
+.orb-app :is(.orb-lateral, .ga-opcoes) .gq-menu :is(button, a),
 .orb-app .quadro .orb-acoes-quadro .gq-menu :is(button, a, summary) {
   display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 6px 10px; width: 100%;
   border-radius: 5px; color: var(--orb-texto); font: inherit; line-height: 1.4; text-decoration: none;

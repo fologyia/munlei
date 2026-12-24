@@ -34,6 +34,11 @@
 
   // ------------------------------------------------------------ gravação
   const fila = criarFila({ recusou: () => { lerTudo().catch(() => {}); } });
+  raiz.aguardarArea = async () => {
+    const limite = Date.now() + 5000;
+    while (!fila.parada() && Date.now() < limite) await new Promise((resolve) => setTimeout(resolve, 60));
+    if (!fila.parada()) throw new Error('Confira as alterações pendentes antes de continuar.');
+  };
   async function lerTudo() {
     const dados = await pedir(API);
     if (!fila.parada()) return;
@@ -369,8 +374,10 @@
     E.nome = campoNome.value = nome;
     document.title = `${nome} · Órbita`;
     for (const el of document.querySelectorAll('[data-nome-equipe]')) el.textContent = nome;
+    for (const el of document.querySelectorAll('[data-inicial-area]')) el.textContent = Array.from(nome)[0].toUpperCase();
+    for (const el of document.querySelectorAll('.ga-opcoes > summary')) el.setAttribute('aria-label', 'Opções da área ' + nome);
     fila.enviar(API, { acao: 'equipe', nome });
-    avisar(volta ? `A equipe agora se chama “${nome}”.` : 'Alteração desfeita.', volta ? { desfazer: () => renomearEquipe(antes, false) } : {});
+    avisar(volta ? `A área agora se chama “${nome}”.` : 'Alteração desfeita.', volta ? { desfazer: () => renomearEquipe(antes, false) } : {});
   }
   campoNome?.addEventListener('change', () => {
     const nome = campoNome.value.trim().replace(/\s+/g, ' ');

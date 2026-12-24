@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import afazeres, agenda, arquivos, avanco_views, busca, carteira, cpm_views, feriados, gestao_quadros, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, areas, arquivos, avanco_views, busca, carteira, cpm_views, feriados, gestao_quadros, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -25,6 +25,7 @@ urlpatterns = [
          name="trocar_senha"),
     path("app/", views.app, name="app"),
     path("app/equipes/<uuid:equipe_id>/", pessoas.equipe, name="equipe"),
+    path("api/v1/equipes/<uuid:equipe_id>/area/", areas.gerir_area, name="gerir_area"),
     path("api/v1/equipes/<uuid:equipe_id>/pessoas/", pessoas.api_pessoas, name="api_pessoas"),
     path("app/meu-to-do/", afazeres.afazeres, name="afazeres"),
     path("app/minhas-atividades/", carteira.minhas_atividades_view, name="minhas_atividades"),

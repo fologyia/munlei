@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
-from .models import Membro, Notificacao, Quadro
+from .models import Equipe, Membro, Notificacao, Quadro
 from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoa_para_quadro
 
 AVISOS_POR_VEZ, MAX_MARCADOS = 20, 200
@@ -24,7 +24,10 @@ MAX_ANTECEDENCIA, PERIODO_USO = 30, timedelta(days=30)
 
 
 def avisos_visiveis(pessoa):
-    return Notificacao.objects.filter(Q(quadro=None) | Q(quadro__estado=Quadro.Estado.ATIVO), destinatario__pessoa=pessoa)
+    return Notificacao.objects.filter(
+        Q(quadro=None) | Q(quadro__estado=Quadro.Estado.ATIVO),
+        destinatario__pessoa=pessoa, destinatario__equipe__estado=Equipe.Estado.ATIVA,
+    )
 
 
 def avisos_pendentes(pessoa):
@@ -93,7 +96,7 @@ def api_avisos(request):
         avisos = avisos.filter(tipo=Notificacao.Tipo.MENCAO)
     if (antes := request.GET.get("antes", "")).isdecimal() and len(antes) <= 18:
         avisos = avisos.filter(id__lt=int(antes))
-    varias = Membro.objects.filter(pessoa=request.user).count() > 1
+    varias = Membro.objects.filter(pessoa=request.user, equipe__estado=Equipe.Estado.ATIVA).count() > 1
     linhas = list(avisos.order_by("-id").values(
         "id", "tipo", "mensagem", "criada_em", "lida_em", "tarefa", "quadro_id", "quadro__documento__titulo",
         "destinatario__equipe__nome",

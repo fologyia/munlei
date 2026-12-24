@@ -50,10 +50,21 @@ As capturas brutas da análise ficam em `analise/`, ignorada pelo Git.
 
 A página inicial abre a demonstração. O link **Entrar** leva à área autenticada
 em `/app/`. Os membros acompanham os quadros da equipe e atualizam o andamento.
-O dono gerencia os perfis em **Equipe** e pode escolher **Planejador** para
+O dono gerencia os perfis em **Pessoas e quadros** e pode escolher **Planejador** para
 quem cadastra, reatribui e exclui tarefas. Essas permissões também estão
 disponíveis para o dono e os administradores. O link de convite vence após
 sete dias e pode ser utilizado uma vez.
+
+Cada **área de trabalho** representa uma equipe, com seus próprios acessos,
+quadros, projetos e relatórios. Para consultar a carteira de uma pessoa
+entre disciplinas, mantenha os projetos na mesma área e indique a disciplina
+predominante de cada projeto.
+
+No menu **⋯** ao lado de **Área de trabalho**, o dono pode editar nome, cor
+e descrição, arquivar ou excluir. Arquivar suspende o acesso e preserva os
+convites até o vencimento. Excluir também cancela os convites pendentes.
+Em **Todas as áreas**, o dono pode restaurar a área em **Arquivadas** ou
+**Lixeira**. As permissões dos membros e o estado de cada quadro são mantidos.
 
 No menu **⋯** do quadro, a equipe pode renomear e configurar a tabela.
 Altura das linhas, cabeçalho, coluna fixa e destaque de atrasos são preferências

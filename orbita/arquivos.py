@@ -22,7 +22,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from PIL import Image
 
 from .auditoria import Acao, CAMPOS, Objeto, formatar_valor, registrar
-from .models import ArquivoQuadro, Quadro
+from .models import ArquivoQuadro, Equipe, Quadro
 from .quadros import resumo_arquivos
 from .tempo_real import avisar_quadro
 from .uploads import remover_do_armazenamento
@@ -325,7 +325,7 @@ def arquivos_quadro(request, quadro_id):
 def baixar_arquivo(request, quadro_id, arquivo_id):
     arquivo = get_object_or_404(ArquivoQuadro, id=arquivo_id, quadro_id=quadro_id,
                                 quadro__estado=Quadro.Estado.ATIVO, quadro__modelo_quadro=False,
-                                quadro__equipe__membros__pessoa=request.user)
+                                quadro__equipe__estado=Equipe.Estado.ATIVA, quadro__equipe__membros__pessoa=request.user)
     try:
         conteudo = arquivo.conteudo.open("rb")
     except FileNotFoundError as erro:

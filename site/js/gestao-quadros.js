@@ -8,46 +8,6 @@
   const tabela = document.querySelector('#quadro');
   const biblioteca = (aba) => nav.dataset.biblioteca + '?aba=' + aba;
 
-  // Os menus precisam sair da área de rolagem lateral, inclusive na última linha.
-  for (const menu of document.querySelectorAll('.gq-menu, .orb-novo-quadro > form')) {
-    const caixa = menu.parentElement;
-    const gatilho = caixa.querySelector('summary');
-    const topo = caixa.classList.contains('orb-acoes-quadro');
-    if (menu.showPopover) menu.popover = 'manual';
-    function posicionar() {
-      const r = gatilho.getBoundingClientRect();
-      const x = topo ? r.right - menu.offsetWidth : r.right + 12;
-      const y = topo ? r.bottom + 6 : r.top;
-      menu.style.left = Math.max(8, Math.min(x, innerWidth - menu.offsetWidth - 12)) + 'px';
-      menu.style.top = Math.max(8, Math.min(y, innerHeight - menu.offsetHeight - 12)) + 'px';
-    }
-    caixa.addEventListener('toggle', () => {
-      if (!caixa.open) {
-        menu.hidePopover?.();
-        window.removeEventListener('resize', posicionar);
-        document.removeEventListener('scroll', rolar, true);
-        return;
-      }
-      menu.showPopover?.();
-      menu.scrollTop = 0;
-      posicionar();
-      window.addEventListener('resize', posicionar);
-      document.addEventListener('scroll', rolar, true);
-    });
-    function rolar(e) {
-      if (!menu.contains(e.target)) posicionar();
-    }
-    menu.querySelector('.gq-atalhos')?.addEventListener('toggle', posicionar);
-    if (menu.classList.contains('gq-menu')) {
-      menu.addEventListener('click', (e) => {
-        if (e.target.closest('button, a')) {
-          caixa.open = false;
-          gatilho.focus({ preventScroll: true });
-        }
-      });
-    }
-  }
-
   const busca = document.querySelector('.gq-busca');
   busca?.addEventListener('input', () => {
     let total = 0;

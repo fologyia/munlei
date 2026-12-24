@@ -172,7 +172,7 @@ def retrato(pessoa, hoje):
             datas = [prazo_da_tarefa(t) for t in quadro.documento["tarefas"] if not encerrada(t)]
             termino[quadro.projeto_id] = max([termino.get(quadro.projeto_id, ""), *datas])
     for projeto in Projeto.objects.filter(
-        responsavel=pessoa, estado=Projeto.Estado.ATIVO, equipe__membros__pessoa=pessoa,
+        responsavel=pessoa, estado=Projeto.Estado.ATIVO, equipe__membros__pessoa=pessoa, equipe__estado=Equipe.Estado.ATIVA,
     ).select_related("equipe").order_by("titulo", "id"):
         itens.append({
             "origem": "projeto", "id": str(projeto.id), "titulo": projeto.titulo, "tipo": "projeto",
