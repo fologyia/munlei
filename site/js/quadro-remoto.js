@@ -511,6 +511,7 @@
           desbloquear();
           guardarRascunho();
           exibir(dados);
+          raiz.dispatchEvent(new CustomEvent('qd-atualizado'));
           estado('Quadro atualizado');
         } else if (painel.dataset.estado === 'erro') estado('Quadro compartilhado');
       } catch {

@@ -806,3 +806,13 @@
   }
   .quadro .qd-ferramentas .qd-select { max-width:138px; }
 }
+
+@media (min-width: 1100px) and (max-width: 1480px) {
+  .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) { gap: 2px; }
+  .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) .qd-btn--sutil { padding-inline: 4px; gap: 4px; }
+  .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) .qd-busca { flex-basis: 118px; min-width: 114px; }
+}
+@media (max-width: 767px) {
+  .quadro .qd-ferramentas .cc-abrir { order: -1; }
+  .quadro .qd-ferramentas .qd-nova-grupo { order: -2; }
+}

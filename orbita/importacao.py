@@ -7,7 +7,7 @@ reimportar atualiza a mesma tarefa. Célula vazia nunca apaga o valor atual, e o
 import json
 import re
 from copy import deepcopy
-from datetime import date
+from datetime import date, timedelta
 from uuid import uuid4
 
 from django.contrib.auth.decorators import login_required
@@ -65,7 +65,7 @@ VINCULO = re.compile(r"(?P<ref>.+?)\s*(?P<tipo>TI|II|TT|IT|FS|SS|FF|SF)\s*(?:(?P
 MAX_NOME = 120
 MAX_PESSOAS_NOVAS = 50
 # colunas próprias do quadro que uma planilha pode preencher, e outros títulos comuns para elas
-TIPOS_IMPORTAVEIS = {"texto", "numero", "lista", "prioridade", "prazo"}
+TIPOS_IMPORTAVEIS = {"texto", "longo", "tags", "semana", "numero", "lista", "prioridade", "prazo"}
 SINONIMOS_COLUNA = {
     "gerencia de area": ("gerencia area",),
     "prazo da os dias": ("prazo os", "prazo da os"),
@@ -169,6 +169,9 @@ def ler_colunas(valores, colunas):
                 lidos[c["id"]] = f"{ler_numero(valor):f}"
             elif c["tipo"] == "prazo":
                 lidos[c["id"]] = ler_data(valor).isoformat()
+            elif c["tipo"] == "semana":
+                dia = ler_data(valor)
+                lidos[c["id"]] = (dia - timedelta(days=dia.weekday())).isoformat()
             elif c["tipo"] == "prioridade":
                 rotulos = dict(zip(PRIORIDADES, c.get("opcoes", ())))
                 achada = next((k for k, nomes in PRIORIDADES.items()

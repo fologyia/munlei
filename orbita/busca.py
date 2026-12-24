@@ -19,7 +19,7 @@ from .status import encerrada, rotulos
 from .views import api_login
 
 MAX_TERMO, MAX_QUADROS, MAX_TAREFAS, MAX_NESTE_QUADRO, MAX_TRECHO = 80, 6, 20, 10, 60
-TIPOS_PROCURADOS = {"texto", "numero", "lista", "link", "doc"}
+TIPOS_PROCURADOS = {"texto", "numero", "lista", "link", "doc", "tags", "longo"}
 
 
 def simplificar(texto):

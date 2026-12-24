@@ -66,6 +66,23 @@ convites até o vencimento. Excluir também cancela os convites pendentes.
 Em **Todas as áreas**, o dono pode restaurar a área em **Arquivadas** ou
 **Lixeira**. As permissões dos membros e o estado de cada quadro são mantidos.
 
+Na tabela, abra **+ Coluna** para pesquisar, adicionar ou voltar a mostrar
+colunas. Em **Engenharia**, há modelos para disciplina predominante, fase,
+risco, aprovação técnica, ata de reunião e desenho técnico. Use **Tags** para
+filtrar por várias etiquetas e **Semana** para selecionar uma semana inteira
+a partir de qualquer dia dela.
+
+- O ID identifica a tarefa dentro do quadro. A numeração automática acompanha
+  a ordem original, mesmo quando a visualização está ordenada por outra coluna.
+- **Progresso por etapas** conta os status concluídos e as confirmações marcadas
+  na linha. Ignora status cancelados e mantém o avanço físico independente.
+- **Criação** e **Última atualização** exibem data, hora e autor quando há
+  registro no histórico.
+- **Espelho** exibe, em modo de leitura, o percentual de linhas principais
+  concluídas no primeiro quadro conectado à linha. Só considera outro quadro
+  ativo da mesma área e exclui subitens e cancelamentos. Com a página visível,
+  consulta o quadro conectado a cada 30 segundos.
+
 No menu **⋯** do quadro, a equipe pode renomear e configurar a tabela.
 Altura das linhas, cabeçalho, coluna fixa e destaque de atrasos são preferências
 do usuário neste navegador. A prévia lateral permite pesquisar tarefas sem sair da página.

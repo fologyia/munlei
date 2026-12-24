@@ -189,6 +189,15 @@
           const url = modulos.linkValido(texto);
           return url === null ? 'não parece um endereço' : guardar(url);
         }
+        case 'tags': {
+          const tags = modulos.tagsDe(texto).join(', ');
+          return tags.length > 4000 ? 'use até 4.000 caracteres nas etiquetas' : guardar(tags);
+        }
+        case 'semana': {
+          const dia = window.lerDataBR(texto);
+          return dia === null ? 'data não reconhecida' : guardar(modulos.segunda(dia));
+        }
+        case 'longo':
         case 'texto':
         case 'doc': return guardar(String(bruto ?? '').trim().slice(0, 4000));
         case 'arquivos': return 'os arquivos são anexados pela própria célula';

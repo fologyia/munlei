@@ -35,7 +35,7 @@
     <hr>
     {% include "orbita/_menu_quadro.html" %}
   </div></details>
-  <div id="qd-compartilhado" data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planejador %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"
+  <div id="qd-compartilhado" data-colunas="{% url 'dados_colunas' quadro.id %}" data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planejador %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"
        {% if eventos_ativos %}data-eventos="{% url 'eventos_quadro' quadro.id %}"{% endif %}
        data-quadro="{{ quadro.id }}" data-pessoa="{{ request.user.id }}" data-autor="{{ request.user.first_name|default:'Membro' }}" data-etag="{{ etag }}"
        {% if email_atualizacoes %}data-email-url="{% url 'link_email_tarefa' quadro.id '__tarefa__' %}"{% endif %}
@@ -68,6 +68,7 @@
 <script src="{% estatico 'js/atividade.js' %}" defer></script>
 <script src="{% estatico 'js/gantt.js' %}" defer></script>
 <script src="{% estatico 'js/vistas-quadro.js' %}" defer></script>
+<script src="{% estatico 'js/central-colunas.js' %}" defer></script>
 <script src="{% estatico 'js/modulos-quadro.js' %}" defer></script>
 <script src="{% estatico 'js/painel-item.js' %}" defer></script>
 <script src="{% estatico 'js/importar-planilha.js' %}" defer></script>

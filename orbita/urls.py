@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import afazeres, agenda, areas, arquivos, avanco_views, busca, carteira, cpm_views, feriados, gestao_quadros, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
+from . import afazeres, agenda, areas, arquivos, avanco_views, busca, carteira, colunas, cpm_views, feriados, gestao_quadros, historico, horas, importacao, planejamento_api, projetos, assistente, email_tarefa, capacidade, notificacoes, pessoas, planejamento, relatorios, reprogramacoes, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -73,6 +73,7 @@ urlpatterns = [
     path("api/v1/busca/", busca.api_busca, name="api_busca"),
     path("api/v1/avisos/", notificacoes.api_avisos, name="api_avisos"),
     path("api/v1/equipes/<uuid:equipe_id>/agenda/", agenda.api_agenda, name="api_agenda"),
+    path("api/v1/quadros/<uuid:quadro_id>/colunas/", colunas.dados_colunas, name="dados_colunas"),
     path("api/v1/quadros/<uuid:quadro_id>/", views.api_quadro, name="api_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/eventos/", eventos_quadro, name="eventos_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),

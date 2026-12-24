@@ -339,6 +339,7 @@
     if (q) {
       const nomes = responsaveis(t).map((id) => pessoa(id)?.nome || '');
       const valores = [t.nome];
+      if (ui.escopoBusca !== 'nome' && modulos.layout().colunas.some((c) => c.tipo === 'identificador')) valores.push(t.id);
       if (ui.escopoBusca !== 'nome') valores.push(...nomes, ...Object.values(t.campos || {}));
       if (!valores.some(valor => normalizar(valor).includes(q))) return false;
     }
@@ -476,6 +477,9 @@
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
   });
+  // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
+  $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
+    `<button type="button" class="qd-btn qd-btn--sutil cc-abrir" data-mod="colunas" data-k="central-colunas" aria-haspopup="dialog" title="Central de colunas">${ico('mais')}Coluna</button>`);
   const ordemColunas = () => [...modulos.layout().colunas, ...colunasPlano()].filter(modulos.visivel);
   const cabecalhoColuna = (c, gid) => c.plano
     ? `<th scope="col" class="qd-cab-col qd-cab-plano" title="${esc(c.nome)}: definido em Planejar etapas"><span>${esc(c.nome)}</span></th>`
@@ -875,6 +879,8 @@
     }
     sincronizarAbas();
     const tipo = modulos.aba().tipo;
+    const central = $('.cc-abrir');
+    if (central) central.hidden = tipo !== 'tabela';
     $$('[data-tabela]').forEach((b) => {
       b.hidden = tipo !== 'tabela';
       const n = modulos.ajustes(b.dataset.mod);
