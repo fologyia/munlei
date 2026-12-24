@@ -15,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .models import Equipe, Membro, Quadro
-from .status import encerrada, rotulos
+from .status import etiqueta, encerrada, rotulos
 from .views import api_login
 
 MAX_TERMO, MAX_QUADROS, MAX_TAREFAS, MAX_NESTE_QUADRO, MAX_TRECHO = 80, 6, 20, 10, 60
@@ -127,7 +127,7 @@ def api_busca(request):
         "quadros": [base for _, _, base in achados[:MAX_QUADROS]],
         "tarefas": [{
             "id": tarefa["id"], "nome": tarefa["nome"], "quadro": base["id"], "titulo": base["titulo"], "equipe": base["equipe"],
-            "status": tarefa["status"], "status_nome": rotulos(documento)[tarefa["status"]], "trecho": trecho,
+            "status": tarefa["status"], "status_nome": rotulos(documento)[etiqueta(tarefa)], "trecho": trecho,
             "url": f"{base['url']}?{urlencode({'tarefa': tarefa['id'], 'aba': 'campos'})}",
         } for _, tarefa, base, documento, trecho in escolhidas],
         "total": len(neste) + len(noutros),

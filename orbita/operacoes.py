@@ -11,9 +11,10 @@ from copy import deepcopy
 from django.core.exceptions import ValidationError
 
 from .avanco import descendentes
+from .status import STATUS, coluna_status, etiqueta, operacional
 from .documentos import IDENTIFICADOR, responsaveis_da_tarefa
 
-CAMPOS = {"nome", "status", "inicio", "fim", "prazo", "pessoas", "cargo", "dias", "referencias", "avanco", "peso", "hh", "marco", "conclusao"}
+CAMPOS = {"nome", "status", "etiqueta", "inicio", "fim", "prazo", "pessoas", "cargo", "dias", "referencias", "avanco", "peso", "hh", "marco", "conclusao"}
 OPCIONAIS = {"dias", "avanco", "peso", "hh", "marco", "conclusao"}  # vazio remove o campo
 MAX_OPERACOES = 2000
 AUSENTE = object()
@@ -30,6 +31,8 @@ def _ident(valor):
 
 
 def _ler(tarefa, campo):
+    if campo == "etiqueta":
+        return etiqueta(tarefa)
     if campo == "pessoas":
         return responsaveis_da_tarefa(tarefa)
     if campo.startswith("campos."):
@@ -96,7 +99,18 @@ def aplicar_operacoes(documento, operacoes):
                 continue
             if atual != op.get("antes"):
                 raise ConflitoOperacao
-            _gravar(tarefa, campo, valor)
+            if campo == "etiqueta":
+                # A escolha e a categoria formam uma única edição concorrente.
+                coluna = coluna_status(novo)
+                if not isinstance(valor, str) or (valor not in STATUS and valor not in coluna.get("extras", ())):
+                    raise ValidationError("Status desconhecido no quadro.")
+                tarefa["status"] = operacional(coluna, valor)
+                if valor != tarefa["status"]:
+                    tarefa.setdefault("campos", {})["status"] = valor
+                elif "campos" in tarefa:
+                    tarefa["campos"].pop("status", None)
+            else:
+                _gravar(tarefa, campo, valor)
         elif tipo == "criar":
             tarefa = op.get("tarefa")
             if not isinstance(tarefa, dict):

@@ -325,7 +325,7 @@
       });
     },
     cargo: (b, lista) => tela.etiquetas(b, titulo('Cargo', lista), [['', 'Sem cargo'], ...E.cargos.map(([id, nome]) => [id, nome, corCargo(id)])], comum(lista, (t) => t.cargo || ''), (cargo) => mudarCargo(chaves(lista)(), cargo)),
-    status: (b, lista) => tela.etiquetas(b, titulo('Status', lista), Object.entries(lista.length === 1 ? lista[0].q.status : E.status).map(([id, nome]) => [id, nome, `var(--st-${id})`]), comum(lista, (t) => t.status), (status) => mudarStatus(chaves(lista)(), status)),
+    status: (b, lista) => tela.etiquetas(b, titulo('Status', lista), Object.entries(lista.length === 1 ? lista[0].q.status : E.status).map(([id, nome]) => [id, nome, (lista.length === 1 && lista[0].q.cores_status[id]) || `var(--st-${id})`]), comum(lista, (t) => t.etiqueta || t.status), (status) => mudarStatus(chaves(lista)(), status)),
     dias(b, lista) {
       const pop = tela.abrir(b, {
         classe: 'td-form pj-dias', rotulo: titulo('Dias úteis', lista),

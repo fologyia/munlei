@@ -23,7 +23,7 @@ from .avanco import avanco_da_tarefa, escolher_base, folhas, pacotes
 from .documentos import CARGOS, responsaveis_da_tarefa
 from .feriados import calendario_da_equipe, feriados_json
 from .models import LinhaBase, VinculoAvanco
-from .status import STATUS, cancelada, rotulos
+from .status import STATUS, cancelada, configuracao_status, etiqueta
 from .vinculos_avanco import inteiro
 from .vinculos_quadro import vinculos_do_quadro
 from .views import api_login, contexto_equipe, equipe_do_usuario, pessoas_da_equipe
@@ -53,7 +53,7 @@ def tarefas_json(documento, base, calendario, ligadas):
     for t in tarefas:
         chave, no = t["id"], nos.get(t["id"])
         item = {
-            "id": chave, "nome": t["nome"], "grupo": t["grupo"], "status": t["status"], "pai": t.get("pai"),
+            "id": chave, "nome": t["nome"], "grupo": t["grupo"], "status": t["status"], "etiqueta": etiqueta(t), "pai": t.get("pai"),
             "pessoas": responsaveis_da_tarefa(t), "inicio": t["inicio"], "fim": t["fim"], "prazo": t["prazo"],
             "conclusao": t.get("conclusao"), "informado": t.get("avanco"), "cargo": t.get("cargo"), "dias": t.get("dias"), "hh": t.get("hh"),
             "avanco": inteiro(consolidados[chave].valor if chave in consolidados else avanco_da_tarefa(t)),
@@ -90,7 +90,7 @@ def quadros_json(equipe, quadros):
         "id": str(q.id), "titulo": q.documento["titulo"], "versao": versoes.get(str(q.id)), "url": reverse("quadro", args=[q.id]),
         "operacoes": reverse("api_operacoes", args=[q.id]), "vinculos": reverse("api_vinculos", args=[q.id, "_"]),
         "motivos": reverse("api_reprogramacoes", args=[q.id, "_"]) if reprogramacoes.ativa(q.documento) else "",
-        "status": rotulos(q.documento), "grupos": q.documento["grupos"],
+        **configuracao_status(q.documento), "grupos": q.documento["grupos"],
         "tarefas": tarefas_json(q.documento, bases.get(q.id, {}), calendario, ligadas.get(q.id, ())),
     } for q in quadros]
 

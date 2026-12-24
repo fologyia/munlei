@@ -114,7 +114,13 @@
       const a = antes.get(t.id);
       if (!a) continue;
       if (SO_NA_CRIACAO.some((chave) => !igual(a[chave], t[chave]))) return null;
+      const personalizada = !!(a.campos?.status || t.campos?.status);
+      if (personalizada) {
+        const antes = a.campos?.status || a.status, valor = t.campos?.status || t.status;
+        if (antes !== valor) ops.push({ tipo: 'campo', tarefa: t.id, campo: 'etiqueta', antes, valor });
+      }
       for (const campo of CAMPOS_TAREFA) {
+        if (personalizada && campo === 'status') continue;
         if (!igual(a[campo] ?? '', t[campo] ?? '')) ops.push({ tipo: 'campo', tarefa: t.id, campo, antes: a[campo] ?? '', valor: t[campo] ?? '' });
       }
       if (!igual(responsaveis(a), responsaveis(t))) {
@@ -122,6 +128,7 @@
       }
       const ca = a.campos || {}, ct = t.campos || {};
       for (const chave of new Set([...Object.keys(ca), ...Object.keys(ct)])) {
+        if (personalizada && chave === 'status') continue;
         if ((ca[chave] ?? '') !== (ct[chave] ?? '')) {
           ops.push({ tipo: 'campo', tarefa: t.id, campo: `campos.${chave}`, antes: ca[chave] ?? '', valor: ct[chave] ?? '' });
         }

@@ -61,7 +61,7 @@ window.orbitaDia = (() => {
   }
   async function notificar(dados) {
     const hoje = grupo(dados, 'hoje');
-    const linhas = hoje.itens.slice(0, 3).map((i) => [PRIORIDADES[i.prioridade]?.nome, i.hora, i.titulo].filter(Boolean).join(' · '));
+    const linhas = hoje.itens.slice(0, 3).map((i) => [i.nome_prioridade || PRIORIDADES[i.prioridade]?.nome, i.hora, i.titulo].filter(Boolean).join(' · '));
     if (hoje.total > linhas.length) linhas.push(`e mais ${hoje.total - linhas.length}`);
     const resto = dados.grupos.filter((g) => g !== hoje && g.total).map((g) => `${g.nome}: ${g.total}`).join(' · ');
     const titulo = `${saudacao()}, ${dados.nome}! ${hoje.total ? plural(hoje.total, 'item para hoje', 'itens para hoje') : 'Nada para hoje'}`;
@@ -86,14 +86,15 @@ window.orbitaDia = (() => {
 
   // ------------------------------------------------------------ painel
   function cartao(i, g) {
-    const p = PRIORIDADES[i.prioridade], t = TIPOS[i.tipo];
+    const base = PRIORIDADES[i.prioridade], t = TIPOS[i.tipo];
+    const p = i.nome_prioridade ? { nome: i.nome_prioridade, cor: i.cor_prioridade || base?.cor } : base;
     const dia = g.chave === 'atrasadas' ? em(i.data).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
       : ['semana', 'proxima'].includes(g.chave) ? em(i.data).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric' }) : '';
     const detalhe = [[limpo(dia), i.hora].filter(Boolean).join(' '), i.onde, i.com].filter(Boolean).join(' · ');
     return `<li><a href="${esc(i.url)}"${i.tarefa ? ` data-quadro="${esc(i.quadro)}" data-tarefa="${esc(i.tarefa)}"` : ''} style="--p:${p?.cor || '#d0d4e4'}">
       <span class="orb-dia__tipo" style="--cor:${t.cor}" title="${t.nome}">${icone(t.desenho)}<span class="sr-only">${t.nome}: </span></span>
       <span class="orb-dia__texto"><b>${esc(i.titulo)}</b>${detalhe ? `<small>${esc(detalhe)}</small>` : ''}</span>
-      ${p ? `<span class="orb-dia__prioridade"><span class="sr-only">Prioridade </span>${p.nome}</span>` : ''}</a></li>`;
+      ${p ? `<span class="orb-dia__prioridade"><span class="sr-only">Prioridade </span>${esc(p.nome)}</span>` : ''}</a></li>`;
   }
   function coluna(g) {
     const sobra = g.total - g.itens.length;

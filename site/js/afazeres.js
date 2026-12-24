@@ -52,8 +52,8 @@
   const guardar = () => { try { localStorage.setItem(GAVETA, JSON.stringify(V)); } catch { /* navegação privada */ } };
   const PESO = { urgente: 0, alta: 1, media: 2, baixa: 3, '': 4 };
   const ORDENS = {
-    prioridade: { nome: 'Prioridade', nota: 'Urgentes primeiro', ler: (i) => [PESO[i.prioridade], i.data, i.hora || '~'] },
-    dia: { nome: 'Dia e horário', nota: 'O que vem antes primeiro', ler: (i) => [i.data || '~', i.hora || '~', PESO[i.prioridade]] },
+    prioridade: { nome: 'Prioridade', nota: 'Urgentes primeiro', ler: (i) => [PESO[i.prioridade] ?? 3.5, i.data, i.hora || '~'] },
+    dia: { nome: 'Dia e horário', nota: 'O que vem antes primeiro', ler: (i) => [i.data || '~', i.hora || '~', PESO[i.prioridade] ?? 3.5] },
   };
   function comparar(a, b) {
     const [x, y] = [a, b].map(ORDENS[V.ordem].ler);
@@ -67,8 +67,15 @@
     if (F.prioridade.size && !F.prioridade.has(i.prioridade || 'nenhuma')) return false;
     const termos = normal(F.busca).split(/\s+/).filter(Boolean);
     if (!termos.length) return true;
-    const texto = normal([i.titulo, i.notas, i.codigo, i.com, onde(i), TIPOS[i.tipo].nome, PRIORIDADES[i.prioridade]?.nome].filter(Boolean).join(' '));
+    const texto = normal([i.titulo, i.notas, i.codigo, i.com, onde(i), TIPOS[i.tipo].nome, i.q?.prioridade?.nomes[i.prioridade] || PRIORIDADES[i.prioridade]?.nome].filter(Boolean).join(' '));
     return termos.every((termo) => texto.includes(termo));
+  }
+  function niveisDoFiltro() {
+    const opcoes = { ...PRIORIDADES };
+    for (const q of E.quadros) for (const [id, nome] of Object.entries(q.prioridade?.nomes || {})) {
+      if (id.startsWith('e_')) opcoes[id] = { nome, cor: q.cores_prioridade[id] || '#67778a' };
+    }
+    return { ...opcoes, nenhuma: { nome: 'Sem prioridade', cor: '#dcdfec' } };
   }
   const filtrando = () => Boolean(F.busca.trim() || F.tipo.size || F.prioridade.size);
 
@@ -133,8 +140,11 @@
   let filaQuadros = Promise.resolve();
   /** Muda o status ou a prioridade de uma tarefa no próprio quadro. */
   function mudarNoQuadro(item, campo, valor, { msg = '', foco, volta = true, sair = false } = {}) {
-    const i = atual(item), antes = i[campo], guardado = (v) => (campo === 'prioridade' ? NO_QUADRO[v] : v);
-    if (campo === 'status' && valor === 'feito') i.anterior = antes;
+    const i = atual(item), antes = i[campo], guardado = (v) => (campo === 'prioridade' ? NO_QUADRO[v] ?? v : v);
+    if (campo === 'etiqueta') {
+      if (i.q.categorias[valor] === 'feito' && i.status !== 'feito') i.anterior = antes;
+      i.status = i.q.categorias[valor];
+    }
     i[campo] = valor;
     mostrarMudanca(i, foco, sair);
     if (msg) avisar(msg, volta ? { desfazer: () => mudarNoQuadro(i, campo, antes, { msg: 'Alteração desfeita.', volta: false }) } : {});
@@ -147,6 +157,7 @@
         });
       } catch (erro) {
         i[campo] = antes;
+        if (campo === 'etiqueta') i.status = i.q.categorias[antes];
         reler = true;
         desenhar();
         avisar(erro.status === 409 ? 'Outra pessoa mudou esta tarefa agora há pouco. Esta é a versão atual.' : erro.message, { erro: true });
@@ -157,12 +168,16 @@
   }
 
   // ------------------------------------------------------------ mudanças que a tela faz
-  const nomeStatus = (i, status = i.status) => (i.q ? i.q.status[status] : STATUS[status]);
+  const paraConcluir = i => i.q && i.q.categorias.feito !== 'feito' ? Object.keys(i.q.status).find(k => i.q.categorias[k] === 'feito') : 'feito';
+  const corStatus = (i, id) => i.q?.cores_status[id] || `var(--st-${id})`;
+  const nivel = (i, id) => i.q?.cores_prioridade[id] ? { cor: i.q.cores_prioridade[id] } : PRIORIDADES[id];
+  const nomeStatus = (i, status = i.etiqueta || i.status) => (i.q ? i.q.status[status] : STATUS[status]);
   const nomePrioridade = (i, valor = i.prioridade) => (valor ? i.q?.prioridade?.nomes[valor] || PRIORIDADES[valor].nome : 'Sem prioridade');
   function mudarStatus(i, status, foco) {
-    const op = { msg: status === 'feito' ? `“${i.titulo}” concluído.` : `${i.titulo}: ${nomeStatus(i, status).toLowerCase()}.`, foco, sair: status === 'feito' };
+    const termina = (i.q?.categorias[status] || status) === 'feito';
+    const op = { msg: termina ? `“${i.titulo}” concluído.` : `${i.titulo}: ${nomeStatus(i, status).toLowerCase()}.`, foco, sair: termina };
     if (pessoal(i)) mudar([[i, { status }]], op);
-    else mudarNoQuadro(i, 'status', status, op);
+    else mudarNoQuadro(i, 'etiqueta', status, op);
   }
   function mudarPrioridade(i, prioridade, foco) {
     const op = { msg: `${i.titulo}: ${prioridade ? `prioridade ${nomePrioridade(i, prioridade).toLowerCase()}` : 'sem prioridade'}.`, foco };
@@ -201,10 +216,10 @@
     `<button type="button" class="td-cel td-cel--${campo}${extra}" data-td="${campo}" data-k="${campo}:${esc(i.chave)}" aria-haspopup="${campo === 'data' ? 'dialog' : 'menu'}" aria-expanded="false" aria-label="${rotulo} de ${esc(i.titulo)}: ${esc(valor)}. Alterar">${miolo}</button>`;
   const fixa = (campo, miolo, titulo = '') => `<span class="td-cel td-cel--${campo}"${titulo ? ` title="${esc(titulo)}"` : ''}>${miolo}</span>`;
   function linha(i) {
-    const meu = pessoal(i), t = TIPOS[i.tipo], p = PRIORIDADES[i.prioridade], feito = i.status === 'feito', projeto = i.origem === 'projeto';
+    const meu = pessoal(i), t = TIPOS[i.tipo], p = nivel(i, i.prioridade), feito = i.status === 'feito', projeto = i.origem === 'projeto';
     const tipo = `<span class="td-tipo" style="--cor:${t.cor}" title="${t.nome}">${icone(t.desenho)}<span>${t.nome}</span></span>`;
     const etiqueta = p ? `<span class="td-cor" style="--cor:${p.cor}">${esc(nomePrioridade(i))}</span>` : '<span class="td-cor" data-vazia="Prioridade"></span>';
-    const estado = `<span class="td-cor" style="--cor:var(--st-${i.status})">${esc(nomeStatus(i))}</span>`;
+    const estado = `<span class="td-cor" style="--cor:${corStatus(i, i.etiqueta || i.status)}">${esc(nomeStatus(i))}</span>`;
     const marca = feito ? '' : i.data < E.hoje ? ' is-atrasada' : i.data === E.hoje ? ' is-hoje' : '';
     const dia = i.data ? `<span class="td-dia${marca}">${esc(nomeDoDia(i.data))}${i.hora ? ` <b>${i.hora}</b>` : ''}</span>` : '<span class="td-vazio">Sem data</span>';
     const detalhe = [i.codigo, i.com].filter(Boolean).join(' · ');
@@ -272,7 +287,7 @@
     const eventos = [], soltos = [];
     for (const i of indice.values()) {
       if (!passa(i) || (!i.data && (!pessoal(i) || i.status === 'feito'))) continue;
-      const p = PRIORIDADES[i.prioridade];
+      const p = nivel(i, i.prioridade);
       (i.data ? eventos : soltos).push({
         id: i.chave, nome: [i.hora, i.titulo].filter(Boolean).join(' '), inicio: i.data, fim: i.data, cor: TIPOS[i.tipo].cor,
         detalhe: [TIPOS[i.tipo].nome, p && `prioridade ${nomePrioridade(i).toLowerCase()}`, !pessoal(i) && onde(i)].filter(Boolean).join(' · '),
@@ -291,11 +306,11 @@
     pintarBarra();
   }
   function pintarBarra() {
-    const nomes = { tipo: ['Tipo', TIPOS], prioridade: ['Prioridade', { ...PRIORIDADES, nenhuma: { nome: 'Sem prioridade' } }] };
+    const nomes = { tipo: ['Tipo', TIPOS], prioridade: ['Prioridade', niveisDoFiltro()] };
     for (const [campo, [rotulo, opcoes]] of Object.entries(nomes)) {
       const b = barra.querySelector(`[data-td="filtro-${campo}"]`), marcados = [...F[campo]];
       b.classList.toggle('is-ativo', marcados.length > 0);
-      b.querySelector('span').textContent = !marcados.length ? rotulo : marcados.length === 1 ? `${rotulo}: ${opcoes[marcados[0]].nome}` : `${rotulo} (${marcados.length})`;
+      b.querySelector('span').textContent = !marcados.length ? rotulo : marcados.length === 1 ? `${rotulo}: ${opcoes[marcados[0]]?.nome || 'Removida'}` : `${rotulo} (${marcados.length})`;
     }
     const seguidos = E.quadros.filter((q) => q.acompanhado).length, quadros = barra.querySelector('[data-td="quadros"]'), minhas = barra.querySelector('[data-td="minhas"]');
     const ordenar = barra.querySelector('[data-td="ordenar"]');
@@ -320,9 +335,9 @@
 
   // ------------------------------------------------------------ escolhas nas células
   const opcoesTipo = Object.entries(TIPOS).map(([id, t]) => [id, t.nome, t.cor]);
-  const opcoesPrioridade = (i) => [...Object.entries(PRIORIDADES).map(([id, p]) => [id, nomePrioridade(i, id), p.cor]), ['', 'Sem prioridade', '']];
+  const opcoesPrioridade = (i) => [...Object.keys(i.q?.prioridade?.nomes || PRIORIDADES).map(id => [id, nomePrioridade(i, id), nivel(i, id)?.cor || "#67778a"]), ['', 'Sem prioridade', '']];
   /** Cancelar uma tarefa com subitens cancela o que está dentro dela: isso se decide no quadro. */
-  const opcoesStatus = (i) => Object.entries(i.q?.status || STATUS).filter(([id]) => id !== 'cancelado' || !i.pacote).map(([id, nome]) => [id, nome, `var(--st-${id})`]);
+  const opcoesStatus = (i) => Object.entries(i.q?.status || STATUS).filter(([id]) => id !== 'cancelado' || !i.pacote).map(([id, nome]) => [id, nome, corStatus(i, id)]);
   function escolherDia(b, i) {
     if (b.getAttribute('aria-expanded') === 'true') { fecharPopover(true); return; }
     let hora = null;
@@ -505,11 +520,11 @@
     if (td === 'concluir') {
       // no teclado, o foco segue para o próximo item da lista
       const vizinho = (linhaAtual.nextElementSibling || linhaAtual.previousElementSibling)?.querySelector('[data-td="concluir"]')?.dataset.k || `recolher:${grupo}`;
-      mudarStatus(i, i.status === 'feito' ? i.anterior || 'nao' : 'feito', e.detail ? null : vizinho);
+      mudarStatus(i, i.status === 'feito' ? i.anterior || 'nao' : paraConcluir(i), e.detail ? null : vizinho);
     } else if (td === 'abrir') abrirFicha(b, i);
     else if (td === 'tipo') tela.etiquetas(b, 'Tipo', opcoesTipo, i.tipo, (tipo) => mudar([[i, { tipo }]], { msg: `${i.titulo}: ${TIPOS[tipo].nome.toLowerCase()}.`, foco: k }));
     else if (td === 'prioridade') tela.etiquetas(b, 'Prioridade', opcoesPrioridade(i), i.prioridade, (valor) => mudarPrioridade(i, valor, k));
-    else if (td === 'status') tela.etiquetas(b, 'Status', opcoesStatus(i), i.status, (valor) => mudarStatus(i, valor, k));
+    else if (td === 'status') tela.etiquetas(b, 'Status', opcoesStatus(i), i.etiqueta || i.status, (valor) => mudarStatus(i, valor, k));
     else if (td === 'data') escolherDia(b, i);
     else if (td === 'opcoes') abrirOpcoes(b, i);
     else if (td === 'recolher') { V.recolhidos[grupo] = V.recolhidos[grupo] !== true; desenhar(); }
@@ -523,7 +538,7 @@
     else if (td === 'quadros') abrirQuadros(b);
     else if (td === 'ordenar') escolher(b, { rotulo: 'Ordenar por', unica: true, marcadas: [V.ordem], itens: Object.entries(ORDENS).map(([id, o]) => ({ id, nome: o.nome, nota: o.nota })), aoMudar: ([ordem]) => { V.ordem = ordem; desenhar(); } });
     else if (td === 'filtro-tipo') filtrar(b, 'tipo', 'Tipo', paraEscolher(TIPOS));
-    else if (td === 'filtro-prioridade') filtrar(b, 'prioridade', 'Prioridade', paraEscolher({ ...PRIORIDADES, nenhuma: { nome: 'Sem prioridade', cor: '#dcdfec' } }));
+    else if (td === 'filtro-prioridade') filtrar(b, 'prioridade', 'Prioridade', paraEscolher(niveisDoFiltro()));
     else if (td === 'avisos') abrirAvisos(b);
     else if (td === 'dispensar') { guardarAviso({ dispensou: true }); pintarBarra(); avisar('Tudo bem. Para ativar depois, use “Aviso diário”.'); }
     else if (td === 'permitir') {
@@ -570,7 +585,7 @@
     soltar(a, valeu) {
       for (const el of palco.querySelectorAll('.is-alvo, .is-arrastando')) el.classList.remove('is-alvo', 'is-arrastando');
       if (!valeu || !a.destino) return;
-      if (a.destino === 'concluidas') { mudarStatus(a.i, 'feito'); return; }
+      if (a.destino === 'concluidas') { mudarStatus(a.i, paraConcluir(a.i)); return; }
       const data = faixa(a.destino).cair, campos = { data, hora: data ? a.i.hora : '' };
       if (a.i.status === 'feito') campos.status = a.i.anterior || 'nao';
       mudar([[a.i, campos]], { msg: data ? `${a.i.titulo}: ${quando(campos)}.` : `${a.i.titulo} ficou sem data.` });

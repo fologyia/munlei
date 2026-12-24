@@ -316,8 +316,8 @@
   const PAINEIS = {
     status(t) {
       listar(painel('orb-lista-opcoes'), {
-        rotulo: 'Status', unica: true, antes: VOLTAR, marcadas: [t.status],
-        itens: Object.entries(t.q.status).map(([id, nome]) => ({ id, nome, sinal: ponto(id) })),
+        rotulo: 'Status', unica: true, antes: VOLTAR, marcadas: [t.etiqueta || t.status],
+        itens: Object.entries(t.q.status).map(([id, nome]) => ({ id, nome, sinal: t.q.cores_status[id] ? `<i class="orb-ponto" style="background:${t.q.cores_status[id]}"></i>` : ponto(id) })),
         aoMudar: ([status]) => { voltarAoCartao(); mudarStatus(indice.get(chaveDe(t)) || t, status); },
       });
     },

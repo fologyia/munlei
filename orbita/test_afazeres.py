@@ -187,6 +187,15 @@ class AfazeresTestes(TestCase):
         self.assertEqual(dados["quadros"][0]["prioridade"], {
             "campo": "campos.p", "nomes": {"urgente": "Já", "alta": "Logo", "media": "Depois", "baixa": "Um dia"}})
 
+    def test_resumo_aceita_prioridade_do_quadro_com_nome_e_cor(self):
+        coluna = {"id": "p", "tipo": "prioridade", "nome": "Urgência", "extras": ["e_max"],
+                  "opcoes": ["Urgente", "Alta", "Média", "Baixa", "Parada"], "cores": ["#667788"] * 5}
+        hoje = timezone.localdate().isoformat()
+        self.criar_quadro("Obra", [t("a", hoje, hoje, pessoa=str(self.ana.id), campos={"p": "e_max"})], [coluna])
+        resumo = self.client.get(self.url, {"resumo": "1"}).json()
+        item = next(i for g in resumo["grupos"] for i in g["itens"] if i["tarefa"] == "a")
+        self.assertEqual((item["nome_prioridade"], item["cor_prioridade"]), ("Parada", "#667788"))
+
     def test_acompanhar_mostra_o_quadro_inteiro_so_para_quem_escolheu(self):
         rui = str(self.rui.id)
         colunas = [{"id": "farol", "nome": "Farol", "tipo": "farol"}]

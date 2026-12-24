@@ -22,8 +22,8 @@ window.criarTarefasDaEquipe = function (op) {
   const quadroDe = (id) => E.quadros.find((q) => q.id === id);
   const pessoaDe = (id) => E.pessoas.find((p) => p.id === id);
   const encerrada = (t) => t.status === 'feito' || t.status === 'cancelado';
-  const nomeStatus = (t) => t.q.status[t.status] || t.status;
-  const corStatus = (t) => `var(--st-${t.status})`;
+  const nomeStatus = (t) => t.q.status[t.etiqueta || t.status] || t.status;
+  const corStatus = (t) => t.q.cores_status?.[t.etiqueta || t.status] || `var(--st-${t.status})`;
   const feriado = (dia) => E.feriados.find((f) => f.inicio <= dia && dia <= f.fim)?.nome || '';
   const util = (dia) => !D.fimDeSemana(dia) && !feriado(dia);
   function indexar() {
@@ -31,6 +31,7 @@ window.criarTarefasDaEquipe = function (op) {
     for (const q of E.quadros) {
       for (const t of q.tarefas) {
         t.q = q;
+        t.etiqueta ||= t.status;
         t.pessoas ||= [];
         t.vinculos ||= [];
         indice.set(chaveDe(t), t);
@@ -184,7 +185,10 @@ window.criarTarefasDaEquipe = function (op) {
       } else if (o.campo === 'avanco') t.informado = t.avanco = o.valor === '' ? undefined : o.valor;
       else {
         t[o.campo] = o.valor;
-        if (o.campo === 'status' && !t.pacote) t.avanco = o.valor === 'feito' ? 100 : o.valor === 'cancelado' ? undefined : t.informado ?? (o.valor === 'nao' ? 0 : undefined);
+        if (o.campo === 'etiqueta') {
+          t.status = q.categorias[o.valor];
+          if (!t.pacote) t.avanco = t.status === 'feito' ? 100 : t.status === 'cancelado' ? undefined : t.informado ?? (t.status === 'nao' ? 0 : undefined);
+        }
       }
     }
     indexar();
@@ -269,7 +273,7 @@ window.criarTarefasDaEquipe = function (op) {
   /** Cancelar um pacote cancela o que ainda estava aberto dentro dele. */
   function operacoesDeStatus(t, status) {
     const junto = status === 'cancelado' ? descendentes(t).filter((x) => !encerrada(x)) : [];
-    return [t, ...junto].map((x) => mudanca(x, 'status', status)).filter(Boolean);
+    return [t, ...junto].map((x) => mudanca(x, 'etiqueta', status)).filter(Boolean);
   }
   function mudarStatus(t, status) {
     const operacoes = operacoesDeStatus(t, status), junto = operacoes.filter((o) => o.tarefa !== t.id).length;

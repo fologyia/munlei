@@ -15,7 +15,7 @@ from .auditoria import Acao, Objeto, registrar
 from .documentos import responsaveis_da_tarefa, texto
 from .models import Projeto, Quadro
 from .pessoas import sem_responsavel
-from .status import encerrada, rotulos
+from .status import etiqueta, encerrada, rotulos
 from .tempo_real import avisar_quadro
 from .views import contexto_equipe, equipe_do_usuario, ler_json
 
@@ -69,7 +69,7 @@ def previa(q):
     return [{
         "id": t["id"], "nome": t["nome"], "grupo": grupos.get(t["grupo"], ""),
         "pessoas": ", ".join(pessoas[p] for p in responsaveis_da_tarefa(t) if p in pessoas),
-        "status": t["status"], "rotulo": nomes[t["status"]], "prazo": t.get("prazo") or t.get("fim") or "",
+        "status": t["status"], "rotulo": nomes[etiqueta(t)], "prazo": t.get("prazo") or t.get("fim") or "",
     } for t in q.documento["tarefas"]]
 
 

@@ -68,6 +68,7 @@
     { id: 'cancelado', rotulo: 'Cancelado', cor: '#66707f', texto: '#fff' },
   ];
   const ST = Object.fromEntries(STATUS.map((s) => [s.id, s]));
+  const etiquetaStatus = t => t.campos?.status && Object.hasOwn(ST, t.campos.status) ? t.campos.status : t.status;
   const estiloStatus = (s) => `--st:${s.cor};--st-txt:${s.texto}`;
   const ORDEM_BATERIA = ['feito', 'aprovacao', 'verificacao', 'andamento', 'correcao', 'parado', 'nao', 'cancelado'];
   // os quatro de sempre; os demais viram coluna no Kanban quando alguma tarefa os usa
@@ -335,7 +336,7 @@
   function passaSimples(t) {
     if (ui.pessoa === '-' && t.pessoa) return false;
     if (ui.pessoa && ui.pessoa !== '-' && !responsaveis(t).includes(ui.pessoa)) return false;
-    if (ui.status && t.status !== ui.status) return false;
+    if (ui.status && etiquetaStatus(t) !== ui.status) return false;
     if (!modulos.filtrada(t)) return false;
     const q = normalizar(ui.busca);
     if (q) {
@@ -417,7 +418,7 @@
   }
 
   function btnStatus(t) {
-    const s = ST[t.status];
+    const s = ST[etiquetaStatus(t)];
     return `<button type="button" class="qd-status" style="${estiloStatus(s)}" data-acao="status" data-id="${t.id}" data-k="status:${t.id}" data-status="${s.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Status: ${esc(s.rotulo)}. Alterar">${esc(s.rotulo)}</button>`;
   }
 
@@ -476,7 +477,7 @@
     raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, passaSimples, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens,
-    edicao: () => edicao,
+    edicao: () => edicao, etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
   });
@@ -495,7 +496,7 @@
   const colunasDoPainel = () => [...modulos.layout().colunas, ...colunasPlano()];
   const painelItem = window.criarPainelItem({
     raiz, dados: () => dados, tarefa, esc, salvar, render, modulos, arquivos,
-    colunas: colunasDoPainel,
+    colunas: colunasDoPainel, nomeStatus: t => ST[etiquetaStatus(t)].rotulo,
     celula: htmlCelula,
     vazia: (c, t) => !edicao.textoCelula(c, t),
     caminho: (t) => [grupo(t.grupo)?.nome, ...ancestrais(t).reverse().map((p) => p.nome)].filter(Boolean),
@@ -566,7 +567,7 @@
   }
 
   function htmlResumo(g, lista, cols) {
-    const contagem = ORDEM_BATERIA.map((id) => [id, lista.filter((t) => t.status === id).length]).filter(([, n]) => n);
+    const contagem = [...ORDEM_BATERIA, ...STATUS.filter(s => s.extra).map(s => s.id)].map((id) => [id, lista.filter((t) => etiquetaStatus(t) === id).length]).filter(([, n]) => n);
     const desc = contagem.length ? contagem.map(([id, n]) => `${ST[id].rotulo}: ${n}`).join(', ') : 'sem tarefas';
     const bateria = contagem
       .map(([id, n]) => `<span style="flex-grow:${n};background:${ST[id].cor}" title="${esc(ST[id].rotulo)}: ${n}"></span>`)
@@ -766,13 +767,13 @@
     </li>`;
   }
 
-  const colunasKanban = () => STATUS.filter((s) => STATUS_BASE.includes(s.id) || dados.tarefas.some((t) => t.status === s.id));
+  const colunasKanban = () => STATUS.filter((s) => s.extra || STATUS_BASE.includes(s.id) || dados.tarefas.some((t) => etiquetaStatus(t) === s.id));
 
   function htmlKanban() {
     const lista = dados.tarefas.filter(passa);
     if (filtrando() && !lista.length) return htmlVazio();
     const colunas = colunasKanban().map((s) => {
-      const cards = lista.filter((t) => t.status === s.id);
+      const cards = lista.filter((t) => etiquetaStatus(t) === s.id);
       return `<div class="qd-coluna" role="group" aria-labelledby="qd-kc-${s.id}" data-drop-status="${s.id}" style="${estiloStatus(s)}">
         <div class="qd-coluna__cab"><h4 class="qd-coluna__titulo" id="qd-kc-${s.id}">${esc(s.rotulo)}</h4><span class="qd-coluna__qtd">${cards.length}<span class="sr-only"> ${cards.length === 1 ? 'tarefa' : 'tarefas'}</span></span></div>
         <ul class="qd-coluna__lista">${cards.map(htmlCard).join('') || '<li class="qd-coluna__vazia">Solte um cartão aqui</li>'}</ul>
@@ -872,11 +873,20 @@
     const kanX = kan ? kan.scrollLeft : 0;
     const rolagens = lerRolagens();
 
-    const statusColuna=modulos.layout().colunas.find(c=>c.id==='status') || {tipo:'status'};
+    const statusColuna = modulos.layout().colunas.find(c => c.id === 'status') || { tipo: 'status' };
+    while (STATUS.at(-1).extra) delete ST[STATUS.pop().id];
     for (const [id, nome] of modulos.etiquetas(statusColuna)) {
-      Object.assign(ST[id], { rotulo: nome }, modulos.estiloOpcao(statusColuna, id));
-      const opcao=selStatus.querySelector('option[value="'+id+'"]'); if(opcao)opcao.textContent=nome;
+      if (!Object.hasOwn(ST, id)) {
+        if (!/^e_[a-zA-Z0-9_-]{1,38}$/.test(id)) continue;
+        ST[id] = { id, extra: true };
+        STATUS.push(ST[id]);
+      }
+      Object.assign(ST[id], { rotulo: nome, concluido: modulos.categoria(statusColuna, id) === 'feito' },
+        modulos.estiloOpcao(statusColuna, id));
     }
+    if (ui.status && !Object.hasOwn(ST, ui.status)) ui.status = '';
+    selStatus.replaceChildren(new Option('Status: todos', ''), ...STATUS.map(s => new Option(s.rotulo, s.id)));
+    selStatus.value = ui.status;
     sincronizarAbas();
     const tipo = modulos.aba().tipo;
     const central = $('.cc-abrir');
@@ -977,18 +987,24 @@
   function retratar(t) {
     const r = {
       nome: t.nome, prazo: t.prazo || '', avanco: t.avanco ?? '', peso: t.peso ?? '', hh: t.hh ?? '',
-      status: JSON.stringify([t.status, t.conclusao || '']),
+      status: JSON.stringify([t.status, t.conclusao || '', t.campos?.status || '']),
       datas: JSON.stringify([t.inicio || '', t.fim || '', Boolean(t.marco), t.dias ?? '']),
       lugar: JSON.stringify([t.grupo, t.pai || '']),
       pessoas: JSON.stringify(responsaveis(t)),
     };
-    for (const [k, v] of Object.entries(t.campos || {})) if (v) r[`campos.${k}`] = v;
+    for (const [k, v] of Object.entries(t.campos || {})) if (v && k !== 'status') r[`campos.${k}`] = v;
     return r;
   }
   function devolver(t, chave, v) {
     const por = (campo, x) => { if (x === '' || x === false) delete t[campo]; else t[campo] = x; };
     if (chave === 'nome' || chave === 'prazo') t[chave] = v;
-    else if (chave === 'status') { const [st, dia] = JSON.parse(v); t.status = st; por('conclusao', dia); }
+    else if (chave === 'status') {
+      const [st, dia, etiqueta] = JSON.parse(v);
+      t.status = st;
+      por('conclusao', dia);
+      if (etiqueta) (t.campos ||= {}).status = etiqueta;
+      else if (t.campos) delete t.campos.status;
+    }
     else if (chave === 'datas') { const [i, f, marco, dias] = JSON.parse(v); t.inicio = i; t.fim = f; por('marco', marco); por('dias', dias); }
     else if (chave === 'lugar') { const [g, pai] = JSON.parse(v); t.grupo = g; por('pai', pai); }
     else if (chave === 'pessoas') definirResponsaveis(t, JSON.parse(v).filter(pessoa));
@@ -997,7 +1013,7 @@
   }
   const fotografar = () => ({
     itens: new Map(dados.tarefas.map((t) => [t.id, retratar(t)])),
-    colunas: modulos.layout().colunas.map((c) => ({ id: c.id, tipo: c.tipo, opcoes: [...(c.opcoes || [])] })),
+    colunas: modulos.layout().colunas.map((c) => ({ id: c.id, tipo: c.tipo, opcoes: [...(c.opcoes || [])], regras: JSON.stringify([c.extras, c.concluidos]) })),
   });
   function diferencas(antes, depois) {
     const campos = [];
@@ -1021,7 +1037,7 @@
   /** Criar, excluir ou converter colunas e renomear opções também mexe em tarefas, mas não é preencher uma célula. */
   const colunasMudaram = (a, b) => a.colunas.length !== b.colunas.length || a.colunas.some((c, i) => {
     const nova = b.colunas[i];
-    return nova.id !== c.id || nova.tipo !== c.tipo || c.opcoes.some((o) => !nova.opcoes.includes(o));
+    return nova.id !== c.id || nova.tipo !== c.tipo || nova.regras !== c.regras || c.opcoes.some((o) => !nova.opcoes.includes(o));
   });
   const colunaDoCampo = (chave) => {
     const id = { datas: 'crono', pessoas: 'pessoa' }[chave] || chave.replace(/^campos\./, '');
@@ -1052,8 +1068,9 @@
     const igualar = (campo) => { if (origem[campo] === undefined) delete t[campo]; else t[campo] = origem[campo]; };
     const pacote = modulos.temSubitens(t);
     if (chave === 'status') {
-      if (JSON.parse(antes)[0] === origem.status) { if (t.status === 'feito') igualar('conclusao'); }
-      else if (t.status !== origem.status) aplicarStatus(t, origem.status);
+      const [codigo, , apelido] = JSON.parse(antes);
+      if ((apelido || codigo) === etiquetaStatus(origem)) { if (t.status === 'feito') igualar('conclusao'); }
+      else if (etiquetaStatus(t) !== etiquetaStatus(origem)) aplicarStatus(t, etiquetaStatus(origem));
     } else if (chave === 'datas') {
       if (!datasDosSubitens(t)) { t.inicio = ehMarco(t) ? origem.fim : origem.inicio; t.fim = origem.fim; }
     } else if (chave === 'pessoas') {
@@ -1357,7 +1374,7 @@
     const t = tarefa(id);
     if (!t) return;
     const coluna=modulos.layout().colunas.find(c=>c.id==='status');
-    const html = STATUS.map((s) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${s.id === t.status}" class="qd-op-status" style="${estiloStatus(s)}" data-op="${s.id}">${esc(s.rotulo)}${ico('check', 'qd-check')}</button>`).join('');
+    const html = STATUS.map((s) => `<button type="button" role="menuitemradio" tabindex="-1" aria-checked="${s.id === etiquetaStatus(t)}" class="qd-op-status" style="${estiloStatus(s)}" data-op="${s.id}"${s.concluido ? ' title="Conta como concluído"' : ''}>${esc(s.rotulo)}${ico('check', 'qd-check')}</button>`).join('');
     const sugestao = t.status === 'nao' && t.inicio && t.inicio <= hoje() && t.fim >= hoje() ? 'andamento' : '';
     const atalho = sugestao ? itemMenu('sugerido:'+sugestao, 'Sugerir '+ST[sugestao].rotulo.toLowerCase()+' pelo cronograma', 'calendario') : '';
     abrirPop(gatilho, {
@@ -1369,17 +1386,21 @@
   }
 
   /** Cancelar um pacote cancela o que ainda está aberto dentro dele; os outros status valem só para a própria tarefa. */
-  function aplicarStatus(t, st) {
+  function aplicarStatus(t, etiqueta, coluna = modulos.layout().colunas.find(c => c.id === 'status') || {}) {
+    const st = modulos.categoria(coluna, etiqueta);
+    if (etiqueta !== st) (t.campos ||= {}).status = etiqueta;
+    else if (t.campos) delete t.campos.status;
     // nos quadros da equipe quem registra a data de conclusão é o servidor
-    if (!compartilhado) t.conclusao = st === 'feito' ? t.conclusao || hoje() : undefined;
+    if (st !== 'feito') delete t.conclusao;
+    else if (!compartilhado) t.conclusao ||= hoje();
     t.status = st;
-    if (st === 'cancelado') descendentes(t.id).filter((x) => !encerrada(x)).forEach((x) => { x.status = st; });
+    if (st === 'cancelado') descendentes(t.id).filter((x) => !encerrada(x)).forEach((x) => { x.status = st; if (x.campos) delete x.campos.status; });
   }
 
   function definirStatus(id, st) {
     const t = tarefa(id);
     if (!t || !ST[st]) return;
-    const mudou = t.status !== st;
+    const mudou = etiquetaStatus(t) !== st;
     if (mudou && st === 'cancelado' && descendentes(id).some((x) => !encerrada(x))) { statusEmLote([t], st); return; } // com desfazer
     aplicarStatus(t, st);
     if (mudou) salvar();
@@ -1789,7 +1810,7 @@
   }
 
   function novaTarefaBase(g, extras = {}) {
-    return {
+    const nova = {
       id: uid('t'),
       grupo: g.id,
       nome: 'Nova tarefa',
@@ -1798,6 +1819,8 @@
       inicio: '', fim: '', prazo: '',
       ...extras,
     };
+    aplicarStatus(nova, nova.status);
+    return nova;
   }
 
   function novaTarefa({ status = '' } = {}) {
@@ -2159,7 +2182,7 @@
       const t = tarefa(alvo.dataset.id);
       if (!t) return;
       const colunas = colunasKanban();
-      const i = colunas.findIndex((s) => s.id === t.status) + (e.key === 'ArrowLeft' ? -1 : 1);
+      const i = colunas.findIndex((s) => s.id === etiquetaStatus(t)) + (e.key === 'ArrowLeft' ? -1 : 1);
       if (i < 0 || i >= colunas.length) { anunciar('Não há coluna nessa direção'); return; }
       definirStatus(t.id, colunas[i].id);
       return;
@@ -2357,7 +2380,7 @@
     encerrarArraste();
     if (!col) return;
     const t = tarefa(id);
-    if (t && t.status !== col.dataset.dropStatus) {
+    if (t && etiquetaStatus(t) !== col.dataset.dropStatus) {
       definirStatus(id, col.dataset.dropStatus);
     }
   });
@@ -2477,9 +2500,9 @@
   }
 
   function statusEmLote(lista, st) {
-    const antes = new Map(dados.tarefas.map((t) => [t.id, t.status]));
+    const antes = new Map(dados.tarefas.map((t) => [t.id, etiquetaStatus(t)]));
     lista.forEach((t) => aplicarStatus(t, st));
-    for (const [id, valor] of antes) if (tarefa(id).status === valor) antes.delete(id);
+    for (const [id, valor] of antes) if (etiquetaStatus(tarefa(id)) === valor) antes.delete(id);
     salvar();
     render();
     registrarDesfazer({ msg: `Status “${ST[st].rotulo}” aplicado a ${plural(antes.size, 'tarefa', 'tarefas')}.` });

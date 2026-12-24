@@ -24,7 +24,7 @@ from .avanco import folhas
 from .documentos import responsaveis_da_tarefa
 from .feriados import calendario_da_equipe
 from .models import Apontamento, Indisponibilidade, Membro
-from .status import encerrada, rotulos
+from .status import encerrada, configuracao_status, etiqueta
 from .views import api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoa_para_quadro
 
 HORAS_POR_DIA_ESTIMADO = 8
@@ -114,7 +114,7 @@ def calcular_capacidade(equipe, semana, semanas=1):
     for quadro_id, documento in equipe.quadros.values_list("id", "documento").iterator():
         quadros[str(quadro_id)] = {
             "titulo": documento["titulo"], "url": reverse("quadro", args=[quadro_id]),
-            "operacoes": reverse("api_operacoes", args=[quadro_id]), "status": rotulos(documento),
+            "operacoes": reverse("api_operacoes", args=[quadro_id]), **configuracao_status(documento),
         }
         for tarefa in folhas(documento["tarefas"]):  # o trabalho está nas partes: contar o pacote duplicaria a carga
             if encerrada(tarefa) or tarefa.get("marco"):
@@ -142,7 +142,7 @@ def calcular_capacidade(equipe, semana, semanas=1):
                 pessoa["planejadas"] += por_dia * len(agendados)
                 pessoa["conflitos"] += not faltas[chave].keys().isdisjoint(agendados)
                 pessoa["tarefas"].append({
-                    "quadro": str(quadro_id), "id": tarefa["id"], "nome": tarefa["nome"], "status": tarefa["status"],
+                    "quadro": str(quadro_id), "id": tarefa["id"], "nome": tarefa["nome"], "status": tarefa["status"], "etiqueta": etiqueta(tarefa),
                     "pessoas": responsaveis_da_tarefa(tarefa), "estimada": bool(hh or "dias" in tarefa), "horas": horas,
                 })
                 for carga, parte in zip(pessoa["cargas"], horas):

@@ -72,7 +72,7 @@
       switch (c.id) {
         case 'nome': return t.nome;
         case 'pessoa': return responsaveis(t).map((id) => pessoa(id)?.nome).filter(Boolean).join(', ');
-        case 'status': return ST[t.status].rotulo;
+        case 'status': return ST[t.campos?.status || t.status].rotulo;
         case 'crono': return !t.inicio ? '' : t.inicio === t.fim ? dataBR(t.fim) : `${dataBR(t.inicio)} - ${dataBR(t.fim)}`;
         case 'prazo': return dataBR(t.prazo);
         case 'cargo': return CARGOS[t.cargo] || '';
@@ -109,7 +109,7 @@
         case 'status': {
           const achado = texto ? Object.values(ST).find((s) => normalizar(s.rotulo) === normalizar(texto)) : ST.nao;
           if (!achado) return 'status não reconhecido';
-          if (achado.id !== t.status) aplicarStatus(t, achado.id);
+          if (achado.id !== (t.campos?.status || t.status)) aplicarStatus(t, achado.id);
           return '';
         }
         case 'crono': {

@@ -21,7 +21,7 @@ from .planilhas import normalizar
 from .projetos import resumo_do_projeto
 from .quadros import RevisaoDesatualizada, salvar_documento
 from .views import contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
-from .status import STATUS, cancelada, encerrada, rotulos
+from .status import etiqueta, STATUS, cancelada, encerrada, rotulos
 
 FILTROS_ATIVIDADES = (
     ("abertas", "Abertas"), ("semana", "Esta semana"), ("atrasadas", "Atrasadas"),
@@ -56,7 +56,7 @@ def carteiras(equipe, quadros, projetos, planejador):
                 "codigo": " · ".join(v for v in (campos.get("nti"), campos.get("mm")) if v),
                 "pessoa": t.get("pessoa") or "", "disciplina": campos.get(coluna["id"], "") if coluna else "",
                 "situacao": "cancelado" if cancelada(t) else "feito" if encerrada(t) else "aberto",
-                "status": status[t["status"]], "prazo": t.get("fim") or t.get("prazo") or "",
+                "status": status[etiqueta(t)], "prazo": t.get("fim") or t.get("prazo") or "",
                 "url": reverse("quadro", args=[quadro.id], query={"tarefa": t["id"], "aba": "campos"}),
             })
     for p in projetos:
@@ -302,7 +302,7 @@ def painel_equipe(request, equipe_id):
                 "nome": t["nome"], "codigo": " · ".join(campos[k] for k in ("nti", "mm") if campos.get(k)),
                 "pessoa": pessoa if pessoa in pessoas else "", "feito": encerrada(t) and not cancelada(t), "cancelado": cancelada(t),
                 "disciplina": campos.get(coluna["id"], "") if coluna else "",
-                "status": nomes[t["status"]], "inicio": t.get("inicio") or "",
+                "status": nomes[etiqueta(t)], "inicio": t.get("inicio") or "",
                 "fim": t.get("fim") or "", "prazo": prazo,
                 "atraso": bool(not encerrada(t) and prazo and prazo < hoje.isoformat()),
                 "url": reverse("quadro", args=[q.id], query={"tarefa": t["id"], "aba": "campos"}),

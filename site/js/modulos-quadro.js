@@ -382,8 +382,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   function salvarModeloColuna(c) {
     const modelos = modelosColuna();
-    const { nome, tipo, opcoes, cores, cor } = c;
-    const pronto = { nome, tipo, opcoes, cores, cor };
+    const { nome, tipo, opcoes, cores, cor, extras, concluidos } = c;
+    const pronto = { nome, tipo, opcoes, cores, cor, extras, concluidos };
     const outras = modelos.filter((item) => item.nome !== nome || item.tipo !== tipo);
     try {
       localStorage.setItem(chaveModelos, JSON.stringify([...outras.slice(-49), pronto]));
@@ -424,6 +424,8 @@ window.criarModulosQuadro = function (ctx) {
       const nova = catalogo(tipo, modelo?.nome || tipos[tipo][0], original ? tipo : uid('c'));
       if (tipo === 'lista') nova.opcoes = modelo?.opcoes || ['Opção 1', 'Opção 2'];
       else if (modelo?.opcoes) nova.opcoes = modelo.opcoes;
+      if (modelo?.extras) nova.extras = [...modelo.extras];
+      if (modelo?.concluidos) nova.concluidos = [...modelo.concluidos];
       if (cfg.hex(modelo?.cor)) nova.cor = modelo.cor;
       if (Array.isArray(modelo?.cores) && modelo.cores.every(cfg.hex)) nova.cores = modelo.cores;
       if (larguras[tipo]) nova.largura = larguras[tipo];
@@ -469,11 +471,16 @@ window.criarModulosQuadro = function (ctx) {
   const prioridades = ['Urgente', 'Alta', 'Média', 'Baixa'];
   const statusNomes = ['Feito', 'Em andamento', 'Parado', 'Não iniciado', 'Em verificação', 'Em aprovação', 'Em correção', 'Cancelado'];
   function etiquetas(c) {
-    const ids = c.tipo === 'status' ? statusIds : prioridades;
+    const ids = [...(c.tipo === 'status' ? statusIds : prioridades), ...(c.extras || [])];
     return ids.map((id, i) => [id, c.opcoes?.[i] || (c.tipo === 'status' ? statusNomes[i] : id)]);
   }
+  // O rótulo guarda a escolha do usuário. A categoria estável alimenta o planejamento.
+  function categoria(c, id) {
+    if ((c.concluidos || ['feito']).includes(id)) return 'feito';
+    return id === 'feito' || c.extras?.includes(id) ? 'andamento' : id;
+  }
   const cfg = window.criarConfiguracaoColunas(ctx, {
-    layout, aba, tipos, unicas: UNICAS, quadros, etiquetas, tagsDe, valor, visivel: c => visivel(c), concluir, escolha, entrada,
+    layout, aba, tipos, unicas: UNICAS, quadros, categoria, etiquetas, tagsDe, valor, visivel: c => visivel(c), concluir, escolha, entrada,
     escolhasDe: v => escolhasDe(v),
   });
   const editarEtiquetas = cfg.editarOpcoes, editarOpcoes = cfg.editarOpcoes;
@@ -535,6 +542,9 @@ window.criarModulosQuadro = function (ctx) {
       if (acao === 'excluir') return cfg.excluir(b, c, () => {
         // as visualizações param de agrupar, ordenar e filtrar por ela; o desfazer devolve esses ajustes
         const abasAntes = structuredClone(layout().abas);
+        if (c.id === 'status') for (const a of layout().abas) {
+          for (const w of a.widgets || []) if (c.extras?.includes(w.status)) delete w.status;
+        }
         if (ui.avancado?.regras.some(r => r.campo === c.id)) ui.avancado = null;
         for (const a of layout().abas) {
           if (a.data?.split(':')[0] === c.id) delete a.data;
@@ -1148,7 +1158,7 @@ window.criarModulosQuadro = function (ctx) {
       for (const c of etapas) {
         const v = c.id === 'status' ? t.status : valor(c, t);
         if (c.tipo === 'status' && v === 'cancelado') continue;
-        const feita = c.tipo === 'check' ? !!v : v === 'feito';
+        const feita = c.tipo === 'check' ? !!v : c.id === 'status' ? v === 'feito' : categoria(c, v) === 'feito';
         total++;
         if (feita) feitas++;
         linhas.push((feita ? '✓ ' : '○ ') + c.nome);
@@ -1328,7 +1338,7 @@ window.criarModulosQuadro = function (ctx) {
       const base = `type="button" role="menuitemradio" tabindex="-1" aria-checked="${id === v}" data-op="v:${esc(id)}" data-nome="${esc(ctx.normalizar(nome))}"`;
       const marca = ico('check', 'qd-check');
       const { cor, texto } = cfg.estiloOpcao(c, id);
-      if (cores) return `<button ${base} class="qd-op-status" style="--st:${cor};--st-txt:${texto}">${esc(nome)}${marca}</button>`;
+      if (cores) return `<button ${base} class="qd-op-status"${c.tipo === 'status' && categoria(c, id) === 'feito' ? ' title="Conta como concluído"' : ''} style="--st:${cor};--st-txt:${texto}">${esc(nome)}${marca}</button>`;
       if (cor) return `<button ${base} class="qd-menu-item"><i class="cfg-ponto" style="background:${cor}"></i><span>${esc(nome)}</span>${marca}</button>`;
       return `<button ${base} class="qd-menu-item">${c.tipo === 'pessoa' ? ctx.htmlAvatar(pessoa(id), 26) : ''}<span>${esc(nome)}</span>${marca}</button>`;
     };
@@ -1488,6 +1498,7 @@ window.criarModulosQuadro = function (ctx) {
     return [];
   }
   function valorCampo(t, id) {
+    if (id === 'status') return ctx.etiquetaStatus(t);
     if (CALCULADAS.includes(id)) return calculada(id, t).texto;
     if (id === 'avanco') return String(avancoDe(t) ?? '');
     if (id === 'eap') return eap(t);
@@ -2145,6 +2156,7 @@ window.criarModulosQuadro = function (ctx) {
     cabecalho,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
+    categoria,
     celula,
     etiquetas,
     editarEtiquetas,

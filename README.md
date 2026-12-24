@@ -85,8 +85,16 @@ a partir de qualquer dia dela.
 
 Use **⋯** no cabeçalho de uma coluna para configurar o nome, a largura e a
 cor de destaque. Em **Editar opções e cores**, escolha a cor ao lado de cada
-nome. Listas e tags aceitam novas opções. Status e prioridade preservam o
-significado das etapas ao alterar seus nomes e cores.
+nome. Listas, tags, status e prioridades aceitam novas opções. As opções
+personalizadas têm identificadores estáveis para que renomear ou trocar uma
+cor preserve tarefas e filtros. Ao remover uma opção em uso, escolha outra
+para receber as tarefas.
+
+Na coluna principal de status, marque **Conclui** em todas as etapas que
+encerram a tarefa. O quadro recalcula as linhas existentes, inclusive datas
+de conclusão e avanço. Mantenha ao menos um status de conclusão. Não iniciado
+e Cancelado são reservados. Nas demais colunas de status, **Conclui** conta
+para **Progresso por etapas**. Prioridades indicam urgência e não encerram tarefas.
 
 - **Mover coluna** permite escolher a posição de destino em todo o quadro.
 - **Duplicar coluna** oferece uma cópia com ou sem valores. Para campos únicos

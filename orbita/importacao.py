@@ -27,7 +27,7 @@ from .planilhas import MAX_BYTES, MAX_LINHAS, ler_data, ler_numero, ler_planilha
 from .quadros import salvar_documento
 from .pessoas import cadastrar_sem_acesso
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
-from .status import cancelada
+from .status import cancelada, coluna_status, operacional, rotulos
 
 # campo: (rótulo, títulos de coluna reconhecidos, já normalizados)
 CAMPOS = {
@@ -173,9 +173,11 @@ def ler_colunas(valores, colunas):
                 dia = ler_data(valor)
                 lidos[c["id"]] = (dia - timedelta(days=dia.weekday())).isoformat()
             elif c["tipo"] == "prioridade":
-                rotulos = dict(zip(PRIORIDADES, c.get("opcoes", ())))
-                achada = next((k for k, nomes in PRIORIDADES.items()
-                               if normalizar(valor) in nomes or normalizar(valor) == normalizar(rotulos.get(k, k))), None)
+                ids = [*PRIORIDADES, *c.get("extras", [])]
+                nomes = dict(zip(ids, c.get("opcoes", ())))
+                achada = next((k for k, nome in nomes.items() if normalizar(valor) == normalizar(nome)), None)
+                if not achada:
+                    achada = next((k for k, sinonimos in PRIORIDADES.items() if normalizar(valor) in sinonimos), None)
                 if achada is None:
                     raise ValidationError(f"prioridade desconhecida: “{valor[:40]}”")
                 lidos[c["id"]] = achada
@@ -194,7 +196,7 @@ def ler_colunas(valores, colunas):
     return lidos, avisos
 
 
-def ler_linha(valores, atual, pessoas, calendario):
+def ler_linha(valores, atual, pessoas, calendario, coluna=None, etiquetas=None):
     """Campos convertidos da linha e avisos; ValidationError junta tudo o que impede a importação."""
     campos, erros, avisos = {}, [], []
 
@@ -250,7 +252,10 @@ def ler_linha(valores, atual, pessoas, calendario):
     if avanco is not None:
         campos["avanco"] = avanco
     if valores.get("status"):
-        status = ler_status(valores["status"])
+        chave = (etiquetas or {}).get(normalizar(valores["status"])) or ler_status(valores["status"])
+        status = operacional(coluna or {}, chave) if chave else None
+        if chave and status != chave:
+            campos["etiqueta_status"] = chave
         if status:
             campos["status"] = status
         else:
@@ -338,6 +343,8 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario, ligadas=fr
     grupos = {normalizar(g["nome"]): g for g in novo["grupos"]}
     relatorio, aceitas, vistas, bases = [], [], {}, {}
     colunas = colunas_importaveis(novo)
+    principal = coluna_status(novo)
+    etiquetas = {normalizar(nome): chave for chave, nome in rotulos(novo).items()}
     # a coluna-chave do quadro (a NTI, na carteira de OS) identifica a linha como um ID externo
     chave = next((c for c in colunas if c.get("chave") and f"col:{c['id']}" in mapa), None) if "id" not in mapa else None
     por_nome = "id" not in mapa and "eap" not in mapa and not chave
@@ -388,7 +395,7 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario, ligadas=fr
             continue
         try:
             nome_grupo = texto(nome_grupo, 120, "O nome do grupo")
-            campos, base, item["avisos"] = ler_linha(valores, atual, pessoas, calendario)
+            campos, base, item["avisos"] = ler_linha(valores, atual, pessoas, calendario, principal, etiquetas)
         except ValidationError as erro:
             item["erros"] += erro.messages
             continue
@@ -420,6 +427,11 @@ def planejar(documento, linhas, cabecalho, mapa, pessoas, calendario, ligadas=fr
             tarefas.append(tarefa)
         proprios, avisos = ler_colunas(valores, colunas)
         item["avisos"] += avisos
+        if "status" in campos:
+            if "campos" in tarefa:
+                tarefa["campos"].pop("status", None)
+            if "etiqueta_status" in campos:
+                proprios["status"] = campos.pop("etiqueta_status")
         if proprios:
             campos["campos"] = tarefa.get("campos", {}) | proprios
         tarefa.update(campos, ref_externa=ref)

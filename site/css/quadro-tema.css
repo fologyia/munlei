@@ -858,3 +858,24 @@
 .cfg-item:first-child [data-subir] { visibility:hidden; }
 .cfg-item small { flex:0 0 92px; color:#666e84; font-size:12px; line-height:1.2; }
 .cfg-item .qd-ibtn { width:24px; }
+
+/* Etiquetas do quadro e as regras que determinam a conclusão. */
+.quadro .qd-pop.cfg-etiquetas { width:min(442px,calc(100vw - 16px)); max-height:min(90dvh,700px); }
+.cfg-etiquetas .cfg-legenda,.cfg-etiquetas .cfg-item { display:grid; grid-template-columns:34px minmax(0,1fr) 34px 52px 24px; gap:6px; align-items:center; }
+.cfg-etiquetas .cfg-legenda { padding:0 3px; color:#57627a; font-size:12px; text-align:center; margin-bottom:-8px; }
+.cfg-legenda span:first-child { grid-column:span 2; text-align:left; }
+.cfg-etiquetas .cfg-item small { text-align:center; }
+.cfg-etiquetas .cfg-fim { justify-content:center; min-height:34px; }
+.cfg-etiquetas .cfg-fim:has(input:enabled) { border-radius:6px; background:#f3f5fa; }
+.cfg-etiquetas .cfg-fim:has(input:checked) { background:#d9f7ea; }
+.cfg-etiquetas .cfg-fim input[type=checkbox] { accent-color:#00845b; }
+.cfg-etiquetas .cfg-item :is(.cfg-reserva,[data-retirar]) { grid-column:5; }
+.cfg-etiquetas .cfg-itens { max-height:min(42dvh,368px); }
+.cfg-etiquetas .cfg-impacto { background:#edf5ff; border-radius:6px; padding:8px 10px; color:#164883; font-size:13px; }
+.cfg-etiquetas :is(.cfg-substituir,.cfg-impacto):empty { display:none; }
+.cfg-substituir { display:grid; gap:8px; }
+.quadro .qd-pop--status .qd-op-status { padding-inline:14px 28px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+@media (max-width:420px) {
+  .quadro .qd-pop.cfg-etiquetas { padding:12px; }
+  .cfg-etiquetas .cfg-legenda,.cfg-etiquetas .cfg-item { grid-template-columns:34px minmax(0,1fr) 26px 43px 22px; gap:4px; }
+}

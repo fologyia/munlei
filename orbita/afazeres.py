@@ -23,7 +23,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .avanco import folhas
 from .documentos import responsaveis_da_tarefa
 from .models import Afazer, Equipe, Pessoa, Projeto, Quadro
-from .status import cancelada, encerrada, rotulos
+from .status import cancelada, encerrada, configuracao_status, etiqueta
 from .views import api_login, ler_json
 
 DIAS_CONCLUIDOS = 30  # por quanto tempo o que foi feito continua à mostra
@@ -110,12 +110,13 @@ def prazo_da_tarefa(tarefa):
 
 
 def quadro_json(quadro, prioridade, acompanhado):
-    chaves = PRIORIDADES_DO_QUADRO.values()
+    chaves = [*PRIORIDADES_DO_QUADRO.values(), *(prioridade or {}).get("extras", [])]
     nomes = prioridade and dict(zip(chaves, PRIORIDADES_DO_QUADRO)) | dict(zip(chaves, prioridade.get("opcoes", ())))
     return {
         "id": str(quadro.id), "titulo": quadro.documento["titulo"], "equipe": quadro.equipe.nome,
         "url": reverse("quadro", args=[quadro.id]), "operacoes": reverse("api_operacoes", args=[quadro.id]),
-        "status": rotulos(quadro.documento), "acompanhado": acompanhado,
+        **configuracao_status(quadro.documento), "acompanhado": acompanhado,
+        "cores_prioridade": dict(zip(chaves, (prioridade or {}).get("cores", []))),
         "prioridade": prioridade and {"campo": f"campos.{prioridade['id']}", "nomes": nomes},
     }
 
@@ -141,11 +142,12 @@ def tarefas_do_quadro(quadro, prioridade, eu, acompanhado, nomes, limite):
         if encerrada(tarefa) and (tarefa.get("conclusao") or "") < limite:
             continue
         campos = tarefa.get("campos", {})
+        nivel = campos.get(prioridade["id"], "") if prioridade else ""
         outros = "" if eu in donos else ", ".join(nomes[d] for d in donos if d in nomes)
         itens.append({
             "origem": "quadro", "quadro": str(quadro.id), "id": tarefa["id"], "titulo": tarefa["nome"], "tipo": tipo,
-            "prioridade": PRIORIDADES_DO_QUADRO.get(campos.get(prioridade["id"]), "") if prioridade else "",
-            "status": tarefa["status"], "data": prazo_da_tarefa(tarefa), "hora": "",
+            "prioridade": PRIORIDADES_DO_QUADRO.get(nivel, nivel if prioridade and nivel in prioridade.get("extras", []) else ""),
+            "status": tarefa["status"], "etiqueta": etiqueta(tarefa), "data": prazo_da_tarefa(tarefa), "hora": "",
             "codigo": com_rotulo(codigo["nome"], campos.get(codigo["id"], "")) if codigo else "", "pacote": tarefa["id"] not in leves,
             "com": "" if eu in donos else f"com {outros}" if outros else "sem responsável",
             "url": f"{reverse('quadro', args=[quadro.id])}?{urlencode({'tarefa': tarefa['id'], 'aba': 'campos'})}",
@@ -184,19 +186,24 @@ def retrato(pessoa, hoje):
 
 def ordem(item):
     """Prioridade primeiro; empatadas, o dia e o horário."""
-    return ORDEM[item["prioridade"]], item["data"], item["hora"] or "~", item["titulo"].casefold()
+    return ORDEM.get(item["prioridade"], ORDEM[""] - 0.5), item["data"], item["hora"] or "~", item["titulo"].casefold()
 
 
 def resumo(pessoa, hoje):
     """O que aparece uma vez por dia: atrasadas, hoje, amanhã e a semana. De sexta em diante, também a próxima."""
     tudo = retrato(pessoa, hoje)
-    titulos = {q["id"]: q["titulo"] for q in tudo["quadros"]}
+    quadros = {q["id"]: q for q in tudo["quadros"]}
     mostrar = {"atrasadas", "hoje", "amanha", "semana"} | ({"proxima"} if hoje.weekday() >= SEXTA else set())
     por_grupo = {g["chave"]: [] for g in tudo["faixas"]}
     for item in sorted((i for i in tudo["itens"] if not encerrada(i)), key=ordem):
+        quadro = quadros.get(item.get("quadro"), {})
+        prioridade = quadro.get("prioridade") or {}
+        nivel = item["prioridade"]
         por_grupo[grupo_de(item["data"], tudo["faixas"])].append({
+            "nome_prioridade": prioridade.get("nomes", {}).get(nivel, ""),
+            "cor_prioridade": quadro.get("cores_prioridade", {}).get(nivel, ""),
             "titulo": item["titulo"], "tipo": item["tipo"], "prioridade": item["prioridade"], "data": item["data"], "hora": item["hora"],
-            "onde": titulos.get(item.get("quadro")) or item.get("onde", ""), "com": item.get("com", ""),
+            "onde": quadro.get("titulo") or item.get("onde", ""), "com": item.get("com", ""),
             "url": item.get("url") or f"{reverse('afazeres')}?{urlencode({'item': item['id']})}",
             "quadro": item.get("quadro", ""), "tarefa": item["id"] if item["origem"] == "quadro" else "",
         })

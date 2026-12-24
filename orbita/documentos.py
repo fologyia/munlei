@@ -5,7 +5,7 @@ from django.core.exceptions import ValidationError
 
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
 from .excluidas import devolver_vinculos
-from .status import STATUS
+from .status import ORDEM_ETIQUETAS, STATUS, coluna_status, etiqueta, operacional
 
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
 IDENTIFICADOR = re.compile(r"[a-zA-Z0-9_-]{1,40}")
@@ -114,6 +114,23 @@ def validar_modulos(layout):
                         or any(not isinstance(c, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", c) for c in cores)):
                     raise ValidationError("Cores das opções inválidas.")
                 coluna["cores"] = cores
+        if coluna["tipo"] in ("status", "prioridade") and ("extras" in original or "concluidos" in original):
+            extras = original.get("extras", [])
+            base = len(ORDEM_ETIQUETAS) if coluna["tipo"] == "status" else 4
+            if (not isinstance(extras, list) or len(coluna.get("opcoes", [])) != base + len(extras)
+                    or any(not isinstance(k, str) or not re.fullmatch(r"e_[a-zA-Z0-9_-]{1,38}", k) for k in extras)
+                    or len(set(extras)) != len(extras)):
+                raise ValidationError("Identificadores de etiquetas inválidos.")
+            if "extras" in original:
+                coluna["extras"] = extras
+            if "concluidos" in original:
+                fechados = original["concluidos"]
+                permitidos = (set(STATUS) | set(extras)) - {"nao", "cancelado"}
+                if (coluna["tipo"] != "status" or not isinstance(fechados, list) or not fechados
+                        or any(not isinstance(k, str) or k not in permitidos for k in fechados)
+                        or len(set(fechados)) != len(fechados)):
+                    raise ValidationError("Selecione pelo menos um status válido para conclusão.")
+                coluna["concluidos"] = fechados
         if "cor" in original:
             cor = original["cor"]
             if not isinstance(cor, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", cor):
@@ -125,6 +142,7 @@ def validar_modulos(layout):
         if type(largura) is int and LARGURA_COLUNA[0] <= largura <= LARGURA_COLUNA[1]:
             coluna["largura"] = largura
         colunas.append(coluna)
+    status_validos = set(STATUS) | set(coluna_status({"layout": {"colunas": colunas}}).get("extras", []))
     abas = []
     for original, aba in itens(layout.get("abas"), TIPOS_ABA):
         if aba["tipo"] == "tabela":
@@ -167,7 +185,7 @@ def validar_modulos(layout):
         if aba["tipo"] == "painel":
             widgets = []
             for config, widget in itens(original.get("widgets", []), TIPOS_WIDGET):
-                if isinstance(config.get("status"), str) and config["status"] in STATUS:
+                if isinstance(config.get("status"), str) and config["status"] in status_validos:
                     widget["status"] = config["status"]
                 if widget["tipo"] == "numero" and config.get("coluna") in [c["id"] for c in colunas if c["tipo"] == "numero"]:
                     widget["coluna"] = config["coluna"]
@@ -237,6 +255,9 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
     if layout is not None:
         layout = validar_modulos(layout)
     colunas = {col["id"] for col in layout["colunas"]} if layout else set()
+    principal = coluna_status({"layout": layout})
+    anteriores = coluna_status(anterior)
+    regras_mudaram = principal.get("concluidos", ["feito"]) != anteriores.get("concluidos", ["feito"])
     antigas = {t["id"]: t for t in anterior.get("tarefas", [])}
     lembradas = {item["tarefa"]["id"]: item for item in excluidas if item["tarefa"]["id"] not in antigas}
     grupos = documento.get("grupos")
@@ -344,6 +365,23 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             raise ValidationError("Valores de coluna inválidos.")
         valores = {chave: texto(valor, 4000, "Valor da coluna") for chave, valor in campos.items()
                    if chave in colunas and valor != ""}
+        # A mesma categoria operacional pode ter várias etiquetas no quadro.
+        # Uma alteração por outro aplicativo pode fornecer só a categoria.
+        if principal:
+            chave = valores.get("status", status)
+            if chave not in STATUS and chave not in principal.get("extras", []):
+                raise ValidationError("Este status não existe mais no quadro.")
+            if antiga and status != antiga["status"] and chave == etiqueta(antiga) and not regras_mudaram:
+                chave = status
+            if status == "feito" and chave == "feito" and not regras_mudaram and "status" not in valores:
+                fechados = principal.get("concluidos", ["feito"])
+                if "feito" not in fechados:
+                    chave = fechados[0]
+            status = registro["status"] = operacional(principal, chave)
+            if chave != status:
+                valores["status"] = chave
+            else:
+                valores.pop("status", None)
         if valores:
             registro["campos"] = valores
         anexos = tarefa.get("referencias", antiga.get("referencias", []))

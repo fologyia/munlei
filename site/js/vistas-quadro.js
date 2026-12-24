@@ -38,7 +38,7 @@ window.criarVistasQuadro = function (ctx) {
   const porStatus = (ts) =>
     Object.keys(ST).map((id) => ({
       nome: ST[id].rotulo,
-      n: ts.filter((t) => t.status === id).length,
+      n: ts.filter((t) => ctx.etiquetaStatus(t) === id).length,
       cor: ST[id].cor,
     }));
   const dataISO = (d) =>
@@ -154,11 +154,11 @@ window.criarVistasQuadro = function (ctx) {
       if (cfg.abertas && encerrada(t)) return [];
       if (cfg.criticas ? !n?.critica || !inicio || encerrada(t) : !inicio && (encerrada(t) || pacote)) return [];
       const pessoa = ctx.pessoa(t.pessoa)?.nome || 'Sem responsável';
-      const cores = { grupo: ctx.corDoGrupo(t), status: ST[t.status].cor };
-      const etiquetas = { nome: t.nome, pessoa, status: ST[t.status].rotulo, nenhuma: '' };
+      const cores = { grupo: ctx.corDoGrupo(t), status: ST[ctx.etiquetaStatus(t)].cor };
+      const etiquetas = { nome: t.nome, pessoa, status: ST[ctx.etiquetaStatus(t)].rotulo, nenhuma: '' };
       return [{
-        grupo: t.grupo, pessoa: t.pessoa || '', status: t.status, etiqueta: etiquetas[cfg.etiqueta],
-        id: t.id, nome: t.nome, inicio, fim: t.fim || t.prazo, soPrazo: !t.inicio, cor: cores[cfg.cor], detalhe: ST[t.status].rotulo,
+        grupo: t.grupo, pessoa: t.pessoa || '', status: ctx.etiquetaStatus(t), etiqueta: etiquetas[cfg.etiqueta],
+        id: t.id, nome: t.nome, inicio, fim: t.fim || t.prazo, soPrazo: !t.inicio, cor: cores[cfg.cor], detalhe: ST[ctx.etiquetaStatus(t)].rotulo,
         avanco: ctx.avancoDe(t), marco: t.marco && !pacote, pacote, fixo: ctx.datasDosSubitens(t) ? DOS_SUBITENS : '', riscado: t.status === 'cancelado',
         critica: Boolean(n?.critica && t.status !== 'feito'), folga: n?.folga, base: b?.inicio ? b : null, vinculos, depois: elo(t, vinculos),
       }];
@@ -287,7 +287,7 @@ window.criarVistasQuadro = function (ctx) {
     </div>
     ${horas(d)}
     <div class="qm-saude-listas">
-      <section class="qm-widget"><header><h4>Caminho crítico</h4><button type="button" class="qd-link" data-mod="ir-gantt">Ver no Gantt</button></header><div class="qm-conteudo-widget">${criticas.length ? `<ul class="qm-lista-tarefas">${criticas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula(ST[t.status].rotulo, ST[t.status].cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa aberta crítica.</p>'}</div></section>
+      <section class="qm-widget"><header><h4>Caminho crítico</h4><button type="button" class="qd-link" data-mod="ir-gantt">Ver no Gantt</button></header><div class="qm-conteudo-widget">${criticas.length ? `<ul class="qm-lista-tarefas">${criticas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula(ST[ctx.etiquetaStatus(t)].rotulo, ST[ctx.etiquetaStatus(t)].cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa aberta crítica.</p>'}</div></section>
       <section class="qm-widget"><header><h4>Impedimentos</h4></header><div class="qm-conteudo-widget">${paradas.length ? `<ul class="qm-lista-tarefas">${paradas.map((t) => `<li><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button>${pilula(ST.parado.rotulo, ST.parado.cor)}</li>`).join('')}</ul>` : '<p class="qm-vazio">Nenhuma tarefa parada.</p>'}</div></section>
       <section class="qm-widget"><header><h4>Avanço por grupo</h4></header><div class="qm-conteudo-widget"><div class="qm-barras">${grupos.map(({ g, pct }) => `<div><span>${esc(g.nome)}</span><i style="width:${pct ?? 0}%;background:var(--s-done)"></i><b>${pct == null ? 'N/D' : Math.round(pct) + '%'}</b></div>`).join('')}</div></div></section>
       ${r.escopo && (r.escopo.novas.length || r.escopo.removidas.length || r.escopo.canceladas.length) ? `<section class="qm-widget"><header><h4>Mudança de escopo</h4></header><div class="qm-conteudo-widget">${r.escopo.novas.length ? `<p><strong>Novas:</strong> ${esc(r.escopo.novas.join(', '))}</p>` : ''}${r.escopo.removidas.length ? `<p><strong>Removidas:</strong> ${esc(r.escopo.removidas.join(', '))}</p>` : ''}${r.escopo.canceladas.length ? `<p><strong>Canceladas:</strong> ${esc(r.escopo.canceladas.join(', '))}</p>` : ''}</div></section>` : ''}
@@ -423,8 +423,8 @@ window.criarVistasQuadro = function (ctx) {
       const pessoas = ctx.responsaveis(t).map(ctx.pessoa).filter(Boolean);
       (tem ? eventos : soltos).push({
         id: t.id, nome: t.nome, inicio: tem ? i : '', fim: tem ? f : '',
-        cor: porGrupo ? ctx.corDoGrupo(t) : ST[t.status].cor,
-        detalhe: [ST[t.status].rotulo, pessoas.map((p) => p.nome).join(', '), prazo && 'só prazo'].filter(Boolean).join(' · '),
+        cor: porGrupo ? ctx.corDoGrupo(t) : ST[ctx.etiquetaStatus(t)].cor,
+        detalhe: [ST[ctx.etiquetaStatus(t)].rotulo, pessoas.map((p) => p.nome).join(', '), prazo && 'só prazo'].filter(Boolean).join(' · '),
         extra: pessoas.length ? ctx.htmlAvatar(pessoas[0], 18) : '',
         ponto: marco, estica: fonte.faixa && !marco && !prazo, leve: prazo, riscado: t.status === 'cancelado',
       });
@@ -486,7 +486,7 @@ window.criarVistasQuadro = function (ctx) {
   }
 
   function widget(w, ts, config) {
-    if (w.status) ts = ts.filter((t) => t.status === w.status);
+    if (w.status) ts = ts.filter((t) => ctx.etiquetaStatus(t) === w.status);
     const contagem = ['total', 'andamento', 'feito', 'parado', 'numero'].includes(w.tipo);
     let conteudo;
     if (w.tipo === 'numero') {

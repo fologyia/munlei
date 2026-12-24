@@ -16,11 +16,37 @@ CATEGORIA = {
 }
 
 
+def coluna_status(documento):
+    colunas = (documento.get("layout") or {}).get("colunas", ())
+    return next((c for c in colunas if c["id"] == "status"), {})
+
+
+def etiqueta(tarefa):
+    """A escolha da pessoa, independente da categoria usada nas métricas."""
+    return tarefa.get("campos", {}).get("status") or tarefa["status"]
+
+
+def operacional(coluna, chave):
+    if chave in coluna.get("concluidos", ("feito",)):
+        return "feito"
+    return chave if chave in STATUS and chave != "feito" else "andamento"
+
+
 def rotulos(documento):
     """O nome de cada status neste quadro, com as etiquetas que a equipe renomeou."""
-    colunas = (documento.get("layout") or {}).get("colunas", ())
-    nomes = next((c.get("opcoes") for c in colunas if c["id"] == "status"), None) or ()
-    return STATUS | dict(zip(ORDEM_ETIQUETAS, nomes))
+    coluna = coluna_status(documento)
+    ids = (*ORDEM_ETIQUETAS, *coluna.get("extras", ()))
+    return STATUS | dict(zip(ids, coluna.get("opcoes") or ()))
+
+
+def configuracao_status(documento):
+    coluna = coluna_status(documento)
+    ids = (*ORDEM_ETIQUETAS, *coluna.get("extras", ()))
+    return {
+        "status": rotulos(documento),
+        "categorias": {chave: operacional(coluna, chave) for chave in ids},
+        "cores_status": dict(zip(ids, coluna.get("cores", ()))),
+    }
 
 
 def ativo(codigo):

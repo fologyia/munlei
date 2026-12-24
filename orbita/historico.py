@@ -25,7 +25,7 @@ from .auditoria import CAMPOS, Acao, Objeto, formatar_valor
 from .busca import simplificar
 from .metricas import inicio_do_dia
 from .models import Projeto
-from .status import rotulos
+from .status import ORDEM_ETIQUETAS, rotulos
 from .views import api_login, contexto_equipe, equipe_do_usuario, pessoa_para_quadro
 
 # lotes por página, itens de cada lote que já vêm com ela, itens a cada "ver mais" e a partir de quantos o lote é resumido
@@ -154,12 +154,16 @@ def valor_da_coluna(coluna, valor, contexto):
         return "Sim" if valor else "Não"
     if not valor:
         return None
-    if tipo == "status":
-        nomes = rotulos({"layout": {"colunas": [coluna | {"id": "status"}]}})
-        return {"nome": nomes[valor], "cor": f"var(--st-{valor})"} if valor in nomes else valor
-    if tipo == "prioridade" and valor in PRIORIDADES:
-        nomes = dict(zip(PRIORIDADES, coluna.get("opcoes") or ()))
-        return {"nome": nomes.get(valor, valor), "cor": PRIORIDADES[valor]}
+    if tipo in ("status", "prioridade"):
+        ids = [*(ORDEM_ETIQUETAS if tipo == "status" else PRIORIDADES), *coluna.get("extras", [])]
+        if valor not in ids:
+            return valor
+        nomes = (rotulos({"layout": {"colunas": [coluna | {"id": "status"}]}}) if tipo == "status"
+                 else dict(zip(ids, coluna.get("opcoes") or ())))
+        cor = dict(zip(ids, coluna.get("cores", []))).get(valor)
+        if not cor:
+            cor = f"var(--st-{valor})" if tipo == "status" else PRIORIDADES.get(valor, "#66707f")
+        return {"nome": nomes.get(valor, valor), "cor": cor}
     if tipo == "pessoa":
         return pessoa_json(valor, contexto["pessoas"].get(valor, "Ex-membro"))
     if tipo == "quadro":
