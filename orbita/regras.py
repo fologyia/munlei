@@ -6,6 +6,10 @@ orbita.automacoes; quem chama a cada gravação é orbita.quadros.
 Uma automação pode disparar outra, mas cada uma roda no máximo uma vez por tarefa em cada gravação, e tarefas criadas por
 automações não disparam nada: assim nenhuma combinação de regras fica em ciclo. Se uma ação não couber (limite do Kanban,
 níveis de subitens), nada daquela regra é aplicado e a falha fica no histórico dela; a edição da pessoa nunca é barrada.
+
+As ações de FORA mexem em outro quadro da mesma área. O motor guarda em `fora` como cada um deles fica, e quem chamou grava.
+O que é criado ou movido para lá não dispara nada, mas uma coluna mudada lá pode disparar as regras de lá (ver
+orbita.automacoes.gravar_fora). `bloqueados` são os quadros por onde essa corrente já passou: mudá-los de novo é recusado.
 """
 import unicodedata
 from calendar import monthrange
@@ -17,7 +21,9 @@ from django.core.exceptions import ValidationError
 
 from .avanco import descendentes
 from .documentos import MAX_NIVEIS, MAX_RESPONSAVEIS, responsaveis_da_tarefa, texto
+from .entre_quadros import colunas_de, planejar, retirar
 from .kanban import verificar_limites
+from .recorrencia import COLUNAS_ZERADAS
 from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, ao_nascer, coluna_status, configuracao_status, encerrada, etiqueta, operacional
 from .validacao import data_opcional
 
@@ -43,7 +49,9 @@ DE_EVENTO, DE_DATA = ("muda", "criada", "atribuida", "subitens"), ("prazo", "age
 NIVEIS = ("principal", "subitem")
 DIAS_SEMANA = ("segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo")
 PAPEIS = {"responsaveis": "os responsáveis", "planejamento": "quem planeja"}
+FORA = ("criar_fora", "mover_fora", "ligadas")
 MAX_SE = MAX_ENTAO = 5
+MAX_COLUNAS = 80
 MAX_DIAS = 60
 MAX_NASCIDAS = 300
 RODADAS = 5
@@ -185,10 +193,34 @@ def _condicao(regra, existentes):
     return {"campo": regra["campo"], "op": op} | ({} if op in SEM_VALOR else {"valor": _valor(regra.get("valor"), campo)})
 
 
-def _acao(acao, existentes, grupos, pessoas, com_tarefa):
+def _definir(acao, existentes):
+    """{campo, valor} de uma ação que muda uma coluna de `existentes`."""
+    campo = _campo(acao.get("campo"), existentes)
+    if not campo["define"] or campo["tipo"] == DATA:
+        raise ValidationError(f"Uma automação não pode preencher {campo['nome']} assim.")
+    valor = _valor(acao.get("valor", ""), campo, vazio=acao["campo"] != "status")
+    if valor and (acao["campo"] == "avanco" or campo.get("coluna") == "avaliacao"):
+        limite = 100 if acao["campo"] == "avanco" else 5
+        if not valor.isdecimal() or int(valor) > limite:
+            raise ValidationError(f"{campo['nome']}: use um número inteiro de 0 a {limite}.")
+    return {"campo": acao["campo"], "valor": valor}
+
+
+def _acao(acao, existentes, grupos, pessoas, com_tarefa, outros):
     tipo = acao.get("tipo") if isinstance(acao, dict) else None
-    if tipo not in (("campo", "mover", "pessoa", "data", "subitem", "criar", "avisar") if com_tarefa else ("criar", "avisar")):
+    if tipo not in (("campo", "mover", "pessoa", "data", "subitem", "criar", "avisar", *FORA) if com_tarefa else ("criar", "avisar", "criar_fora")):
         raise ValidationError("Escolha o que a automação faz.")
+    destino = {}
+    if tipo in FORA:
+        if not acao.get("quadro"):
+            raise ValidationError("Escolha o outro quadro.")
+        vizinho = outros(acao["quadro"]) if outros and isinstance(acao["quadro"], str) else None
+        if vizinho is None:
+            raise ValidationError("O outro quadro usado nesta automação não está mais disponível, ou quem a salvou não pode editá-lo.")
+        destino = {"quadro": acao["quadro"]}
+        if tipo == "ligadas":
+            return {"tipo": tipo} | destino | _definir(acao, vizinho["campos"])
+        grupos = {o[0] for o in vizinho["campos"]["grupo"]["opcoes"]}
 
     def pessoa(obrigatoria):
         chave = acao.get("pessoa", "")
@@ -204,17 +236,9 @@ def _acao(acao, existentes, grupos, pessoas, com_tarefa):
         return acao["grupo"]
 
     if tipo == "campo":
-        campo = _campo(acao.get("campo"), existentes)
-        if not campo["define"] or campo["tipo"] == DATA:
-            raise ValidationError(f"Uma automação não pode preencher {campo['nome']} assim.")
-        valor = _valor(acao.get("valor", ""), campo, vazio=acao["campo"] != "status")
-        if valor and (acao["campo"] == "avanco" or campo.get("coluna") == "avaliacao"):
-            limite = 100 if acao["campo"] == "avanco" else 5
-            if not valor.isdecimal() or int(valor) > limite:
-                raise ValidationError(f"{campo['nome']}: use um número inteiro de 0 a {limite}.")
-        return {"tipo": tipo, "campo": acao["campo"], "valor": valor}
-    if tipo == "mover":
-        return {"tipo": tipo, "grupo": grupo()}
+        return {"tipo": tipo} | _definir(acao, existentes)
+    if tipo in ("mover", "mover_fora"):
+        return {"tipo": tipo} | destino | {"grupo": grupo()}
     if tipo == "pessoa":
         modo = acao.get("modo", "trocar")
         if modo not in ("trocar", "somar", "tirar"):
@@ -238,11 +262,16 @@ def _acao(acao, existentes, grupos, pessoas, com_tarefa):
             raise ValidationError("Escreva o aviso.")
         return {"tipo": tipo, "quem": list(dict.fromkeys(quem))} | ({"texto": texto(mensagem, 200, "Aviso")} if mensagem else {})
     novo = {"tipo": tipo, "nome": texto(acao.get("nome"), 120, "Nome da tarefa"), "pessoa": pessoa(False)}
+    if tipo == "criar_fora":
+        return novo | destino | {"grupo": grupo(), "levar": com_tarefa and acao.get("levar") is True}
     return novo | ({"grupo": grupo()} if tipo == "criar" else {})
 
 
-def validar(regra, existentes, pessoas):
-    """A regra conferida contra o quadro como está agora; ValidationError diz o que ajustar."""
+def validar(regra, existentes, pessoas, outros=None):
+    """A regra conferida contra o quadro como está agora; ValidationError diz o que ajustar.
+
+    `outros`: função que recebe o id de outro quadro e devolve {nome, campos, ...}, ou None se a regra não pode usá-lo.
+    """
     if not isinstance(regra, dict) or not isinstance(regra.get("se", []), list) or not isinstance(regra.get("entao"), list):
         raise ValidationError("A automação enviada é inválida.")
     quando, grupos = _quando(regra.get("quando"), existentes, pessoas), {o[0] for o in existentes["grupo"]["opcoes"]}
@@ -251,8 +280,10 @@ def validar(regra, existentes, pessoas):
         raise ValidationError(f"Use até {MAX_SE} condições." if com_tarefa else "Uma automação por horário não tem condições.")
     if not 1 <= len(regra["entao"]) <= MAX_ENTAO:
         raise ValidationError(f"Escolha de 1 a {MAX_ENTAO} ações.")
-    return {"quando": quando, "se": [_condicao(c, existentes) for c in regra.get("se", [])],
-            "entao": [_acao(a, existentes, grupos, pessoas, com_tarefa) for a in regra["entao"]]}
+    entao = [_acao(a, existentes, grupos, pessoas, com_tarefa, outros) for a in regra["entao"]]
+    if any(a["tipo"] == "mover_fora" for a in entao[:-1]):
+        raise ValidationError("Mover para outro quadro precisa ser a última ação: depois dela a tarefa não está mais aqui.")
+    return {"quando": quando, "se": [_condicao(c, existentes) for c in regra.get("se", [])], "entao": entao}
 
 
 # ---------------------------------------------------------------- a regra em palavras
@@ -290,11 +321,23 @@ def frase_condicao(c, existentes):
     return f"{campo['nome']} {NOMES_OPERADOR[c['op']]}" + (f" {rotulo(campo, valor)}" if valor is not None else "")
 
 
-def frase_acao(a, existentes, pessoas):
+def _mudanca(a, existentes):
+    campo = existentes[a["campo"]]
+    return f"mudar {campo['nome']} para {rotulo(campo, a['valor'])}" if a["valor"] or campo.get("coluna") == "check" else f"limpar {campo['nome']}"
+
+
+def frase_acao(a, existentes, pessoas, outros=None):
     tipo = a["tipo"]
+    if tipo in FORA:
+        vizinho = outros(a["quadro"])
+        if tipo == "ligadas":
+            return f"nas tarefas ligadas de {vizinho['nome']}, " + ("mudar uma coluna" if vizinho.get("oculto") else _mudanca(a, vizinho["campos"]))
+        onde = vizinho["nome"] + ("" if vizinho.get("oculto") else f", grupo {rotulo(vizinho['campos']['grupo'], a['grupo'])}")
+        if tipo == "mover_fora":
+            return f"mover para {onde}"
+        return f"criar a tarefa «{a['nome']}» em {onde}" + (f" para {pessoas[a['pessoa']]}" if a["pessoa"] else "")
     if tipo == "campo":
-        campo = existentes[a["campo"]]
-        return f"mudar {campo['nome']} para {rotulo(campo, a['valor'])}" if a["valor"] or campo.get("coluna") == "check" else f"limpar {campo['nome']}"
+        return _mudanca(a, existentes)
     if tipo == "mover":
         return f"mover para o grupo {rotulo(existentes['grupo'], a['grupo'])}"
     if tipo == "pessoa":
@@ -307,11 +350,11 @@ def frase_acao(a, existentes, pessoas):
     return f"criar o subitem «{a['nome']}»{para}" if tipo == "subitem" else f"criar a tarefa «{a['nome']}» em {rotulo(existentes['grupo'], a['grupo'])}{para}"
 
 
-def frase(regra, existentes, pessoas):
+def frase(regra, existentes, pessoas, outros=None):
     """A regra (já conferida) em três partes, para a tela e para o histórico."""
     quando = frase_quando(regra["quando"], existentes, pessoas)
     return {"quando": quando[0].upper() + quando[1:] if regra["quando"]["tipo"] == "agenda" else f"Quando {quando}", "se": " e ".join(frase_condicao(c, existentes) for c in regra["se"]),
-            "entao": "; ".join(frase_acao(a, existentes, pessoas) for a in regra["entao"])}
+            "entao": "; ".join(frase_acao(a, existentes, pessoas, outros) for a in regra["entao"])}
 
 
 # ---------------------------------------------------------------- condições
@@ -419,12 +462,19 @@ class Motor:
 
     As regras são objetos com `id`, `nome` e `dados` (a regra já conferida). `calendario` é uma função, chamada só se alguma
     ação contar dias úteis.
+
+    Para as ações em outros quadros: `quadro` é o id deste, `outros` devolve {nome, campos, documento, ocupados} de um vizinho e
+    `conferir_saida` recusa as tarefas que não podem sair daqui. O resultado fica em `fora` ({quadro: documento}),
+    `tocadas_fora` ({quadro: {tarefa: [regras]}}) e `movidas` ({tarefa daqui: (quadro, id lá)}).
     """
 
-    def __init__(self, anterior, documento, *, pessoas, hoje, calendario):
+    def __init__(self, anterior, documento, *, pessoas, hoje, calendario, quadro="", outros=None, conferir_saida=lambda ids: None, bloqueados=frozenset()):
         self.anterior, self.documento, self.pessoas, self.hoje, self.calendario = anterior, documento, pessoas, hoje, calendario
         self.tarefas, self.campos = documento["tarefas"], campos(documento, pessoas)
         self.execucoes, self.avisos, self.tocadas, self.nascidas = [], [], {}, set()
+        self.quadro, self.outros, self.conferir_saida = quadro, outros, conferir_saida
+        self.fora, self.tocadas_fora, self.movidas, self.bloqueados = {}, {}, {}, bloqueados
+        self._rascunho, self._saindo = {}, {}  # o que a regra em curso já fez fora daqui; só vale se ela inteira couber
 
     def rodar(self, regras, ignorar=()):
         antes, feitas = {t["id"]: t for t in self.anterior["tarefas"]}, set()
@@ -445,13 +495,14 @@ class Motor:
         if chave and (tarefa is None or not all(combina(tarefa, c, self.campos, self.hoje) for c in regra.dados["se"])):
             return False
         lista, feitos, avisos, novas, erro = list(self.tarefas), [], [], [], ""
+        self._rascunho, self._saindo = dict(self.fora), {}
         try:
             for acao in regra.dados["entao"]:
                 if acao["tipo"] == "avisar":
                     avisos.append(self._aviso(acao, regra, self._achar(lista, chave) if chave else None))
                 elif not getattr(self, f"_{acao['tipo']}")(lista, chave, acao, novas):
                     continue
-                feitos.append(frase_acao(acao, self.campos, self.pessoas))
+                feitos.append(frase_acao(acao, self.campos, self.pessoas, self.outros))
             if len(self.nascidas) + len(novas) > MAX_NASCIDAS:
                 raise ValidationError(f"As automações criam no máximo {MAX_NASCIDAS} tarefas de uma vez.")
             verificar_limites(self.documento | {"tarefas": self.tarefas}, self.documento | {"tarefas": lista})  # só o que esta regra mudou
@@ -460,18 +511,28 @@ class Motor:
         if not feitos and not erro and marca is None:
             return False  # tudo já estava como a regra pede
         if not erro:
-            mudaram = {id(t) for t in lista} - {id(t) for t in self.tarefas}
-            for t in lista:
-                if id(t) in mudaram:
-                    nomes = self.tocadas.setdefault(t["id"], [])
-                    if regra.nome not in nomes:
-                        nomes.append(regra.nome)
-            self.tarefas = lista
+            self._assinar(self.tocadas, regra, self.tarefas, lista)
+            for quadro, doc in self._rascunho.items():
+                antes = self._vizinho(quadro, self.fora)
+                if doc is not antes:
+                    self._assinar(self.tocadas_fora.setdefault(quadro, {}), regra, antes["tarefas"], doc["tarefas"])
+            self.tarefas, self.fora = lista, self._rascunho
+            self.movidas |= self._saindo
             self.nascidas |= {t["id"] for t in novas}
             self.avisos += avisos
         self.execucoes.append({"regra": regra, "tarefa": chave or "", "tarefa_nome": tarefa["nome"] if tarefa else "",
                                "resumo": "; ".join(feitos), "erro": erro, "chave": marca})
         return True
+
+    @staticmethod
+    def _assinar(tocadas, regra, antes, depois):
+        """Anota o nome da regra nas tarefas que ela mudou ou criou."""
+        iguais = {id(t) for t in antes}
+        for t in depois:
+            if id(t) not in iguais:
+                nomes = tocadas.setdefault(t["id"], [])
+                if regra.nome not in nomes:
+                    nomes.append(regra.nome)
 
     # ------------------------------------------------------------ ações: mudam `lista` e dizem se mudou algo
     @staticmethod
@@ -485,11 +546,11 @@ class Motor:
         lista[next(i for i, t in enumerate(lista) if t is antiga)] = nova
         return True
 
-    def _campo(self, lista, chave, acao, novas):
+    def _campo(self, lista, chave, acao, novas, documento=None):
         t, campo, valor = self._achar(lista, chave), acao["campo"], acao["valor"]
         if campo == "avanco":
             return self._trocar(lista, t, {k: v for k, v in t.items() if k != "avanco"} | ({"avanco": int(valor)} if valor else {}))
-        operacao, guardado = (operacional(coluna_status(self.documento), valor), valor) if campo == "status" else (None, valor)
+        operacao, guardado = (operacional(coluna_status(documento or self.documento), valor), valor) if campo == "status" else (None, valor)
         if operacao == guardado:
             guardado = ""  # só as etiquetas próprias do quadro ficam em campos.status
         valores_ = {k: v for k, v in t.get("campos", {}).items() if k != campo} | ({campo: guardado} if guardado else {})
@@ -523,8 +584,8 @@ class Motor:
             return self._trocar(lista, t, t | {"prazo": dia.isoformat()})
         return self._trocar(lista, t, t | {"campos": t.get("campos", {}) | {acao["campo"]: dia.isoformat()}})
 
-    def _nova(self, acao, grupo, tarefa=None):
-        status, valores_ = ao_nascer(self.documento)
+    def _nova(self, acao, grupo, tarefa=None, documento=None):
+        status, valores_ = ao_nascer(documento or self.documento)
         return {"id": str(uuid4()), "grupo": grupo, "nome": self._preencher(acao["nome"], tarefa)[:120], "pessoa": acao["pessoa"], "status": status,
                 "inicio": "", "fim": "", "prazo": ""} | ({"campos": valores_} if valores_ else {})
 
@@ -549,6 +610,84 @@ class Motor:
     def _criar(self, lista, chave, acao, novas):
         novas.append(self._nova(acao, acao["grupo"], self._achar(lista, chave) if chave else None))
         lista.append(novas[-1])
+        return True
+
+    # ------------------------------------------------------------ ações em outro quadro: mudam `_rascunho`
+    def _vizinho(self, quadro, guardados):
+        return guardados.get(quadro) or self.outros(quadro)["documento"]
+
+    def _guardar_vizinho(self, quadro, doc):
+        if quadro in self.bloqueados:
+            raise ValidationError("O outro quadro já mudou nesta mesma corrente de automações.")
+        if len(colunas_de(doc)) > MAX_COLUNAS:
+            raise ValidationError(f"O outro quadro passaria de {MAX_COLUNAS} colunas.")
+        verificar_limites(self._vizinho(quadro, self._rascunho), doc)
+        self._rascunho[quadro] = doc
+
+    def _colunas_para(self, quadro):
+        """As colunas "Conectar tarefas" daqui que apontam para `quadro`."""
+        return [c["id"] for c in colunas_de(self.documento) if c["tipo"] == "itens" and c.get("quadro") == quadro]
+
+    def _criar_fora(self, lista, chave, acao, novas):
+        quadro, t = acao["quadro"], self._achar(lista, chave) if chave else None
+        doc, elos = self._vizinho(quadro, self._rascunho), self._colunas_para(quadro) if t else []
+        nova = self._nova(acao, acao["grupo"], t, doc)
+        if elos:
+            ligadas = {v for elo in elos for v in t.get("campos", {}).get(elo, "").split(",")}
+            if any(x["id"] in ligadas and x["nome"] == nova["nome"] and not encerrada(x) for x in doc["tarefas"]):
+                return False  # voltar ao mesmo status não cria de novo a que ainda está aberta lá
+        if acao["levar"]:
+            copiado, _, _ = planejar(self.documento, doc, [t], acao["grupo"], True, False)
+            copia, doc = copiado["tarefas"][-1], copiado | {"tarefas": doc["tarefas"]}
+            zeradas = {c["id"] for c in colunas_de(doc) if c["tipo"] in COLUNAS_ZERADAS}
+            valores_ = nova.get("campos", {}) | {k: v for k, v in copia.get("campos", {}).items() if k not in zeradas}
+            nova |= {k: copia[k] for k in ("inicio", "fim", "prazo", "cargo", "dias", "peso", "hh", "marco") if copia.get(k)}
+            nova |= {"campos": valores_} if valores_ else {}
+            if not acao["pessoa"]:
+                nova = com_responsaveis(nova, responsaveis_da_tarefa(t))
+        self._guardar_vizinho(quadro, doc | {"tarefas": [*doc["tarefas"], nova]})
+        novas.append(nova)
+        if elos:
+            atuais = [v for v in t.get("campos", {}).get(elos[0], "").split(",") if v]
+            if len(ligacao := ",".join([*atuais, nova["id"]])) > 4000:
+                raise ValidationError("A tarefa já tem ligações demais com o outro quadro.")
+            self._trocar(lista, t, t | {"campos": t.get("campos", {}) | {elos[0]: ligacao}})
+        return True
+
+    def _mover_fora(self, lista, chave, acao, novas):
+        t = self._achar(lista, chave)
+        if t.get("pai"):
+            return False  # o subitem acompanha a tarefa principal
+        ids, antes = {chave} | {s["id"] for s in descendentes(lista, chave)}, {x["id"]: x for x in self.anterior["tarefas"]}
+        self.conferir_saida(ids)
+        ramo = []
+        for x in lista:
+            if x["id"] not in ids:
+                continue
+            if x["status"] == "feito" and antes.get(x["id"], x)["status"] != "feito":
+                if x.get("recorrencia") and x["recorrencia"].get("modo") != "data":
+                    raise ValidationError("Uma tarefa que se repete ao ser concluída não pode mudar de quadro na mesma hora.")
+                x = x | {"conclusao": x.get("conclusao") or self.hoje.isoformat()}
+            ramo.append(x)
+        vizinho = self.outros(acao["quadro"])
+        doc, novos, _ = planejar(self.documento, self._vizinho(acao["quadro"], self._rascunho), ramo, acao["grupo"], False, True, vizinho["ocupados"]())
+        self._guardar_vizinho(acao["quadro"], doc)
+        self._saindo = {antigo: (acao["quadro"], novo) for antigo, novo in novos.items()}
+        lista[:], _ = retirar(lista, ids)
+        return True
+
+    def _ligadas(self, lista, chave, acao, novas):
+        """Muda uma coluna das tarefas do outro quadro que estão conectadas a esta, de um lado ou do outro."""
+        quadro, t = acao["quadro"], self._achar(lista, chave)
+        doc = self._vizinho(quadro, self._rascunho)
+        ids = {v for elo in self._colunas_para(quadro) for v in t.get("campos", {}).get(elo, "").split(",") if v}
+        voltam = [c["id"] for c in colunas_de(doc) if c["tipo"] == "itens" and c.get("quadro") == self.quadro]
+        ids |= {x["id"] for x in doc["tarefas"] if any(chave in x.get("campos", {}).get(elo, "").split(",") for elo in voltam)}
+        la = list(doc["tarefas"])
+        mudaram = [self._campo(la, x["id"], acao, novas, doc) for x in doc["tarefas"] if x["id"] in ids]
+        if not any(mudaram):
+            return False
+        self._guardar_vizinho(quadro, doc | {"tarefas": la})
         return True
 
     def _preencher(self, modelo, tarefa):

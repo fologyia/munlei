@@ -61,14 +61,14 @@ no servidor, com permissão e coberto por teste.
 | Painel com vários quadros | Feito | Gantt e galeria do painel ainda leem só o quadro aberto |
 | Conectar tarefas e espelhar colunas | Feito | O espelho é só para leitura |
 | Fórmulas com condições, datas e textos | Feito | O resultado não entra na busca nem nos relatórios |
-| Conversas: responder, editar, reagir e fixar | Feito | Texto sem formatação |
+| Conversas: responder, editar, reagir e fixar | Feito | Formatação por marcas, sem tabelas nem imagens no texto |
 | Colunas de contato, valor, tempo, votação e botão | Feito | |
-| Tarefas que se repetem | Feito | A próxima nasce ao concluir, não por calendário |
-| Mover ou copiar para outro quadro | Feito | Sem Desfazer |
+| Tarefas que se repetem | Feito | Ao concluir ou no dia do prazo; o segundo modo depende do serviço `avisos` |
+| Mover ou copiar para outro quadro | Feito | Desfazer é recusado se as tarefas mudaram no destino |
 | Cores por condição e filtro avançado salvo | Feito | |
-| Automações criadas pela pessoa | Feito | Agem só no próprio quadro; as de data e horário dependem do serviço `avisos` |
+| Automações criadas pela pessoa | Feito | Agem no quadro e em outros da mesma área; as de data e horário dependem do serviço `avisos` |
 | Datas que andam com a predecessora (flexível ou restrito) | Feito | Desligado por padrão, escolhido por quadro; Desfazer no flexível não traz de volta as que andaram |
-| Convidado, leitor e quadro privado | Feito | Sem acesso por coluna ou por tarefa |
+| Convidado, leitor e quadro privado | Feito | Por coluna, só a edição é restrita; sem acesso por tarefa |
 | E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
 | Formulário com campos, link público e anexos | Feito | Sem perguntas condicionais e sem incorporar em outro site |
 | Integrações, API pública e webhooks | Falta | |

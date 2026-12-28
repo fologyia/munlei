@@ -15,8 +15,10 @@
     sino: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 21h4"/>', certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', desce: '<path d="M12 4v15m-6-6 6 6 6-6"/>',
   };
   const QUANDO = { muda: 'uma coluna mudar', criada: 'uma tarefa for criada', atribuida: 'alguém receber a tarefa', subitens: 'todos os subitens forem concluídos', prazo: 'uma data chegar', agenda: 'chegar um dia e horário' };
-  const ENTAO = { campo: 'mudar uma coluna', mover: 'mover para um grupo', pessoa: 'mudar os responsáveis', data: 'definir uma data', subitem: 'criar um subitem', criar: 'criar uma tarefa', avisar: 'avisar alguém' };
-  const DE_HORARIO = ['criar', 'avisar']; // sem uma tarefa, só cabem estas
+  const ENTAO = { campo: 'mudar uma coluna', mover: 'mover para um grupo', pessoa: 'mudar os responsáveis', data: 'definir uma data', subitem: 'criar um subitem', criar: 'criar uma tarefa', avisar: 'avisar alguém',
+    criar_fora: 'criar uma tarefa em outro quadro', mover_fora: 'mover a tarefa para outro quadro', ligadas: 'mudar as tarefas ligadas em outro quadro' };
+  const FORA = ['criar_fora', 'mover_fora', 'ligadas'];
+  const DE_HORARIO = ['criar', 'criar_fora', 'avisar']; // sem uma tarefa, só cabem estas
   /** O que aparece ao abrir "Quando isto acontecer" e "Então faça isto": [grupo, sinal, texto, o que muda no começo padrão do tipo]. */
   const LISTA_QUANDO = [
     ['Mais usados', 'status', 'o status mudar para um valor', () => quandoNovo('muda')], ['Mais usados', 'nova', 'uma tarefa for criada', () => quandoNovo('criada')],
@@ -35,6 +37,8 @@
     ['Na tarefa', 'coluna', 'mudar uma coluna', () => ({ tipo: 'campo', campo: '', valor: '' })], ['Na tarefa', 'data', 'colocar a data de hoje', () => ({ ...acao('data'), dias: 0, uteis: false })],
     ['Na tarefa', 'pessoa', 'atribuir a alguém', () => acao('pessoa')], ['Na tarefa', 'pessoa', 'tirar os responsáveis', () => ({ tipo: 'pessoa', modo: 'tirar' })],
     ['No quadro', 'nova', 'criar uma tarefa', () => acao('criar')],
+    ['Em outro quadro', 'nova', 'criar uma tarefa em outro quadro', () => acao('criar_fora')], ['Em outro quadro', 'mover', 'mover a tarefa para outro quadro', () => acao('mover_fora')],
+    ['Em outro quadro', 'coluna', 'mudar as tarefas ligadas em outro quadro', () => acao('ligadas')],
   ];
   const OPERADORES = {
     escolha: [['igual', 'é'], ['diferente', 'não é'], ['vazio', 'está vazio'], ['preenchido', 'está preenchido']],
@@ -57,6 +61,11 @@
   const definiveis = () => E.campos.filter((c) => c.define && c.tipo !== 'data').map((c) => [c.id, c.nome]);
   const datas = (so) => E.campos.filter((c) => c.tipo === 'data' && (!so || c.define)).map((c) => [c.id, c.nome]);
   const concluido = () => (campo('status').opcoes.find(([v]) => v === 'feito') || campo('status').opcoes[0])[0];
+  /** Os outros quadros em que esta pessoa pode agir, com os grupos e as colunas deles. */
+  const vizinho = (id) => E.quadros.find((q) => q.id === id);
+  const padraoFora = () => (E.quadros.find((q) => q.ligado) || E.quadros[0])?.id || '';
+  const campoFora = (q, id) => vizinho(q)?.campos.find((c) => c.id === id);
+  const prontoFora = (q) => (campoFora(q, 'status')?.opcoes.find(([v]) => v === 'feito') || campoFora(q, 'status')?.opcoes[0] || [''])[0];
   const outraData = () => datas(true).find(([id]) => id !== 'prazo')?.[0];
   const eu = painel.dataset.pessoa;
 
@@ -71,6 +80,8 @@
     { nome: 'Dar um prazo', texto: 'Quando alguém receber a tarefa, prazo em 5 dias úteis', regra: () => ({ quando: { tipo: 'atribuida' }, se: [{ campo: 'prazo', op: 'vazio' }], entao: [{ tipo: 'data', campo: 'prazo', dias: 5, uteis: true }] }) },
     { nome: 'Fechar com os subitens', texto: 'Quando todos os subitens terminarem, concluir a tarefa', regra: () => ({ quando: { tipo: 'subitens' }, entao: [{ tipo: 'campo', campo: 'status', valor: concluido() }] }) },
     { nome: 'Pedir a conferência', texto: 'Quando o status mudar, criar um subitem de revisão', regra: () => ({ quando: { tipo: 'muda', campo: 'status', valor: opcoesDe('status').some(([v]) => v === 'verificacao') ? 'verificacao' : concluido(), nivel: 'principal' }, entao: [{ tipo: 'subitem', nome: 'Conferir {tarefa}', pessoa: '' }] }) },
+    { nome: 'Passar para o outro quadro', texto: 'Quando o status mudar, criar a tarefa em outro quadro, já com os dados', cabe: () => !!E.quadros.length, regra: () => ({ quando: { tipo: 'muda', campo: 'status', valor: opcoesDe('status').some(([v]) => v === 'andamento') ? 'andamento' : concluido(), nivel: 'principal' }, entao: [{ ...acao('criar_fora'), nome: '{tarefa}' }] }) },
+    { nome: 'Dar baixa no outro quadro', texto: 'Quando concluir aqui, concluir as tarefas ligadas em outro quadro', cabe: () => E.quadros.some((q) => q.ligado), regra: () => ({ quando: { tipo: 'muda', campo: 'status', valor: concluido() }, entao: [acao('ligadas')] }) },
     { nome: 'Rotina da semana', texto: 'Toda segunda, criar uma tarefa', regra: () => ({ quando: { tipo: 'agenda', cada: 'semana', dia: 0, hora: 8 }, entao: [{ tipo: 'criar', nome: 'Relatório da semana de {data}', grupo: grupos()[0][0], pessoa: '' }] }) },
   ];
 
@@ -82,9 +93,8 @@
   const numero = (c, atual, rotulo, min, max) => entrada(c, 'number', atual, rotulo, `min="${min}" max="${max}" step="1" class="ar-numero" required`);
   const horas = (c, atual) => lista(c, Array.from({ length: 24 }, (_, h) => [String(h), `${h}h`]), String(atual), 'Horário');
   const niveis = (c, atual) => lista(c, [['', 'tarefas e subitens'], ['principal', 'só tarefas principais'], ['subitem', 'só subitens']], atual || '', 'Em quais tarefas');
-  function valorDe(c, id, atual) {
-    const f = campo(id);
-    if (f.tipo === 'escolha') return lista(c, opcoesDe(id), atual, `Valor de ${esc(f.nome)}`, 'Escolha…');
+  function valorDe(c, id, atual, f = campo(id)) {
+    if (f.tipo === 'escolha') return lista(c, f.opcoes.map(([v, nome]) => [v, nome]), atual, `Valor de ${esc(f.nome)}`, 'Escolha…');
     return entrada(c, f.tipo === 'data' ? 'date' : 'text', atual, `Valor de ${esc(f.nome)}`, `maxlength="200" placeholder="Valor"${f.tipo === 'numero' ? ' inputmode="decimal"' : ''}`);
   }
   function editarQuando(q) {
@@ -121,7 +131,21 @@
   function editarAcao(a, i, comTarefa) {
     const b = `entao.${i}`, p = [];
     let resto = '';
-    if (a.tipo === 'campo') p.push(lista(`${b}.campo`, definiveis(), a.campo, 'Coluna', 'Escolha…'), ...(campo(a.campo) ? ['<span>para</span>', campo(a.campo).tipo === 'escolha' && a.campo !== 'status' && !opcoesDe(a.campo).some(([v]) => v === '')
+    const fora = FORA.includes(a.tipo), la = fora && vizinho(a.quadro);
+    const onde = () => [lista(`${b}.quadro`, E.quadros.map((q) => [q.id, q.nome]), a.quadro, 'Outro quadro', 'Escolha…'),
+      ...(la && a.tipo !== 'ligadas' ? ['<span>no grupo</span>', lista(`${b}.grupo`, la.grupos, a.grupo, 'Grupo', 'Escolha…')] : [])];
+    if (fora && !E.quadros.length) resto = '<small class="ar-alerta">Não há outro quadro nesta área que você possa editar.</small>';
+    else if (a.tipo === 'ligadas') {
+      const f = campoFora(a.quadro, a.campo);
+      p.push('<span>em</span>', ...onde(), ...(la ? [lista(`${b}.campo`, la.campos.map((c) => [c.id, c.nome]), a.campo, 'Coluna', 'Escolha…')] : []),
+        ...(f ? ['<span>para</span>', f.tipo === 'escolha' && a.campo !== 'status' && !f.opcoes.some(([v]) => v === '')
+          ? lista(`${b}.valor`, [['', '(em branco)'], ...f.opcoes.map(([v, nome]) => [v, nome])], a.valor || '', 'Novo valor') : valorDe(`${b}.valor`, a.campo, a.valor, f)] : []));
+      resto = la && !la.ligado ? '<small class="ar-alerta">Estes quadros ainda não estão ligados. Crie num deles uma coluna Conectar tarefas que aponte para o outro.</small>'
+        : '<small class="ar-pista">Vale para as tarefas conectadas pela coluna Conectar tarefas, neste quadro ou no outro.</small>';
+    } else if (a.tipo === 'mover_fora') {
+      p.push('<span>para</span>', ...onde());
+      resto = '<small class="ar-pista">Subitens, conversa, arquivos e horas vão junto. As colunas que faltarem são criadas lá.</small>';
+    } else if (a.tipo === 'campo') p.push(lista(`${b}.campo`, definiveis(), a.campo, 'Coluna', 'Escolha…'), ...(campo(a.campo) ? ['<span>para</span>', campo(a.campo).tipo === 'escolha' && a.campo !== 'status' && !opcoesDe(a.campo).some(([v]) => v === '')
       ? lista(`${b}.valor`, [['', '(em branco)'], ...opcoesDe(a.campo)], a.valor || '', 'Novo valor') : valorDe(`${b}.valor`, a.campo, a.valor)] : []));
     else if (a.tipo === 'mover') p.push(lista(`${b}.grupo`, grupos(), a.grupo, 'Grupo', 'Escolha…'));
     else if (a.tipo === 'pessoa') p.push(lista(`${b}.modo`, [['trocar', 'atribuir só a'], ['somar', 'incluir também'], ['tirar', 'tirar todos']], a.modo, 'Como'), a.modo === 'tirar' ? '' : lista(`${b}.pessoa`, pessoas(), a.pessoa, 'Pessoa', 'Escolha…'));
@@ -136,8 +160,10 @@
       resto = `${entrada(`${b}.texto`, 'text', a.texto, 'Texto do aviso', `maxlength="200" placeholder="${comTarefa ? 'Texto do aviso (opcional)' : 'Texto do aviso'}" class="ar-largo"`)}${comTarefa ? PISTA : PISTA_HORARIO}
         ${fora.length ? `<small class="ar-alerta">${esc(fora.map(nome).join(', '))} não ${fora.length === 1 ? 'vê' : 'veem'} este quadro e não ${fora.length === 1 ? 'recebe' : 'recebem'} o aviso.</small>` : ''}`;
     } else {
-      p.push(...(a.tipo === 'criar' ? ['<span>em</span>', lista(`${b}.grupo`, grupos(), a.grupo, 'Grupo', 'Escolha…')] : []), '<span>para</span>', lista(`${b}.pessoa`, [['', 'ninguém'], ...pessoas()], a.pessoa || '', 'Responsável'));
+      p.push(...(fora ? ['<span>em</span>', ...onde()] : a.tipo === 'criar' ? ['<span>em</span>', lista(`${b}.grupo`, grupos(), a.grupo, 'Grupo', 'Escolha…')] : []), '<span>para</span>', lista(`${b}.pessoa`, [['', 'ninguém'], ...pessoas()], a.pessoa || '', 'Responsável'));
       resto = `${entrada(`${b}.nome`, 'text', a.nome, 'Nome da tarefa', 'maxlength="120" placeholder="Nome da nova tarefa" class="ar-largo" required')}${comTarefa ? PISTA : PISTA_HORARIO}`;
+      if (fora && comTarefa) resto += `${lista(`${b}.levar`, [['sim', 'levar datas, responsáveis e colunas de mesmo nome'], ['nao', 'começar em branco']], a.levar ? 'sim' : 'nao', 'O que vai junto')}
+        <small class="ar-pista">${la?.ligado ? 'Se a ligação for por uma coluna Conectar tarefas deste quadro, a nova já entra nela.' : 'Com uma coluna Conectar tarefas neste quadro, a nova já nasceria ligada a esta.'}</small>`;
     }
     return `<li class="ar-passo">${titulo(b, i ? 'e também' : 'Então', ENTAO[a.tipo])}
       <button type="button" class="ar-tirar" data-op="tirar" data-valor="${b}" data-k="tirar:${b}" aria-label="Remover: ${ENTAO[a.tipo]}">×</button>
@@ -242,13 +268,15 @@
   }
   function usarQuando(novo) {
     R.quando = novo;
-    if (novo.tipo === 'agenda') { R.se = []; R.entao = R.entao.filter((a) => a.tipo === 'criar'); }
+    if (novo.tipo === 'agenda') { R.se = []; R.entao = R.entao.filter((a) => ['criar', 'criar_fora'].includes(a.tipo)); }
   }
 
   // ------------------------------------------------------------ editar
   const NOVA_ACAO = {
     campo: () => ({ campo: 'status', valor: concluido() }), mover: () => ({ grupo: '' }), pessoa: () => ({ modo: 'trocar', pessoa: '' }), data: () => ({ campo: 'prazo', dias: 3, uteis: true }),
-    subitem: () => ({ nome: '', pessoa: '' }), criar: () => ({ nome: '', grupo: grupos()[0][0], pessoa: '' }), avisar: () => ({ quem: [R.quando.tipo === 'agenda' ? eu : 'responsaveis'], texto: '' }),
+    subitem: () => ({ nome: '', pessoa: '' }), criar: () => ({ nome: '', grupo: grupos()[0][0], pessoa: '' }), criar_fora: () => ({ nome: '', quadro: padraoFora(), grupo: vizinho(padraoFora())?.grupos[0][0] || '', pessoa: '', levar: true }),
+    mover_fora: () => ({ quadro: padraoFora(), grupo: vizinho(padraoFora())?.grupos[0][0] || '' }), ligadas: () => ({ quadro: padraoFora(), campo: 'status', valor: prontoFora(padraoFora()) }),
+    avisar: () => ({ quem: [R.quando.tipo === 'agenda' ? eu : 'responsaveis'], texto: '' }),
   };
   const NOVO_QUANDO = {
     muda: () => ({ campo: 'status', valor: concluido() }), criada: () => ({ nivel: 'principal' }), atribuida: () => ({}), subitens: () => ({}),
@@ -279,6 +307,14 @@
       if (nome === 'op') { alvo.op = valor; return true; }
     }
     if (partes[0] === 'entao') {
+      if (nome === 'quadro') {
+        alvo.quadro = valor;
+        if (alvo.tipo === 'ligadas') Object.assign(alvo, { campo: 'status', valor: prontoFora(valor) });
+        else alvo.grupo = vizinho(valor)?.grupos[0][0] || '';
+        return true;
+      }
+      if (nome === 'levar') { alvo.levar = valor === 'sim'; return false; }
+      if (nome === 'campo' && alvo.tipo === 'ligadas') { const f = campoFora(alvo.quadro, valor); alvo.campo = valor; alvo.valor = f.tipo === 'escolha' ? f.opcoes[0]?.[0] ?? '' : ''; return true; }
       if (nome === 'lado') { alvo.dias = valor === 'hoje' ? 0 : 3; return true; }
       if (nome === 'quantos') { alvo.dias = Number(valor) || 1; return false; }
       if (nome === 'mais') { if (valor) alvo.quem.push(valor); return true; }

@@ -22,7 +22,8 @@ from .avisos import aviso
 from .documentos import texto
 from .feriados import calendario_da_equipe
 from .models import Automacao, Equipe, ExecucaoAutomacao, Notificacao, Quadro
-from .regras import DE_DATA, Motor, campos, chegou_a_data, e_dia_da_agenda, frase, validar
+from .regras import DATA, DE_DATA, FORA, Motor, campos, chegou_a_data, e_dia_da_agenda, frase, validar
+from .transferir import conferir_movimento, ids_ocupados, levar_registros
 from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
 
 log = logging.getLogger("orbita.automacoes")
@@ -35,7 +36,49 @@ def nomes_da_equipe(equipe):
     return {p["id"]: p["nome"] for p in pessoas_da_equipe(equipe)}
 
 
-def criar_motor(quadro, anterior, documento, regras, hoje):
+class Vizinhos:
+    """Os outros quadros da área que as regras de `quadro` usam, lidos só quando alguma precisa.
+
+    Chamado com o id, devolve o que o motor e as frases usam. O nome de um quadro privado não aparece: o histórico e o registro
+    são lidos por quem pode não vê-lo. `para` limita aos que a pessoa edita; `vistos_por` mostra os nomes que ela conhece.
+    """
+
+    def __init__(self, quadro, pessoas):
+        self.quadro, self.pessoas, self.lidos, self.permitidos = quadro, pessoas, {}, {}
+
+    def __call__(self, chave):
+        if chave not in self.lidos:
+            try:
+                q = Quadro.objects.filter(equipe_id=self.quadro.equipe_id, id=UUID(str(chave))).exclude(pk=self.quadro.pk).first()
+            except ValueError:
+                q = None
+            if q:
+                q.equipe = self.quadro.equipe
+            self.lidos[chave] = q and {
+                "quadro": q, "documento": q.documento, "campos": campos(q.documento, self.pessoas), "ocupados": lambda: ids_ocupados(q),
+                "nome": "um quadro privado" if q.privado else f"«{q.documento['titulo']}»", "oculto": q.privado,
+            }
+        return self.lidos[chave]
+
+    def _permite(self, pessoa, chave, editar):
+        marca = (pessoa, chave, editar)
+        if marca not in self.permitidos:
+            self.permitidos[marca] = bool(pessoa) and Quadro.objects.para(pessoa, editar=editar).filter(pk=self(chave)["quadro"].pk).exists()
+        return self.permitidos[marca]
+
+    def para(self, pessoa):
+        return lambda chave: self(chave) if self(chave) and self._permite(pessoa, chave, True) else None
+
+    def vistos_por(self, pessoa):
+        def ver(chave):
+            dados = self(chave)
+            if dados and dados["oculto"] and self._permite(pessoa, chave, False):
+                return dados | {"nome": f"«{dados['documento']['titulo']}»", "oculto": False}
+            return dados
+        return ver
+
+
+def criar_motor(quadro, anterior, documento, regras, hoje, bloqueados=frozenset()):
     """O motor com as regras que continuam valendo no quadro; as que ficaram sem coluna, grupo ou pessoa são puladas."""
     calendario = []
 
@@ -44,22 +87,25 @@ def criar_motor(quadro, anterior, documento, regras, hoje):
             calendario.append(calendario_da_equipe(quadro.equipe))
         return calendario[0]
 
-    motor, validas = Motor(anterior, documento, pessoas=nomes_da_equipe(quadro.equipe), hoje=hoje, calendario=do_calendario), []
+    pessoas, validas = nomes_da_equipe(quadro.equipe), []
+    vizinhos = Vizinhos(quadro, pessoas)
+    motor = Motor(anterior, documento, pessoas=pessoas, hoje=hoje, calendario=do_calendario, quadro=str(quadro.pk), outros=vizinhos,
+                  conferir_saida=lambda ids: conferir_movimento(quadro, ids), bloqueados=bloqueados)
     for regra in regras:
         try:
-            regra.dados = validar(regra.regra, motor.campos, motor.pessoas)
+            regra.dados = validar(regra.regra, motor.campos, motor.pessoas, vizinhos.para(regra.autoriza_id))
         except ValidationError:
             continue  # a tela mostra o que ajustar
         validas.append(regra)
     return motor, validas
 
 
-def rodar(quadro, anterior, documento, ignorar=()):
+def rodar(quadro, anterior, documento, ignorar=(), bloqueados=frozenset()):
     """As automações de evento de uma gravação. Devolve o motor já rodado, ou None quando o quadro não tem nenhuma."""
     regras = list(quadro.automacoes.filter(ativa=True).exclude(quando__in=DE_DATA))
     if not regras:
         return None
-    motor, validas = criar_motor(quadro, anterior, documento, regras, timezone.localdate())
+    motor, validas = criar_motor(quadro, anterior, documento, regras, timezone.localdate(), bloqueados)
     motor.rodar(validas, ignorar)
     return motor
 
@@ -82,8 +128,57 @@ def gravar(motor, quadro):
     for a in motor.avisos:
         papeis = {"responsaveis": a["responsaveis"], "planejamento": planejam}
         pessoas = dict.fromkeys(p for quem in a["quem"] for p in papeis.get(quem, [quem]))
-        novos += [aviso(membros[p].id, quadro.id, a["tarefa"], Notificacao.Tipo.AUTOMACAO, str(uuid4()), a["texto"]) for p in pessoas if p in membros]
+        onde, tarefa = motor.movidas.get(a["tarefa"], (quadro.id, a["tarefa"]))  # o aviso abre a tarefa onde ela ficou
+        novos += [aviso(membros[p].id, onde, tarefa, Notificacao.Tipo.AUTOMACAO, str(uuid4()), a["texto"]) for p in pessoas if p in membros]
     Notificacao.objects.bulk_create(novos)
+
+
+def frases_de_saida(motor):
+    """{id: frase} das tarefas que uma automação levou deste quadro, no formato de `transferidas`."""
+    return {antigo: f"Movida para {motor.outros(destino)['nome']}" for antigo, (destino, _) in motor.movidas.items()}
+
+
+def gravar_fora(motor, quadro):
+    """Grava os outros quadros que o motor mudou, na mesma transação, e roda as regras que essas mudanças disparam neles.
+
+    Primeiro todos são gravados, depois as regras de cada um rodam: assim nenhuma lê uma cópia velha. A corrente para sozinha,
+    porque não volta a um quadro por onde já passou. No fim relê `quadro`, que pode receber avanço de um deles.
+    """
+    from .quadros import salvar_documento  # evita import circular
+
+    if not motor.fora:
+        return
+    destinos = [(motor.outros(chave)["quadro"], chave) for chave in motor.fora]
+    # quem recebe avanço de outro quadro vai antes: gravar a origem muda quem recebe, e a cópia lida aqui ficaria velha
+    destinos.sort(key=lambda d: not d[0].vinculos_avanco.exists())
+    for destino, chave in destinos:
+        chegaram = {antigo: novo for antigo, (onde, novo) in motor.movidas.items() if onde == chave}
+        levar_registros(quadro, destino, chegaram)
+        origem = "um quadro privado" if quadro.privado else f"«{quadro.documento['titulo']}»"
+        salvar_documento(destino, motor.fora[chave], AUTOMACAO, motor.pessoas, transferidas=dict.fromkeys(chegaram.values(), f"Movida de {origem}"),
+                         automacoes=motor.tocadas_fora.get(chave), com_regras=False)
+    caminho = motor.bloqueados | {str(quadro.pk), *motor.fora}
+    for destino, chave in destinos:
+        antes = motor.outros(chave)["documento"]
+        destino.refresh_from_db()
+        destino.equipe = quadro.equipe
+        novas = {t["id"] for t in destino.documento["tarefas"]} - {t["id"] for t in antes["tarefas"]}
+        seguinte = rodar(destino, antes, destino.documento, novas, caminho)
+        if seguinte and seguinte.execucoes:
+            concluir(seguinte, destino, com_regras=False)
+    quadro.refresh_from_db(fields=["documento", "revisao", "excluidas", "arquivos_revisao"])
+
+
+def concluir(motor, quadro, com_regras=True):
+    """Grava o que um motor fez fora de uma edição de alguém: por data, por horário ou por mudança vinda de outro quadro."""
+    from .quadros import salvar_documento  # evita import circular
+
+    mudou = motor.tarefas is not quadro.documento["tarefas"]
+    gravar_fora(motor, quadro)  # antes daqui: as regras de evento desta gravação leem os outros quadros já atualizados
+    if mudou:
+        salvar_documento(quadro, quadro.documento | {"tarefas": motor.tarefas}, AUTOMACAO, motor.pessoas, automacoes=motor.tocadas,
+                         transferidas=frases_de_saida(motor), com_regras=com_regras)
+    gravar(motor, quadro)
 
 
 # ---------------------------------------------------------------- data e horário
@@ -105,8 +200,6 @@ def rodar_agendadas(agora=None):
 
 @transaction.atomic
 def _rodar_quadro(quadro_id, equipe_id, agora):
-    from .quadros import salvar_documento  # evita import circular
-
     hoje = agora.date()
     equipe = Equipe.objects.select_for_update().filter(id=equipe_id).first()  # a mesma trava das gravações do quadro
     quadro = equipe and equipe.quadros.filter(id=quadro_id).first()
@@ -130,16 +223,31 @@ def _rodar_quadro(quadro_id, equipe_id, agora):
                     motor.aplicar(regra, chave, marca)
     if not motor.execucoes:
         return 0
-    if motor.tarefas is not quadro.documento["tarefas"]:
-        salvar_documento(quadro, quadro.documento | {"tarefas": motor.tarefas}, AUTOMACAO, motor.pessoas, automacoes=motor.tocadas)
-    gravar(motor, quadro)
+    concluir(motor, quadro)
     return len(motor.execucoes)
 
 
 # ---------------------------------------------------------------- tela
-def retrato(quadro):
+def conecta(documento, quadro):
+    """O documento tem uma coluna Conectar tarefas que aponta para `quadro`."""
+    return any(c["tipo"] == "itens" and c.get("quadro") == str(quadro) for c in (documento.get("layout") or {}).get("colunas", ()))
+
+
+def quadros_para_agir(quadro, pessoa, pessoas):
+    """Os quadros que a pessoa edita na área, com os grupos e as colunas que uma automação pode preencher neles."""
+    outros = Quadro.objects.para(pessoa, editar=True).filter(equipe=quadro.equipe).exclude(pk=quadro.pk).order_by("documento__titulo")
+    saida = []
+    for chave, titulo, grupos, layout in outros.values_list("id", "documento__titulo", "documento__grupos", "documento__layout"):
+        existentes = campos({"grupos": grupos, "layout": layout}, pessoas)
+        ligado = conecta(quadro.documento, chave) or conecta({"layout": layout}, quadro.pk)
+        saida.append({"id": str(chave), "nome": titulo, "ligado": ligado, "grupos": [o[:2] for o in existentes["grupo"]["opcoes"]],
+                      "campos": [{"id": k} | c for k, c in existentes.items() if c["define"] and c["tipo"] != DATA]})
+    return saida
+
+
+def retrato(quadro, pessoa):
     pessoas = nomes_da_equipe(quadro.equipe)
-    existentes = campos(quadro.documento, pessoas)
+    existentes, vizinhos = campos(quadro.documento, pessoas), Vizinhos(quadro, pessoas)
     recentes = Q(execucoes__em__gte=timezone.now() - PERIODO_USO)
     lista = []
     for a in quadro.automacoes.select_related("criada_por").annotate(
@@ -147,13 +255,14 @@ def retrato(quadro):
     ).order_by("criada_em", "id"):
         problema, partes = "", None
         try:
-            partes = frase(validar(a.regra, existentes, pessoas), existentes, pessoas)
+            partes = frase(validar(a.regra, existentes, pessoas, vizinhos.para(a.autoriza_id)), existentes, pessoas, vizinhos.vistos_por(pessoa.pk))
         except ValidationError as erro:
             problema = erro.messages[0]
         lista.append({"id": a.id, "nome": a.nome, "ativa": a.ativa, "regra": a.regra, "frase": partes, "problema": problema,
                       "autor": a.criada_por.first_name if a.criada_por else "", "usos": a.usos, "falhas": a.falhas, "ultima": a.ultima, "atualizada": a.atualizada_em})
     avisaveis = {str(p) for p in com_acesso(quadro)}
     return {"automacoes": lista, "limite": MAX_POR_QUADRO, "campos": [{"id": chave} | campo for chave, campo in existentes.items()],
+            "quadros": quadros_para_agir(quadro, pessoa, pessoas),
             "pessoas": [[chave, nome, chave in avisaveis] for chave, nome in pessoas.items()]}
 
 
@@ -168,7 +277,7 @@ def em_palavras(partes):
 
 def mudar(quadro, autor, dados):
     pessoas = nomes_da_equipe(quadro.equipe)
-    existentes, acao = campos(quadro.documento, pessoas), dados.get("acao")
+    existentes, acao, vizinhos = campos(quadro.documento, pessoas), dados.get("acao"), Vizinhos(quadro, pessoas)
 
     def achar():
         try:
@@ -181,15 +290,15 @@ def mudar(quadro, autor, dados):
 
     def descricao(automacao):
         try:
-            return em_palavras(frase(validar(automacao.regra, existentes, pessoas), existentes, pessoas))
+            return em_palavras(frase(validar(automacao.regra, existentes, pessoas, vizinhos.para(automacao.autoriza_id)), existentes, pessoas, vizinhos))
         except ValidationError:
             return "Regra com coluna, grupo ou pessoa que não existe mais"
 
     if acao == "salvar":
-        regra = validar(dados.get("regra"), existentes, pessoas)
-        partes = frase(regra, existentes, pessoas)
+        regra = validar(dados.get("regra"), existentes, pessoas, vizinhos.para(autor.pk))
+        partes = frase(regra, existentes, pessoas, vizinhos)
         nome = texto(dados["nome"], 80, "Nome") if dados.get("nome") else (partes["entao"][:1].upper() + partes["entao"][1:])[:80]
-        campos_ = {"nome": nome, "regra": regra, "quando": regra["quando"]["tipo"]}
+        campos_ = {"nome": nome, "regra": regra, "quando": regra["quando"]["tipo"], "autoriza": autor if any(a["tipo"] in FORA for a in regra["entao"]) else None}
         if dados.get("id"):
             automacao = achar()
             antes = {"nome": automacao.nome, "automacao": descricao(automacao)}
@@ -207,11 +316,13 @@ def mudar(quadro, autor, dados):
     elif acao == "ligar" and type(dados.get("ativa")) is bool:
         automacao, ativa = achar(), dados["ativa"]
         if ativa:
-            validar(automacao.regra, existentes, pessoas)
+            regra = validar(automacao.regra, existentes, pessoas, vizinhos.para(autor.pk))
+            if any(a["tipo"] in FORA for a in regra["entao"]):  # quem religa passa a responder pelo que ela faz nos outros quadros
+                automacao.autoriza = autor
         if automacao.ativa != ativa:
             automacao.ativa = ativa
             automacao.ativada_em = timezone.now() if ativa else automacao.ativada_em
-            automacao.save(update_fields=["ativa", "ativada_em"])
+            automacao.save(update_fields=["ativa", "ativada_em", "autoriza"])
             situacao = ("Ligada", "Desligada")
             anotar(automacao, Acao.ALTERACAO, {"situacao": situacao[ativa]}, {"situacao": situacao[not ativa]})
     elif acao == "excluir":
@@ -242,7 +353,7 @@ def api_regras(request, quadro_id):
                     return JsonResponse(historico(get_object_or_404(quadro.automacoes, id=UUID(chave)).execucoes, NO_HISTORICO))
                 except ValueError:
                     raise Http404 from None
-            return JsonResponse(retrato(quadro))
+            return JsonResponse(retrato(quadro, request.user))
     except ValidationError as erro:
         return JsonResponse({"erro": erro.messages[0]}, status=400)
 
@@ -250,7 +361,7 @@ def api_regras(request, quadro_id):
 def copiar_automacoes(origem, destino, autor):
     """Uma cópia do quadro leva as automações: os identificadores de colunas e grupos são os mesmos."""
     Automacao.objects.bulk_create(
-        Automacao(quadro=destino, nome=a.nome, regra=a.regra, quando=a.quando, ativa=a.ativa, criada_por=autor) for a in origem.automacoes.all())
+        Automacao(quadro=destino, nome=a.nome, regra=a.regra, quando=a.quando, ativa=a.ativa, criada_por=autor, autoriza=autor if a.autoriza_id else None) for a in origem.automacoes.all())
 
 
 def resumo_da_equipe(equipe):

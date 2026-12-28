@@ -227,9 +227,28 @@ window.criarModulosQuadro = function (ctx) {
   function inserir(lista, item, depois) {
     lista.splice(depois === null ? 0 : depois ? lista.indexOf(depois) + 1 : lista.length, 0, item);
   }
+  const EU = document.getElementById('qd-compartilhado')?.dataset.pessoa;
+  /** Coluna que só algumas pessoas alteram, e esta não é uma delas (orbita/permissao_colunas.py). */
+  const travada = (c) => !!c.editores && !ctx.podePlanejar && !c.editores.includes(EU);
+  const SEM_RESTRICAO = ['arquivos', 'realizado', 'depende', 'peso', 'hh', 'folga', 'eap', 'farol', 'reprogramacao', 'formula', 'info', 'botao',
+    'reflexo', 'sequencia', 'progresso', 'espelho', 'criacao', 'atualizacao', 'votacao'];
+  function quemEdita(b, c) {
+    const pessoas = dados().pessoas.filter((p) => !p.sem_acesso);
+    const el = formulario(b, 'Quem edita esta coluna', `<div class="cc-modo" role="radiogroup" aria-label="Quem edita">
+      <label><input type="radio" name="modo" value="todos"${c.editores ? '' : ' checked'}> Todos que editam o quadro</label>
+      <label><input type="radio" name="modo" value="alguns"${c.editores ? ' checked' : ''}> Só quem planeja e as pessoas marcadas</label></div>
+      <div class="cc-quem" role="group" aria-label="Pessoas"${c.editores ? '' : ' hidden'}>${pessoas.map((p) => `<label><input type="checkbox" name="pessoa" value="${esc(p.id)}"${c.editores?.includes(p.id) ? ' checked' : ''}> ${esc(p.nome)}</label>`).join('')}</div>
+      <p class="qm-nota">Os outros continuam vendo os valores. Automações também podem preencher a coluna.</p>`, (f) => {
+      if (f.get('modo') === 'alguns') c.editores = f.getAll('pessoa').sort();
+      else delete c.editores;
+      concluir(b.dataset.k);
+      anunciar(c.editores ? `${c.nome}: edição restrita.` : `${c.nome}: todos que editam o quadro podem alterar.`);
+    });
+    el.addEventListener('change', (e) => { if (e.target.name === 'modo') el.querySelector('.cc-quem').hidden = e.target.value === 'todos'; });
+  }
   function botaoColuna(c, gid) {
     const estilo = cfg.hex(c.cor) ? ` style="box-shadow:inset 0 3px ${c.cor}"` : '';
-    return `<button type="button" class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="Opções da coluna ${esc(c.nome)}" aria-haspopup="menu" aria-label="Opções da coluna ${esc(c.nome)}"${estilo}><span>${esc(c.nome)}</span><i aria-hidden="true">${ico('pontos')}</i></button>`;
+    return `<button type="button" class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="Opções da coluna ${esc(c.nome)}" aria-haspopup="menu" aria-label="Opções da coluna ${esc(c.nome)}"${estilo}><span>${esc(c.nome)}</span>${c.editores ? `<span class="qd-cadeado" role="img" aria-label="Edição restrita" title="Só algumas pessoas alteram esta coluna">${ico('cadeado')}</span>` : ''}<i aria-hidden="true">${ico('pontos')}</i></button>`;
   }
   function cabecalho(c, gid) {
     if (c.plano) return `<th scope="col" class="qd-cab-col qd-cab-plano">${botaoColuna(c, gid)}</th>`;
@@ -534,6 +553,7 @@ window.criarModulosQuadro = function (ctx) {
     if (conexoes.tem(c)) itens.push(op('conexao', c.tipo === 'itens' ? 'Escolher o quadro conectado' : 'Escolher a coluna espelhada', 'elo'));
     if (livre && c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
       itens.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
+    if (livre && EU && ctx.podePlanejar && c.id !== 'pessoa' && !SEM_RESTRICAO.includes(c.tipo)) itens.push(op('quem', 'Quem edita esta coluna', 'cadeado'));
     itens.push(separador, op('asc', 'Ordenar crescente', 'subir'), op('desc', 'Ordenar decrescente', 'descer'));
     if (aba().ordenar === c.id || aba().ordens?.some(r => r.coluna === c.id)) itens.push(op('limpar', 'Remover ordenação', 'fechar'));
     if (aba().tipo === 'tabela' && !['arquivos', 'crono', 'depende', 'botao', 'info'].includes(c.tipo)) itens.push(op('realce', 'Cores por condição', 'ajustes'));
@@ -551,6 +571,7 @@ window.criarModulosQuadro = function (ctx) {
     menu(b, c.nome, itens, (acao) => {
       if (acao === 'realce') return regras.abrirCores(b, c.id);
       if (acao === 'config') return cfg.configurar(b, c);
+      if (acao === 'quem') return quemEdita(b, c);
       if (acao === 'opcoes') return editarOpcoes(b, c);
       if (acao === 'dependencias') return escolherModo(b);
       if (acao === 'tipo') return cfg.alterarTipo(b, c);
@@ -2287,6 +2308,7 @@ window.criarModulosQuadro = function (ctx) {
     corDaOpcao,
     valorCampo,
     cabecalho,
+    travada,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
     ordenarPorAlca: cfg.ordenarPorAlca,

@@ -446,7 +446,7 @@
           conflito = resposta;
           return;
         }
-        if (codigo === 400 && dados?.codigo === 'limite_kanban' && pendente === envio.documento) {
+        if (codigo === 400 && ['limite_kanban', 'coluna_restrita'].includes(dados?.codigo) && pendente === envio.documento) {
           envio = null;
           definirPendente(null);
           guardarRascunho();

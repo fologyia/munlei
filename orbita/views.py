@@ -29,6 +29,7 @@ from .conversas import agir
 from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_documento
 from .excluidas import restaurar_arquivo, resumo_arquivo
 from .operacoes import ConflitoOperacao, aplicar_operacoes
+from .permissao_colunas import conferir_colunas
 from .ordens_servico import MODELOS
 from .forms import ContaConvidadaForm, EntrarForm, NomeForm, PrimeiraContaForm
 from .models import Convite, Equipe, Membro, Pessoa, PresencaQuadro, Quadro
@@ -427,8 +428,13 @@ def api_quadro(request, quadro_id):
             )
         except ValidationError as erro:
             return erro_documento(erro)
-        if not contexto_equipe(request, equipe)["planejador"] and planejamento_alterado(anterior, documento):
-            return planejamento_restrito()
+        if not contexto_equipe(request, equipe)["planejador"]:
+            if planejamento_alterado(anterior, documento):
+                return planejamento_restrito()
+            try:
+                conferir_colunas(anterior, documento, request.user.id)
+            except ValidationError as erro:
+                return erro_documento(erro)
         try:
             salvar_documento(quadro, documento, request.user, {pessoa["id"]: pessoa["nome"] for pessoa in pessoas}, operacao=operacao)
         except RevisaoDesatualizada:
@@ -442,7 +448,7 @@ PRESENCA_SEGUNDOS = 45
 
 def erro_documento(erro):
     dados = {"erro": erro.messages[0]}
-    if getattr(erro, "code", None) == "limite_kanban":
+    if getattr(erro, "code", None) in ("limite_kanban", "coluna_restrita"):  # a tela desfaz a mudança e explica
         dados["codigo"] = erro.code
     return JsonResponse(dados, status=400)
 
@@ -510,8 +516,13 @@ def api_operacoes(request, quadro_id):
             return responder(quadro, pessoas, status=409)
         except ValidationError as erro:
             return erro_documento(erro)
-        if not contexto_equipe(request, equipe)["planejador"] and planejamento_alterado(anterior, documento):
-            return planejamento_restrito()
+        if not contexto_equipe(request, equipe)["planejador"]:
+            if planejamento_alterado(anterior, documento):
+                return planejamento_restrito()
+            try:
+                conferir_colunas(anterior, documento, request.user.id)
+            except ValidationError as erro:
+                return erro_documento(erro)
         try:
             salvar_documento(quadro, documento, request.user, {pessoa["id"]: pessoa["nome"] for pessoa in pessoas},
                              operacao=operacao, arquivar=arquivar)

@@ -83,6 +83,7 @@
     /** Escreve um texto na célula. Devolve '' ou o motivo da recusa: nada inválido chega a ser salvo. */
     function aplicarTexto(c, t, bruto) {
       const texto = String(bruto ?? '').replace(/\s+/g, ' ').trim();
+      if (modulos.travada(c)) return `a coluna “${c.nome}” só é alterada por pessoas escolhidas pelo planejamento`;
       const guardar = (v) => {
         if (v || t.campos?.[c.id]) (t.campos ||= {})[c.id] = v;
         return '';

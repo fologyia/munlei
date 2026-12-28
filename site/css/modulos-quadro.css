@@ -251,6 +251,17 @@
 .qi-format { padding-bottom:6px; border-bottom:1px solid var(--qd-linha); }
 .qi-mention { color:var(--c-primary); background:var(--qd-destaque); padding:1px 3px; border-radius:4px; }
 .qi-bullet { padding-left:12px; }
+.qi-citacao { display:inline-block; padding-left:10px; border-left:3px solid var(--qd-linha-2); color:var(--qd-texto-2,inherit); }
+.qi-corpo code { padding:1px 4px; border-radius:4px; background:var(--qd-botao-hover); font-size:.92em; }
+.qi-resposta .qi-format button,.qi-resposta [data-inserir-link] { border-radius:4px; padding:4px 8px; }
+.qi-resposta .qi-format button:hover,.qi-resposta [data-inserir-link]:hover { background:var(--qd-botao-hover); }
+.qd-cadeado { display:inline-flex; flex:none; }
+.qd-cadeado .qd-ico { width:13px; height:13px; opacity:.7; }
+[data-travada] { cursor:default; }
+.cc-quem { display:grid; gap:8px; max-height:220px; overflow:auto; }
+.qm-form .cc-quem label,.qm-form .cc-modo label { display:flex; flex-direction:row; align-items:center; gap:8px; }
+.cc-modo { display:grid; gap:8px; }
+.cc-quem input,.cc-modo input { width:16px; height:16px; margin:0; }
 .qi-corpo a { color:var(--c-primary); text-decoration:underline; }
 .qi-corpo article { padding:16px; margin-top:12px; border:1px solid var(--qd-linha); border-radius:8px; background:#fff; }
 .qi-log-toolbar { display:flex; align-items:end; flex-wrap:wrap; gap:8px; }

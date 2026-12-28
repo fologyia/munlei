@@ -86,6 +86,7 @@
   const ICONES = {
     arquivar: '<rect x="2.5" y="3" width="15" height="4" rx="1"/><path d="M4 7v10h12V7M8 10h4"/>',
     limite: '<rect x="3" y="3" width="14" height="14" rx="2"/><path d="M7 13V9m3 4V6m3 7v-2"/>',
+    cadeado: '<rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>',
     ajustes: '<path d="M3 6h4m4 0h6M3 14h8m4 0h2"/><circle cx="9" cy="6" r="2"/><circle cx="13" cy="14" r="2"/>',
     ocultar: '<path d="M2 10q8-12 16 0-8 12-16 0M3 3l14 14"/><circle cx="10" cy="10" r="3"/>',
     alca: '<g fill="currentColor" stroke="none"><circle cx="7.5" cy="5" r="1.3"/><circle cx="12.5" cy="5" r="1.3"/><circle cx="7.5" cy="10" r="1.3"/><circle cx="12.5" cy="10" r="1.3"/><circle cx="7.5" cy="15" r="1.3"/><circle cx="12.5" cy="15" r="1.3"/></g>',
@@ -497,7 +498,18 @@
     `<button type="button" class="qd-btn qd-btn--sutil cc-abrir" data-mod="colunas" data-k="central-colunas" aria-haspopup="dialog" title="Central de colunas">${ico('mais')}Coluna</button>`);
   const ordemColunas = () => [...modulos.layout().colunas, ...colunasPlano()].filter(modulos.visivel);
   const cabecalhoColuna = modulos.cabecalho;
-  const htmlCelula = (c, t) => (Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t));
+  const htmlCelula = (c, t) => {
+    const html = Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t);
+    return modulos.travada(c) ? html.replaceAll('type="button"', `type="button" aria-disabled="true" data-travada="${esc(c.nome)}"`) : html;
+  };
+  // antes de qualquer outro clique: a célula mostra o valor, mas só quem foi escolhido a edita (o servidor confere de novo)
+  for (const evento of ['click', 'dblclick']) raiz.addEventListener(evento, (e) => {
+    const nome = e.target.closest?.('[data-travada]')?.dataset.travada;
+    if (nome === undefined) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (evento === 'click') avisar(`A coluna “${nome}” só pode ser alterada por pessoas escolhidas pelo planejamento.`);
+  }, true);
   /** No painel aparecem todas as colunas, inclusive as que a visualização esconde. */
   const colunasDoPainel = () => [...modulos.layout().colunas, ...colunasPlano()];
   const painelItem = window.criarPainelItem({
@@ -519,8 +531,14 @@
     abrirPop: (...a) => abrirPop(...a), fecharPop: (...a) => fecharPop(...a),
     atualizar: () => compartilhado.atualizar(),
     limparSelecao: () => ui.selecionados.clear(),
-    avisarComLink(msg, url, texto) {
-      avisar(msg);
+    /** `desfazer`: ação que só o servidor sabe reverter; devolve o que dizer quando deu certo. */
+    avisarComLink(msg, url, texto, desfazer) {
+      if (desfazer) {
+        automatica = null;
+        empilhar({ manter: true, msg: '', lote: -2, remoto: desfazer });
+        mostrarToast(msg);
+        anunciar(`${msg} Para reverter, use Desfazer ou Ctrl+Z.`);
+      } else avisar(msg);
       const a = document.createElement('a');
       a.href = url;
       a.textContent = texto;
@@ -1671,6 +1689,11 @@
   function desfazer() {
     const acao = pilha.pop();
     if (!acao) { anunciar('Não há nada para desfazer'); return; }
+    if (acao.remoto) {
+      esconderToast();
+      acao.remoto().then((msg) => avisar(msg), (erro) => avisar(erro.message));
+      return;
+    }
     const aberto = !toast.hidden && !toastDesfazer.hidden;
     desfazendo = true;
     const r = acao.desfazer() || {};

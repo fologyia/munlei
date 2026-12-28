@@ -261,6 +261,10 @@ hora, local, votação, país, fuso, cor e botão.
 - **Avançado:** o filtro pode valer **só para mim**, em todas as visualizações (fica neste navegador), ou
   para **todos** em uma visualização. Quem limpa um filtro salvo limpa só para si, até recarregar.
 
+- **Quem edita esta coluna** (menu da coluna, só para quem planeja): restringe a edição a quem planeja e às pessoas
+  marcadas. Os outros continuam vendo os valores, e as automações continuam podendo preenchê-la. O servidor confere cada
+  gravação em `orbita/permissao_colunas.py`. Colunas calculadas ou que já têm regra própria não entram.
+
 A fórmula é calculada na página: busca, relatórios e importação não usam o resultado.
 
 ### Ligar quadros da mesma área
@@ -272,8 +276,9 @@ A fórmula é calculada na página: busca, relatórios e importação não usam 
   colunas se encontram pelo nome, e colunas com unidades diferentes não são somadas.
 - **Mover ou copiar para outro quadro** (menu da tarefa ou seleção múltipla, só para quem planeja): os subitens
   vão junto, até 500 por vez. Mover leva também conversa, arquivos, horas e reprogramações; copiar leva só
-  os dados. A prévia mostra as colunas sem par, que podem ser criadas no destino. **Não há Desfazer:**
-  para voltar, mova de novo. Uma tarefa com o avanço ligado a outro quadro só pode ser copiada.
+  os dados. A prévia mostra as colunas sem par, que podem ser criadas no destino. **Desfazer** (no aviso ou
+  com Ctrl+Z, sem recarregar a página) devolve as tarefas; ele é recusado se elas já mudaram no destino, e as colunas
+  criadas lá ficam. Uma tarefa com o avanço ligado a outro quadro só pode ser copiada.
 
 Tudo respeita a área de trabalho: um quadro de outra área nunca aparece nem é lido.
 
@@ -282,6 +287,10 @@ Tudo respeita a área de trabalho: um quadro de outra área nunca aparece nem é
 Em cada atualização dá para **responder**, **reagir**, **fixar**, **editar** e **excluir**. Só quem
 escreveu edita; quem planeja também pode excluir. A nota excluída some do texto, mas o registro de que
 existiu permanece. Mencionar alguém numa resposta ou numa edição avisa essa pessoa uma vez.
+
+A barra de formato vale para atualizações, respostas e edições: negrito, itálico, sublinhado, tachado, listas, lista de
+verificação, subtítulo, citação, código e link, com Ctrl+B, Ctrl+I e Ctrl+U. O texto é guardado com marcas simples
+(`**negrito**`), convertidas na tela por `site/js/texto-nota.js`.
 
 ### Automações
 
@@ -297,7 +306,8 @@ O que cabe numa regra:
   chegar (até 60 dias antes ou depois) ou for um dia e horário (todo dia, dia útil, semana ou mês).
 - **Se:** até cinco condições sobre as colunas da tarefa.
 - **Então:** até cinco ações: mudar uma coluna, mover de grupo, mudar os responsáveis, definir uma data em dias corridos ou
-  úteis, criar um subitem ou uma tarefa e avisar pessoas no sino.
+  úteis, criar um subitem ou uma tarefa e avisar pessoas no sino. Em outro quadro da mesma área: criar uma tarefa, mover a
+  tarefa para lá ou mudar uma coluna das tarefas ligadas.
 
 Como funciona:
 
@@ -311,6 +321,17 @@ Como funciona:
 - Importar planilha, trazer tarefa de outro quadro e desfazer uma exclusão não disparam automações. Desfazer uma edição não
   desfaz o que a automação fez.
 - As de data e de horário rodam no serviço `avisos` (`notificar_prazos --intervalo`), a cada cinco minutos.
+
+Entre quadros:
+
+- **Criar em outro quadro** pode levar datas, responsáveis e as colunas de mesmo nome. Se este quadro tiver uma coluna
+  **Conectar tarefas** apontando para o outro, a nova já nasce ligada, e a regra não repete a que ainda está aberta.
+- **Mudar as tarefas ligadas** segue a coluna Conectar tarefas de qualquer um dos dois quadros. A mudança dispara as regras
+  do outro quadro; a corrente nunca volta a um quadro por onde já passou.
+- A regra só age enquanto a pessoa que a salvou puder editar o outro quadro.
+
+Exemplo de corrente: o projeto começa na Carteira e cria a tarefa no quadro de quem executa; quando ela é concluída, a
+etapa ligada na Carteira é concluída; quando todas as etapas terminam, o projeto é concluído.
 
 As regras são conferidas e aplicadas por funções sem banco em `orbita/regras.py`; `orbita/automacoes.py` guarda, agenda e
 responde à tela.
@@ -340,7 +361,10 @@ não é guardado, só um código derivado dele, que expira.
 No menu da tarefa, **Repetir tarefa…** define o intervalo (dias, dias úteis, semanas, meses ou anos) e, se
 quiser, a data final. **Ao concluir** a tarefa, a próxima nasce com as datas adiante, os mesmos subitens e o
 status inicial. Reabrir a tarefa retira a próxima, se ninguém mexeu nela. No **Meu To Do**, use o campo
-**Repetir** do item. A próxima só aparece quando a atual é concluída: não há criação por calendário.
+**Repetir** do item.
+
+Em **Criar a próxima**, a tarefa do quadro com data pode repetir **no dia do prazo**, mesmo sem concluir a atual. Cancelar
+a tarefa encerra a série. Esse modo roda no serviço `avisos`, e não existe no Meu To Do.
 Só quem planeja define a repetição de uma tarefa do quadro.
 
 ### Busca e avisos na barra do topo

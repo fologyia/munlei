@@ -6,7 +6,7 @@ window.orbitaRepeticao = (() => {
   function descrever(r) {
     if (!valida(r)) return '';
     const [um, varios] = UNIDADES[r.unidade];
-    return (r.cada === 1 ? `A cada ${um}` : `A cada ${r.cada} ${varios}`) + (r.ate ? `, até ${r.ate.split('-').reverse().join('/')}` : '');
+    return (r.cada === 1 ? `A cada ${um}` : `A cada ${r.cada} ${varios}`) + (r.modo === 'data' ? ', no dia do prazo' : '') + (r.ate ? `, até ${r.ate.split('-').reverse().join('/')}` : '');
   }
   return { UNIDADES, valida, descrever };
 })();
@@ -27,7 +27,8 @@ window.criarAcoesTarefa = function (ctx) {
   function repetir(b, id) {
     const t = tarefa(id), r = t.recorrencia;
     const data = t.prazo || t.fim;
-    const pop = janela(b, 'Repetir tarefa', `<p class="qm-nota">Ao concluir “${esc(t.nome)}”, a próxima é criada sozinha, com ${data ? 'as datas adiante' : 'o prazo contado do dia da conclusão'}. Subitens e campos vão junto; conversa, arquivos e status recomeçam.</p>
+    const pop = janela(b, 'Repetir tarefa', `<p class="qm-nota">A próxima “${esc(t.nome)}” é criada sozinha, com ${data ? 'as datas adiante' : 'o prazo contado do dia da conclusão'}. Subitens e campos vão junto; conversa, arquivos e status recomeçam.</p>
+      <label>Criar a próxima<select name="modo"><option value="">Quando esta for concluída</option><option value="data"${r?.modo === 'data' ? ' selected' : ''}${data ? '' : ' disabled'}>No dia do prazo, mesmo sem concluir${data ? '' : ' (defina um prazo antes)'}</option></select></label>
       <div class="at-linha"><label>A cada<input name="cada" type="number" min="1" max="99" step="1" required value="${r?.cada || 1}"></label>
       <label>Período<select name="unidade">${Object.entries(R.UNIDADES).map(([k, [, varios]]) => `<option value="${k}"${k === (r?.unidade || 'semana') ? ' selected' : ''}>${varios}</option>`).join('')}</select></label></div>
       <label>Repetir até (opcional)<input name="ate" type="date" value="${esc(r?.ate || '')}"${data ? ` min="${esc(data)}"` : ''}></label>
@@ -45,6 +46,7 @@ window.criarAcoesTarefa = function (ctx) {
     pop.querySelector('form').onsubmit = (e) => {
       e.preventDefault();
       const f = new FormData(e.target), regra = { cada: Number(f.get('cada')), unidade: f.get('unidade') };
+      if (f.get('modo')) regra.modo = f.get('modo');
       if (f.get('ate')) regra.ate = f.get('ate');
       // o dia do mês original vale para sempre: 31 de janeiro, 28 de fevereiro, 31 de março
       if (r?.dia && r.unidade === regra.unidade) regra.dia = r.dia;
@@ -82,7 +84,7 @@ window.criarAcoesTarefa = function (ctx) {
         const r = await pedido({ previa: true, criar_colunas: false });
         if (atual !== versao || !pop.isConnected) return;
         const extra = r.tarefas - ids.length;
-        previa.innerHTML = `<p class="qm-nota">${plural(r.tarefas, 'tarefa', 'tarefas')}${extra > 0 ? `, contando ${plural(extra, 'subitem', 'subitens')}` : ''}. ${copiar ? 'A cópia não leva conversa, arquivos nem horas.' : 'Conversa, arquivos e horas vão junto. Esta ação não tem Desfazer.'}</p>${
+        previa.innerHTML = `<p class="qm-nota">${plural(r.tarefas, 'tarefa', 'tarefas')}${extra > 0 ? `, contando ${plural(extra, 'subitem', 'subitens')}` : ''}. ${copiar ? 'A cópia não leva conversa, arquivos nem horas.' : 'Conversa, arquivos e horas vão junto.'}</p>${
           r.sem_par.length ? `<p class="at-aviso">${r.sem_par.length === 1 ? 'Esta coluna não existe' : 'Estas colunas não existem'} no quadro de destino: <b>${esc(r.sem_par.map((c) => c.nome).join(', '))}</b>.${copiar ? '' : ' Sem criar, os valores se perdem.'}</p><label class="at-criar"><input type="checkbox" name="criar"${criar ? ' checked' : ''}> Criar no destino</label>` : ''}`;
         enviar.disabled = false;
       } catch (erro) {
@@ -108,7 +110,12 @@ window.criarAcoesTarefa = function (ctx) {
         fecharPop(false);
         if (!copiar) ctx.limparSelecao();
         await ctx.atualizar();
-        ctx.avisarComLink(`${plural(r.tarefas, copiar ? 'tarefa copiada' : 'tarefa movida', copiar ? 'tarefas copiadas' : 'tarefas movidas')} para ${r.titulo}.`, r.url, 'Abrir quadro');
+        ctx.avisarComLink(`${plural(r.tarefas, copiar ? 'tarefa copiada' : 'tarefa movida', copiar ? 'tarefas copiadas' : 'tarefas movidas')} para ${r.titulo}.`, r.url, 'Abrir quadro', async () => {
+          await painel.aguardarSalvo();
+          const { tarefas } = await window.orbita.pedir(base, { desfazer: r.desfazer });
+          await ctx.atualizar();
+          return copiar ? `Desfeito: ${plural(tarefas, 'cópia retirada', 'cópias retiradas')} de ${r.titulo}.` : `Desfeito: ${plural(tarefas, 'tarefa voltou', 'tarefas voltaram')} de ${r.titulo}.`;
+        });
       } catch (erro) {
         if (pop.isConnected) { previa.innerHTML = `<p class="at-aviso" role="alert">${esc(erro.message)}</p>`; enviar.disabled = false; } else avisar(erro.message);
       }

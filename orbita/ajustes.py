@@ -3,9 +3,11 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError
 
+from .permissao_colunas import restringivel
 from .validacao import COR, IDENTIFICADOR, texto
 
 MAX_FORMULA = 2000
+MAX_EDITORES = 200
 MAX_REGRAS, MAX_REALCES, MAX_QUADROS_PAINEL = 20, 20, 20
 AGREGAR = {"soma", "media", "mediana", "min", "max", "contar", "nenhum"}
 OPERADORES = {"contem", "exclui", "igual", "diferente", "maior", "menor", "hoje", "semana", "atrasado", "vazio", "preenchido"}
@@ -28,6 +30,11 @@ def curto(valor, limite, campo):
 def completar_coluna(original, coluna):
     """Acrescenta em `coluna` os ajustes do tipo dela que vieram em `original`."""
     tipo = coluna["tipo"]
+    if "editores" in original and restringivel(coluna):  # lista vazia: só quem planeja altera
+        editores = [uuid_ou_nada(p) for p in lista_de(original["editores"], MAX_EDITORES, "Lista de quem edita a coluna inválida.")]
+        if "" in editores:
+            raise ValidationError("Pessoa inválida na lista de quem edita a coluna.")
+        coluna["editores"] = sorted(set(editores))
     if original.get("formula"):
         coluna["formula"] = texto(original["formula"], MAX_FORMULA, "Fórmula")
     if tipo in ("numero", "formula"):

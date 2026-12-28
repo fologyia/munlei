@@ -2,9 +2,12 @@
 
 Os subitens vão junto. Mover leva também a conversa, os arquivos, as horas e as reprogramações; copiar leva só os dados.
 Cada coluna procura a de mesmo nome e tipo no destino; a prévia mostra as que não têm par.
+
+Por um dia, quem transferiu pode desfazer: as tarefas voltam como eram, inclusive com os valores das colunas que não tinham par.
+Só vale enquanto ninguém mexeu nelas no destino, para o Desfazer nunca apagar o trabalho de outra pessoa.
 """
-from copy import deepcopy
-from uuid import UUID, uuid4
+from datetime import timedelta
+from uuid import UUID
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
@@ -13,65 +16,20 @@ from django.db.models import F, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
 from .avanco import descendentes
-from .documentos import validar_documento
+from .documentos import responsaveis_da_tarefa, validar_documento
+from .entre_quadros import planejar, recolocar, retirar
 from .kanban import verificar_limites
-from .models import Notificacao, Quadro, VinculoAvanco
-from .planilhas import normalizar
+from .models import Notificacao, Quadro, Transferencia, VinculoAvanco
 from .quadros import RevisaoDesatualizada, salvar_documento
-from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, coluna_status, etiqueta, operacional, rotulos
 from .views import equipe_do_usuario, ler_json, pessoas_da_equipe
 
 MAX_TAREFAS = 500
-COLUNAS_PADRAO = (("pessoa", "Responsável"), ("crono", "Cronograma"), ("status", "Status"), ("prazo", "Prazo"), ("arquivos", "Arquivos"))
-CONVERSA_FICA = ("conversa", "referencias", "ref_externa", "recorrencia", "proxima", "ordem_planejada")
-
-
-def colunas_de(documento):
-    return (documento.get("layout") or {}).get("colunas", [])
-
-
-def achar_par(coluna, destino):
-    """A coluna do destino com o mesmo nome e tipo; na falta do id igual, vale a primeira."""
-    nome = normalizar(coluna["nome"])
-    pares = [c for c in destino if c["tipo"] == coluna["tipo"] and normalizar(c["nome"]) == nome and c.get("quadro") == coluna.get("quadro")]
-    return next((c for c in pares if c["id"] == coluna["id"]), pares[0] if pares else None)
-
-
-def opcoes_por_chave(coluna):
-    ids = [*(ORDEM_ETIQUETAS if coluna["tipo"] == "status" else ORDEM_PRIORIDADES), *coluna.get("extras", ())]
-    padrao = STATUS if coluna["tipo"] == "status" else {k: k for k in ORDEM_PRIORIDADES}
-    return padrao | dict(zip(ids, coluna.get("opcoes") or ()))
-
-
-def traduzir(valor, origem, destino):
-    """O valor na coluna de destino, ou "" quando a etiqueta não existe lá."""
-    if origem["tipo"] in ("status", "prioridade"):
-        rotulo = normalizar(opcoes_por_chave(origem).get(valor, valor))
-        nomes = opcoes_por_chave(destino)
-        if normalizar(nomes.get(valor, "")) == rotulo:
-            return valor
-        return next((chave for chave, nome in nomes.items() if normalizar(nome) == rotulo), "")
-    if origem["tipo"] == "lista":
-        if valor not in destino.get("opcoes", ()) and len(destino.get("opcoes", ())) < 80:
-            destino.setdefault("opcoes", []).append(valor)
-            if "cores" in destino and len(destino["cores"]) == len(destino["opcoes"]) - 1:
-                destino["cores"].append("#66707f")
-    return valor
-
-
-def status_no_destino(tarefa, origem, destino):
-    """(categoria, etiqueta) pelo nome da etiqueta; sem uma igual, pela categoria."""
-    nome, coluna = normalizar(rotulos(origem).get(etiqueta(tarefa), "")), coluna_status(destino)
-    chave = next((k for k, rotulo in rotulos(destino).items() if normalizar(rotulo) == nome), tarefa["status"])
-    status = operacional(coluna, chave)
-    if tarefa["status"] == "feito" and status != "feito":  # aqui "Feito" pode não concluir
-        chave = coluna.get("concluidos", ["feito"])[0]
-        status = operacional(coluna, chave)
-    return status, "" if chave == status else chave
+VALIDADE = timedelta(days=1)
 
 
 def escolhidas(documento, ids):
@@ -83,66 +41,6 @@ def escolhidas(documento, ids):
     if len(todas) > MAX_TAREFAS:
         raise ValidationError(f"Transfira até {MAX_TAREFAS} tarefas por vez, contando os subitens.")
     return [t for t in documento["tarefas"] if t["id"] in todas]
-
-
-def planejar(origem, destino, tarefas, grupo, copiar, criar_colunas, ocupados=()):
-    """(novo documento do destino, {id antigo: id novo}, colunas sem par). Não grava nada."""
-    doc = deepcopy(destino)
-    colunas = colunas_de(doc)
-    usadas = {chave for t in tarefas for chave in t.get("campos", {})} - {"status"}
-    pares, sem_par = {}, []
-    for coluna in colunas_de(origem):
-        if coluna["id"] not in usadas:
-            continue
-        par = achar_par(coluna, colunas)
-        if not par and criar_colunas:
-            if not colunas:
-                doc["layout"] = {"colunas": [{"id": i, "tipo": i, "nome": n} for i, n in COLUNAS_PADRAO],
-                                 "abas": [{"id": "tabela", "tipo": "tabela", "nome": "Quadro principal"},
-                                          {"id": "kanban", "tipo": "kanban", "nome": "Kanban"}]}
-                colunas = doc["layout"]["colunas"]
-            par = deepcopy(coluna) | {"id": f"c{uuid4().hex[:12]}"}
-            par.pop("chave", None)
-            colunas.append(par)
-        if par:
-            pares[coluna["id"]] = coluna, par
-        else:
-            sem_par.append({"id": coluna["id"], "nome": coluna["nome"],
-                            "tarefas": sum(coluna["id"] in t.get("campos", {}) for t in tarefas)})
-    ocupados = {t["id"] for t in destino["tarefas"]} | set(ocupados)
-    ids = {t["id"]: str(uuid4()) if copiar or t["id"] in ocupados else t["id"] for t in tarefas}
-    novas = []
-    for tarefa in tarefas:
-        nova = deepcopy(tarefa) | {"id": ids[tarefa["id"]], "grupo": grupo}
-        if copiar:
-            for campo in CONVERSA_FICA:
-                nova.pop(campo, None)
-        if nova.get("proxima") not in ids:
-            nova.pop("proxima", None)
-        else:
-            nova["proxima"] = ids[nova["proxima"]]
-        if nova.get("pai") in ids:
-            nova["pai"] = ids[nova["pai"]]
-        else:
-            nova.pop("pai", None)
-        anteriores = [ids[p] for p in nova.pop("predecessoras", ()) if p in ids]
-        tipos = {ids[p]: d for p, d in nova.pop("tipos_vinculo", {}).items() if p in ids}
-        if anteriores:
-            nova["predecessoras"] = anteriores
-        if tipos:
-            nova["tipos_vinculo"] = tipos
-        campos = {}
-        for chave, valor in nova.pop("campos", {}).items():
-            if chave in pares and (traduzido := traduzir(valor, *pares[chave])):
-                campos[pares[chave][1]["id"]] = traduzido
-        nova["status"], rotulo = status_no_destino(tarefa, origem, doc)
-        if rotulo:
-            campos["status"] = rotulo
-        if campos:
-            nova["campos"] = campos
-        novas.append(nova)
-    doc["tarefas"] = [*doc["tarefas"], *novas]
-    return doc, ids, sem_par
 
 
 def conferir_movimento(quadro, ids):
@@ -179,6 +77,62 @@ def erro(mensagem, status=400):
     return JsonResponse({"erro": mensagem}, status=status)
 
 
+def desfazer(request, base, chave):
+    """Devolve ao quadro de origem o que foi movido, ou retira do destino o que foi copiado."""
+    try:
+        chave = UUID(str(chave))
+    except ValueError:
+        return erro("Esta transferência não pode mais ser desfeita.", 409)
+    try:
+        with transaction.atomic():
+            equipe = equipe_do_usuario(request.user, base.equipe_id, planejador=True, bloquear=True)
+            feita = Transferencia.objects.filter(id=chave, origem=base.pk, pessoa=request.user, em__gte=timezone.now() - VALIDADE).first()
+            origem = equipe.quadros.filter(id=base.pk).first()
+            destino = feita and equipe.quadros.filter(pk__in=Quadro.objects.para(request.user, editar=True), id=feita.destino_id).first()
+            if not destino or not origem:
+                raise ValidationError("Esta transferência não pode mais ser desfeita.")
+            origem.equipe = destino.equipe = equipe
+            ids, moveu = feita.dados["ids"], "originais" in feita.dados
+            chegaram = {t["id"]: t for t in feita.dados["chegaram"]}
+            agora = {t["id"]: t for t in destino.documento["tarefas"]}
+            ficam, ligadas = retirar(destino.documento["tarefas"], set(chegaram))
+            registros = (destino.arquivos, destino.apontamentos)
+            if (ligadas or any(agora.get(k) != t for k, t in chegaram.items()) or any(t.get("pai") in chegaram for t in ficam)
+                    or not moveu and any(r.filter(tarefa_id__in=chegaram).exists() for r in registros)):
+                raise ValidationError(f"As tarefas já foram alteradas em «{destino.documento['titulo']}». Confira lá antes de {'mover de volta' if moveu else 'excluir a cópia'}.")
+            conferir_movimento(destino, list(chegaram))
+            pessoas = {p["id"]: p["nome"] for p in pessoas_da_equipe(equipe)}
+            if moveu:
+                levar_registros(destino, origem, {novo: antigo for antigo, novo in ids.items()})
+            salvar_documento(destino, destino.documento | {"tarefas": ficam}, request.user, pessoas,
+                             transferidas=dict.fromkeys(chegaram, f"Transferência desfeita: {'voltou para' if moveu else 'era cópia de'} «{origem.documento['titulo']}»"))
+            if moveu:
+                origem.refresh_from_db()  # gravar o destino pode ter mudado o avanço que a origem recebe
+                origem.equipe = equipe
+                novo = devolver(origem.documento, feita.dados, set(pessoas))
+                verificar_limites(origem.documento, novo)
+                salvar_documento(origem, novo, request.user, pessoas,
+                                 transferidas=dict.fromkeys(ids, f"Transferência desfeita: voltou de «{destino.documento['titulo']}»"))
+            feita.delete()
+    except ValidationError as falha:
+        return erro(falha.messages[0], 409)
+    except RevisaoDesatualizada:
+        return erro("O quadro mudou enquanto você desfazia. Tente de novo.", 409)
+    return JsonResponse({"tarefas": len(ids)})
+
+
+def devolver(documento, dados, membros):
+    """O documento de origem com as tarefas de volta ao lugar, sem quem saiu da equipe e num grupo que ainda exista."""
+    if {t["id"] for t in documento["tarefas"]} & set(dados["ids"]):
+        raise ValidationError("As tarefas já estão de volta neste quadro.")
+    grupos = [g["id"] for g in documento["grupos"]]
+    originais = []
+    for t in dados["originais"]:
+        pessoas = [p for p in responsaveis_da_tarefa(t) if p in membros]
+        originais.append(t | {"grupo": t["grupo"] if t["grupo"] in grupos else grupos[0], "pessoa": pessoas[0] if pessoas else "", "pessoas": pessoas})
+    return validar_documento(documento | {"tarefas": recolocar(documento["tarefas"], originais, dados["ordem"], dados["soltas"])}, membros)
+
+
 @never_cache
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -189,6 +143,8 @@ def transferir(request, quadro_id):
         return JsonResponse({"quadros": destinos_json(equipe, base)})
     try:
         dados = ler_json(request)
+        if "desfazer" in dados:
+            return desfazer(request, base, dados["desfazer"])
         destino_id = UUID(str(dados.get("destino")))
     except ValidationError as falha:
         return erro(falha.messages[0])
@@ -217,23 +173,19 @@ def transferir(request, quadro_id):
                 return JsonResponse(resposta)
             verbo = "Copiada" if copiar else "Movida"
             if not copiar:
-                fora = set(ids)
-                resto = [t for t in origem.documento["tarefas"] if t["id"] not in fora]
-                for i, t in enumerate(resto):
-                    if fora & set(t.get("predecessoras", ())):
-                        t = resto[i] = deepcopy(t)
-                        t["predecessoras"] = [p for p in t["predecessoras"] if p not in fora]
-                        t["tipos_vinculo"] = {p: d for p, d in t.get("tipos_vinculo", {}).items() if p not in fora}
-                        for campo in ("predecessoras", "tipos_vinculo"):
-                            if not t[campo]:
-                                del t[campo]
-                    if t.get("proxima") in fora:
-                        resto[i] = {k: v for k, v in resto[i].items() if k != "proxima"}
+                originais, ordem = tarefas, [t["id"] for t in origem.documento["tarefas"]]
+                resto, soltas = retirar(origem.documento["tarefas"], set(ids))
                 levar_registros(origem, destino, ids)
                 salvar_documento(origem, origem.documento | {"tarefas": resto}, request.user, pessoas,
                                  transferidas=dict.fromkeys(ids, f"Movida para «{destino.documento['titulo']}»"))
             salvar_documento(destino, validado, request.user, pessoas,
                              transferidas=dict.fromkeys(ids.values(), f"{verbo} de «{origem.documento['titulo']}»"))
+            chegaram = set(ids.values())
+            volta = {"ids": ids, "chegaram": [t for t in destino.documento["tarefas"] if t["id"] in chegaram]}
+            if not copiar:
+                volta |= {"originais": originais, "ordem": ordem, "soltas": soltas}
+            Transferencia.objects.filter(em__lt=timezone.now() - VALIDADE).delete()
+            resposta["desfazer"] = Transferencia.objects.create(origem=origem, destino=destino, pessoa=request.user, dados=volta).id
     except ValidationError as falha:
         return erro(falha.messages[0])
     except RevisaoDesatualizada:

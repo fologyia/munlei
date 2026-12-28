@@ -168,7 +168,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   const conversa = window.criarConversa({
     esc, dados, tarefa, salvar, mensagem, autor, podePlanejar, enviar: conversar,
     eu: document.querySelector('#qd-compartilhado')?.dataset.pessoa,
-    formatar: (texto) => formatarNota(texto),
+    formatar: window.orbitaTexto.formatar,
     redesenhar: () => pintarConversa(true),
   });
   /** Só a lista muda: o que está sendo escrito no campo principal continua lá. */
@@ -247,21 +247,6 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       queueMicrotask(() => {
         if (dlg.open && aba === 1) pintar();
       });
-  }
-  function formatarNota(texto) {
-    return esc(texto)
-      .replace(/@\[([^\]\n]+)\]\{([a-z0-9_-]+)\}/gi, '<mark class="qi-mention">@$1</mark>')
-      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/__([^_\n]+)__/g, '<u>$1</u>')
-      .replace(/_([^_\n]+)_/g, '<em>$1</em>')
-      .replace(/~~([^~\n]+)~~/g, '<s>$1</s>')
-      .replace(/^## (.+)$/gm, '<strong class="qi-subtitulo">$1</strong>')
-      .replace(/^- \[([ xX])\] (.+)$/gm, (_, marca, nome)=>'<span class="qi-bullet">'+(marca===' '?'☐':'☑')+' '+nome+'</span>')
-      .replace(/^[-*] (.+)$/gm, '<span class="qi-bullet">• $1</span>')
-      .replace(
-        /(https?:\/\/[^\s<>]+)/g,
-        (url) => '<a target="_blank" rel="noopener" href="' + url + '">' + url + '</a>',
-      );
   }
   async function arquivosDaTarefa(t, seq) {
     const itens = (t.referencias || []).map((r, i) => ({
@@ -412,11 +397,11 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       corpo.innerHTML = camposHtml = htmlCampos(t);
     } else if (aba === 0) {
       corpo.innerHTML =
-        '<form class="qi-nota"><label for="qi-texto">Escrever atualização</label><div class="qi-format"><button type="button" data-marca="**" aria-label="Negrito"><b>B</b></button><button type="button" data-marca="_" aria-label="Itálico"><i>I</i></button><button type="button" data-marca="~~" aria-label="Tachado"><s>S</s></button><button type="button" data-marca="__" aria-label="Sublinhado"><u>U</u></button><button type="button" data-lista aria-label="Lista com marcadores">☷</button><button type="button" data-prefixo="1. " aria-label="Lista numerada">1.</button><button type="button" data-prefixo="- [ ] " aria-label="Lista de verificação">☑</button><button type="button" data-prefixo="## " aria-label="Subtítulo">H</button><button type="button" data-link aria-label="Inserir link">↗</button></div><textarea id="qi-texto" maxlength="4000" placeholder="Compartilhe o progresso desta tarefa…" required></textarea><footer><div><button type="button" data-mencionar aria-label="Mencionar colega">@</button><button type="button" data-add>＋ Arquivo</button><button type="button" data-email>' +
+        '<form class="qi-nota"><label for="qi-texto">Escrever atualização</label>' + window.orbitaTexto.barra() + '<textarea id="qi-texto" maxlength="4000" placeholder="Compartilhe o progresso desta tarefa…" required></textarea><footer><div><button type="button" data-mencionar aria-label="Mencionar colega">@</button><button type="button" data-add>＋ Arquivo</button><button type="button" data-email>' +
         (document.querySelector('#qd-compartilhado')?.dataset.emailUrl
           ? 'Publicar por e-mail'
           : 'Compartilhar por e-mail') +
-        '</button></div><button class="qd-btn qd-btn--primario">Atualizar</button></footer><p role="status" data-nota-status></p><div data-pessoas hidden></div><div data-link-editor hidden><label>Link<input type="url" placeholder="https://"></label><button type="button" data-inserir-link>Inserir</button></div></form>' +
+        '</button></div><button class="qd-btn qd-btn--primario">Atualizar</button></footer><p role="status" data-nota-status></p><div data-pessoas hidden></div>' + window.orbitaTexto.editorLink() + '</form>' +
         '<div data-feed-notas>' + conversa.html(id) + '</div>';
       const input = corpo.querySelector('textarea');
       input.value = rascunhos.get(id) || '';
@@ -507,6 +492,17 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   });
   corpo.addEventListener('input', (e) => { if (e.target.id === 'qi-resposta-texto') conversa.guardarTexto(e.target); });
   corpo.addEventListener('keydown', (e) => {
+    const marca = e.target.matches('#qi-texto, #qi-resposta-texto') && window.orbitaTexto.atalho(e);
+    if (marca) {
+      e.preventDefault();
+      if (!window.orbitaTexto.aplicar(e.target, { marca })) mensagem('Limite de caracteres atingido.');
+      return;
+    }
+    if (e.key === 'Enter' && e.target.matches('[data-link-editor] input')) { // não publica a atualização: insere o link
+      e.preventDefault();
+      e.target.closest('[data-link-editor]').querySelector('[data-inserir-link]').click();
+      return;
+    }
     if (e.key !== 'Escape' || !conversa.foco() || !e.target.closest('[data-feed-notas]')) return;
     e.preventDefault(); // fecha só o que está aberto na conversa, não a tarefa
     conversa.fechar();
@@ -516,15 +512,8 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.conversa) return conversa.clique(id, b);
-    if (b.dataset.marca) {
-      const input = corpo.querySelector('textarea'),
-        a = input.selectionStart,
-        f = input.selectionEnd,
-        m = b.dataset.marca;
-      input.setRangeText(m + input.value.slice(a, f) + m, a, f, 'end');
-      input.focus();
-      input.setSelectionRange(a + m.length, f + m.length);
-      rascunhos.set(id, input.value);
+    if (b.dataset.marca || b.dataset.prefixo) {
+      if (!window.orbitaTexto.aplicar(b.closest('form').querySelector('textarea'), b.dataset)) mensagem('Limite de caracteres atingido.');
       return;
     }
     if (b.hasAttribute('data-mencionar')) {
@@ -546,13 +535,13 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       return;
     }
     if (b.hasAttribute('data-link')) {
-      const editor = corpo.querySelector('[data-link-editor]');
+      const editor = b.closest('form').querySelector('[data-link-editor]');
       editor.hidden = !editor.hidden;
       if (!editor.hidden) editor.querySelector('input').focus();
       return;
     }
     if (b.hasAttribute('data-inserir-link')) {
-      const editor = corpo.querySelector('[data-link-editor]'),
+      const editor = b.closest('form').querySelector('[data-link-editor]'),
         input = editor.querySelector('input');
       const url = input.value.trim();
       if (!/^https?:\/\//i.test(url) || !input.reportValidity()) {
@@ -560,16 +549,8 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         return;
       }
       editor.hidden = true;
-      inserirTexto(url + ' ');
-      return;
-    }
-    if (b.dataset.prefixo) {
-      const input=corpo.querySelector('textarea');
-      inserirTexto((input.selectionStart && input.value[input.selectionStart-1]!=='\n' ? '\n' : '') + b.dataset.prefixo + input.value.slice(input.selectionStart,input.selectionEnd));
-      return;
-    }
-    if (b.hasAttribute('data-lista')) {
-      inserirTexto('\n- ');
+      input.value = '';
+      inserirTexto(url + ' ', b.closest('form'));
       return;
     }
     if (b.hasAttribute('data-email')) {

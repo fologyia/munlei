@@ -389,6 +389,8 @@ class Automacao(models.Model):
     criada_em = models.DateTimeField(default=timezone.now, editable=False)
     atualizada_em = models.DateTimeField(auto_now=True)
     criada_por = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
+    # quem salvou uma regra que age em outros quadros: ela só roda enquanto essa pessoa puder editá-los
+    autoriza = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:
         ordering = ("criada_em", "id")
@@ -406,6 +408,16 @@ class ExecucaoAutomacao(models.Model):
     class Meta:
         ordering = ("-em", "-id")
         constraints = [models.UniqueConstraint(fields=("automacao", "chave"), name="orbita_execucao_unica")]
+
+
+class Transferencia(models.Model):
+    """O que é preciso para desfazer uma tarefa movida ou copiada para outro quadro. Vale um dia; ver orbita.transferir."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    origem = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="+")
+    destino = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="+")
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="+")
+    em = models.DateTimeField(default=timezone.now, db_index=True)
+    dados = models.JSONField()
 
 
 class Limite(models.Model):

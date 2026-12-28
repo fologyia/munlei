@@ -18,8 +18,8 @@ window.criarConversa = function (ctx) {
   const contar = (t) => (t.conversa || []).filter((m) => m.tipo === 'nota' && !m.excluida).length;
 
   function editor(rotulo, texto, botao) {
-    return `<form class="qi-resposta" data-conversa-form><label class="sr-only" for="qi-resposta-texto">${rotulo}</label>
-      <textarea id="qi-resposta-texto" maxlength="4000" rows="3" required placeholder="${rotulo}">${esc(texto)}</textarea><div data-pessoas hidden></div>
+    return `<form class="qi-resposta" data-conversa-form><label class="sr-only" for="qi-resposta-texto">${rotulo}</label>${window.orbitaTexto.barra()}
+      <textarea id="qi-resposta-texto" maxlength="4000" rows="3" required placeholder="${rotulo}">${esc(texto)}</textarea><div data-pessoas hidden></div>${window.orbitaTexto.editorLink()}
       <footer><button type="button" data-mencionar aria-label="Mencionar colega">@</button><span></span><button type="button" class="qd-btn qd-btn--sutil" data-conversa="cancelar">Cancelar</button><button class="qd-btn qd-btn--primario">${botao}</button></footer></form>`;
   }
   function htmlNota(m, resposta) {
