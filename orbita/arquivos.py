@@ -69,6 +69,25 @@ def validar_conteudo(arquivo, extensao):
         arquivo.seek(0)
 
 
+def conferir_arquivo(arquivo):
+    """Tamanho, tipo e conteúdo. Devolve o que o ArquivoQuadro guarda: nome, extensão e categoria."""
+    limite = settings.LIMITE_ARQUIVO_BYTES
+    if arquivo.size > limite:
+        raise forms.ValidationError(f"O arquivo excede o limite de {limite // (1024 * 1024)} MB.")
+    nome = PurePosixPath(arquivo.name.replace("\\", "/")).name
+    nome = "".join(caractere for caractere in nome if caractere.isprintable()).strip()
+    extensao = PurePosixPath(nome).suffix.lstrip(".").lower()
+    if extensao not in TIPOS_MIME:
+        raise forms.ValidationError("Escolha uma imagem JPG, PNG, GIF ou WebP, um PDF ou um documento Word, Excel ou PowerPoint.")
+    if not validar_conteudo(arquivo, extensao):
+        raise forms.ValidationError("O conteúdo não corresponde à extensão do arquivo ou está incompleto.")
+    sufixo = PurePosixPath(nome).suffix
+    return {
+        "nome": nome[:-len(sufixo)][:240 - len(sufixo)].rstrip() + sufixo, "extensao": extensao,
+        "categoria": Categoria.IMAGEM if extensao in IMAGENS else Categoria.PDF if extensao == "pdf" else Categoria.OFFICE,
+    }
+
+
 class EnviarArquivoForm(forms.Form):
     operacao = forms.UUIDField(widget=forms.HiddenInput)
     conteudo = forms.FileField(label="Selecionar arquivo", widget=forms.FileInput(attrs={
@@ -83,20 +102,7 @@ class EnviarArquivoForm(forms.Form):
 
     def clean_conteudo(self):
         arquivo = self.cleaned_data["conteudo"]
-        limite = settings.LIMITE_ARQUIVO_BYTES
-        if arquivo.size > limite:
-            raise forms.ValidationError(f"O arquivo excede o limite de {limite // (1024 * 1024)} MB.")
-        nome = PurePosixPath(arquivo.name.replace("\\", "/")).name
-        nome = "".join(caractere for caractere in nome if caractere.isprintable()).strip()
-        extensao = PurePosixPath(nome).suffix.lstrip(".").lower()
-        if extensao not in TIPOS_MIME:
-            raise forms.ValidationError("Escolha uma imagem JPG, PNG, GIF ou WebP, um PDF ou um documento Word, Excel ou PowerPoint.")
-        if not validar_conteudo(arquivo, extensao):
-            raise forms.ValidationError("O conteúdo não corresponde à extensão do arquivo ou está incompleto.")
-        sufixo = PurePosixPath(nome).suffix
-        self.nome = nome[:-len(sufixo)][:240 - len(sufixo)].rstrip() + sufixo
-        self.extensao = extensao
-        self.categoria = Categoria.IMAGEM if extensao in IMAGENS else Categoria.PDF if extensao == "pdf" else Categoria.OFFICE
+        self.dados = conferir_arquivo(arquivo)
         return arquivo
 
 
@@ -127,8 +133,7 @@ def guardar_arquivo(quadro, autor, form):
     enviado = form.cleaned_data["conteudo"]
     arquivo = ArquivoQuadro(
         id=form.cleaned_data["operacao"], quadro=quadro, tarefa_id=form.cleaned_data["tarefa"],
-        enviado_por=autor, autor_nome=autor.first_name, nome=form.nome, extensao=form.extensao,
-        categoria=form.categoria, tamanho=enviado.size,
+        enviado_por=autor, autor_nome=autor.first_name, tamanho=enviado.size, **form.dados,
     )
     caminho = f"{quadro.id}/{uuid4().hex}.{arquivo.extensao}"
     destino = arquivo.conteudo.field.generate_filename(arquivo, caminho)

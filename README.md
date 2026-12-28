@@ -310,6 +310,26 @@ Como funciona:
 As regras são conferidas e aplicadas por funções sem banco em `orbita/regras.py`; `orbita/automacoes.py` guarda, agenda e
 responde à tela.
 
+### Formulários
+
+A visualização **Formulário** transforma respostas em tarefas do quadro. Quem planeja monta as perguntas, publica e manda o
+link; cada resposta entra no grupo escolhido.
+
+- **Perguntas:** cada uma grava numa coluna do quadro. Dá para usar as colunas que já existem ou escrever uma pergunta nova,
+  que cria a coluna: texto, lista, várias opções, número, data, caixa de confirmação, e-mail, telefone e nota. Também há
+  arquivos (até 5, com 25 MB no total). Colunas de pessoas não podem ser usadas.
+- **Quem responde:** qualquer pessoa com o link, sem entrar no Órbita, ou só quem vê o quadro.
+- **O que aparece:** só o título, a apresentação, as perguntas e as opções delas. O nome do quadro, as tarefas e as pessoas
+  não aparecem.
+- **Parar:** “Parar de receber” fecha o formulário e “Trocar o link” invalida o endereço antigo. Ele também para se o quadro
+  for arquivado ou a visualização for excluída.
+- **Avisos e automações:** quem planeja pode receber um aviso a cada resposta. As automações de “tarefa criada” valem para as
+  respostas, por exemplo para dar um responsável.
+
+Contra abuso, quem responde sem entrar pode enviar até 30 respostas por hora por endereço de internet. Cada formulário recebe
+até 500 respostas e 500 MB de anexos por dia. Os números estão no início de `orbita/formularios.py`. O endereço de internet
+não é guardado, só um código derivado dele, que expira.
+
 ### Tarefas que se repetem
 
 No menu da tarefa, **Repetir tarefa…** define o intervalo (dias, dias úteis, semanas, meses ou anos) e, se

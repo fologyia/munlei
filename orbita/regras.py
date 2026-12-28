@@ -51,12 +51,13 @@ FOLGA = 2  # dias em que uma regra de data ainda roda, se o servidor esteve fora
 
 
 # ---------------------------------------------------------------- o que existe no quadro
-def _escolhas(coluna, pessoas):
+def opcoes_da_coluna(coluna, pessoas=()):
+    """[[valor, nome, cor]] de uma coluna de escolha."""
     tipo = coluna["tipo"]
     if tipo == "check":
         return [["sim", "Marcado", ""], ["", "Desmarcado", ""]]
     if tipo == "pessoa":
-        return [[chave, nome, ""] for chave, nome in pessoas.items()]
+        return [[chave, nome, ""] for chave, nome in dict(pessoas).items()]
     nomes, cores = coluna.get("opcoes") or (), coluna.get("cores", ())
     if tipo == "lista":
         return [[nome, nome, cor] for nome, cor in zip(nomes, [*cores, *[""] * len(nomes)])]
@@ -89,7 +90,7 @@ def campos(documento, pessoas):
         elif tipo := TIPOS.get(coluna["tipo"]):
             saida[chave] = {"nome": coluna["nome"], "tipo": tipo, "define": coluna["tipo"] not in NAO_DEFINE, "coluna": coluna["tipo"]}
             if tipo == ESCOLHA:
-                saida[chave]["opcoes"] = _escolhas(coluna, pessoas)
+                saida[chave]["opcoes"] = opcoes_da_coluna(coluna, pessoas)
     return saida
 
 
@@ -448,7 +449,7 @@ class Motor:
                 feitos.append(frase_acao(acao, self.campos, self.pessoas))
             if len(self.nascidas) + len(novas) > MAX_NASCIDAS:
                 raise ValidationError(f"As automações criam no máximo {MAX_NASCIDAS} tarefas de uma vez.")
-            verificar_limites(self.anterior, self.documento | {"tarefas": lista})
+            verificar_limites(self.documento | {"tarefas": self.tarefas}, self.documento | {"tarefas": lista})  # só o que esta regra mudou
         except ValidationError as falha:
             feitos, avisos, novas, erro = [], [], [], falha.messages[0]
         if not feitos and not erro and marca is None:

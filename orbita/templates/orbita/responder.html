@@ -1,0 +1,43 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}{{ config.titulo }}{% endblock %}
+{% block corpo %}orb-app--acesso fr-pagina{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% estatico 'css/formulario.css' %}">{% endblock %}
+{% block scripts %}<script src="{% estatico 'js/responder.js' %}" defer></script>{% endblock %}
+{% block conteudo %}
+<section class="orb-card orb-card--form">
+  <h1>{{ config.titulo }}</h1>
+  {% if enviado %}
+    <p role="status" class="fr-final">{{ config.final|default:"Resposta enviada. Obrigado!"|linebreaksbr }}</p>
+    <a class="orb-botao orb-botao--secundario" href="{{ request.path }}">Enviar outra resposta</a>
+  {% else %}
+    {% if config.descricao %}<p class="fr-descricao">{{ config.descricao|linebreaksbr }}</p>{% endif %}
+    {% if erro %}<p class="fr-erro" role="alert" tabindex="-1" autofocus>{{ erro }}{% if form.files %} Os arquivos precisam ser escolhidos de novo.{% endif %}</p>{% endif %}
+    <form method="post" enctype="multipart/form-data" class="fr-form" data-limite-mb="{{ limite_mb }}" data-max-arquivos="{{ max_anexos }}">
+      {% csrf_token %}
+      {{ form.operacao }}
+      <p class="fr-site" aria-hidden="true"><label for="site">Não preencha este campo</label>{{ form.site }}</p>
+      {% for p in form.em_ordem %}{% with campo=p.campo %}
+        <{% if p.varios %}fieldset{% else %}div{% endif %} class="fr-pergunta fr-pergunta--{{ p.tipo }}"{% if p.varios and campo.aria_describedby %} aria-describedby="{{ campo.aria_describedby }}"{% endif %}>
+          {% if p.tipo == "check" %}
+            <label class="fr-opcao">{{ campo }}<span>{{ campo.label }}{% include "orbita/_obrigatoria.html" %}</span></label>
+          {% elif p.varios %}
+            <legend>{{ campo.label }}{% include "orbita/_obrigatoria.html" %}</legend>
+          {% else %}
+            <label for="{{ campo.id_for_label }}">{{ campo.label }}{% include "orbita/_obrigatoria.html" %}</label>
+          {% endif %}
+          {% if campo.help_text %}<small id="{{ campo.auto_id }}_helptext">{{ campo.help_text }}</small>{% endif %}
+          {% if campo.errors %}<strong id="{{ campo.auto_id }}_error">{{ campo.errors.0 }}</strong>{% endif %}
+          {% if p.varios %}
+            <div class="fr-opcoes">{% for opcao in campo %}<label class="fr-opcao">{{ opcao.tag }}<span>{{ opcao.choice_label }}</span></label>{% endfor %}</div>
+          {% elif p.tipo != "check" %}
+            {{ campo }}
+            {% if p.tipo == "arquivos" %}<small>Até {{ max_anexos }} arquivos e {{ limite_mb }} MB no total: imagens, PDF, Word, Excel ou PowerPoint.</small><ul class="fr-arquivos" aria-live="polite"></ul>{% endif %}
+          {% endif %}
+        </{% if p.varios %}fieldset{% else %}div{% endif %}>
+      {% endwith %}{% endfor %}
+      <button class="orb-botao" type="submit">Enviar</button>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

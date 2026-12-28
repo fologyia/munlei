@@ -64,6 +64,13 @@ def rodar(quadro, anterior, documento, ignorar=()):
     return motor
 
 
+def quem_recebe(quadro):
+    """({id da pessoa: membro}, [ids de quem planeja]), só com quem vê o quadro."""
+    equipe = quadro.equipe
+    membros = {str(m.pessoa_id): m for m in equipe.membros.filter(pessoa__is_active=True, pessoa__in=com_acesso(quadro)).only("id", "pessoa_id", "papel")}
+    return membros, [p for p, m in membros.items() if m.pessoa_id == equipe.dono_id or m.papel in PAPEIS_PLANEJAMENTO]
+
+
 def gravar(motor, quadro):
     """Histórico e avisos do que o motor fez. Roda na mesma transação do quadro."""
     ExecucaoAutomacao.objects.bulk_create(
@@ -71,10 +78,7 @@ def gravar(motor, quadro):
         for e in motor.execucoes)
     if not motor.avisos:
         return
-    equipe = quadro.equipe
-    membros = {str(m.pessoa_id): m for m in equipe.membros.filter(pessoa__is_active=True, pessoa__in=com_acesso(quadro)).only("id", "pessoa_id", "papel")}
-    planejam = [p for p, m in membros.items() if m.pessoa_id == equipe.dono_id or m.papel in PAPEIS_PLANEJAMENTO]
-    novos = []
+    (membros, planejam), novos = quem_recebe(quadro), []
     for a in motor.avisos:
         papeis = {"responsaveis": a["responsaveis"], "planejamento": planejam}
         pessoas = dict.fromkeys(p for quem in a["quem"] for p in papeis.get(quem, [quem]))
@@ -140,7 +144,7 @@ def retrato(quadro):
     lista = []
     for a in quadro.automacoes.select_related("criada_por").annotate(
         usos=Count("execucoes", filter=recentes & Q(execucoes__erro="")), falhas=Count("execucoes", filter=recentes & ~Q(execucoes__erro="")), ultima=Max("execucoes__em"),
-    ):
+    ).order_by("criada_em", "id"):
         problema, partes = "", None
         try:
             partes = frase(validar(a.regra, existentes, pessoas), existentes, pessoas)

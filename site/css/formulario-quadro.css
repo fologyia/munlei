@@ -1,0 +1,32 @@
+/* A aba "Formulário" do quadro (formulario-quadro.js). A janela usa a moldura de automacoes-quadro.css. */
+.fq-aba { display: grid; gap: 16px; max-width: 720px; padding: 18px 2px 40px; }
+.fq-cartao { display: grid; justify-items: start; gap: 12px; padding: 18px 20px; border: 1px solid var(--orb-divisoria, #d0d4e4); border-radius: 8px; background: #fff; }
+.fq-cartao header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.fq-cartao h3 { margin: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.fq-cartao p { margin: 0; line-height: 1.5; }
+.fq-cartao a.qd-btn { text-decoration: none; }
+.fq-estado { padding: 2px 10px; border-radius: 12px; background: #eceef4; font-size: 13px; }
+.fq-estado[data-estado=aberto] { background: #d6f3e4; color: #04603b; }
+.fq-link { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }
+.fq-link input { flex: 1 1 260px; min-width: 0; height: 36px; padding: 0 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #f6f7fb; color: inherit; font: inherit; font-size: 14px; }
+.fq-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.fq-previa { display: grid; gap: 8px; width: 100%; margin: 0; padding: 0 0 0 22px; }
+.fq-previa b { font-weight: 500; overflow-wrap: anywhere; }
+.fq-previa small { display: block; color: #676879; font-size: 13px; }
+.fq-nota { color: #676879; font-size: 14px; }
+
+.fq-form section > label:not(.fq-marca), .fq-pergunta > label:not(.fq-marca) { display: grid; gap: 5px; width: 100%; font-weight: 500; }
+.fq-form :is(input:not([type=checkbox], [type=radio]), textarea, select) { width: 100%; min-width: 0; min-height: 36px; padding: 7px 10px; border: 1px solid #c3c6d4; border-radius: 5px; background-color: #fff; color: inherit; font: inherit; font-weight: 400; }
+.fq-form textarea { resize: vertical; line-height: 1.45; }
+.fq-form section > select { width: auto; max-width: 100%; }
+.fq-form small { color: var(--orb-texto-2); font-size: 13px; }
+.fq-marca { display: flex; align-items: center; gap: 8px; min-height: 28px; cursor: pointer; }
+.fq-marca input { flex: none; width: 17px; height: 17px; margin: 0; accent-color: #0073ea; }
+.fq-lista { display: grid; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.fq-pergunta { display: grid; gap: 7px; padding: 10px 12px 12px; border: 1px solid var(--orb-divisoria); border-radius: 8px; background: #fff; }
+.gq-dialogo .fq-pergunta header { justify-content: flex-start; gap: 2px; padding: 0; }
+.fq-pergunta header > span { flex: 1; min-width: 0; color: var(--orb-texto-2); font-size: 13px; overflow-wrap: anywhere; }
+.fq-pergunta header b { margin-right: 8px; color: var(--orb-texto); font-weight: 600; }
+.gq-dialogo .fq-pergunta header button { flex: none; width: 32px; height: 32px; font-size: 16px; }
+.fq-pergunta header button:disabled { opacity: .3; }
+@media (max-width: 560px) { .fq-cartao { padding: 14px; } .fq-acoes, .fq-acoes button { width: 100%; } }

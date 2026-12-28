@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import acesso, afazeres, agenda, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, feriados, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
+from . import acesso, afazeres, agenda, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, feriados, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -82,6 +82,8 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/transferir/", transferir.transferir, name="transferir"),
     path("api/v1/quadros/<uuid:quadro_id>/acesso/", acesso.api_acesso, name="api_acesso"),
     path("api/v1/quadros/<uuid:quadro_id>/regras/", automacoes.api_regras, name="api_regras"),
+    path("api/v1/quadros/<uuid:quadro_id>/formularios/<slug:aba>/", formularios.api_formulario, name="api_formulario"),
+    path("f/<slug:token>/", formularios.responder, name="responder"),
     path("api/v1/quadros/<uuid:quadro_id>/", views.api_quadro, name="api_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/eventos/", eventos_quadro, name="eventos_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),

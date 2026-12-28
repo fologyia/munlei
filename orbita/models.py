@@ -326,6 +326,7 @@ class Notificacao(models.Model):
         PRAZO = "prazo", "Prazo próximo"
         ATRASO = "atraso", "Prazo vencido"
         AUTOMACAO = "automacao", "Automação"
+        FORMULARIO = "formulario", "Resposta de formulário"
 
     destinatario = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="notificacoes")
     quadro = models.ForeignKey(Quadro, on_delete=models.SET_NULL, null=True, blank=True)
@@ -345,6 +346,33 @@ class Notificacao(models.Model):
             models.Index(fields=("destinatario", "-criada_em", "-id"), name="orb_notificacao_tempo"),
             models.Index(fields=("destinatario",), condition=models.Q(lida_em__isnull=True), name="orb_notificacao_pendente"),
         ]
+
+
+class Formulario(models.Model):
+    """As perguntas de uma aba "Formulário" e o link para responder. O formato de `config` é conferido em orbita.formularios."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="formularios")
+    aba = models.CharField(max_length=40)
+    token = models.CharField(max_length=43, unique=True)
+    aberto = models.BooleanField(default=True)
+    publico = models.BooleanField(default=False)
+    config = models.JSONField()
+    criado_em = models.DateTimeField(default=timezone.now)
+    criado_por = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("quadro", "aba"), name="orbita_formulario_da_aba")]
+
+
+class EnvioFormulario(models.Model):
+    """Uma resposta. `chave` vem da página e impede que um clique duplo crie duas tarefas."""
+    formulario = models.ForeignKey(Formulario, on_delete=models.CASCADE, related_name="envios")
+    chave = models.UUIDField()
+    tarefa = models.CharField(max_length=40)
+    em = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("formulario", "chave"), name="orbita_envio_unico")]
 
 
 class Automacao(models.Model):

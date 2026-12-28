@@ -179,6 +179,10 @@ class MotorTestes(SimpleTestCase):
         m = self.rodar([t("a"), t("b", status="parado")], [t("a", campos={"ok": "sim"}), t("b", status="parado")], r, doc=com_limite)
         self.assertEqual((m.tarefas[0]["status"], m.tarefas[0]["campos"], m.avisos), ("nao", {"ok": "sim"}, []))
         self.assertIn("Limite de 1", m.execucoes[0]["erro"])
+        # um limite que já estava estourado não trava as regras que não mexem nele
+        cheias = [t("a"), t("b", status="parado"), t("c", status="parado")]
+        m = self.rodar(cheias, [t("a", campos={"ok": "sim"}), *cheias[1:]], regra(quando("muda", campo="ok", valor="sim"), faz("campo", campo="obs", valor="x")), doc=com_limite)
+        self.assertEqual(m.tarefas[0]["campos"], {"ok": "sim", "obs": "x"})
         # quatro níveis abaixo da principal ainda cabem mais um; depois do sexto, não
         fila = [t("n0"), *[t(f"n{i}", pai=f"n{i - 1}") for i in range(1, 6)]]
         m = self.rodar(fila, [*fila[:5], fila[5] | {"status": "feito"}], regra(FEITO, faz("subitem", nome="Mais um")))

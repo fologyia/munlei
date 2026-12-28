@@ -69,7 +69,7 @@ no servidor, com permissão e coberto por teste.
 | Automações criadas pela pessoa | Feito | Agem só no próprio quadro; as de data e horário dependem do serviço `avisos` |
 | Convidado, leitor e quadro privado | Feito | Sem acesso por coluna ou por tarefa |
 | E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
-| Formulário com campos, link público e anexos | Falta | O atual pede nome e grupo |
+| Formulário com campos, link público e anexos | Feito | Sem perguntas condicionais e sem incorporar em outro site |
 | Integrações, API pública e webhooks | Falta | |
 
 ## Testes de aceite (seção 15)

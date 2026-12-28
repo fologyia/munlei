@@ -55,7 +55,7 @@ class AcessoTestes(TestCase):
     def enderecos(self, quadro):
         """Todas as rotas que se consegue montar para este quadro e esta área."""
         valores = {"equipe_id": self.equipe.id, "quadro_id": quadro.id, "projeto_id": self.projeto.id, "tarefa_id": "t1",
-                   "outro_id": quadro.id, "arquivo_id": quadro.id, "chave": "x", "token": "x" * 43, "uidb64": "x"}
+                   "outro_id": quadro.id, "arquivo_id": quadro.id, "chave": "x", "token": "x" * 43, "uidb64": "x", "aba": "x"}
         for rota in urls.urlpatterns:
             if not rota.name or rota.name in FORA:
                 continue

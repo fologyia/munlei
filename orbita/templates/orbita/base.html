@@ -56,7 +56,7 @@
             </div>
           </details>
         {% else %}
-          {% if request.resolver_match.url_name != 'entrar' %}
+          {% if request.resolver_match.url_name != 'entrar' and request.resolver_match.url_name != 'responder' %}
             <a class="orb-link" href="{% url 'entrar' %}">Entrar</a>
           {% endif %}
         {% endif %}

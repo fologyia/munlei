@@ -1,7 +1,7 @@
 {$ORB_DOMAIN} {
 	encode zstd gzip
 
-	@envio_arquivo path_regexp envio_arquivo ^/app/quadros/[^/]+/arquivos/(tarefa/[^/]+/)?$
+	@envio_arquivo path_regexp envio_arquivo ^(/app/quadros/[^/]+/arquivos/(tarefa/[^/]+/)?|/f/[^/]+/)$
 	request_body @envio_arquivo {
 		max_size 26MiB
 	}

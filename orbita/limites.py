@@ -10,13 +10,13 @@ from .models import Limite
 
 
 @transaction.atomic
-def permitido(assunto, *partes, usos, janela):
-    """Conta mais um uso e diz se ainda cabe em `usos` por `janela`. Só o resumo da chave é guardado, nunca o IP ou o e-mail."""
+def permitido(assunto, *partes, usos, janela, peso=1):
+    """Conta mais um uso (ou `peso`) e diz se ainda cabe em `usos` por `janela`. Só o resumo da chave é guardado, nunca o IP ou o e-mail."""
     agora = timezone.now()
     chave = sha256(":".join((assunto, *map(str, partes))).encode()).hexdigest()
     Limite.objects.filter(expira_em__lte=agora).delete()
     Limite.objects.get_or_create(chave=chave, defaults={"expira_em": agora + janela})
-    return Limite.objects.filter(chave=chave, usos__lt=usos).update(usos=F("usos") + 1) == 1
+    return Limite.objects.filter(chave=chave, usos__lte=usos - peso).update(usos=F("usos") + peso) == 1
 
 
 HORA, DIA = timedelta(hours=1), timedelta(days=1)

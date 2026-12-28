@@ -1,0 +1,32 @@
+/* A página de resposta de um formulário (responder.html). */
+.fr-pagina .orb-conteudo { max-width: 660px; }
+.fr-pagina .orb-card--form { justify-items: stretch; }
+.fr-pagina .orb-card--form h1 { overflow-wrap: anywhere; }
+.fr-pagina .orb-card--form > .orb-botao { justify-self: start; }
+.fr-descricao, .fr-final { line-height: 1.6; overflow-wrap: anywhere; }
+.fr-final { font-size: 1.1rem; }
+.fr-erro { padding: 11px 14px; border-radius: 6px; background: #fdecee; color: #a3232f; font-weight: 600; }
+.fr-form { display: grid; gap: 24px; }
+.fr-pergunta { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.fr-pergunta > label:not(.fr-opcao), .fr-pergunta > legend { padding: 0; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.fr-pergunta > legend { margin-bottom: 7px; }
+.fr-pergunta small { color: #5b5f70; font-size: .87rem; line-height: 1.45; }
+.fr-pergunta .fr-opcional { font-weight: 400; }
+.fr-obrigatoria { color: #c0243d; }
+.fr-pergunta > strong { color: #a3232f; font-size: .9rem; font-weight: 600; }
+.fr-pergunta :is(input:not([type=radio], [type=checkbox], [type=file]), textarea, select) { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #9a9fb3; border-radius: 6px; background-color: #fff; color: inherit; font: inherit; }
+.fr-pergunta textarea { resize: vertical; line-height: 1.5; }
+.fr-pergunta :is(input[type=date], input[type=time]) { max-width: 220px; }
+.fr-pergunta [aria-invalid=true] { border-color: #c0243d; }
+.fr-pergunta :is(input, textarea, select):focus-visible { outline: 2px solid #0073ea; outline-offset: 1px; }
+.fr-opcoes { display: grid; gap: 4px; }
+.fr-pergunta--nota .fr-opcoes { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.fr-opcao { display: flex; align-items: flex-start; gap: 10px; min-height: 36px; padding: 6px 0; line-height: 1.5; cursor: pointer; overflow-wrap: anywhere; }
+.fr-opcao input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: #0073ea; }
+.fr-pergunta input[type=file] { width: 100%; padding: 14px; border: 1px dashed #9a9fb3; border-radius: 6px; font: inherit; }
+.fr-arquivos { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: .92rem; overflow-wrap: anywhere; }
+.fr-arquivos:empty { display: none; }
+.fr-arquivos .is-erro { color: #a3232f; font-weight: 600; }
+.fr-site { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.fr-form .orb-botao { width: 100%; min-height: 46px; }
+.fr-form .orb-botao:disabled { opacity: .65; }

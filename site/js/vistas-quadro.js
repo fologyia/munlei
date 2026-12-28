@@ -81,6 +81,8 @@ window.criarVistasQuadro = function (ctx) {
   }
   const plano = ctx.plano || { disponivel: false, estado: {} };
   const P = () => plano.estado.dados;
+  // só nos quadros da equipe: na demonstração a aba continua sendo um cadastro simples
+  const formularios = window.criarFormularioQuadro?.({ raiz, desenhar: () => aba().tipo === 'formulario' && ctx.render(), grupoNome: (id) => dados().grupos.find((g) => g.id === id)?.nome || '' });
   const DIA = 86400000;
   const fmt = (n, casas = 1) =>
     n == null ? 'N/D' : Number(n).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
@@ -544,6 +546,7 @@ window.criarVistasQuadro = function (ctx) {
       case 'doc':
         return `<form class="qm-form qm-documento" data-form-doc><label>${esc(a.nome)}<textarea name="conteudo" rows="14" maxlength="20000" placeholder="Escreva um documento para este quadro…">${esc(a.conteudo || '')}</textarea></label><button class="qd-btn qd-btn--primario">Salvar documento</button></form>`;
       case 'formulario':
+        if (formularios) return formularios.html(a);
         return ctx.podePlanejar
           ? `<form class="qm-form qm-documento" data-form-tarefa><h3>Criar tarefa</h3>${entrada('Nome da tarefa', 'nome', '', 'text', 'required maxlength="120"')}${escolha(
               'Grupo',
