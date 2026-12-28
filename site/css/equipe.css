@@ -13,11 +13,6 @@
 .eq-vazio { display: grid; justify-items: start; gap: 10px; padding-block: 18px; }
 .eq-demo { justify-self: start; text-align: left; }
 .td-form .td-chips + p { margin-top: 8px; }
-.eq-convite { width: min(560px, calc(100vw - 32px)); }
-.eq-convite p strong { color: #323338; font-weight: 600; overflow-wrap: anywhere; }
-.eq-link { display: flex; gap: 8px; margin-top: 8px; }
-.eq-link > input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #f6f7fb; color: #323338; font: inherit; font-size: 14px; text-overflow: ellipsis; }
-.eq-link > .orb-botao { flex: none; }
 
 @container td (max-width: 1000px) {
   .orb-app--equipe .td-titulo > small { display: none; }
@@ -31,7 +26,6 @@
   .td-cel[data-rotulo]:has(> .td-vazio:only-child), .orb-app--equipe span.td-cel.td-vazio { display: none; }
   .td-cel[data-rotulo] > .td-campo { width: 52px; min-height: 30px; border-radius: 4px; box-shadow: inset 0 0 0 1px #d0d4e4; }
 }
-@media (max-width: 480px) { .eq-link { flex-wrap: wrap; } .eq-link > input { flex-basis: 100%; } }
 
 /* ---------- áreas de trabalho ---------- */
 .eq-equipes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr)); gap: 16px; margin-bottom: 16px; }

@@ -19,12 +19,13 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from .ajustes import uuid_ou_nada
 from .auditoria import Acao, Objeto, registrar
 from .avanco import folhas
 from .capacidade import PerfilCapacidade, dados_perfil
 from .documentos import responsaveis_da_tarefa
 from .forms import ConviteForm, NomeForm, ResponsavelSemAcessoForm
-from .models import Convite, Membro, Pessoa
+from .models import AcessoQuadro, Convite, Membro, Pessoa, Quadro
 from .quadros import salvar_documento
 from .status import STATUS, cancelada, encerrada, rotulos
 from .tempo_real import avisar_quadro
@@ -86,7 +87,7 @@ def montar(equipe, usuario, contexto):
 
 
 def convite_json(convite):
-    return {"id": convite.id, "email": convite.email, "expira_em": convite.expira_em.isoformat()}
+    return {"id": convite.id, "email": convite.email, "papel": convite.papel, "expira_em": convite.expira_em.isoformat()}
 
 
 # ---------------------------------------------------------------- gravação
@@ -109,7 +110,7 @@ def validado(form):
 
 def avisar_quadros(equipe):
     """Quem está com um quadro aberto recebe a lista de pessoas nova."""
-    for quadro_id in equipe.quadros.values_list("id", flat=True).iterator():
+    for quadro_id in Quadro.objects.filter(equipe=equipe).values_list("id", flat=True).iterator():
         avisar_quadro(quadro_id)
 
 
@@ -217,6 +218,7 @@ def remover(request, equipe, dados):
     registrar(equipe, request.user, Acao.EXCLUSAO, Objeto.MEMBRO, chave, pessoa.first_name,
               antes={"papel": membro.get_papel_display(), "email": pessoa.email})
     membro.delete()
+    AcessoQuadro.objects.filter(quadro__equipe=equipe, pessoa=pessoa).delete()
     if pessoa.email:
         encerrar_convites(request, equipe.convites.filter(email=pessoa.email), "Remoção do membro")
     for quadro in equipe.quadros.iterator(chunk_size=32):
@@ -237,16 +239,27 @@ def encerrar_convites(request, convites, motivo):
 
 
 def convidar(request, equipe, dados):
-    """O link só existe nesta resposta: o banco guarda apenas a assinatura dele."""
-    email = validado(ConviteForm(dados))["email"]
+    """O link só existe nesta resposta: o banco guarda apenas a assinatura dele.
+    {"quadro", "nivel"} abre um quadro para a pessoa assim que ela aceitar."""
+    limpos = validado(ConviteForm(dados))
+    email, papel, acessos = limpos["email"], limpos["papel"], None
+    if dados.get("quadro"):
+        quadro = equipe.quadros.filter(id=uuid_ou_nada(dados["quadro"])).first()
+        if quadro is None or dados.get("nivel") not in AcessoQuadro.Nivel.values:
+            raise ValidationError("Escolha o quadro e o que a pessoa pode fazer nele.")
+        acessos = {str(quadro.id): dados["nivel"]}
     if equipe.membros.filter(pessoa__email=email).exists():
         raise ValidationError("Esta pessoa já faz parte da equipe.")
+    if acessos:  # convidar para um segundo quadro soma ao convite que ainda não foi aceito
+        aberto = equipe.convites.filter(email=email, encerrado_em__isnull=True, expira_em__gt=timezone.now()).first()
+        if aberto:
+            acessos, papel = (aberto.acessos or {}) | acessos, aberto.papel
     encerrar_convites(request, equipe.convites.filter(email=email), "Substituído por um novo convite")
     token = secrets.token_urlsafe(32)
     convite = Convite.objects.create(
-        equipe=equipe, email=email, assinatura=assinar(token), expira_em=timezone.now() + VALIDADE_CONVITE)
+        equipe=equipe, email=email, papel=papel, acessos=acessos, assinatura=assinar(token), expira_em=timezone.now() + VALIDADE_CONVITE)
     registrar(equipe, request.user, Acao.CRIACAO, Objeto.CONVITE, convite.id, email,
-              depois={"email": email, "expira_em": timezone.localtime(convite.expira_em).strftime("%d/%m/%Y %H:%M")})
+              depois={"email": email, "papel": convite.get_papel_display(), "expira_em": timezone.localtime(convite.expira_em).strftime("%d/%m/%Y %H:%M")})
     return {"convite": convite_json(convite), "link": request.build_absolute_uri(reverse("aceitar_convite", args=[token]))}
 
 

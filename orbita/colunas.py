@@ -29,7 +29,7 @@ def historico(quadro):
     return resultado
 
 
-def espelhos(quadro, colunas):
+def espelhos(quadro, colunas, pessoa):
     conectores = [c["id"] for c in colunas if c["tipo"] == "quadro"]
     destinos = set()
     for tarefa in quadro.documento["tarefas"]:
@@ -41,7 +41,7 @@ def espelhos(quadro, colunas):
                 except ValueError:
                     continue  # valor anterior a uma conversão de coluna
     resultado = {}
-    outros = Quadro.objects.filter(equipe_id=quadro.equipe_id, id__in=destinos).exclude(pk=quadro.pk)
+    outros = Quadro.objects.para(pessoa).filter(equipe_id=quadro.equipe_id, id__in=destinos).exclude(pk=quadro.pk)
     for pk, doc in outros.values_list("id", "documento").iterator():
         principais = [t for t in doc["tarefas"] if not t.get("pai") and t["status"] != "cancelado"]
         resultado[str(pk)] = {
@@ -55,11 +55,11 @@ def espelhos(quadro, colunas):
 @login_required
 @require_GET
 def dados_colunas(request, quadro_id):
-    quadro = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user), pk=quadro_id)
+    quadro = get_object_or_404(Quadro.objects.para(request.user), pk=quadro_id)
     colunas = quadro.documento.get("layout", {}).get("colunas", [])
     tipos = {c["tipo"] for c in colunas}
     return JsonResponse({
         "historico": historico(quadro) if tipos & {"criacao", "atualizacao"} else {},
-        "espelhos": espelhos(quadro, colunas) if "espelho" in tipos else {},
-        "conexoes": conexoes(quadro, colunas),
+        "espelhos": espelhos(quadro, colunas, request.user) if "espelho" in tipos else {},
+        "conexoes": conexoes(quadro, colunas, request.user),
     })

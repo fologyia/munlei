@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from .acesso import eventos_visiveis
 from .auditoria import CAMPOS, Acao, Objeto, formatar_valor
 from .busca import simplificar
 from .metricas import inicio_do_dia
@@ -463,7 +464,7 @@ def ler_filtros(params, completo):
 
 
 def filtrar(equipe, filtros, completo):
-    eventos = equipe.eventos.all() if completo else equipe.eventos.filter(objeto__in=TRABALHO)
+    eventos = eventos_visiveis(equipe).all() if completo else eventos_visiveis(equipe).filter(objeto__in=TRABALHO)
     if filtros["quadro"]:
         eventos = eventos.filter(quadro_id__in=filtros["quadro"])
     if filtros["objeto"]:
@@ -504,14 +505,14 @@ def filtrar(equipe, filtros, completo):
 
 def pessoas_da_atividade(equipe):
     """{id: (nome, observação)} de quem está na equipe e de quem já saiu."""
-    sairam = equipe.eventos.filter(objeto=Objeto.MEMBRO, acao=Acao.EXCLUSAO).order_by("id").values_list("alvo_id", "alvo_nome")
+    sairam = eventos_visiveis(equipe).filter(objeto=Objeto.MEMBRO, acao=Acao.EXCLUSAO).order_by("id").values_list("alvo_id", "alvo_nome")
     return {pessoa: (nome, "Saiu da equipe") for pessoa, nome in sairam} | {
         str(pessoa): (nome, "") for pessoa, nome in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
 
 
 def opcoes_dos_filtros(equipe, completo):
     if completo:
-        autores = equipe.eventos.values_list("autor_id", "autor_nome", "autor_email").order_by("autor_nome", "autor_email", "autor_id").distinct()
+        autores = eventos_visiveis(equipe).values_list("autor_id", "autor_nome", "autor_email").order_by("autor_nome", "autor_email", "autor_id").distinct()
         pessoas = {str(pessoa): (nome, email) for pessoa, nome, email in autores}
     else:
         pessoas = pessoas_da_atividade(equipe)
@@ -579,7 +580,7 @@ def api_atividade(request, equipe_id):
         return int(texto)
 
     def marco(nome):
-        return equipe.eventos.filter(id=chave(nome)).values_list("ocorrido_em", "autor_id").first() or (None, None)
+        return eventos_visiveis(equipe).filter(id=chave(nome)).values_list("ocorrido_em", "autor_id").first() or (None, None)
 
     try:
         filtros = ler_filtros(request.GET, completo)

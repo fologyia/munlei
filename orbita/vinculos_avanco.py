@@ -88,7 +88,7 @@ def erro(mensagem, status=400):
 def api_vinculo_avanco(request, quadro_id, tarefa_id):
     """GET lista os quadros possíveis (e, com ?quadro=, as linhas dele); POST liga ({quadro, tarefa}) ou desliga ({remover: true})."""
     enviando = request.method == "POST"
-    base = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
         dados = ler_json(request) if enviando else {"quadro": request.GET.get("quadro")}
     except ValidationError as falha:

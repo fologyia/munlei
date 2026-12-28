@@ -29,7 +29,7 @@ def ligadas(valor):
     return [v for v in str(valor or "").split(",") if v]
 
 
-def conexoes(quadro, colunas):
+def conexoes(quadro, colunas, pessoa):
     """{id do quadro: resumo} com as tarefas citadas nas colunas "Conectar tarefas"."""
     pedidos = {}
     for coluna in colunas:
@@ -39,12 +39,12 @@ def conexoes(quadro, colunas):
                 ids.update(ligadas(tarefa.get("campos", {}).get(coluna["id"])))
     if not pedidos:
         return {}
-    outros = Quadro.objects.filter(equipe_id=quadro.equipe_id, id__in=pedidos).values_list("id", "documento")
+    outros = Quadro.objects.para(pessoa).filter(equipe_id=quadro.equipe_id, id__in=pedidos).values_list("id", "documento")
     return {str(pk): resumir(pk, doc, pedidos[str(pk)]) for pk, doc in outros}
 
 
 def quadro_do_usuario(request, quadro_id):
-    return get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user), pk=quadro_id)
+    return get_object_or_404(Quadro.objects.para(request.user), pk=quadro_id)
 
 
 @never_cache
@@ -53,7 +53,7 @@ def quadro_do_usuario(request, quadro_id):
 def tarefas_para_conectar(request, quadro_id, outro_id):
     """As tarefas de outro quadro da equipe, para escolher quais conectar."""
     quadro = quadro_do_usuario(request, quadro_id)
-    outro = get_object_or_404(Quadro.objects.filter(equipe_id=quadro.equipe_id), pk=outro_id)
+    outro = get_object_or_404(Quadro.objects.para(request.user).filter(equipe_id=quadro.equipe_id), pk=outro_id)
     doc, nomes = outro.documento, rotulos(outro.documento)
     grupos, tarefas = {g["id"]: g["nome"] for g in doc["grupos"]}, {t["id"]: t["nome"] for t in doc["tarefas"]}
     return JsonResponse({
@@ -70,5 +70,5 @@ def dados_painel(request, quadro_id):
     """Os outros quadros de um painel. Quem não existe mais, ou saiu da equipe, fica de fora."""
     quadro = quadro_do_usuario(request, quadro_id)
     ids = {chave for bruto in request.GET.get("quadros", "").split(",")[:MAX_QUADROS_PAINEL] if (chave := uuid_ou_nada(bruto))}
-    outros = Quadro.objects.filter(equipe_id=quadro.equipe_id, id__in=ids).exclude(pk=quadro.pk).values_list("id", "documento")
+    outros = Quadro.objects.para(request.user).filter(equipe_id=quadro.equipe_id, id__in=ids).exclude(pk=quadro.pk).values_list("id", "documento")
     return JsonResponse({"quadros": {str(pk): resumir(pk, doc) for pk, doc in outros}})

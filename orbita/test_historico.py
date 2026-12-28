@@ -275,9 +275,9 @@ class HistoricoTestes(TestCase):
     def test_consultas_nao_crescem_com_a_lista(self):
         quadro = self.quadro(*(t(f"t{i}") for i in range(12)))
         self.editar(quadro, "t0", status="feito")
-        with self.assertNumQueries(8):
+        with self.assertNumQueries(9):
             self.ler()
         for i in range(1, 12):
             self.editar(quadro, f"t{i}", status="feito")
-        with self.assertNumQueries(8):
+        with self.assertNumQueries(9):
             self.assertEqual(len(self.ler()["lotes"]), 12)

@@ -15,6 +15,8 @@
     sem: { nome: 'Só com o nome, sem acesso', cor: '#7c8092' }, convites: { nome: 'Convites em aberto', cor: '#c27a00' },
   };
   const PAPEIS = {
+    convidado: { nome: 'Convidado', cor: '#9a5b13', nota: 'Vê só os quadros compartilhados com ele' },
+    leitor: { nome: 'Leitor', cor: '#7c8092', nota: 'Vê tudo o que é aberto, sem alterar nada' },
     membro: { nome: 'Membro', cor: '#66707f', nota: 'Atualiza as tarefas e lança horas' },
     planejador: { nome: 'Planejador', cor: '#037f4c', nota: 'Cria quadros, atribui e planeja' },
     admin: { nome: 'Administrador', cor: '#0060b9', nota: 'Planeja e vê métricas e histórico' },
@@ -97,40 +99,14 @@
   }
 
   // ------------------------------------------------------------ convites
-  async function convidar(email, botao) {
-    const resposta = await agora({ acao: 'convidar', email }, botao);
+  async function convidar(email, botao, papel = 'membro') {
+    const resposta = await agora({ acao: 'convidar', email, papel }, botao);
     if (!resposta) return false;
     E.convites = [...E.convites.filter((c) => c.email !== resposta.convite.email), resposta.convite].sort((a, b) => a.email.localeCompare(b.email));
     recolhidos.delete('convites');
     desenhar();
-    mostrarLink(resposta.convite.email, resposta.link);
+    window.orbita.mostrarConvite(resposta, `a equipe ${E.nome}`);
     return true;
-  }
-  /** O link só aparece uma vez: fica numa janela, que não some com um clique fora. */
-  function mostrarLink(email, link) {
-    const janela = document.createElement('dialog');
-    const assunto = encodeURIComponent(`Convite para a equipe ${E.nome} no Órbita`), corpo = encodeURIComponent(`Olá! Use este link para entrar na equipe ${E.nome} no Órbita:\n\n${link}\n\nEle vale por 7 dias.`);
-    janela.className = 'orb-dialogo eq-convite';
-    janela.setAttribute('aria-labelledby', 'eq-convite-titulo');
-    janela.innerHTML = `<form method="dialog"><h2 id="eq-convite-titulo">Convite pronto</h2>
-      <p>Envie este link para <strong>${esc(email)}</strong>. Ele vale por 7 dias, serve só para esse e-mail e não aparece de novo aqui. O Órbita não envia o convite sozinho.</p>
-      <div class="eq-link"><input type="url" readonly value="${esc(link)}" aria-label="Link do convite"><button type="button" class="orb-botao" data-copiar>Copiar link</button></div>
-      <footer><a class="orb-botao orb-botao--secundario" href="mailto:${encodeURIComponent(email)}?subject=${assunto}&body=${corpo}">Abrir no meu e-mail</a><button class="orb-botao orb-botao--secundario">Fechar</button></footer></form>`;
-    document.body.append(janela);
-    janela.showModal();
-    const campo = janela.querySelector('input'), copiar = janela.querySelector('[data-copiar]');
-    copiar.focus();
-    copiar.addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(link);
-        copiar.textContent = 'Copiado';
-      } catch {
-        campo.focus();
-        campo.select();
-        copiar.textContent = 'Selecionado: copie com Ctrl C';
-      }
-    });
-    janela.addEventListener('close', () => janela.remove());
   }
   const emailValido = (texto) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(texto);
 
@@ -170,7 +146,7 @@
       ${opcoes(`p:${p.id}`, p.nome)}</li>`;
   }
   const linhaConvite = (c) => `<li class="td-linha" data-item="c:${c.id}">
-      <div class="td-nome"><span class="td-titulo"><span>${esc(c.email)}</span></span></div>
+      <div class="td-nome"><span class="td-titulo"><span>${esc(c.email)}</span><small>${PAPEIS[c.papel]?.nome || ''}</small></span></div>
       <span class="td-cel" data-rotulo="Vale até">${new Date(c.expira_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
       ${opcoes(`c:${c.id}`, c.email)}</li>`;
 
@@ -276,12 +252,13 @@
     const pop = popover(b, {
       classe: 'td-form', rotulo: 'Convidar pessoa',
       html: `<form><strong>Convidar para a equipe</strong><label><span>E-mail da pessoa</span><input type="email" name="email" maxlength="254" required autofocus autocomplete="off" placeholder="nome@empresa.com"></label>
-        <p>Você recebe um link para enviar. Quem entra começa como Membro, e o papel muda na lista.</p><footer><button class="orb-botao">Gerar convite</button></footer></form>`,
+        <label>Papel<select name="papel">${['membro', 'leitor', 'convidado', 'planejador', 'admin'].map((id) => `<option value="${id}">${PAPEIS[id].nome}: ${PAPEIS[id].nota.toLowerCase()}</option>`).join('')}</select></label>
+        <p>Você recebe um link para enviar. O papel pode mudar depois, na lista.</p><footer><button class="orb-botao">Gerar convite</button></footer></form>`,
     });
     pop?.el.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const { email } = e.target.elements;
-      if (await convidar(email.value.trim(), e.target.querySelector('footer button'))) pop.fechar();
+      if (await convidar(email.value.trim(), e.target.querySelector('footer button'), e.target.querySelector('[name=papel]').value)) pop.fechar();
       else email.focus();
     });
   }
@@ -313,7 +290,7 @@
     } else {
       const c = E.convites.find((x) => x.id === Number(id));
       tela.menu(b, `Opções do convite de ${c.email}`, [{ op: 'outro', nome: 'Gerar outro link' }, '-', { op: 'revogar', nome: 'Cancelar o convite', perigo: true }], (op) => {
-        if (op === 'outro') { void convidar(c.email); return; }
+        if (op === 'outro') { void convidar(c.email, null, c.papel); return; }
         E.convites = E.convites.filter((x) => x !== c);
         fila.enviar(API, { acao: 'revogar', convite: c.id });
         desenhar();

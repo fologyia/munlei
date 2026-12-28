@@ -195,8 +195,7 @@ def apresentar_arquivo(arquivo, pode_remover):
 @login_required
 @require_GET
 def arquivos_resumo(request, quadro_id):
-    quadro = get_object_or_404(Quadro.objects.only("id", "arquivos_revisao"), id=quadro_id,
-                               equipe__membros__pessoa=request.user)
+    quadro = get_object_or_404(Quadro.objects.para(request.user).only("id", "arquivos_revisao"), id=quadro_id)
     return JsonResponse(resumo_arquivos(quadro))
 
 
@@ -204,8 +203,7 @@ def arquivos_resumo(request, quadro_id):
 @login_required
 @require_http_methods(["GET", "POST"])
 def arquivos_tarefa(request, quadro_id, tarefa_id):
-    quadro = get_object_or_404(Quadro.objects.select_related("equipe"), id=quadro_id,
-                               equipe__membros__pessoa=request.user)
+    quadro = get_object_or_404(Quadro.objects.para(request.user).select_related("equipe"), id=quadro_id)
     tarefa = next((item for item in quadro.documento["tarefas"] if item["id"] == tarefa_id), None)
     if tarefa is None:
         return JsonResponse({"erro": "Esta tarefa foi removida ou não está disponível."}, status=404)
@@ -276,7 +274,7 @@ def arquivos_tarefa(request, quadro_id, tarefa_id):
 @login_required
 @require_http_methods(["GET", "POST"])
 def arquivos_quadro(request, quadro_id):
-    quadro = get_object_or_404(Quadro.objects.select_related("equipe"), id=quadro_id, equipe__membros__pessoa=request.user)
+    quadro = get_object_or_404(Quadro.objects.para(request.user).select_related("equipe"), id=quadro_id)
     tarefas = {tarefa["id"]: tarefa["nome"] for tarefa in quadro.documento["tarefas"]}
     enviando = request.method == "POST"
     filtros = FiltroArquivos(request.GET, tarefas=tarefas, auto_id="filtro_%s")
@@ -324,8 +322,7 @@ def arquivos_quadro(request, quadro_id):
 @require_safe
 def baixar_arquivo(request, quadro_id, arquivo_id):
     arquivo = get_object_or_404(ArquivoQuadro, id=arquivo_id, quadro_id=quadro_id,
-                                quadro__estado=Quadro.Estado.ATIVO, quadro__modelo_quadro=False,
-                                quadro__equipe__estado=Equipe.Estado.ATIVA, quadro__equipe__membros__pessoa=request.user)
+                                quadro__in=Quadro.objects.para(request.user))
     try:
         conteudo = arquivo.conteudo.open("rb")
     except FileNotFoundError as erro:
@@ -351,7 +348,7 @@ async def blocos_do_arquivo(conteudo):
 @login_required
 @require_POST
 def excluir_arquivo(request, quadro_id, arquivo_id):
-    quadro = get_object_or_404(Quadro.objects.only("equipe_id"), id=quadro_id, equipe__membros__pessoa=request.user)
+    quadro = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     with transaction.atomic():
         equipe = equipe_do_usuario(request.user, quadro.equipe_id, bloquear=True)
         quadro = get_object_or_404(equipe.quadros, id=quadro_id)

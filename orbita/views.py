@@ -11,7 +11,7 @@ from django.contrib.auth.views import LoginView
 from django.core.exceptions import RequestDataTooBig, ValidationError
 from django.core.handlers.asgi import ASGIRequest
 from django.db import IntegrityError, connection, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, Exists, OuterRef, Q
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -23,6 +23,7 @@ from django.utils.functional import SimpleLazyObject
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from .acesso import com_acesso, dar_acessos, filtro
 from .auditoria import Acao, Objeto, registrar, registrar_quadro
 from .conversas import agir
 from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_documento
@@ -96,6 +97,7 @@ def equipe_do_usuario(pessoa, equipe_id, *, dono=False, administrador=False, pla
     if dono and equipe.dono_id != pessoa.id:
         raise Http404
     membro = get_object_or_404(equipe.membros, pessoa=pessoa)
+    equipe.visto_por = pessoa  # daqui em diante, equipe.quadros traz só o que esta pessoa vê
     if equipe.dono_id != pessoa.id:
         if administrador and membro.papel != Membro.Papel.ADMIN:
             raise Http404
@@ -105,17 +107,21 @@ def equipe_do_usuario(pessoa, equipe_id, *, dono=False, administrador=False, pla
 
 
 def quadros_da_equipe(equipe):
-    return list(equipe.quadros.order_by("documento__titulo").values("id", "documento__titulo"))
+    return list(equipe.quadros.order_by("documento__titulo").values("id", "documento__titulo", "privado"))
 
 
 def contexto_equipe(request, equipe):
     dono = equipe.dono_id == request.user.id
+    equipe.visto_por = request.user
     papel = None if dono else equipe.membros.filter(pessoa=request.user).values_list("papel", flat=True).first()
     return {
         "equipe": equipe,
         "dono": dono,
         "administrador": dono or papel == Membro.Papel.ADMIN,
         "planejador": dono or papel in PAPEIS_PLANEJAMENTO,
+        "convidado": papel == Membro.Papel.CONVIDADO,
+        "leitor": papel == Membro.Papel.LEITOR,
+        "muda": papel not in (Membro.Papel.CONVIDADO, Membro.Papel.LEITOR),
         # preguiçosos: as APIs usam este contexto só para conferir o papel, sem desenhar a barra lateral
         "quadros_equipe": SimpleLazyObject(lambda: quadros_da_equipe(equipe)),
         "areas_de_trabalho": SimpleLazyObject(
@@ -145,6 +151,14 @@ def pessoas_da_equipe(equipe):
     ]
 
 
+def vistas_por(pessoa, quadro, pessoas):
+    """O convidado vê os nomes de quem está no quadro, não os da área inteira."""
+    if not quadro.equipe.membros.filter(pessoa=pessoa, papel=Membro.Papel.CONVIDADO).exists():
+        return pessoas
+    presentes = {str(p) for p in com_acesso(quadro)} | {p for t in quadro.documento["tarefas"] for p in responsaveis_da_tarefa(t)}
+    return [p for p in pessoas if p["id"] in presentes]
+
+
 def estado_quadro(quadro, pessoas):
     estado = {"documento": quadro.documento, "revisao": quadro.revisao, "pessoas": pessoas}
     if arquivo := resumo_arquivo(quadro):
@@ -166,10 +180,10 @@ def resposta_quadro(quadro, pessoas, *, status=200):
 def consultar_quadro(request, permitidos, quadro_id):
     if "If-None-Match" not in request.headers:
         quadro = get_object_or_404(permitidos, id=quadro_id)
-        return resposta_quadro(quadro, pessoas_da_equipe(quadro.equipe_id))
+        return resposta_quadro(quadro, vistas_por(request.user, quadro, pessoas_da_equipe(quadro.equipe_id)))
 
     resumo = get_object_or_404(permitidos.only("id", "equipe_id", "revisao", "arquivos_revisao"), id=quadro_id)
-    pessoas = pessoas_da_equipe(resumo.equipe_id)
+    pessoas = vistas_por(request.user, resumo, pessoas_da_equipe(resumo.equipe_id))
     etiqueta = etag_quadro(resumo, pessoas)
     condicional = get_conditional_response(request, etag=etiqueta)
     if condicional is not None:
@@ -187,7 +201,7 @@ def consultar_quadro(request, permitidos, quadro_id):
 def app(request):
     if request.method == "GET" and request.GET.get("abrir") == "1":
         ultimo = request.session.get("ultimo_quadro")
-        quadros = Quadro.objects.filter(equipe__membros__pessoa=request.user)
+        quadros = Quadro.objects.para(request.user)
         escolhido = quadros.filter(id=ultimo).first() if ultimo else None
         escolhido = escolhido or quadros.order_by("-modificado_em", "id").first()
         if escolhido:
@@ -209,9 +223,17 @@ def app(request):
     else:
         aba = "ativas"
         areas = Equipe.objects.filter(id__in=request.user.participacoes.values("equipe"))
+    visiveis = Q(quadros__estado=Quadro.Estado.ATIVO, quadros__modelo_quadro=False, quadros__in=Quadro.todos.filter(filtro(request.user)))
     areas = areas.annotate(
-        total_quadros=Count("quadros", distinct=True, filter=Q(quadros__estado=Quadro.Estado.ATIVO, quadros__modelo_quadro=False)),
-        total_pessoas=Count("membros", distinct=True)).order_by("nome", "id")
+        total_quadros=Count("quadros", distinct=True, filter=visiveis), total_pessoas=Count("membros", distinct=True),
+        convidado=Exists(Membro.objects.filter(equipe=OuterRef("pk"), pessoa=request.user, papel=Membro.Papel.CONVIDADO)),
+    ).order_by("nome", "id")
+    partilhados = {}  # o convidado não tem a página da área: os quadros dele aparecem aqui
+    for chave, area, titulo in Quadro.objects.para(request.user).filter(equipe__in=[a for a in areas if a.convidado]).order_by(
+            "documento__titulo", "id").values_list("id", "equipe", "documento__titulo"):
+        partilhados.setdefault(area, []).append({"id": chave, "titulo": titulo})
+    for area in areas:
+        area.partilhados = partilhados.get(area.id, [])
     return render(request, "orbita/equipes.html", {
         "areas_pagina": True, "aba": aba, "areas": areas, "form": form,
         "nova": request.GET.get("nova") == "1" or request.method == "POST",
@@ -241,12 +263,14 @@ def criar_quadro(request, equipe_id):
 @require_GET
 def quadro(request, quadro_id):
     quadro = get_object_or_404(
-        Quadro.objects.select_related("equipe", "projeto"), id=quadro_id, equipe__membros__pessoa=request.user
+        Quadro.objects.para(request.user).select_related("equipe", "projeto"), id=quadro_id
     )
-    pessoas = pessoas_da_equipe(quadro.equipe)
+    pessoas = vistas_por(request.user, quadro, pessoas_da_equipe(quadro.equipe))
     request.session["ultimo_quadro"] = str(quadro.id)
-    return render(request, "orbita/quadro.html", contexto_equipe(request, quadro.equipe) | {
+    contexto, edita = contexto_equipe(request, quadro.equipe), request.nivel_no_quadro == "editar"
+    return render(request, "orbita/quadro.html", contexto | {
         "quadro": quadro,
+        "edita": edita, "planeja_aqui": edita and contexto["planejador"],
         "estado": estado_quadro(quadro, pessoas),
         "resumo_arquivos": resumo_arquivos(quadro),
         "eventos_ativos": isinstance(request, ASGIRequest),
@@ -293,7 +317,8 @@ def aceitar_convite(request, token):
                 return pagina_convite(request, erro="Este convite venceu ou já foi encerrado.", status=410)
             if not autenticado:
                 pessoa = form.save()
-            membro, entrou = Membro.objects.get_or_create(equipe_id=convite.equipe_id, pessoa=pessoa)
+            membro, entrou = Membro.objects.get_or_create(equipe_id=convite.equipe_id, pessoa=pessoa, defaults={"papel": convite.papel})
+            dar_acessos(convite, pessoa)
             convite.encerrado_em = timezone.now()
             convite.save(update_fields=["encerrado_em"])
             registrar(convite.equipe, pessoa, Acao.ACEITACAO, Objeto.CONVITE, convite.id, convite.email,
@@ -307,6 +332,8 @@ def aceitar_convite(request, token):
         raise
     if not autenticado:
         login(request, pessoa, backend="django.contrib.auth.backends.ModelBackend")
+    if convite.papel == Membro.Papel.CONVIDADO:
+        return redirect(f"{reverse('app')}?abrir=1")
     return redirect("equipe", convite.equipe_id)
 
 
@@ -315,6 +342,10 @@ def planejamento_alterado(anterior, documento):
     def mapa(doc):
         return {t["id"]: (responsaveis_da_tarefa(t), *(t.get(campo) for campo in ("cargo", "dias", "peso", "hh", "pai", "marco", "recorrencia"))) for t in doc["tarefas"]}
     return mapa(anterior) != mapa(documento)
+
+
+def respostas_para(pessoa):
+    return lambda quadro, pessoas, status=200: resposta_quadro(quadro, vistas_por(pessoa, quadro, pessoas), status=status)
 
 
 def ler_json(request):
@@ -362,11 +393,11 @@ def importar_quadro(request, equipe_id):
 def api_quadro(request, quadro_id):
     if not request.user.is_authenticated:
         return api_login()
-    permitidos = Quadro.objects.filter(equipe__membros__pessoa=request.user)
+    permitidos = Quadro.objects.para(request.user)
     if request.method == "GET":
         return consultar_quadro(request, permitidos, quadro_id)
 
-    acesso = get_object_or_404(permitidos.only("equipe_id"), id=quadro_id)
+    acesso, responder = get_object_or_404(permitidos.only("equipe_id"), id=quadro_id), respostas_para(request.user)
     try:
         dados = ler_json(request)
         revisao = dados.get("revisao")
@@ -383,9 +414,9 @@ def api_quadro(request, quadro_id):
         anterior = quadro.documento
         pessoas = pessoas_da_equipe(equipe)
         if quadro.ultima_operacao == operacao and revisao == quadro.revisao - 1:
-            return resposta_quadro(quadro, pessoas)
+            return responder(quadro, pessoas)
         if quadro.revisao != revisao:
-            return resposta_quadro(quadro, pessoas, status=409)
+            return responder(quadro, pessoas, status=409)
         try:
             documento = validar_documento(
                 dados.get("documento"), {pessoa["id"] for pessoa in pessoas}, preservar_vinculos_de=anterior, autor_atual=request.user.first_name or "Membro",
@@ -399,8 +430,8 @@ def api_quadro(request, quadro_id):
             salvar_documento(quadro, documento, request.user, {pessoa["id"]: pessoa["nome"] for pessoa in pessoas}, operacao=operacao)
         except RevisaoDesatualizada:
             quadro.refresh_from_db()
-            return resposta_quadro(quadro, pessoas, status=409)
-    return resposta_quadro(quadro, pessoas)
+            return responder(quadro, pessoas, status=409)
+    return responder(quadro, pessoas)
 
 
 PRESENCA_SEGUNDOS = 45
@@ -426,8 +457,8 @@ def api_operacoes(request, quadro_id):
     """Aplica operações pequenas sobre a versão atual do quadro (ver orbita.operacoes)."""
     if not request.user.is_authenticated:
         return api_login()
-    permitidos = Quadro.objects.filter(equipe__membros__pessoa=request.user)
-    acesso = get_object_or_404(permitidos.only("equipe_id"), id=quadro_id)
+    permitidos = Quadro.objects.para(request.user)
+    acesso, responder = get_object_or_404(permitidos.only("equipe_id"), id=quadro_id), respostas_para(request.user)
     try:
         dados = ler_json(request)
         operacao = uuid.UUID(dados["operacao"])
@@ -441,7 +472,7 @@ def api_operacoes(request, quadro_id):
         quadro = get_object_or_404(equipe.quadros, id=quadro_id)
         pessoas = pessoas_da_equipe(equipe)
         if quadro.ultima_operacao == operacao:
-            return resposta_quadro(quadro, pessoas)
+            return responder(quadro, pessoas)
         anterior = quadro.documento
         arquivar = restaurar = None
         try:
@@ -465,7 +496,7 @@ def api_operacoes(request, quadro_id):
             elif isinstance(unica, dict) and unica.get("tipo") == "conversa":
                 alterado = agir(anterior, unica, request.user.first_name or "Membro", request.user.id, contexto_equipe(request, equipe)["planejador"])
                 salvar_documento(quadro, alterado, request.user, {pessoa["id"]: pessoa["nome"] for pessoa in pessoas}, operacao=operacao)
-                return resposta_quadro(quadro, pessoas)
+                return responder(quadro, pessoas)
             else:
                 alterado = aplicar_operacoes(anterior, operacoes, request.user.id)
             documento = validar_documento(
@@ -473,7 +504,7 @@ def api_operacoes(request, quadro_id):
                 autor_atual=request.user.first_name or "Membro", autor_id=request.user.id, excluidas=quadro.excluidas, restaurar=restaurar,
             )
         except ConflitoOperacao:
-            return resposta_quadro(quadro, pessoas, status=409)
+            return responder(quadro, pessoas, status=409)
         except ValidationError as erro:
             return erro_documento(erro)
         if not contexto_equipe(request, equipe)["planejador"] and planejamento_alterado(anterior, documento):
@@ -483,8 +514,8 @@ def api_operacoes(request, quadro_id):
                              operacao=operacao, arquivar=arquivar)
         except RevisaoDesatualizada:
             quadro.refresh_from_db()
-            return resposta_quadro(quadro, pessoas, status=409)
-    return resposta_quadro(quadro, pessoas)
+            return responder(quadro, pessoas, status=409)
+    return responder(quadro, pessoas)
 
 
 @never_cache
@@ -493,7 +524,7 @@ def api_presenca(request, quadro_id):
     """Registra quem está com o quadro aberto (e a célula em foco) e lista os demais."""
     if not request.user.is_authenticated:
         return api_login()
-    quadro = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("id"), id=quadro_id)
+    quadro = get_object_or_404(Quadro.objects.para(request.user).only("id"), id=quadro_id)
     try:
         foco = ler_json(request).get("foco") or ""
     except (ValidationError, AttributeError):

@@ -20,7 +20,7 @@ def data_de_status(valor):
 
 
 def para_aba(request, quadro_id, visao):
-    get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("id"), id=quadro_id)
+    get_object_or_404(Quadro.objects.para(request.user).only("id"), id=quadro_id)
     return redirect(reverse("quadro", args=[quadro_id], query={"visao": visao}))
 
 

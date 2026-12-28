@@ -30,6 +30,7 @@ CAMPOS = {
     "pai": "Tarefa principal",
     "posicao": "Posição",
     "papel": "Papel",
+    "acesso": "Acesso",
     "email": "E-mail",
     "expira_em": "Validade",
     "situacao": "Situação",

@@ -15,13 +15,14 @@
 {% endblock %}
 {% block conteudo %}
 <div class="orb-quadro__barra">
+  {% if planeja_aqui %}<button type="button" class="qd-btn qd-btn--contorno aq-abrir" data-compartilhar aria-haspopup="dialog">{% include "orbita/icone.html" with nome="convite" only %}Compartilhar</button>{% endif %}
   <details class="orb-acoes-quadro"><summary title="Opções do quadro">Opções do quadro</summary><div class="orb-relatorio-nav gq-menu" data-gestao="{% url 'gerir_quadro' equipe.id quadro.id %}" data-id-quadro="{{ quadro.id }}">
     <strong>Opções do quadro</strong>
     <button type="button" data-mod="registro">{% include "orbita/icone.html" with nome="historico" only %}Registro do quadro</button>
-    <a href="{% url 'equipe' equipe.id %}">{% include "orbita/icone.html" with nome="equipes" only %}Pessoas e permissões</a>
-    <details class="gq-atalhos"><summary>{% include "orbita/icone.html" with nome="opcoes" only %}Mais ferramentas</summary>
+    {% if not convidado %}<a href="{% url 'equipe' equipe.id %}">{% include "orbita/icone.html" with nome="equipes" only %}Pessoas e permissões</a>{% endif %}
+    {% if not convidado %}<details class="gq-atalhos"><summary>{% include "orbita/icone.html" with nome="opcoes" only %}Mais ferramentas</summary>
       <a href="{% url 'equipe' quadro.equipe_id %}" class="orb-voltar orb-quadro__voltar">Quadros de {{ quadro.equipe.nome }}</a>
-      {% if planejador %}
+      {% if planeja_aqui %}
         <a href="{% url 'planejar_tarefas' equipe.id %}?quadro={{ quadro.id }}" class="orb-link">Planejamento do quadro</a>
         <a href="{% url 'replanejar' quadro.id %}" class="orb-link">Planejar etapas</a>
       {% endif %}
@@ -31,15 +32,15 @@
       <a href="{% url 'arquivos_quadro' quadro.id %}" class="orb-link">Arquivos</a>
       <a href="{% url 'assistente' quadro.equipe_id %}?quadro={{ quadro.id }}" class="orb-link">Consultar assistente</a>
       <button type="button" class="orb-link" data-acao="atalhos">Atalhos do teclado</button>
-    </details>
+    </details>{% endif %}
     <hr>
-    {% include "orbita/_menu_quadro.html" %}
+    {% include "orbita/_menu_quadro.html" with muda=edita planejador=planeja_aqui %}
   </div></details>
-  <div id="qd-compartilhado" data-colunas="{% url 'dados_colunas' quadro.id %}" data-conectar="{% url 'tarefas_para_conectar' quadro.id '00000000-0000-0000-0000-000000000000' %}" data-painel-quadros="{% url 'dados_painel' quadro.id %}"{% if planejador %} data-transferir="{% url 'transferir' quadro.id %}"{% endif %} data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planejador %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"
+  <div id="qd-compartilhado" data-colunas="{% url 'dados_colunas' quadro.id %}" data-conectar="{% url 'tarefas_para_conectar' quadro.id '00000000-0000-0000-0000-000000000000' %}" data-painel-quadros="{% url 'dados_painel' quadro.id %}"{% if planeja_aqui %} data-transferir="{% url 'transferir' quadro.id %}"{% endif %} data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}"{% if planeja_aqui %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"
        {% if eventos_ativos %}data-eventos="{% url 'eventos_quadro' quadro.id %}"{% endif %}
        data-quadro="{{ quadro.id }}" data-pessoa="{{ request.user.id }}" data-autor="{{ request.user.first_name|default:'Membro' }}" data-etag="{{ etag }}"
        {% if email_atualizacoes %}data-email-url="{% url 'link_email_tarefa' quadro.id '__tarefa__' %}"{% endif %}
-       data-planejador="{{ planejador|yesno:'sim,nao' }}"{% if planejador %} data-criar-responsavel="{% url 'criar_responsavel' equipe.id %}"{% endif %}>
+       {% if convidado %}data-convidado {% endif %}data-edita="{{ edita|yesno:'sim,nao' }}"{% if planeja_aqui %} data-acesso="{% url 'api_acesso' quadro.id %}" data-pessoas="{% url 'api_pessoas' equipe.id %}"{% endif %} data-planejador="{{ planeja_aqui|yesno:'sim,nao' }}"{% if planeja_aqui %} data-criar-responsavel="{% url 'criar_responsavel' equipe.id %}"{% endif %}>
     {% csrf_token %}
     <p class="orb-sincronia" role="status">Quadro compartilhado</p>
     <button type="button" class="orb-link" data-recarregar hidden>Carregar versão atual</button>
@@ -60,6 +61,7 @@
 </dialog>
 {% endblock %}
 {% block scripts %}
+<script src="{% estatico 'js/acesso-quadro.js' %}" defer></script>
 <script src="{% estatico 'js/quadro-remoto.js' %}" defer></script>
 <script src="{% estatico 'js/arquivos-tarefa.js' %}" defer></script>
 <script src="{% estatico 'js/planejamento-quadro.js' %}" defer></script>

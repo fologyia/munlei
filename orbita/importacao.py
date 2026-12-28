@@ -522,7 +522,7 @@ def erro_json(mensagem, status=400):
 @require_POST
 def api_importar(request, quadro_id):
     """Prévia da importação; com `confirmar=1` e a revisão conferida, grava."""
-    acesso = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user), id=quadro_id)
+    acesso = get_object_or_404(Quadro.objects.para(request.user), id=quadro_id)
     equipe = equipe_do_usuario(request.user, acesso.equipe_id)
     if not contexto_equipe(request, equipe)["planejador"]:
         return erro_json("Só o planejamento pode importar planilhas.", 403)

@@ -81,6 +81,34 @@ window.orbita = (() => {
     });
   }
 
+  // ------------------------------------------------------------ convite
+  /** O link só aparece uma vez: fica numa janela, que não some com um clique fora. `para`: "a equipe X" ou "este quadro". */
+  function mostrarConvite({ convite: { email }, link, enviado }, para) {
+    const janela = document.createElement('dialog');
+    const assunto = encodeURIComponent('Convite para o Órbita'), corpo = encodeURIComponent(`Olá! Use este link para entrar n${para} no Órbita:\n\n${link}\n\nEle vale por 7 dias.`);
+    janela.className = 'orb-dialogo orb-convite';
+    janela.setAttribute('aria-labelledby', 'orb-convite-titulo');
+    janela.innerHTML = `<form method="dialog"><h2 id="orb-convite-titulo">${enviado ? 'Convite enviado' : 'Convite pronto'}</h2>
+      <p>${enviado ? `O Órbita enviou o link para <strong>${esc(email)}</strong>. Se o e-mail não chegar, copie e envie você.` : `Envie este link para <strong>${esc(email)}</strong>. O Órbita não enviou o convite por e-mail.`} Ele vale por 7 dias, serve só para esse e-mail e não aparece de novo aqui.</p>
+      <div class="orb-convite__link"><input type="url" readonly value="${esc(link)}" aria-label="Link do convite"><button type="button" class="orb-botao" data-copiar>Copiar link</button></div>
+      <footer><a class="orb-botao orb-botao--secundario" href="mailto:${encodeURIComponent(email)}?subject=${assunto}&body=${corpo}">Abrir no meu e-mail</a><button class="orb-botao orb-botao--secundario">Fechar</button></footer></form>`;
+    document.body.append(janela);
+    janela.showModal();
+    const campo = janela.querySelector('input'), copiar = janela.querySelector('[data-copiar]');
+    copiar.focus();
+    copiar.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(link);
+        copiar.textContent = 'Copiado';
+      } catch {
+        campo.focus();
+        campo.select();
+        copiar.textContent = 'Selecionado: copie com Ctrl C';
+      }
+    });
+    janela.addEventListener('close', () => janela.remove());
+  }
+
   // ------------------------------------------------------------ popover
   let aberto = null;
   /**
@@ -238,5 +266,5 @@ window.orbita = (() => {
     if (document.dispatchEvent(pedido)) location.assign(url);
   }
 
-  return { esc, normal, plural, pedir, avisar, confirmar, popover, fecharPopover, listar, escolher, icone, avatar, tempo, dataHora, abrirTarefa };
+  return { esc, normal, plural, pedir, avisar, confirmar, mostrarConvite, popover, fecharPopover, listar, escolher, icone, avatar, tempo, dataHora, abrirTarefa };
 })();

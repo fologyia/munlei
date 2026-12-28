@@ -32,7 +32,7 @@
     // superior: ela fica fora do quadro, que é bloqueado (inert) quando há conflito.
     const lado = document.createElement('div');
     lado.className = 'qd-topo__lado';
-    lado.append(...[$('#qd-equipe'), document.querySelector('.orb-acoes-quadro')].filter(Boolean));
+    lado.append(...[$('#qd-equipe'), document.querySelector('[data-compartilhar]'), document.querySelector('.orb-acoes-quadro')].filter(Boolean));
     $('.qd-topo').append(lado);
     const sincronia = document.getElementById('qd-compartilhado');
     const conta = document.querySelector('.orb-topo__inner > nav');
@@ -284,8 +284,7 @@
     registrarEdicao();
     if (emLote) registrarDesfazer({ msg: emLote });
     if (compartilhado) {
-      compartilhado.salvar(dados);
-      return;
+      return compartilhado.salvar(dados) === false ? false : undefined;
     }
     try { window.localStorage.setItem(CHAVE, JSON.stringify(dados)); } catch (_) {
       anunciar('O navegador está sem armazenamento. Estas alterações duram apenas enquanto a página estiver aberta.');

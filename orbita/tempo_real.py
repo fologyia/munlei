@@ -137,7 +137,7 @@ async def eventos_quadro(request, quadro_id):
     pessoa = await request.auser()
     if not pessoa.is_authenticated:
         return JsonResponse({"erro": "Entre na sua conta para acessar o quadro."}, status=401)
-    acesso = Quadro.objects.filter(pk=quadro_id, equipe__membros__pessoa_id=pessoa.pk)
+    acesso = Quadro.objects.para(pessoa).filter(pk=quadro_id)
     if not await pode_acessar(acesso):
         return JsonResponse({"erro": "Quadro indisponível."}, status=404)
     return StreamingHttpResponse(

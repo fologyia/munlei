@@ -94,7 +94,7 @@ def api_busca(request):
     termo = " ".join(simplificar(request.GET.get("q", "")[:MAX_TERMO]).split())
     palavras = termo.split()
     varias = Membro.objects.filter(pessoa=request.user, equipe__estado=Equipe.Estado.ATIVA).count() > 1
-    quadros = Quadro.objects.filter(equipe__membros__pessoa=request.user).order_by("-modificado_em", "id")
+    quadros = Quadro.objects.para(request.user).order_by("-modificado_em", "id")
 
     def linha(quadro_id, titulo, equipe):
         return {"id": str(quadro_id), "titulo": titulo, "equipe": equipe if varias else "", "url": reverse("quadro", args=[quadro_id])}

@@ -170,7 +170,7 @@ def levar_registros(origem, destino, ids):
 
 
 def destinos_json(equipe, quadro):
-    outros = equipe.quadros.exclude(pk=quadro.pk).filter(modelo_quadro=False).order_by("documento__titulo")
+    outros = Quadro.objects.para(equipe.visto_por, editar=True).filter(equipe=equipe).exclude(pk=quadro.pk).filter(modelo_quadro=False).order_by("documento__titulo")
     return [{"id": str(pk), "titulo": titulo, "grupos": [{"id": g["id"], "nome": g["nome"]} for g in grupos]}
             for pk, titulo, grupos in outros.values_list("id", "documento__titulo", "documento__grupos")]
 
@@ -183,7 +183,7 @@ def erro(mensagem, status=400):
 @login_required
 @require_http_methods(["GET", "POST"])
 def transferir(request, quadro_id):
-    base = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     if request.method == "GET":
         equipe = equipe_do_usuario(request.user, base.equipe_id, planejador=True)
         return JsonResponse({"quadros": destinos_json(equipe, base)})
@@ -199,7 +199,7 @@ def transferir(request, quadro_id):
         with transaction.atomic():
             equipe = equipe_do_usuario(request.user, base.equipe_id, planejador=True, bloquear=True)
             origem = get_object_or_404(equipe.quadros, id=quadro_id)
-            destino = get_object_or_404(equipe.quadros.filter(modelo_quadro=False).exclude(pk=origem.pk), id=destino_id)
+            destino = get_object_or_404(equipe.quadros.filter(pk__in=Quadro.objects.para(request.user, editar=True)).exclude(pk=origem.pk), id=destino_id)
             origem.equipe = destino.equipe = equipe
             if dados.get("grupo") not in {g["id"] for g in destino.documento["grupos"]}:
                 raise ValidationError("Escolha um grupo do quadro de destino.")

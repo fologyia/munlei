@@ -85,6 +85,8 @@ class Equipe(models.Model):
 
 class Membro(models.Model):
     class Papel(models.TextChoices):
+        CONVIDADO = "convidado", "Convidado"
+        LEITOR = "leitor", "Leitor"
         MEMBRO = "membro", "Membro"
         PLANEJADOR = "planejador", "Planejador"
         ADMIN = "admin", "Administrador"
@@ -112,6 +114,8 @@ class Membro(models.Model):
 class Convite(models.Model):
     equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="convites")
     email = models.EmailField()
+    papel = models.CharField(max_length=10, choices=Membro.Papel, default=Membro.Papel.MEMBRO, db_default="membro")
+    acessos = models.JSONField(null=True, blank=True)  # {id do quadro: nível}, dados ao aceitar
     assinatura = models.CharField(max_length=64, unique=True)
     expira_em = models.DateTimeField()
     encerrado_em = models.DateTimeField(null=True)
@@ -165,9 +169,21 @@ class Projeto(models.Model):
 
 class QuadrosAtivos(models.Manager):
     def get_queryset(self):
-        return super().get_queryset().filter(
+        quadros = super().get_queryset().filter(
             estado=Quadro.Estado.ATIVO, modelo_quadro=False, equipe__estado=Equipe.Estado.ATIVA,
         )
+        # equipe.quadros e projeto.quadros: se a área veio de uma pessoa, só o que ela vê (ver orbita.acesso)
+        pessoa = getattr(getattr(self, "instance", None), "visto_por", None)
+        return self._restringir(quadros, pessoa) if pessoa else quadros
+
+    @staticmethod
+    def _restringir(quadros, pessoa, editar=False):
+        from .acesso import filtro
+        return quadros.filter(filtro(pessoa, editar))
+
+    def para(self, pessoa, editar=False):
+        """Os quadros que a pessoa vê (ou edita), em todas as áreas dela."""
+        return self._restringir(self.get_queryset(), pessoa, editar)
 
 
 class Quadro(models.Model):
@@ -195,6 +211,7 @@ class Quadro(models.Model):
     todos = models.Manager()
     estado = models.CharField(max_length=10, choices=Estado, default=Estado.ATIVO, db_default="ativo")
     modelo_quadro = models.BooleanField(default=False, db_default=False)
+    privado = models.BooleanField(default=False, db_default=False)  # só a lista de acesso e o dono da área veem
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="quadros")
@@ -206,6 +223,21 @@ class Quadro(models.Model):
     ultima_operacao = models.UUIDField(null=True, editable=False)
     modificado_em = models.DateTimeField(auto_now=True)
     acompanhantes = models.ManyToManyField(Pessoa, blank=True, related_name="quadros_acompanhados")  # ver orbita.afazeres
+
+
+class AcessoQuadro(models.Model):
+    """A lista de um quadro: convidados e, num quadro privado, todos os demais. Ver orbita.acesso."""
+
+    class Nivel(models.TextChoices):
+        VER = "ver", "Pode ver"
+        EDITAR = "editar", "Pode editar"
+
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="acessos")
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="acessos")
+    nivel = models.CharField(max_length=6, choices=Nivel, default=Nivel.EDITAR)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("quadro", "pessoa"), name="orbita_acesso_unico")]
 
 
 class PresencaQuadro(models.Model):

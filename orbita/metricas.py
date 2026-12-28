@@ -6,6 +6,7 @@ from statistics import median
 from django.db.models import Q
 from django.utils import timezone
 
+from .acesso import eventos_visiveis
 from .auditoria import Acao, Objeto, STATUS
 from .status import ativo, encerrada
 
@@ -75,7 +76,7 @@ def entregas_semanais(inicio, fim, entregas):
 
 
 def painel_da_equipe(equipe, quadro, inicio, fim, hoje):
-    quadros, eventos = equipe.quadros.all(), equipe.eventos.all()
+    quadros, eventos = equipe.quadros.all(), eventos_visiveis(equipe).all()
     if quadro:
         quadros = quadros.filter(pk=quadro.id)
         eventos = eventos.filter(quadro_id=quadro.id)

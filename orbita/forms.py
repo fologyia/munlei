@@ -1,7 +1,7 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm, BaseUserCreationForm
 
-from .models import Pessoa, email_normalizado
+from .models import Membro, Pessoa, email_normalizado
 
 
 class EntrarForm(AuthenticationForm):
@@ -46,6 +46,10 @@ class ResponsavelField(forms.ModelChoiceField):
 
 class ConviteForm(forms.Form):
     email = forms.EmailField(label="E-mail da pessoa", max_length=254)
+    papel = forms.ChoiceField(choices=Membro.Papel, required=False)
+
+    def clean_papel(self):
+        return self.cleaned_data["papel"] or Membro.Papel.MEMBRO
 
     def clean_email(self):
         return email_normalizado(self.cleaned_data["email"])

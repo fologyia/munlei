@@ -46,7 +46,7 @@ def api_feriados(request, quadro_id):
     from .capacidade import AusenciaForm, dados_ausencia
     from .planejamento_api import montar  # evita import circular
 
-    base = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
         dados = json.loads(request.body or "{}")
     except ValueError:

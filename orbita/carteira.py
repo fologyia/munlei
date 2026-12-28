@@ -85,7 +85,7 @@ def definir_disciplina(request, equipe_id, quadro_id):
             raise ValidationError("Confira a disciplina e os projetos selecionados.")
         with transaction.atomic():
             equipe = equipe_do_usuario(request.user, equipe_id, planejador=True, bloquear=True)
-            quadro = get_object_or_404(equipe.quadros.select_for_update(), pk=quadro_id)
+            quadro = get_object_or_404(equipe.quadros.select_for_update(of=("self",)), pk=quadro_id)
             doc = deepcopy(quadro.documento)
             if not quadro.conta_projetos:
                 raise ValidationError("Selecione um quadro de ordens de serviço.")
@@ -213,7 +213,7 @@ def linha_da_carteira(quadro, linha_base, status, calendario):
 @require_GET
 def minhas_atividades_view(request):
     filtro = request.GET.get("filtro") if request.GET.get("filtro") in dict(FILTROS_ATIVIDADES) else "abertas"
-    quadros = Quadro.objects.filter(equipe__membros__pessoa=request.user).select_related("equipe").order_by("equipe__nome", "id")
+    quadros = Quadro.objects.para(request.user).select_related("equipe").order_by("equipe__nome", "id")
     linhas = minhas_atividades(quadros, str(request.user.id), "abertas", timezone.localdate())
     for linha in linhas:
         linha["visivel"] = filtro in linha["filtros"].split()

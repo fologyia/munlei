@@ -13,7 +13,7 @@ from . import avanco as calculo
 from .auditoria import Acao, Objeto, registrar
 from .feriados import calendario_da_equipe
 from .forms import ResponsavelField
-from .models import Pessoa, Projeto
+from .models import Pessoa, Projeto, Quadro
 from .tempo_real import avisar_quadro
 from .views import contexto_equipe, equipe_do_usuario
 
@@ -122,6 +122,7 @@ def projeto(request, projeto_id):
     with transaction.atomic():
         equipe = equipe_do_usuario(request.user, base.equipe_id, planejador=enviando, bloquear=enviando)
         projeto = get_object_or_404(equipe.projetos.select_related("responsavel"), id=projeto_id)
+        projeto.visto_por = request.user
         if not enviando and not no_painel(request):
             return redirect(na_carteira(equipe, projeto=projeto.id))
         contexto = contexto_equipe(request, equipe)
@@ -141,7 +142,7 @@ def projeto(request, projeto_id):
                         return concluido(request, equipe, projeto)
                 status_http = 400
             elif enviando and acao in ("vincular", "desvincular"):
-                quadro = equipe.quadros.select_for_update().filter(id=request.POST.get("quadro")).first()
+                quadro = equipe.quadros.select_for_update().filter(pk__in=Quadro.objects.para(request.user, editar=True)).filter(id=request.POST.get("quadro")).first()
                 if not quadro:
                     erros.append("Quadro não encontrado nesta equipe.")
                     status_http = 400

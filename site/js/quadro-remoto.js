@@ -673,6 +673,11 @@
     let pessoasExibidas = confirmado.pessoas;
     function exibir(dados) {
       pessoasExibidas = dados.pessoas;
+      if (vista) {
+        const remoto = documentoCompartilhado(dados.documento), novo = combinar(vista.base, vista.documento, remoto);
+        vista = novo && { base: remoto, documento: novo };
+        if (novo) dados = { ...dados, documento: novo };
+      }
       aplicarQuadro(dados);
     }
 
@@ -715,18 +720,41 @@
       );
     }
 
+    // ---- só leitura: filtros, ordem e colunas ocultas valem nesta tela e nunca são enviados
+    const podeEditar = painel.dataset.edita !== 'nao';
+    let vista = null;
+    const ids = (lista) => (lista || []).map((x) => x.id);
+    function guardarVista(documento) {
+      const { layout, ...resto } = documento, { layout: original, ...restoBase } = base;
+      if (!igual(resto, restoBase) || (original && (!igual(ids(layout?.colunas), ids(original.colunas)) || !igual(ids(layout?.abas), ids(original.abas))))) return false;
+      vista = { base, documento };
+      return true;
+    }
+
+    /** false: a mudança não vale para quem só vê, e a tela volta ao que está gravado. */
     function salvar(dados) {
+      if (!podeEditar) {
+        guardarPreferencias(dados);
+        if (guardarVista(documentoCompartilhado(dados))) return true;
+        queueMicrotask(() => { exibir(confirmado); window.orbita?.avisar('Você pode ver este quadro, mas não alterar.'); });
+        return false;
+      }
+      guardarPreferencias(dados);
+      definirPendente(documentoCompartilhado(dados));
+      if (!falha) {
+        if (!tentativas) estado('Salvando alterações…');
+        agendarEnvio(tentativas && !navigator.onLine ? 900 : 120);
+      } else guardarRascunho();
+      return true;
+    }
+
+    function guardarPreferencias(dados) {
       try {
         const recolhidos = dados.grupos.filter((grupo) => grupo.recolhido).map((grupo) => grupo.id);
         localStorage.setItem(chave, JSON.stringify({ visao: dados.visao, recolhidos }));
       } catch {
         /* Preferências em memória. */
       }
-      definirPendente(documentoCompartilhado(dados));
-      if (!falha) {
-        if (!tentativas) estado('Salvando alterações…');
-        agendarEnvio(tentativas && !navigator.onLine ? 900 : 120);
-      } else guardarRascunho();
     }
 
     function iniciar({ atualizar, disponivel }) {
@@ -807,6 +835,6 @@
       }
       if (falha || pendente || gravando) throw new Error('Há alterações pendentes. Confira a sincronização do quadro e tente novamente.');
     };
-    return { inicial, iniciar, salvar, dadosDaInterface, alterarArquivo, operar, atualizar: () => consultar(true), arquivadas: () => confirmado.arquivadas || [], podePlanejar: painel.dataset.planejador === 'sim' };
+    return { inicial, iniciar, salvar, dadosDaInterface, alterarArquivo, operar, atualizar: () => consultar(true), arquivadas: () => confirmado.arquivadas || [], podePlanejar: painel.dataset.planejador === 'sim', podeEditar };
   };
 })();

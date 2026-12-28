@@ -25,7 +25,7 @@ MAX_ANTECEDENCIA, PERIODO_USO = 30, timedelta(days=30)
 
 def avisos_visiveis(pessoa):
     return Notificacao.objects.filter(
-        Q(quadro=None) | Q(quadro__estado=Quadro.Estado.ATIVO),
+        Q(quadro=None) | Q(quadro__in=Quadro.objects.para(pessoa)),
         destinatario__pessoa=pessoa, destinatario__equipe__estado=Equipe.Estado.ATIVA,
     )
 

@@ -110,7 +110,7 @@ def montar(quadro, status, base=None, versao=None):
 @login_required
 @require_GET
 def api_planejamento(request, quadro_id):
-    quadro = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user), id=quadro_id)
+    quadro = get_object_or_404(Quadro.objects.para(request.user), id=quadro_id)
     status = data_de_status(request.GET.get("status"))
     base = request.GET.get("base") if request.GET.get("base") in calculo.BASES else None
     try:
@@ -124,7 +124,7 @@ def api_planejamento(request, quadro_id):
 @login_required
 @require_POST
 def api_linha_base(request, quadro_id):
-    base = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
         dados = json.loads(request.body or "{}")
     except ValueError:

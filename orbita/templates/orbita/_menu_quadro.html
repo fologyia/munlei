@@ -1,5 +1,5 @@
-<button type="button" data-gerir="renomear">{% include "orbita/icone.html" with nome="editar" only %}Renomear</button>
-<button type="button" data-gerir="config">{% include "orbita/icone.html" with nome="configurar" only %}Configurar tabela</button>
+{% if muda %}<button type="button" data-gerir="renomear">{% include "orbita/icone.html" with nome="editar" only %}Renomear</button>
+{% endif %}<button type="button" data-gerir="config">{% include "orbita/icone.html" with nome="configurar" only %}Configurar tabela</button>
 {% if planejador %}
   <button type="button" data-gerir="mover">{% include "orbita/icone.html" with nome="mover" only %}Mover para projeto</button>
   <button type="button" data-gerir="tipo">{% include "orbita/icone.html" with nome="etiqueta" only %}Alterar tipo</button>

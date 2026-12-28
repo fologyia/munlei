@@ -35,12 +35,15 @@
   <ul class="eq-equipes">
     {% for area in areas %}
       <li class="ga-item" data-area-nome="{{ area.nome }}">
-        {% if aba == "ativas" %}<a class="eq-cartao" href="{% url 'equipe' area.id %}">{% else %}<div class="eq-cartao">{% endif %}
+        {% if aba == "ativas" and not area.convidado %}<a class="eq-cartao" href="{% url 'equipe' area.id %}">{% else %}<div class="eq-cartao">{% endif %}
           <span class="eq-inicial" data-cor-area="{{ area.cor }}" aria-hidden="true">{{ area.nome|slice:":1"|upper }}</span>
           <strong>{{ area.nome }}</strong>
-          <small>{{ area.total_quadros }} {{ area.total_quadros|pluralize:"quadro,quadros" }} · {{ area.total_pessoas }} {{ area.total_pessoas|pluralize:"pessoa,pessoas" }}</small>
+          <small>{% if area.convidado %}Você é convidado · {% endif %}{{ area.total_quadros }} {{ area.total_quadros|pluralize:"quadro,quadros" }}{% if not area.convidado %} · {{ area.total_pessoas }} {{ area.total_pessoas|pluralize:"pessoa,pessoas" }}{% endif %}</small>
           {% if area.descricao %}<p class="ga-descricao">{{ area.descricao }}</p>{% endif %}
-        {% if aba == "ativas" %}
+        {% if area.convidado and aba == "ativas" %}
+          <ul class="ga-partilhados">{% for item in area.partilhados %}<li><a href="{% url 'quadro' item.id %}">{% include "orbita/icone.html" with nome="quadro" only %}{{ item.titulo }}</a></li>{% empty %}<li>Nenhum quadro foi compartilhado com você ainda.</li>{% endfor %}</ul>
+          </div>
+        {% elif aba == "ativas" %}
           </a>
           {% include "orbita/_menu_area.html" %}
         {% else %}

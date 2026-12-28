@@ -167,7 +167,7 @@ def retrato(pessoa, hoje):
         participacoes__equipe__quadros__in=acompanhados).distinct().values_list("id", "first_name")} if acompanhados else {}
     quadros, itens, termino = [], itens_pessoais(pessoa), {}
     limite = (hoje - timedelta(days=DIAS_CONCLUIDOS)).isoformat()
-    permitidos = Quadro.objects.filter(equipe__membros__pessoa=pessoa).select_related("equipe").only(
+    permitidos = Quadro.objects.para(pessoa).select_related("equipe").only(
         "documento", "projeto", "equipe", "equipe__nome").order_by("documento__titulo", "id")
     for quadro in permitidos:
         colunas = (quadro.documento.get("layout") or {}).get("colunas", ())
@@ -305,7 +305,7 @@ def acompanhar(pessoa, chaves):
         ids = [UUID(chave) for chave in chaves]
     except (ValueError, AttributeError, TypeError):
         raise ValidationError("Os quadros informados são inválidos.") from None
-    pessoa.quadros_acompanhados.set(Quadro.objects.filter(equipe__membros__pessoa=pessoa, id__in=ids))
+    pessoa.quadros_acompanhados.set(Quadro.objects.para(pessoa).filter(id__in=ids))
 
 
 # ---------------------------------------------------------------- páginas

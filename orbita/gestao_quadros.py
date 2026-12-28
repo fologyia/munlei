@@ -11,9 +11,10 @@ from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
+from .acesso import filtro
 from .auditoria import Acao, Objeto, registrar
 from .documentos import responsaveis_da_tarefa, texto
-from .models import Projeto, Quadro
+from .models import AcessoQuadro, Projeto, Quadro
 from .pessoas import sem_responsavel
 from .status import etiqueta, encerrada, rotulos
 from .tempo_real import avisar_quadro
@@ -32,7 +33,7 @@ def biblioteca(request, equipe_id):
     if secao not in SECOES:
         raise Http404
     estado = {"arquivados": Estado.ARQUIVADO, "lixeira": Estado.LIXEIRA, "modelos": Estado.ATIVO}[secao]
-    itens = Quadro.todos.filter(equipe=equipe, estado=estado)
+    itens = Quadro.todos.filter(filtro(request.user), equipe=equipe, estado=estado)
     if secao == "modelos":
         itens = itens.filter(modelo_quadro=True)
     return render(request, "orbita/biblioteca_quadros.html", contexto_equipe(request, equipe) | {
@@ -55,7 +56,12 @@ def copiar(q, nome, autor, *, estrutura, modelo):
         for t in doc["tarefas"]:
             for chave in ("conversa", "referencias", "ref_externa"):
                 t.pop(chave, None)
-    novo = Quadro.todos.create(equipe=q.equipe, documento=doc, modelo_quadro=modelo, tipo=q.tipo)
+    novo = Quadro.todos.create(equipe=q.equipe, documento=doc, modelo_quadro=modelo, tipo=q.tipo, privado=q.privado)
+    # a cópia de um quadro privado continua privada, com as mesmas pessoas
+    acessos = dict(q.acessos.values_list("pessoa_id", "nivel")) if q.privado or not (estrutura or modelo) else {}
+    if q.privado:
+        acessos[autor.pk] = AcessoQuadro.Nivel.EDITAR
+    AcessoQuadro.objects.bulk_create(AcessoQuadro(quadro=novo, pessoa_id=p, nivel=n) for p, n in acessos.items())
     # Uma cópia não deve disparar avisos de atribuição para a equipe inteira.
     registrar(q.equipe, autor, Acao.CRIACAO, Objeto.QUADRO, novo.id, nome, quadro=novo,
               depois={"titulo": nome, "situacao": "Modelo de quadro" if modelo else "Ativo"},
@@ -158,7 +164,7 @@ def gerir(request, equipe_id, quadro_id):
             planejador = contexto_equipe(request, equipe)["planejador"]
             if gravar and not planejador and acao != "renomear":
                 raise Http404
-            qs = Quadro.todos.filter(equipe=equipe) if planejador else equipe.quadros.all()
+            qs = Quadro.todos.filter(filtro(request.user), equipe=equipe) if planejador else equipe.quadros.all()
             q = get_object_or_404(qs.select_for_update() if gravar else qs, pk=quadro_id)
             q.equipe = equipe
             if not gravar:

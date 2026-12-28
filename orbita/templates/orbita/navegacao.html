@@ -15,7 +15,7 @@
       {% if equipe %}
         <div class="orb-lateral__equipe">
           <div class="ga-titulo"><span>Área de trabalho</span>
-            {% include "orbita/_menu_area.html" with area=equipe lateral=True %}
+            {% if not convidado %}{% include "orbita/_menu_area.html" with area=equipe lateral=True %}{% endif %}
           </div>
           <details class="orb-seletor-area">
             <summary title="Trocar de área de trabalho"><span class="orb-nav-inicial" data-cor-area="{{ equipe.cor }}" data-inicial-area aria-hidden="true">{{ equipe.nome|slice:":1"|upper }}</span><span data-nome-equipe>{{ equipe.nome }}</span>{% include "orbita/icone.html" with nome="baixar" only %}</summary>
@@ -53,7 +53,7 @@
               {% for item in quadros_equipe %}
                 <div data-quadro-id="{{ item.id }}" draggable="true" class="orb-quadro-nav">
                   <a class="orb-nav-link orb-nav-link--quadro" href="{% url 'quadro' item.id %}"{% if item.id == quadro.id %} aria-current="{% if atual == 'quadro' %}page{% else %}true{% endif %}"{% endif %}>
-                    {% include "orbita/icone.html" with nome="quadro" only %}<span{% if item.id == quadro.id %} data-titulo-quadro{% endif %}>{{ item.documento__titulo }}</span>
+                    {% include "orbita/icone.html" with nome="quadro" only %}<span{% if item.id == quadro.id %} data-titulo-quadro{% endif %}>{{ item.documento__titulo }}</span>{% if item.privado or item.id == quadro.id %}<i class="aq-cadeado" title="Quadro privado"{% if item.id == quadro.id %} data-cadeado-quadro{% endif %}{% if not item.privado %} hidden{% endif %}>{% include "orbita/icone.html" with nome="cadeado" only %}</i>{% endif %}
                   </a>
                   <details class="orb-quadro-nav__acoes">
                     <summary aria-label="Opções de {{ item.documento__titulo }}">⋯</summary>
@@ -74,6 +74,7 @@
                 {% include "orbita/icone.html" with nome="arquivo" only %}<span>Arquivos</span>
               </a>
             {% endif %}
+            {% if not convidado %}
             <div class="orb-nav-conteudo orb-nav-conteudo--visoes"><strong>Visões da área</strong></div>
             <a class="orb-nav-link" href="{% url 'painel_equipe' equipe.id %}"{% if atual == 'painel_equipe' %} aria-current="page"{% endif %}>
               {% include "orbita/icone.html" with nome="metricas" only %}<span>Todos os projetos</span>
@@ -128,6 +129,7 @@
               </a>
             {% endif %}
             </details>
+            {% endif %}
           </div>
         </div>
       {% elif equipes %}

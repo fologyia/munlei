@@ -29,7 +29,7 @@ LIMITE_MENSAGEM = 128 * 1024
 @login_required
 @require_GET
 def link_email_tarefa(request, quadro_id, tarefa_id):
-    quadro = get_object_or_404(Quadro, id=quadro_id, equipe__membros__pessoa=request.user)
+    quadro = get_object_or_404(Quadro.objects.para(request.user, editar=True), id=quadro_id)
     if not settings.ORB_EMAIL_ATUALIZACOES:
         return JsonResponse({"erro": "Recebimento por e-mail indisponível."}, status=404)
     tarefa = next((t for t in quadro.documento["tarefas"] if t["id"] == tarefa_id), None)
@@ -76,7 +76,10 @@ def publicar_email(conteudo):
                 or remetente.casefold() != membro.pessoa.email.casefold()):
             raise ValueError("O remetente deve corresponder à conta da pessoa que gerou o e-mail.")
         equipe = equipe_do_usuario(membro.pessoa, quadro.equipe_id, bloquear=True)
-        quadro = equipe.quadros.get(id=quadro_id)
+        quadro = Quadro.objects.para(membro.pessoa, editar=True).filter(id=quadro_id).first()
+        if not quadro:
+            raise ValueError("Esta pessoa não pode escrever no quadro.")
+        quadro.equipe = equipe
         documento = quadro.documento
         tarefa = next((t for t in documento["tarefas"] if t["id"] == tarefa_id), None)
         if not tarefa:

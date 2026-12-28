@@ -190,8 +190,7 @@ def criar_projeto(request, equipe_id, chave):
 @require_http_methods(["GET", "POST"])
 def replanejar(request, quadro_id):
     dados = request.POST if request.method == "POST" else None
-    quadro = get_object_or_404(Quadro.objects.select_related("equipe"),
-                              id=quadro_id, equipe__membros__pessoa=request.user)
+    quadro = get_object_or_404(Quadro.objects.para(request.user).select_related("equipe"), id=quadro_id)
     with transaction.atomic():
         equipe = equipe_do_usuario(request.user, quadro.equipe_id, planejador=True, bloquear=dados is not None)
         if dados is not None:

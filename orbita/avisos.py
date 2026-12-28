@@ -6,6 +6,7 @@ from itertools import batched
 from django.db import transaction
 from django.utils import timezone
 
+from .acesso import com_acesso
 from .models import Equipe, EventoAuditoria, Membro, Notificacao, Quadro
 from .status import encerrada
 
@@ -34,9 +35,10 @@ def avisar_mudancas(quadro, eventos):
     equipe = quadro.equipe
     if not (equipe.avisar_atribuicao or equipe.avisar_bloqueio):
         return
+    veem = com_acesso(quadro)
     membros = {
         str(m.pessoa_id): m
-        for m in equipe.membros.filter(pessoa__is_active=True).only("id", "pessoa_id", "papel")
+        for m in equipe.membros.filter(pessoa__is_active=True, pessoa__in=veem).only("id", "pessoa_id", "papel")
     }
     planejadores = [
         m for m in membros.values()
@@ -77,7 +79,7 @@ def avisar_mencoes(quadro, anterior, autor):
             if membros is None:
                 membros = {
                     str(pessoa): membro
-                    for pessoa, membro in quadro.equipe.membros.filter(pessoa__is_active=True)
+                    for pessoa, membro in quadro.equipe.membros.filter(pessoa__is_active=True, pessoa__in=com_acesso(quadro))
                     .exclude(pessoa_id=autor.pk).values_list("pessoa_id", "pk")
                 }
             chave = f"{quadro.revisao}:{tarefa['id']}:{posicao}"
@@ -138,14 +140,14 @@ def enfileirar_prazos(hoje=None):
             equipe = Equipe.objects.select_for_update().filter(id=equipe_id, avisar_prazo=True).first()
             if equipe is None:
                 continue
-            quadro = equipe.quadros.only("id", "revisao").filter(id=quadro_id).first()
+            quadro = equipe.quadros.only("id", "revisao", "equipe", "privado").filter(id=quadro_id).first()
             if quadro is None:
                 continue
             if quadro.revisao != revisao:
                 documento = quadro.documento
             membros = {
                 str(pessoa_id): membro_id
-                for pessoa_id, membro_id in equipe.membros.filter(pessoa__is_active=True).values_list("pessoa_id", "id")
+                for pessoa_id, membro_id in equipe.membros.filter(pessoa__is_active=True, pessoa__in=com_acesso(quadro)).values_list("pessoa_id", "id")
             }
             tarefas = tarefas_com_prazo(documento, hoje, equipe.antecedencia_prazo)
             total += gravar_avisos_de_prazo(avisos_de_prazo(quadro, tarefas, membros, hoje))

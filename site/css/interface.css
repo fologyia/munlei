@@ -209,3 +209,11 @@
 .orb-chave[aria-checked=true] > i { background: #0073ea; }
 .orb-chave[aria-checked=true] > i::after { transform: translateX(16px); }
 .orb-chave:disabled { cursor: default; opacity: .55; }
+
+/* Convite pronto: o link para copiar (interface.js, mostrarConvite). */
+.orb-convite { width: min(560px, calc(100vw - 32px)); }
+.orb-convite p strong { color: #323338; font-weight: 600; overflow-wrap: anywhere; }
+.orb-convite__link { display: flex; gap: 8px; margin-top: 8px; }
+.orb-convite__link > input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #f6f7fb; color: #323338; font: inherit; font-size: 14px; text-overflow: ellipsis; }
+.orb-convite__link > .orb-botao { flex: none; }
+@media (max-width: 480px) { .orb-convite__link { flex-wrap: wrap; } .orb-convite__link > input { flex-basis: 100%; } }

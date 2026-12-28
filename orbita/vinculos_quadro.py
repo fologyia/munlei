@@ -131,7 +131,7 @@ def erro(mensagem, status=400):
 def api_vinculos(request, quadro_id, tarefa_id):
     """GET lê; POST cria ou altera um vínculo ({id, tipo, defasagem}) ou o remove ({id, remover: true})."""
     enviando = request.method == "POST"
-    base = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
         dados = ler_json(request) if enviando else {}
     except ValidationError as falha:

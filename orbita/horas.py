@@ -94,7 +94,7 @@ def erro(mensagem, status):
 def api_apontamentos(request, quadro_id, tarefa_id):
     """Lista (GET), lança ({data, horas, descricao, pessoa?}) ou remove ({remover: id}) horas de uma tarefa."""
     enviando = request.method == "POST"
-    base = get_object_or_404(Quadro.objects.filter(equipe__membros__pessoa=request.user).only("equipe_id"), id=quadro_id)
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
         dados = ler_json(request) if enviando else {}
     except ValidationError as falha:
