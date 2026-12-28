@@ -1,4 +1,4 @@
-/* Cada OS principal conta uma vez, na carteira do primeiro responsável. */
+/* Cada OS principal conta uma vez: na carteira do primeiro responsável ou na do coordenador (data-carteiras diz qual). */
 window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }) {
   const { esc, normal, plural, pedir, avisar } = window.orbita;
   const lista = raiz.querySelector('.ct-lista'), resumo = raiz.querySelector('.ct-resumo');
@@ -8,11 +8,16 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
   const cor = d => cores[disciplinas.indexOf(d)] || (d ? '#755ec2' : '#a5abbc');
   const opcoes = (valores, atual) => valores.map(([v, nome]) =>
     `<option value="${esc(v)}"${v === atual ? ' selected' : ''}>${esc(nome)}</option>`).join('');
-  const nomeDe = id => pessoas[id] || 'Sem responsável';
+  const eixo = raiz.dataset.carteiras === 'coordenador' ? 'coordenador' : 'pessoa', porCoordenador = eixo === 'coordenador';
+  const pessoaDe = id => pessoas[id] || 'Sem responsável';
+  const nomeDe = id => porCoordenador ? id || 'Sem coordenador' : pessoaDe(id);
+  const textoBusca = i => normal([i.nome, i.codigo, i.origem, pessoaDe(i.pessoa), i.coordenador, i.disciplina].join(' '));
   const ordem = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true });
-  const chaves = [...new Set(itens.map(i => i.pessoa))].sort((a, b) => ordem(nomeDe(a), nomeDe(b)));
+  const chaves = [...new Set(itens.map(i => i[eixo]))].sort((a, b) => ordem(nomeDe(a), nomeDe(b)));
+  const responsaveis = [...new Set(itens.map(i => i.pessoa))].sort((a, b) => ordem(pessoaDe(a), pessoaDe(b)));
   const todas = [...new Set([...disciplinas, ...itens.map(i => i.disciplina).filter(Boolean)])];
-  campos.pessoa.innerHTML = opcoes([['', 'Todas as pessoas'], ...chaves.map(p => [p || '-', nomeDe(p)])]);
+  campos.pessoa.innerHTML = opcoes([['', 'Todas as pessoas'], ...responsaveis.map(p => [p || '-', pessoaDe(p)])]);
+  if (campos.coordenador) campos.coordenador.innerHTML = opcoes([['', 'Todos os coordenadores'], ...chaves.map(c => [c || '-', nomeDe(c)])]);
   campos.disciplina.innerHTML = opcoes([['', 'Todas as disciplinas'], ['-', 'A definir'], ...todas.map(d => [d, d])]);
   const url = new URL(location.href);
   for (const [k, c] of Object.entries(campos)) c.value = url.searchParams.get(k) || '';
@@ -24,7 +29,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
   const iniciais = nome => nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
   itens.forEach((i, n) => {
     i.n = n;
-    i.busca = normal([i.nome, i.codigo, i.origem, nomeDe(i.pessoa), i.disciplina].join(' '));
+    i.busca = textoBusca(i);
   });
 
   function distribuicao(linhas) {
@@ -42,12 +47,12 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
     if (d && !disciplinas.includes(d)) op.push([d, d]);
     return `<div class="ct-linha">
       <span>${controle ? `<input type="checkbox" data-marcar="${i.n}" aria-label="Selecionar ${nome}">` : ''}</span>
-      <div class="ct-projeto">${abrir}<small>${esc([i.codigo, i.origem].filter(Boolean).join(' · '))}</small></div>
+      <div class="ct-projeto">${abrir}<small>${esc([i.codigo, porCoordenador && pessoaDe(i.pessoa), i.origem].filter(Boolean).join(' · '))}</small></div>
       <span class="ct-campo" style="--tom:${cor(d)}">${controle
         ? `<select data-definir="${i.n}" aria-label="Disciplina predominante de ${nome}">${opcoes(op, d)}</select>`
         : esc(d || 'A definir')}</span>
       <span class="ct-estado" data-situacao="${i.situacao}">${esc(i.status)}</span>
-      <span class="ct-fim">${i.prazo ? esc(i.prazo.split('-').reverse().join('/')) : '—'}</span>
+      <span class="ct-fim"${i.atrasado ? ' data-atrasado title="Atrasado"' : ''}>${i.prazo ? esc(i.prazo.split('-').reverse().join('/')) : '—'}</span>
     </div>`;
   }
   function detalhes(linhas) {
@@ -56,28 +61,29 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
       ${linhas.map(linha).join('')}`;
   }
   function desenhar() {
-    const q = normal(campos.busca.value.trim()), p = campos.pessoa.value, d = campos.disciplina.value;
-    const base = itens.filter(i => (!p || p === (i.pessoa || '-')) && (!d || d === (i.disciplina || '-')) && i.busca.includes(q));
+    const q = normal(campos.busca.value.trim()), p = campos.pessoa.value, d = campos.disciplina.value, c = campos.coordenador?.value || '';
+    const base = itens.filter(i => (!p || p === (i.pessoa || '-')) && (!c || c === (i.coordenador || '-')) && (!d || d === (i.disciplina || '-')) && i.busca.includes(q));
     resumo.innerHTML = Object.entries(situacoes).map(([s, nome]) =>
       `<button type="button" data-situacao="${s}" aria-pressed="${s === situacao}"><b>${contar(base, s)}</b> ${nome}</button>`).join('');
     const grupos = new Map();
     for (const i of base) {
       if (situacao !== 'todos' && situacao !== i.situacao) continue;
-      if (!grupos.has(i.pessoa)) grupos.set(i.pessoa, []);
-      grupos.get(i.pessoa).push(i);
+      if (!grupos.has(i[eixo])) grupos.set(i[eixo], []);
+      grupos.get(i[eixo]).push(i);
     }
     const filas = [...grupos].sort(([a, x], [b, y]) => y.length - x.length || ordem(nomeDe(a), nomeDe(b)));
-    lista.innerHTML = filas.length ? `<div class="ct-titulos"><span>Responsável</span><span>Projetos</span><span>Disciplinas predominantes</span><span>Em aberto</span></div>` :
+    lista.innerHTML = filas.length ? `<div class="ct-titulos"><span>${porCoordenador ? 'Coordenador' : 'Responsável'}</span><span>Projetos</span><span>Disciplinas predominantes</span><span>Em aberto</span></div>` :
       `<p class="cx-vazio">${itens.length ? 'Nenhum projeto corresponde aos filtros.' : 'Cadastre um projeto ou use um quadro do tipo Carteira de OS.'}</p>`;
     for (const [id, linhas] of filas) {
+      const atrasados = linhas.filter(i => i.atrasado).length;
       const nome = nomeDe(id), grupo = document.createElement('details');
       linhas.sort((a, b) => Number(a.situacao !== 'aberto') - Number(b.situacao !== 'aberto') || ordem(a.nome, b.nome));
       grupo.innerHTML = `<summary><span class="ct-pessoa"><i style="--tom:${cores[chaves.indexOf(id) % cores.length]}">${esc(iniciais(nome))}</i>${esc(nome)}</span>
         <span class="ct-volume"><b>${linhas.length}</b><span><i style="width:${100 * linhas.length / filas[0][1].length}%"></i></span></span>
-        <span class="ct-mix">${distribuicao(linhas)}</span><span class="ct-abertos">${contar(linhas, 'aberto')}</span></summary>
+        <span class="ct-mix">${distribuicao(linhas)}</span><span class="ct-abertos">${contar(linhas, 'aberto')}${atrasados ? `<small>${plural(atrasados, 'atrasado', 'atrasados')}</small>` : ''}</span></summary>
         <div class="ct-projetos"></div>`;
       const corpo = grupo.lastElementChild;
-      grupo.open = abertas.has(id) || !!p || !!q;
+      grupo.open = abertas.has(id) || !!(porCoordenador ? c : p) || !!q;
       if (grupo.open) corpo.innerHTML = detalhes(linhas);
       grupo.ontoggle = () => {
         if (grupo.open && !corpo.hasChildNodes()) corpo.innerHTML = detalhes(linhas);
@@ -85,7 +91,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
       };
       lista.append(grupo);
     }
-    raiz.querySelector('[data-limpar]').hidden = !(q || p || d || situacao !== 'todos');
+    raiz.querySelector('[data-limpar]').hidden = !(q || p || c || d || situacao !== 'todos');
     const endereco = new URL(location.href);
     for (const [k, c] of Object.entries(campos)) c.value ? endereco.searchParams.set(k, c.value) : endereco.searchParams.delete(k);
     if (situacao === 'todos') endereco.searchParams.delete('situacao'); else endereco.searchParams.set('situacao', situacao);
@@ -101,7 +107,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
       await pedir(api, { valor, antes: Object.fromEntries(mudam.map(i => [i.id, i.disciplina])) });
       for (const i of mudam) {
         i.disciplina = valor;
-        i.busca = normal([i.nome, i.codigo, i.origem, nomeDe(i.pessoa), valor].join(' '));
+        i.busca = textoBusca(i);
       }
       avisar(`Disciplina atualizada em ${projetos(mudam.length)}.`);
     } catch (erro) {

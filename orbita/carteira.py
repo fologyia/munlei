@@ -37,14 +37,29 @@ def disciplina_os(doc):
          normalizar(c["nome"]) in ("disciplina predominante", "disciplina", "predominancia")), None)
 
 
+def coluna_coordenador(doc):
+    """A coluna Coordenador do quadro, pelo nome: quem usa pode criá-la como lista, texto ou pessoa."""
+    return next((c for c in doc.get("layout", {}).get("colunas", []) if c["tipo"] in ("lista", "texto", "pessoa")
+                 and c["id"] != "pessoa" and normalizar(c["nome"]) in ("coordenador", "coordenadora", "coordenacao")), None)
+
+
 def carteiras(equipe, quadros, projetos, planejador):
     nomes = {str(p): n for p, n in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
-    itens = []
+    itens, grafias, tem_coordenador = [], {}, False
+    hoje = timezone.localdate().isoformat()
+
+    def coordenador(coluna, campos):
+        valor = str(campos.get(coluna["id"]) or "").strip() if coluna else ""
+        if coluna and coluna["tipo"] == "pessoa":
+            valor = nomes.get(valor, "")
+        return grafias.setdefault(normalizar(valor) or valor, valor)  # o mesmo nome escrito de outro jeito é a mesma carteira
+
     for quadro in quadros:
         doc = quadro.documento
         if not quadro.conta_projetos:
             continue
-        coluna = disciplina_os(doc)
+        coluna, coluna_coord = disciplina_os(doc), coluna_coordenador(doc)
+        tem_coordenador = tem_coordenador or bool(coluna_coord)
         status = rotulos(doc)
         api = reverse("definir_disciplina", args=[equipe.id, quadro.id]) if planejador else ""
         for t in doc["tarefas"]:
@@ -57,20 +72,23 @@ def carteiras(equipe, quadros, projetos, planejador):
                 "pessoa": t.get("pessoa") or "", "disciplina": campos.get(coluna["id"], "") if coluna else "",
                 "situacao": "cancelado" if cancelada(t) else "feito" if encerrada(t) else "aberto",
                 "status": status[etiqueta(t)], "prazo": t.get("fim") or t.get("prazo") or "",
+                "coordenador": coordenador(coluna_coord, campos),
                 "url": reverse("quadro", args=[quadro.id], query={"tarefa": t["id"], "aba": "campos"}),
             })
     for p in projetos:
         if p.estado != Projeto.Estado.ARQUIVADO:
             itens.append({
                 "id": str(p.id), "nome": p.titulo, "codigo": p.codigo, "origem": "Projeto cadastrado",
-                "pessoa": str(p.responsavel_id or ""), "disciplina": p.get_disciplina_display(),
+                "pessoa": str(p.responsavel_id or ""), "coordenador": "", "disciplina": p.get_disciplina_display(),
                 "situacao": "feito" if p.estado == Projeto.Estado.CONCLUIDO else "aberto",
                 "status": p.get_estado_display(), "url": reverse("projeto", args=[p.id]),
             })
     for item in itens:
         if item["pessoa"] not in nomes:
             item["pessoa"] = ""
-    return {"itens": itens, "pessoas": nomes, "disciplinas": Projeto.Disciplina.labels, "edita": planejador}
+        item["atrasado"] = item["situacao"] == "aberto" and bool(item.get("prazo")) and item["prazo"] < hoje
+    return {"itens": itens, "pessoas": nomes, "disciplinas": Projeto.Disciplina.labels, "edita": planejador,
+            "tem_coordenador": tem_coordenador}
 
 
 @never_cache
@@ -269,6 +287,7 @@ def carteira(request, equipe_id):
     por_pessoa = request.GET.get("visao") != "quadros" and not (filtro or prioridade or estado)
     return render(request, "orbita/carteira.html", contexto | {
         "carteiras": carteiras(equipe, quadros, projetos, contexto["planejador"]) if por_pessoa else None,
+        "por_coordenador": por_pessoa and request.GET.get("visao") == "coordenador",
         "linhas": linhas, "total": total, "saudes": SAUDES, "filtro": filtro, "status": status,
         "url": reverse("carteira", args=[equipe.id]), "linhas_projetos": linhas_projetos,
         "prioridades": Projeto.Prioridade.choices, "estados": Projeto.Estado.choices,

@@ -761,6 +761,10 @@ vez, na carteira do primeiro. Projetos cadastrados em **Novo projeto** também
 entram na contagem, exceto os arquivados. Use **Abertos** para ver apenas os
 projetos que ainda precisam de acompanhamento.
 
+**Por coordenador** mostra os mesmos projetos reunidos pela coluna **Coordenador** do quadro de OS (lista, texto ou
+pessoa), com quantos estão abertos e atrasados. Os quadros novos de *Carteira de OS* já trazem a coluna; nos outros, crie
+uma com esse nome. Sem valor, o projeto aparece em **Sem coordenador**, assim como os de **Novo projeto**.
+
 Abra uma pessoa para consultar seus projetos. Cada projeto tem uma
 **disciplina predominante** independente da especialidade do responsável.
 Quem planeja pode classificar uma OS na linha ou marcar várias da mesma

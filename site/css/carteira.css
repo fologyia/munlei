@@ -184,6 +184,8 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .ct-projeto small { display:block; margin-top:3px; overflow-wrap:anywhere; }
 .ct-estado { justify-self:start; }
 .ct-fim { font-size:13px; }
+.ct-fim[data-atrasado],.ct-abertos small { color:#b2132e; font-weight:600; }
+.ct-abertos small { display:block; font-size:12px; }
 .ct-campo { display:flex; align-items:center; gap:6px; overflow-wrap:anywhere; }
 .ct-campo select { width:100%; min-width:0; min-height:30px; padding:3px; font-size:13px; }
 .ct-acoes { position:sticky; top:var(--orb-topo-altura); z-index:1; background:#e4f1ff; padding:8px 16px; }

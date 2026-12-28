@@ -139,6 +139,22 @@ class CarteiraOSTestes(TestCase):
         self.assertEqual(linhas["b"]["disciplina"], "")
         self.assertIsNone(self.client.get(url, {"visao": "quadros"}).context["carteiras"])
 
+    def test_carteira_por_coordenador_reune_quadros_e_grafias(self):
+        ontem, amanha = ((self.hoje + timedelta(days=d)).isoformat() for d in (-1, 1))
+        self.carteira(t("a", prazo=ontem, campos={"coordenador": "José"}), t("b", prazo=amanha), t("sub", pai="a"),
+                      t("f", prazo=ontem, status="feito", campos={"coordenador": "José"}))
+        outro = self.carteira(t("c", campos={"x": "jose "}), t("d", campos={"x": str(self.rui.id)}))
+        colunas = [c for c in outro.documento["layout"]["colunas"] if c["id"] != "coordenador"]
+        for tipo, esperado in (("texto", {"c": "José", "d": str(self.rui.id)}), ("pessoa", {"c": "", "d": "Rui"})):
+            outro.documento["layout"]["colunas"] = colunas + [{"id": "x", "tipo": tipo, "nome": "Coordenação"}]
+            outro.save()
+            resposta = self.membro.get(reverse("carteira", args=[self.equipe.id]), {"visao": "coordenador"})
+            self.assertContains(resposta, 'data-carteiras="coordenador"')
+            itens = {i["id"]: i for i in resposta.context["carteiras"]["itens"]}
+            self.assertEqual({k: i["coordenador"] for k, i in itens.items()}, {"a": "José", "b": "", "f": "José"} | esperado)
+        self.assertEqual([itens[k]["atrasado"] for k in "abf"], [True, False, False])
+        self.assertTrue(resposta.context["carteiras"]["tem_coordenador"])
+
     def test_disciplina_em_lote_no_quadro_antigo_preserva_dados_e_detecta_conflito(self):
         quadro = self.carteira(t("a", campos={"engenharia": "Básica"}), t("b"), t("sub", pai="b"))
         colunas = quadro.documento["layout"]["colunas"]

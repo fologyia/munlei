@@ -8,21 +8,25 @@
     <div>
       <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
       <h1>Carteira</h1>
-      {% if carteiras %}<p class="cx-sub">Abra a carteira de uma pessoa para ver os projetos e a disciplina predominante de cada um.</p>
+      {% if por_coordenador %}<p class="cx-sub">Abra a carteira de um coordenador para ver os projetos e quem cuida de cada um.</p>
+      {% elif carteiras %}<p class="cx-sub">Abra a carteira de uma pessoa para ver os projetos e a disciplina predominante de cada um.</p>
       {% else %}<p class="cx-sub">Situação dos projetos e quadros em {{ status|date:"d/m/Y" }}. Os indicadores de avanço dependem da linha de base de cada quadro.</p>{% endif %}
     </div>
     {% if planejador %}<button type="button" class="cx-btn cx-btn--primario" data-painel="{% url 'novo_projeto' equipe.id %}">Novo projeto</button>{% endif %}
   </header>
 
   <nav class="orb-abas" aria-label="Visões da carteira">
-    <a href="{{ url }}"{% if carteiras %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="equipes" only %}Por pessoa</a>
+    <a href="{{ url }}"{% if carteiras and not por_coordenador %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="equipes" only %}Por pessoa</a>
+    <a href="{{ url }}?visao=coordenador"{% if por_coordenador %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="equipes" only %}Por coordenador</a>
     <a href="{{ url }}?visao=quadros"{% if not carteiras %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="quadro" only %}Projetos e quadros</a>
   </nav>
   {% if carteiras %}
-  <section class="ct" data-carteiras aria-label="Carteiras por responsável">
+  <section class="ct" data-carteiras="{% if por_coordenador %}coordenador{% else %}pessoa{% endif %}" aria-label="Carteiras por {% if por_coordenador %}coordenador{% else %}responsável{% endif %}">
     {{ carteiras|json_script:"ct-dados" }}
+    {% if por_coordenador and not carteiras.tem_coordenador %}<p class="cx-sub">Nenhum quadro de OS tem a coluna Coordenador. No quadro, use <b>+ Coluna</b>, escolha o tipo lista e dê o nome <b>Coordenador</b>.</p>{% endif %}
     <div class="ct-filtros">
-      <label class="cx-busca"><input type="search" placeholder="Pessoa, projeto, NTI ou MM" aria-label="Pesquisar pessoa, projeto, NTI ou MM" data-ct="busca"></label>
+      <label class="cx-busca"><input type="search" placeholder="Pessoa, coordenador, projeto, NTI ou MM" aria-label="Pesquisar pessoa, coordenador, projeto, NTI ou MM" data-ct="busca"></label>
+      {% if por_coordenador %}<select data-ct="coordenador" aria-label="Coordenador"></select>{% endif %}
       <select data-ct="pessoa" aria-label="Responsável"></select>
       <select data-ct="disciplina" aria-label="Disciplina predominante"></select>
       <button type="button" class="orb-link" data-limpar hidden>Limpar filtros</button>
