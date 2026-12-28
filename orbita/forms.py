@@ -31,6 +31,13 @@ class PrimeiraContaForm(BaseUserCreationForm):
         return email_normalizado(self.cleaned_data["email"])
 
 
+class EmailForm(forms.Form):
+    email = forms.EmailField(label="E-mail", max_length=254, widget=forms.EmailInput(attrs={"autocomplete": "username"}))
+
+    def clean_email(self):
+        return email_normalizado(self.cleaned_data["email"])
+
+
 class NomeForm(forms.Form):
     nome = forms.CharField(label="Nome", max_length=80)
 

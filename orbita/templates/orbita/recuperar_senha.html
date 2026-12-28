@@ -1,0 +1,21 @@
+{% extends "orbita/base.html" %}
+{% block titulo %}Esqueci minha senha · Órbita{% endblock %}
+{% block corpo %}orb-app--acesso{% endblock %}
+{% block conteudo %}
+<section class="orb-card orb-card--form">
+  <h1>Esqueci minha senha</h1>
+  {% if enviado %}
+    <p role="status">Se <strong class="orb-email">{{ enviado }}</strong> tiver uma conta, o link para criar uma nova senha chega em alguns minutos.</p>
+    <p class="orb-nota">Não chegou? Confira o spam e se o e-mail está certo. O link vale por 1 hora.</p>
+    <a class="orb-botao orb-botao--secundario" href="{% url 'entrar' %}">Voltar para entrar</a>
+  {% else %}
+    <p class="orb-nota">Informe o e-mail da sua conta para receber um link e criar uma nova senha.</p>
+    <form method="post" class="orb-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button class="orb-botao" type="submit">Enviar link</button>
+    </form>
+    <p class="orb-nota"><a href="{% url 'entrar' %}">Voltar para entrar</a></p>
+  {% endif %}
+</section>
+{% endblock %}

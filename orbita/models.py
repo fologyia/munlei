@@ -35,10 +35,16 @@ class GerenciadorPessoas(BaseUserManager):
 
 
 class Pessoa(AbstractUser):
+    class Emails(models.TextChoices):
+        NADA = "nada", "Nenhum"
+        IMPORTANTES = "importantes", "Só quando me mencionam ou me passam uma tarefa"
+        TUDO = "tudo", "Todos os avisos do sino"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     username = None
     email = models.EmailField("e-mail", unique=True, null=True)
     first_name = models.CharField("nome", max_length=60)
+    email_avisos = models.CharField(max_length=11, choices=Emails, default=Emails.IMPORTANTES, db_default="importantes")
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["first_name"]
     objects = GerenciadorPessoas()
@@ -328,6 +334,7 @@ class Notificacao(models.Model):
     mensagem = models.CharField(max_length=254)
     criada_em = models.DateTimeField(default=timezone.now)
     lida_em = models.DateTimeField(null=True, blank=True)
+    email_em = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [
@@ -337,6 +344,13 @@ class Notificacao(models.Model):
             models.Index(fields=("destinatario", "-criada_em", "-id"), name="orb_notificacao_tempo"),
             models.Index(fields=("destinatario",), condition=models.Q(lida_em__isnull=True), name="orb_notificacao_pendente"),
         ]
+
+
+class Limite(models.Model):
+    """Quantas vezes algo aberto ao público foi usado numa janela de tempo. Ver orbita.limites."""
+    chave = models.CharField(max_length=64, primary_key=True)
+    usos = models.PositiveIntegerField(default=0)
+    expira_em = models.DateTimeField(db_index=True)
 
 
 class EventoAuditoria(models.Model):

@@ -683,7 +683,7 @@ quadros, pois os escopos diferem.
 Ainda **não implementados** da especificação: carteiras personalizadas, alguns
 tipos de campo (moeda, percentual, período, múltipla seleção), restrições de data
 fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos e
-papéis de convidado. A lista de documentos e revisões ficou fora do escopo. O
+integrações. A lista de documentos e revisões ficou fora do escopo. O
 estado de cada requisito está em `docs/matriz-plano.md`.
 
 ### Auditoria e métricas
@@ -797,8 +797,9 @@ docker compose up -d
 ```
 
 Entre pelo domínio configurado e crie a primeira equipe. O dono compartilha o
-link de convite pelo canal que preferir. Se alguém perder a senha, o operador
-pode executar `docker compose exec web python manage.py changepassword EMAIL`.
+link de convite pelo canal que preferir. Se alguém perder a senha e o e-mail de saída
+estiver configurado (veja abaixo), a pessoa usa "Esqueci minha senha"; senão, o operador
+executa `docker compose exec web python manage.py changepassword EMAIL`.
 Use `docker compose ps` e `docker compose logs web proxy` para acompanhar a
 inicialização.
 
@@ -846,6 +847,38 @@ guarda alterações ainda sem confirmação para reenviá-las depois de uma
 queda de conexão ou recarga da aba. Edições independentes são conciliadas.
 Quando duas pessoas mudam o mesmo dado para valores diferentes, a interface
 oferece baixar o rascunho antes de carregar a revisão compartilhada.
+
+### E-mail de saída
+
+Com um servidor SMTP, o Órbita envia os convites, o link de "Esqueci minha senha" e os avisos do sino que
+ninguém leu. Preencha no `.env` os dados fornecidos pelo provedor de e-mail:
+
+| Variável | Conteúdo |
+|---|---|
+| `ORB_SMTP_HOST` | Servidor de envio |
+| `ORB_SMTP_SEGURANCA` | `starttls` (padrão, porta 587) ou `ssl` (porta 465) |
+| `ORB_SMTP_PORTA` | Só se for diferente da porta padrão |
+| `ORB_SMTP_USUARIO`, `ORB_SMTP_SENHA` | Conta que envia. Muitos provedores pedem uma senha de aplicativo |
+| `ORB_SMTP_REMETENTE` | Endereço que aparece no "De". Vazio usa o usuário |
+
+Recrie os serviços com `docker compose up -d` e confira com um teste, que mostra o erro do servidor se houver:
+
+```bash
+docker compose run --rm web python manage.py testar_email voce@empresa.com
+```
+
+Sem `ORB_SMTP_HOST`, nada disso aparece nas telas e o convite continua sendo um link para copiar. O link de nova senha
+vale por uma hora e uma vez. Os avisos saem juntos, num e-mail por pessoa, dois minutos depois do último; cada um
+escolhe em **Avisos por e-mail**, no menu da conta, entre nenhum, menções e tarefas recebidas (padrão) ou todos.
+O código está em `orbita/correio.py`, `senhas.py` e `limites.py`.
+
+### Quem vê cada quadro
+
+Além de dono, administrador, planejador e membro, há dois papéis: o **leitor** vê tudo o que a equipe vê e não muda nada,
+e o **convidado** vê só os quadros compartilhados com ele, sem as páginas da equipe. Em **Compartilhar**, no topo do quadro,
+quem planeja pode torná-lo privado e dizer quem vê e quem edita. O dono da área sempre vê todos os quadros; os
+administradores, só os privados em que estão na lista. As regras ficam em `orbita/acesso.py`: `filtro` diz quais quadros
+uma pessoa vê, e o middleware `Porteiro` confere cada rota. Rota nova com `quadro_id` já nasce protegida.
 
 ### Publicar atualizações por e-mail
 

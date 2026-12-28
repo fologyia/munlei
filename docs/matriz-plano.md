@@ -26,7 +26,7 @@ no servidor, com permissão e coberto por teste.
 | 4 Recursos | HH, apontamentos e capacidade | Parcial | Aprovação do apontamento, divisão desigual entre responsáveis, capacidade de contratada |
 | 4 | Lista de documentos, revisões e aprovações | Fora do escopo | A empresa já usa um programa interno para isso (decisão de 22/12/2026) |
 | 4 | Pendências, interfaces e engenharia externa | Falta | Módulo novo, vinculado a tarefas |
-| 4 | Permissões específicas | Parcial | Há dono, administrador, planejador e membro; faltam leitor e convidado externo |
+| 4 | Permissões específicas | Feito | Dono, administrador, planejador, membro, leitor e convidado; quadro privado com lista de acesso |
 | 5 Gestão | Painéis, avisos e automações | Parcial | Relatório exportável com data de referência; pesos de carteira |
 | 5 | Desempenho | Parcial | Quadro com 1.000 tarefas e 20 colunas abre em cerca de 4 s e redesenha em 1,2 s (medido em 28/12/2026, sem produção); faltam 100 projetos e desenhar só as linhas visíveis |
 
@@ -67,8 +67,8 @@ no servidor, com permissão e coberto por teste.
 | Mover ou copiar para outro quadro | Feito | Sem Desfazer |
 | Cores por condição e filtro avançado salvo | Feito | |
 | Automações criadas pela pessoa | Falta | Hoje há só os avisos prontos |
-| Convidado, leitor e quadro privado | Falta | |
-| E-mail de saída e recuperação de senha | Falta | |
+| Convidado, leitor e quadro privado | Feito | Sem acesso por coluna ou por tarefa |
+| E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
 | Formulário com campos, link público e anexos | Falta | O atual pede nome e grupo |
 | Integrações, API pública e webhooks | Falta | |
 
@@ -86,7 +86,7 @@ no servidor, com permissão e coberto por teste.
 | T08 48 HH em 40 HH | Atende | `test_horas.py` |
 | T09 Documento reprovado | Fora do escopo | Tratado no programa interno da empresa |
 | T10 Importação com erros e repetição | Atende | `test_importacao.py` |
-| T11 Acesso e edição obsoleta | Parcial | Isolamento e conflito atendem; falta o perfil leitor/convidado |
+| T11 Acesso e edição obsoleta | Atende | `test_acesso.py` percorre todas as rotas |
 | T12 Curva S histórica | Atende | |
 
 ## Ordem proposta
@@ -96,7 +96,7 @@ no servidor, com permissão e coberto por teste.
 3. ~~Lista de documentos, revisões e aprovações (T09)~~ (fora do escopo: já existe programa interno).
 4. ~~Carteira de OS com farol, reprogramações e importação~~ (feito em 22/12/2026).
 5. ~~Preenchimento rápido e vínculos dentro do quadro~~ (feito em 22/12/2026).
-6. Pendências, interfaces e perfil de convidado externo (T11).
+6. Pendências e interfaces.
 7. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
 8. Exportação de indicadores e medição de desempenho (inclui a busca do topo).
 

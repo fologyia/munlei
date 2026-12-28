@@ -23,8 +23,10 @@ from .ajustes import uuid_ou_nada
 from .auditoria import Acao, Objeto, registrar
 from .avanco import folhas
 from .capacidade import PerfilCapacidade, dados_perfil
+from .correio import ativo, enviar_convite
 from .documentos import responsaveis_da_tarefa
 from .forms import ConviteForm, NomeForm, ResponsavelSemAcessoForm
+from .limites import DIA, permitido
 from .models import AcessoQuadro, Convite, Membro, Pessoa, Quadro
 from .quadros import salvar_documento
 from .status import STATUS, cancelada, encerrada, rotulos
@@ -263,6 +265,13 @@ def convidar(request, equipe, dados):
     return {"convite": convite_json(convite), "link": request.build_absolute_uri(reverse("aceitar_convite", args=[token]))}
 
 
+def mandar_convite(autor, equipe, resposta):
+    if not ativo() or not permitido("convite", autor.pk, usos=60, janela=DIA):
+        return False
+    convite = resposta["convite"]
+    return enviar_convite(autor.first_name, equipe.nome, convite["email"], resposta["link"], convite["papel"])
+
+
 def revogar(request, equipe, dados):
     if not isinstance(dados.get("convite"), int):
         raise ValidationError("O convite informado é inválido.")
@@ -311,7 +320,10 @@ def api_pessoas(request, equipe_id):
             equipe = equipe_do_usuario(request.user, equipe_id, bloquear=True)
             if not contexto_equipe(request, equipe)[de_quem]:
                 return JsonResponse({"erro": SEM_PERMISSAO[de_quem]}, status=403)
-            return JsonResponse(fazer(request, equipe, dados))
+            resposta = fazer(request, equipe, dados)
+        if nome == "convidar":  # fora da transação: o servidor de e-mail pode demorar
+            resposta["enviado"] = mandar_convite(request.user, equipe, resposta)
+        return JsonResponse(resposta)
     except ValidationError as erro:
         return JsonResponse({"erro": erro.messages[0]}, status=400)
     except Ausente:

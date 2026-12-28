@@ -4,12 +4,14 @@
 {% block conteudo %}
 <section class="orb-card orb-card--form">
   <h1>Entrar no Órbita</h1>
+  {% if senha_trocada %}<p class="orb-nota" role="status">Senha criada. Entre com ela.</p>{% endif %}
   <form method="post" class="orb-form">
     {% csrf_token %}
     {{ form.as_p }}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <button class="orb-botao" type="submit">Entrar</button>
   </form>
+  {% if recuperar %}<p class="orb-nota"><a href="{% url 'recuperar_senha' %}">Esqueci minha senha</a></p>{% endif %}
   {% if criar_conta %}
     <a class="orb-botao orb-botao--secundario" href="{% url 'primeira_conta' %}">Criar primeira conta</a>
   {% else %}

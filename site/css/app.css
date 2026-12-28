@@ -136,6 +136,7 @@
   color: inherit;
   background: #fff;
 }
+.orb-nota a:not([class]) { color: var(--c-link, #0060b9); text-decoration: underline; }
 .orb-form .helptext, .orb-nota, .orb-sincronia { color: var(--orb-muted); font-size: .9rem; }
 .orb-form .errorlist, .orb-erro { color: #a42741; }
 .orb-confirmacao {
@@ -538,3 +539,8 @@
 @media (max-width: 520px) {
   .orb-app:where(:not(.orb-app--acesso)) .orb-card { padding: 14px; }
 }
+
+.orb-escolhas { display: grid; gap: 10px; margin: 0; padding: 0; border: 0; }
+.orb-escolhas legend { margin-bottom: 10px; padding: 0; overflow-wrap: anywhere; }
+.orb-app .orb-escolhas label { display: flex; align-items: baseline; gap: 8px; font-weight: 400; cursor: pointer; }
+.orb-app .orb-escolhas input { flex: none; width: auto; min-height: 0; margin: 0; padding: 0; }

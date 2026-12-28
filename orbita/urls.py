@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import acesso, afazeres, agenda, areas, arquivos, assistente, avanco_views, busca, capacidade, carteira, colunas, conexoes, cpm_views, email_tarefa, feriados, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, transferir, views, vinculos_avanco, vinculos_quadro
+from . import acesso, afazeres, agenda, areas, arquivos, assistente, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, feriados, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -23,6 +23,9 @@ urlpatterns = [
     path("sair/", LogoutView.as_view(), name="sair"),
     path("app/senha/", PasswordChangeView.as_view(template_name="orbita/senha.html", success_url="/app/"),
          name="trocar_senha"),
+    path("senha/esqueci/", senhas.recuperar, name="recuperar_senha"),
+    path("senha/nova/<uidb64>/<token>/", senhas.NovaSenha.as_view(), name="nova_senha"),
+    path("app/emails/", correio.preferencias, name="preferencias_email"),
     path("app/", views.app, name="app"),
     path("app/equipes/<uuid:equipe_id>/", pessoas.equipe, name="equipe"),
     path("api/v1/equipes/<uuid:equipe_id>/area/", areas.gerir_area, name="gerir_area"),

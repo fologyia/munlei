@@ -53,7 +53,10 @@ class Entrar(LoginView):
     redirect_authenticated_user = True
 
     def get_context_data(self, **kwargs):
-        return super().get_context_data(**kwargs) | {"criar_conta": cadastro_local(self.request)}
+        return super().get_context_data(**kwargs) | {
+            "criar_conta": cadastro_local(self.request), "recuperar": settings.EMAIL_ATIVO,
+            "senha_trocada": self.request.session.pop("senha_trocada", False),
+        }
 
 
 @never_cache

@@ -48,6 +48,7 @@
             <div class="orb-conta__menu">
               <a href="{% url 'app' %}">Áreas de trabalho</a>
               <a href="{% url 'trocar_senha' %}">Minha senha</a>
+              {% if email_ativo %}<a href="{% url 'preferencias_email' %}">Avisos por e-mail</a>{% endif %}
               <form action="{% url 'sair' %}" method="post">
                 {% csrf_token %}
                 <button type="submit">Sair</button>

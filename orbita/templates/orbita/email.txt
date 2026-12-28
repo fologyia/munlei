@@ -1,0 +1,12 @@
+{% autoescape off %}{{ titulo }}
+{% for texto in paragrafos %}
+{{ texto }}
+{% endfor %}{% for nome, detalhe, url in itens %}
+- {{ nome }}
+  {{ detalhe }}
+  {{ url }}
+{% endfor %}{% if botao %}
+{{ botao.0 }}: {{ botao.1 }}
+{% endif %}{% if rodape %}
+{{ rodape }}
+{% endif %}{% endautoescape %}

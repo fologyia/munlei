@@ -112,3 +112,21 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [(pasta, SITE / pasta) for pasta in ("css", "js", "img")]
 
 ORB_EMAIL_ATUALIZACOES = os.environ.get("ORB_EMAIL_ATUALIZACOES", "").strip()
+
+# E-mail de saída (opcional): convites, recuperação de senha e avisos. Ver orbita/correio.py.
+EMAIL_HOST = os.environ.get("ORB_SMTP_HOST", "").strip()
+EMAIL_HOST_USER = os.environ.get("ORB_SMTP_USUARIO", "").strip()
+EMAIL_HOST_PASSWORD = os.environ.get("ORB_SMTP_SENHA", "")
+DEFAULT_FROM_EMAIL = os.environ.get("ORB_SMTP_REMETENTE", "").strip() or EMAIL_HOST_USER
+SEGURANCA_SMTP = os.environ.get("ORB_SMTP_SEGURANCA", "").strip().lower() or "starttls"
+if SEGURANCA_SMTP not in ("starttls", "ssl", "nenhuma"):
+    raise ImproperlyConfigured("ORB_SMTP_SEGURANCA deve ser starttls, ssl ou nenhuma.")
+EMAIL_USE_TLS, EMAIL_USE_SSL = SEGURANCA_SMTP == "starttls", SEGURANCA_SMTP == "ssl"
+try:
+    EMAIL_PORT = int(os.environ.get("ORB_SMTP_PORTA", "").strip() or (465 if EMAIL_USE_SSL else 587))
+except ValueError:
+    raise ImproperlyConfigured("ORB_SMTP_PORTA deve ser um número.") from None
+EMAIL_TIMEOUT = 15
+EMAIL_ATIVO = bool(EMAIL_HOST and DEFAULT_FROM_EMAIL)
+PASSWORD_RESET_TIMEOUT = 3600
+ORB_ENDERECO = f"https://{DOMINIO}" if not DEBUG else os.environ.get("ORB_ENDERECO", "http://127.0.0.1:8000").rstrip("/")

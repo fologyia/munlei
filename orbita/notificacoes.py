@@ -1,6 +1,7 @@
 """Sino do topo (avisos de todas as equipes da pessoa) e as regras de aviso de cada equipe."""
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -38,7 +39,7 @@ def topo(request):
     """Contagem do sino, em qualquer página (processador de contexto dos templates)."""
     return {"avisos_pendentes": SimpleLazyObject(
         lambda: avisos_pendentes(request.user) if request.user.is_authenticated else 0
-    )}
+    ), "email_ativo": settings.EMAIL_ATIVO}
 
 
 @never_cache
