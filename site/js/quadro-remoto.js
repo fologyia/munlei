@@ -46,6 +46,8 @@
           marco,
           conclusao,
           ref_externa,
+          recorrencia,
+          proxima,
           campos,
           referencias,
           conversa,
@@ -70,6 +72,8 @@
           marco: marco || null,
           conclusao: conclusao || null,
           ref_externa,
+          recorrencia: recorrencia || null,
+          proxima, // quem escreve é o servidor
           // célula vazia não é guardada; enviar {} (e não omitir) é o que apaga o último valor da tarefa
           campos: Object.fromEntries(Object.entries(campos || {}).filter(([, v]) => v !== '')),
           referencias: referencias?.length ? structuredClone(referencias) : undefined,
@@ -85,7 +89,7 @@
     return t.pessoa ? [t.pessoa] : [];
   }
 
-  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh', 'cargo', 'dias', 'marco', 'conclusao'];
+  const CAMPOS_TAREFA = ['nome', 'status', 'inicio', 'fim', 'prazo', 'avanco', 'peso', 'hh', 'cargo', 'dias', 'marco', 'conclusao', 'recorrencia'];
   const ESTRUTURA = ['titulo', 'inicio_planejado', 'molde', 'layout', 'grupos'];
   const SO_NA_CRIACAO = ['pai', 'ordem_planejada'];
 
@@ -525,6 +529,45 @@
       }
     }
 
+    /** Pedido próprio (conversa, por exemplo), aplicado sobre a versão atual do servidor. A tela continua livre:
+        o que for mudado enquanto isso é combinado com a resposta. */
+    async function operar(operacao) {
+      if (pendente && !gravando && !falha) await enviar();
+      for (let i = 0; gravando && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
+      if (gravando || pendente || falha) throw new Error('Há alterações sendo salvas. Tente novamente em instantes.');
+      gravando = true;
+      estado('Salvando alterações…');
+      try {
+        const resposta = await requisitar({ operacao: crypto.randomUUID(), operacoes: [operacao] }).catch(() => {
+          throw new Error('Sem resposta do servidor. Confira a conexão e tente novamente.');
+        });
+        const { codigo, dados, etag } = resposta;
+        if (codigo !== 200 || !dados?.documento) {
+          if (codigo === 401) verificarAcesso(codigo);
+          throw new Error(dados?.erro || 'Não foi possível salvar. Tente novamente.');
+        }
+        const antes = base;
+        confirmar(dados, etag);
+        reexibir = null;
+        const novo = pendente && combinar(antes, pendente, base);
+        if (pendente && !novo) conflito = resposta;
+        else {
+          definirPendente(novo && !igual(novo, base) ? novo : null);
+          exibir(pendente ? { ...confirmado, documento: pendente } : confirmado);
+        }
+        canal?.postMessage(confirmado.revisao);
+        raiz.dispatchEvent(new CustomEvent('qd-salvo'));
+        estado(pendente ? 'Salvando alterações…' : 'Alterações salvas');
+      } catch (erro) {
+        estado('A última ação não foi salva', true);
+        throw erro;
+      } finally {
+        gravando = false;
+        if (pendente && !falha) agendarEnvio();
+        else marcarAtualizacao();
+      }
+    }
+
     async function consultar(forcar = false) {
       if (consultando || gravando || (!forcar && (falha || pendente || !atualizarPendente))) return;
       if (!forcar && !podeAtualizar()) {
@@ -764,6 +807,6 @@
       }
       if (falha || pendente || gravando) throw new Error('Há alterações pendentes. Confira a sincronização do quadro e tente novamente.');
     };
-    return { inicial, iniciar, salvar, dadosDaInterface, alterarArquivo, arquivadas: () => confirmado.arquivadas || [], podePlanejar: painel.dataset.planejador === 'sim' };
+    return { inicial, iniciar, salvar, dadosDaInterface, alterarArquivo, operar, atualizar: () => consultar(true), arquivadas: () => confirmado.arquivadas || [], podePlanejar: painel.dataset.planejador === 'sim' };
   };
 })();

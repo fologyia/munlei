@@ -278,6 +278,11 @@ window.criarModulosQuadro = function (ctx) {
     dataBR,
     valorCampo: (t, id) => valorCampo(t, id),
     rotuloCampo: (id, v) => rotuloCampo(id, v),
+    quadros,
+    avisar,
+    numeroDe: (...args) => numeroDe(...args),
+    nomeStatus: (c, id) => textoValor(c, id) || id,
+    corStatus: (c, id) => cfg.estiloOpcao(c, id).cor,
   });
   /** Abre a aba do tipo pedido, criando-a se o quadro ainda não tiver. */
   function abrirTipo(tipo) {

@@ -33,7 +33,10 @@ window.criarVistasQuadro = function (ctx) {
     galeria: 'Galeria de arquivos',
     tempo: 'Tarefas por prazo',
     numero: 'Números',
+    atrasadas: 'Tarefas atrasadas',
+    quadros: 'Situação por quadro',
   };
+  const pq = window.criarPainelQuadros(ctx);
   const lista = () => dados().tarefas.filter(passa);
   const porStatus = (ts) =>
     Object.keys(ST).map((id) => ({
@@ -50,13 +53,13 @@ window.criarVistasQuadro = function (ctx) {
   const momento = (s) => new Date(s + 'T12:00:00');
   const legenda = (itens) =>
     `<ul class="qm-legenda">${itens.map((x) => `<li><i style="background:${x.cor}"></i><span>${esc(x.nome)}</span><b>${x.n}</b></li>`).join('')}</ul>`;
-  function pizza(ts) {
-    if (!ts.length) return '<p class="qm-vazio">Nenhuma tarefa para exibir.</p>';
-    const itens = porStatus(ts).filter((x) => x.n);
+  function pizza(ts, prontos) {
+    const itens = prontos || porStatus(ts).filter((x) => x.n), total = itens.reduce((s, x) => s + x.n, 0);
+    if (!total) return '<p class="qm-vazio">Nenhuma tarefa para exibir.</p>';
     let pct = 0;
     const fatias = itens.map((x) => {
       const inicio = pct;
-      pct += (100 * x.n) / ts.length;
+      pct += (100 * x.n) / total;
       return `${x.cor} ${inicio}% ${pct}%`;
     });
     return `<div class="qm-pizza"><div aria-hidden="true" style="background:conic-gradient(${fatias.join(',')})"></div>${legenda(itens)}</div>`;
@@ -485,30 +488,32 @@ window.criarVistasQuadro = function (ctx) {
       <button type="button" class="qd-link" data-mod="ir-gantt">Ver no Gantt →</button></footer></details>`;
   }
 
-  function widget(w, ts, config) {
+  function widget(w, ts, config, fontes) {
     if (w.status) ts = ts.filter((t) => ctx.etiquetaStatus(t) === w.status);
+    // com outros quadros no painel, as contagens somam todos; Gantt e galeria continuam só com este
+    const itens = pq.tarefasDe(fontes, w), todas = itens.map((x) => x.t);
     const contagem = ['total', 'andamento', 'feito', 'parado', 'numero'].includes(w.tipo);
     let conteudo;
     if (w.tipo === 'numero') {
-      const c =
-        ctx.layout().colunas.find((c) => c.id === w.coluna && c.tipo === 'numero') ||
-        ctx.layout().colunas.find((c) => c.tipo === 'numero');
-      const soma = c && ts.reduce((s, t) => s + (Number(t.campos?.[c.id]) || 0), 0);
-      conteudo = c
-        ? `<div class="qm-contagem">${soma.toLocaleString('pt-BR')}</div><small>${esc(c.nome)}</small>`
+      const n = pq.numero(fontes, w);
+      const nota = n && fontes.length > 1 ? ` · ${n.usados} de ${fontes.length} quadros${n.outraUnidade ? ' (há outra unidade)' : ''}` : '';
+      conteudo = n
+        ? `<div class="qm-contagem">${esc(pq.formatar(n.modelo, Number.isInteger(n.modelo.casas) ? n.total : Math.round(n.total * 100) / 100))}</div><small>${esc(n.modelo.nome + nota)}</small>`
         : '<p class="qm-vazio">Adicione uma coluna de números para calcular a soma.</p>';
     } else if (contagem)
-      conteudo = `<div class="qm-contagem" style="--tom:${ST[w.tipo]?.cor || '#0073ea'}">${w.tipo === 'total' ? ts.length : ts.filter((t) => t.status === w.tipo).length}</div>`;
-    else if (w.tipo === 'status') conteudo = pizza(ts);
+      conteudo = `<div class="qm-contagem" style="--tom:${ST[w.tipo]?.cor || '#0073ea'}">${w.tipo === 'total' ? todas.length : todas.filter((t) => t.status === w.tipo).length}</div>`;
+    else if (w.tipo === 'status') conteudo = pizza(ts, fontes.length > 1 ? pq.porStatus(itens) : null);
+    else if (w.tipo === 'atrasadas') conteudo = pq.atrasadas(itens);
+    else if (w.tipo === 'quadros') conteudo = pq.tabela(fontes, w);
     else if (w.tipo === 'bateria') {
-      const escopo = ts.filter((t) => t.status !== 'cancelado').length;
+      const escopo = todas.filter((t) => t.status !== 'cancelado').length;
       const pct = escopo
-        ? Math.round((100 * ts.filter((t) => t.status === 'feito').length) / escopo)
+        ? Math.round((100 * todas.filter((t) => t.status === 'feito').length) / escopo)
         : 0;
       conteudo = `<div class="qm-progresso"><strong>${pct}% concluído</strong><progress max="100" value="${pct}"></progress></div>`;
     } else if (w.tipo === 'gantt') conteudo = gantt(ts, w.id);
     else if (w.tipo === 'galeria') conteudo = galeria(ts);
-    else conteudo = barras(ts, w.tipo);
+    else conteudo = barras(todas, w.tipo);
     return `<section class="qm-widget ${contagem ? 'qm-curto' : ''}" ${config ? `data-arrastar="widget" data-chave="${esc(w.id)}"` : ''}><header ${config ? 'draggable="true"' : ''}><h4>${esc(w.nome)}</h4>${config ? `<button data-mod="widget" data-id="${esc(w.id)}" aria-label="Opções de ${esc(w.nome)}">···</button>` : ''}</header><div class="qm-conteudo-widget">${conteudo}</div></section>`;
   }
   const novo = (tipo) => ({ id: uid('w'), tipo, nome: nomes[tipo] });
@@ -517,10 +522,13 @@ window.criarVistasQuadro = function (ctx) {
     const a = aba(),
       ts = lista();
     switch (a.tipo) {
-      case 'painel':
-        return `<div class="qm-painel"><button class="qd-btn qd-btn--primario" data-mod="ferramentas">＋ Adicionar ferramenta</button>${panorama(ts)}<div class="qm-widgets">${a.widgets.map((w) => widget(w, ts, true)).join('')}</div></div>`;
+      case 'painel': {
+        pq.conferir();
+        const fontes = pq.fontes(ts);
+        return `<div class="qm-painel"><button class="qd-btn qd-btn--primario" data-mod="ferramentas">＋ Adicionar ferramenta</button>${pq.origem()}${panorama(ts)}<div class="qm-widgets">${a.widgets.map((w) => widget(w, ts, true, fontes)).join('')}</div></div>`;
+      }
       case 'grafico':
-        return `<div class="qm-widgets">${['status', 'pessoas', 'tempo'].map((tipo) => widget({ tipo, nome: nomes[tipo] }, ts, false)).join('')}</div>`;
+        return `<div class="qm-widgets">${['status', 'pessoas', 'tempo'].map((tipo) => widget({ tipo, nome: nomes[tipo] }, ts, false, pq.fontes(ts))).join('')}</div>`;
       case 'calendario':
         return calendario(ts);
       case 'gantt':
@@ -678,11 +686,14 @@ window.criarVistasQuadro = function (ctx) {
       case 'enviados':
         arquivos.abrir(ctx.tarefa(b.dataset.tarefa));
         break;
+      case 'painel-quadros':
+        pq.escolher(b);
+        break;
       case 'ferramentas':
         menu(
           b,
           'Adicionar ferramenta',
-          Object.entries(nomes).map(([id, n]) => {
+          Object.entries(nomes).filter(([id]) => id !== 'quadros' || pq.disponivel).map(([id, n]) => {
             const cards = {
               status: ['grafico', 'Distribuição das tarefas por situação'],
               tempo: ['calendario', 'Volume de tarefas ao longo do tempo'],
@@ -690,6 +701,8 @@ window.criarVistasQuadro = function (ctx) {
               bateria: ['bateria', 'Progresso das tarefas concluídas'],
               gantt: ['gantt', 'Cronograma e duração das tarefas'],
               galeria: ['galeria', 'Anexos do quadro'],
+              atrasadas: ['farol', 'Prazos vencidos, dos mais antigos aos recentes'],
+              quadros: ['tabela', 'Avanço e atraso de cada quadro do painel'],
             };
             const [icone, descricao] = cards[id] || ['painel', ''];
             return `<button type="button" class="qd-menu-item qm-widget-op" role="menuitem" data-op="${id}"><i>${ico(icone)}</i><span><strong>${esc(n)}</strong>${descricao ? `<small>${descricao}</small>` : ''}</span></button>`;
@@ -735,7 +748,7 @@ window.criarVistasQuadro = function (ctx) {
                 op('', 'Primeira coluna numérica', 'alca'),
                 ...ctx
                   .layout()
-                  .colunas.filter((c) => c.tipo === 'numero')
+                  .colunas.filter((c) => c.tipo === 'numero' || c.tipo === 'formula')
                   .map((c) => op(c.id, c.nome, 'alca')),
               ],
               (v) => {

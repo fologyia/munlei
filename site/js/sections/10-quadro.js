@@ -245,6 +245,8 @@
           marco: t.marco === true ? true : undefined,
           conclusao: isoOk(t.conclusao) ? t.conclusao : undefined,
           ref_externa: typeof t.ref_externa === 'string' ? t.ref_externa : undefined,
+          recorrencia: window.orbitaRepeticao.valida(t.recorrencia) ? { ...t.recorrencia } : undefined,
+          proxima: idOk(t.proxima) ? t.proxima : undefined,
         };
       });
     const titulo = typeof d.titulo === 'string' && d.titulo.trim() ? d.titulo.slice(0, MAX_TITULO) : TITULO_EXEMPLO;
@@ -501,14 +503,29 @@
   const colunasDoPainel = () => [...modulos.layout().colunas, ...colunasPlano()];
   const painelItem = window.criarPainelItem({
     raiz, dados: () => dados, tarefa, esc, salvar, render, modulos, arquivos,
+    conversar: compartilhado ? (op) => compartilhado.operar(op) : null, podePlanejar,
     colunas: colunasDoPainel, nomeStatus: t => ST[etiquetaStatus(t)].rotulo,
     celula: htmlCelula,
     vazia: (c, t) => !edicao.textoCelula(c, t),
     caminho: (t) => [grupo(t.grupo)?.nome, ...ancestrais(t).reverse().map((p) => p.nome)].filter(Boolean),
+    repeticao: (t) => window.orbitaRepeticao.descrever(t.recorrencia),
     estilo: (t) => estiloGrupo(grupo(t.grupo)),
     aoFechar: (id) => {
       if (document.activeElement !== document.body) return;
       ['nome', 'cal', 'gantt'].map((parte) => porChave(`${parte}:${id}`)).find(Boolean)?.focus({ preventScroll: true });
+    },
+  });
+  const acoesTarefa = window.criarAcoesTarefa({
+    esc, tarefa, plural, avisar, registrarDesfazer, podePlanejar, salvar, render,
+    abrirPop: (...a) => abrirPop(...a), fecharPop: (...a) => fecharPop(...a),
+    atualizar: () => compartilhado.atualizar(),
+    limparSelecao: () => ui.selecionados.clear(),
+    avisarComLink(msg, url, texto) {
+      avisar(msg);
+      const a = document.createElement('a');
+      a.href = url;
+      a.textContent = texto;
+      toastMsg.append(' ', a);
     },
   });
   const edicao = window.criarEdicaoQuadro({
@@ -556,9 +573,10 @@
   });
   /** Balão de atualizações: abre o painel da tarefa; mostra quantas notas há. */
   function htmlConversa(t) {
-    const n = (t.conversa || []).filter((m) => m.tipo === 'nota').length;
+    const n = (t.conversa || []).filter((m) => m.tipo === 'nota' && !m.excluida).length;
     const rotulo = n ? `${plural(n, 'atualização', 'atualizações')} em ${t.nome}. Abrir` : `Escrever atualização em ${t.nome}`;
-    return `<button type="button" class="qd-conversa${n ? ' tem-notas' : ''}" data-acao="conversa" data-id="${t.id}" data-k="conversa:${t.id}" aria-label="${esc(rotulo)}" title="${n ? esc(plural(n, 'atualização', 'atualizações')) : 'Adicionar atualização'}">${ico('balao')}${n ? `<span class="qd-conversa__n">${n}</span>` : `<span class="qd-conversa__mais" aria-hidden="true">+</span>`}</button>`;
+    const repete = window.orbitaRepeticao.descrever(t.recorrencia);
+    return `${repete ? `<span class="qd-repete" role="img" aria-label="Repete: ${repete}" title="Repete: ${repete}">↻</span>` : ''}<button type="button" class="qd-conversa${n ? ' tem-notas' : ''}" data-acao="conversa" data-id="${t.id}" data-k="conversa:${t.id}" aria-label="${esc(rotulo)}" title="${n ? esc(plural(n, 'atualização', 'atualizações')) : 'Adicionar atualização'}">${ico('balao')}${n ? `<span class="qd-conversa__n">${n}</span>` : `<span class="qd-conversa__mais" aria-hidden="true">+</span>`}</button>`;
   }
 
   function htmlLinha(t, colunas, totalFilhos = 0, nivel = 0) {
@@ -1061,6 +1079,8 @@
     const html = itemMenu('abrir', 'Abrir tarefa', 'lapis') +
       (podePlanejar || agrupamentoKanban().id !== 'pessoa' ? itemMenu('mover', 'Mover para…', 'trocar') : '') +
       (podePlanejar ? itemMenu('duplicar', 'Duplicar', 'copiar') : '') +
+      (acoesTarefa.podeRepetir ? itemMenu('repetir', t.recorrencia ? 'Mudar a repetição…' : 'Repetir tarefa…', 'calendario') : '') +
+      (acoesTarefa.podeTransferir ? itemMenu('transferir', 'Outro quadro…', 'trocar') : '') +
       itemMenu('campos', 'Personalizar cartões', 'ajustes') +
       (podePlanejar ? SEP + itemMenu('arquivar', 'Arquivar', 'arquivar') + itemMenu('excluir', 'Excluir', 'lixeira', { perigo: true }) : '');
     abrirPop(b, { classe: 'qd-pop--menu', rotulo: 'Ações do cartão', html, aoAcao: op => {
@@ -1069,6 +1089,8 @@
       if (op === 'mover') menuMoverCartao(b, id);
       if (op === 'duplicar') duplicarEmLote([t], true);
       if (op === 'campos') personalizarCartoes(b);
+      if (op === 'repetir') acoesTarefa.repetir(b, id);
+      if (op === 'transferir') acoesTarefa.transferir(b, [id]);
       if (op === 'arquivar' || op === 'excluir') confirmarSaida(b, t, op === 'arquivar');
     } });
   }
@@ -1402,7 +1424,7 @@
       status: JSON.stringify([t.status, t.conclusao || '', t.campos?.status || '']),
       datas: JSON.stringify([t.inicio || '', t.fim || '', Boolean(t.marco), t.dias ?? '']),
       lugar: JSON.stringify([t.grupo, t.pai || '']),
-      pessoas: JSON.stringify(responsaveis(t)),
+      pessoas: JSON.stringify(responsaveis(t)), recorrencia: t.recorrencia ? JSON.stringify(t.recorrencia) : '',
     };
     for (const [k, v] of Object.entries(t.campos || {})) if (v && k !== 'status') r[`campos.${k}`] = v;
     return r;
@@ -1420,6 +1442,7 @@
     else if (chave === 'datas') { const [i, f, marco, dias] = JSON.parse(v); t.inicio = i; t.fim = f; por('marco', marco); por('dias', dias); }
     else if (chave === 'lugar') { const [g, pai] = JSON.parse(v); t.grupo = g; por('pai', pai); }
     else if (chave === 'pessoas') definirResponsaveis(t, JSON.parse(v).filter(pessoa));
+    else if (chave === 'recorrencia') por(chave, v && JSON.parse(v));
     else if (chave.startsWith('campos.')) (t.campos ||= {})[chave.slice(7)] = v;
     else por(chave, v);
   }
@@ -2005,6 +2028,8 @@
     if (podePlanejar && i > 0) html += itemMenu('rebaixar', `Colocar dentro de “${irmas[i - 1].nome}”`, 'seta', { desativado: nivel + altura(id) > MAX_NIVEIS });
     if (podePlanejar && t.pai) html += itemMenu('promover', 'Subir um nível', 'subir');
     if (podePlanejar && !modulos.temSubitens(t)) html += itemMenu('marco', t.marco ? 'Converter em tarefa' : 'Converter em marco', 'calendario');
+    if (acoesTarefa.podeRepetir) html += itemMenu('repetir', t.recorrencia ? 'Mudar a repetição…' : 'Repetir tarefa…', 'calendario');
+    if (acoesTarefa.podeTransferir) html += itemMenu('transferir', 'Mover ou copiar para outro quadro…', 'trocar');
     if (podePlanejar) html += SEP + itemMenu('excluir', 'Excluir tarefa', 'lixeira', { perigo: true });
     abrirPop(gatilho, {
       html,
@@ -2020,6 +2045,8 @@
         else if (op === 'rebaixar') mudarNivel(id, irmas[i - 1]);
         else if (op === 'promover') mudarNivel(id, tarefa(tarefa(t.pai)?.pai), tarefa(t.pai));
         else if (op === 'marco') alternarMarco(id);
+        else if (op === 'repetir') acoesTarefa.repetir(gatilho, id);
+        else if (op === 'transferir') acoesTarefa.transferir(gatilho, [id]);
         else if (op === 'excluir') excluirTarefa(id, 'alca');
       },
     });
@@ -2965,11 +2992,15 @@
     } else if (op === 'mover') {
       const html = dados.grupos.map((g) => `<button type="button" role="menuitem" tabindex="-1" class="qd-menu-item" data-op="${esc(g.id)}" style="${estiloGrupo(g)}"><span class="qd-ponto" aria-hidden="true"></span><span>${esc(g.nome)}</span></button>`).join('');
       abrirPop(b, {
-        html: `<p class="qd-menu-rotulo" aria-hidden="true">Mover para o grupo</p>${html}`,
-        rotulo: 'Mover as tarefas selecionadas para o grupo',
+        html: `<p class="qd-menu-rotulo" aria-hidden="true">Mover para o grupo</p>${html}${acoesTarefa.podeTransferir ? SEP + itemMenu('outro-quadro', 'Outro quadro…', 'trocar') : ''}`,
+        rotulo: 'Mover as tarefas selecionadas',
         classe: 'qd-pop--menu',
         alinhar: 'inicio',
-        aoAcao: (gid) => { fecharPop(false); moverEmLote(lista, gid); },
+        aoAcao: (gid) => {
+          fecharPop(false);
+          if (gid === 'outro-quadro') acoesTarefa.transferir(b, raizesDaSelecao(lista).map((t) => t.id));
+          else moverEmLote(lista, gid);
+        },
       });
     } else if (op === 'duplicar') duplicarEmLote(lista);
     else if (op === 'excluir') excluirEmLote(lista);
@@ -3025,6 +3056,8 @@
         delete c.conversa;
         delete c.ref_externa; // a cópia não é a linha da planilha
         delete c.conclusao;
+        delete c.recorrencia; // duas cópias se repetindo dobrariam a cada volta
+        delete c.proxima;
         c.id = ids.get(x.id);
         if (x === t) c.nome = `${t.nome.slice(0, MAX_NOME - 8)} (cópia)`;
         else c.pai = ids.get(x.pai);
@@ -3082,7 +3115,7 @@
     const linhas = lista.map((t) => [
       modulos.eap(t), t.nome, grupo(t.grupo)?.nome,
       ...colunas.flatMap((c) => (c.id === 'crono' ? [br(t.inicio), br(t.fim)] : [edicao.textoCelula(c, t)])),
-      (t.conversa || []).filter((m) => m.tipo === 'nota').length,
+      (t.conversa || []).filter((m) => m.tipo === 'nota' && !m.excluida).length,
     ]);
     const csv = '﻿' + [cabecalho, ...linhas].map((l) => l.map(celula).join(';')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

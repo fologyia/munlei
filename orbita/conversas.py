@@ -85,14 +85,14 @@ def conferir(conversa, guardada, *, autor=None, autor_id=None, voltou=False, imp
 
 
 def agir(documento, pedido, autor, autor_id, planejador):
-    """Aplica uma ação da conversa e devolve o novo documento. As notas antigas, sem id, são achadas pela data."""
+    """Aplica uma ação da conversa e devolve o novo documento. Notas antigas, ou recém-enviadas, são achadas pela data."""
     novo = documento | {"tarefas": list(documento["tarefas"])}
     indice = next((i for i, t in enumerate(novo["tarefas"]) if t["id"] == pedido.get("tarefa")), None)
     if indice is None:
         raise ValidationError("A tarefa não existe mais.")
     tarefa = novo["tarefas"][indice] = deepcopy(novo["tarefas"][indice])
     chave = pedido.get("nota")
-    nota = next((m for m in tarefa.get("conversa", ()) if m["tipo"] == "nota" and chave == (m.get("id") or m["data"])), None)
+    nota = next((m for m in tarefa.get("conversa", ()) if m["tipo"] == "nota" and chave and chave in (m.get("id"), m["data"])), None)
     if nota is None or nota.get("excluida"):
         raise ValidationError("Esta atualização não existe mais.")
     nota.setdefault("id", str(uuid4()))
