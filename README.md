@@ -916,7 +916,8 @@ docker compose run --rm web python manage.py testar_email voce@empresa.com
 
 Sem `ORB_SMTP_HOST`, nada disso aparece nas telas e o convite continua sendo um link para copiar. O link de nova senha
 vale por uma hora e uma vez. Os avisos saem juntos, num e-mail por pessoa, dois minutos depois do último; cada um
-escolhe em **Avisos por e-mail**, no menu da conta, entre nenhum, menções e tarefas recebidas (padrão) ou todos.
+escolhe em **Avisos por e-mail**, no menu da conta, entre nenhum, os importantes (padrão: menções, tarefas
+recebidas, automações e respostas de formulário) ou todos.
 O código está em `orbita/correio.py`, `senhas.py` e `limites.py`.
 
 ### Quem vê cada quadro

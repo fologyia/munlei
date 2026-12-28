@@ -37,7 +37,7 @@ class GerenciadorPessoas(BaseUserManager):
 class Pessoa(AbstractUser):
     class Emails(models.TextChoices):
         NADA = "nada", "Nenhum"
-        IMPORTANTES = "importantes", "Só quando me mencionam ou me passam uma tarefa"
+        IMPORTANTES = "importantes", "Menções, tarefas que recebo, automações e respostas de formulário"
         TUDO = "tudo", "Todos os avisos do sino"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
