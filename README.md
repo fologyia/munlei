@@ -880,6 +880,9 @@ Para atualizar o servidor, rode na pasta do Órbita:
 bash scripts/atualizar.sh
 ```
 
+De outra pasta também funciona: o script acha a do Órbita pelos contêineres do Docker. Se houver mais de uma
+instalação, ele lista as pastas e para; escolha com `ORB_PASTA=/caminho` na frente do comando.
+
 O script copia o banco, os arquivos e o `.env` para `../orbita-copias`, baixa a `main`, constrói,
 migra, sobe e confere se a página responde. Se algo falhar, volta à versão anterior. Ele para antes de
 mexer em qualquer coisa quando o servidor tem código que não está no GitHub. `--conferir` só mostra

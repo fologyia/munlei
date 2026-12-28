@@ -5,8 +5,8 @@
 #   bash scripts/atualizar.sh --conferir   só mostra a versão instalada e o que mudaria
 #   bash scripts/atualizar.sh --agendar    passa a buscar a main a cada 5 minutos (--desagendar desliga)
 #
-# Rode na pasta que tem o compose.yaml e o .env do Órbita. Nada é apagado: o que não estiver no GitHub faz o
-# script parar antes de mexer em qualquer coisa.
+# Rode em qualquer pasta do servidor: ele acha a do Órbita pelos contêineres, ou use ORB_PASTA=/caminho. Nada é
+# apagado: o que não estiver no GitHub faz o script parar antes de mexer em qualquer coisa.
 set -Eeuo pipefail
 
 REPOSITORIO="${ORB_REPOSITORIO:-https://github.com/fologyia/munlei.git}"
@@ -17,12 +17,26 @@ dizer() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 nota() { printf '  %s\n' "$*"; }
 parar() { printf '\n\033[1;31mParei: %s\033[0m\n' "$*" >&2; exit 1; }
 
+eh_orbita() { [[ -n $1 && -f $1/compose.yaml && -f $1/manage.py && -d $1/orbita ]]; }
+
 achar_pasta() {
-  local p
-  for p in "${ORB_PASTA:-}" "$PWD" "$(dirname "${BASH_SOURCE[0]:-$0}")/.."; do
-    if [[ -n $p && -f $p/compose.yaml && -f $p/manage.py && -d $p/orbita ]]; then cd "$p"; PASTA=$PWD; return; fi
+  local p; local -a achadas=()
+  if [[ -n ${ORB_PASTA:-} ]]; then
+    eh_orbita "$ORB_PASTA" || parar "$ORB_PASTA não tem o Órbita (compose.yaml, manage.py e a pasta orbita)."
+    cd "$ORB_PASTA"; PASTA=$PWD; return
+  fi
+  for p in "$PWD" "$(dirname "${BASH_SOURCE[0]:-$0}")/.."; do
+    if eh_orbita "$p"; then cd "$p"; PASTA=$PWD; return; fi
   done
-  parar "não achei o Órbita aqui. Entre na pasta que tem compose.yaml, manage.py e .env e rode de novo."
+  # em outra pasta: o Docker guarda de onde cada contêiner foi criado, mesmo parado
+  while read -r p; do if eh_orbita "$p"; then achadas+=("$p"); fi; done < <(
+    docker ps -aq --filter label=com.docker.compose.project | xargs -r docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' | sort -u)
+  if (( ${#achadas[@]} == 1 )); then cd "${achadas[0]}"; PASTA=$PWD; return; fi
+  if (( ${#achadas[@]} > 1 )); then
+    printf '    %s\n' "${achadas[@]}"
+    parar "há mais de um Órbita neste servidor. Escolha a pasta e rode de novo com ORB_PASTA=/caminho na frente do comando."
+  fi
+  parar "não achei o Órbita neste servidor. Entre na pasta que tem compose.yaml, manage.py e .env e rode de novo."
 }
 
 # Uma pasta copiada sem o git ganha um, apontando para a versão do GitHub igual a ela. Sem versão igual, nada muda.
