@@ -12,8 +12,9 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const urlLigado = painel?.dataset.avancoLigado;
   const urlVinculos = painel?.dataset.vinculos;
   const urlDependencias = painel?.dataset.dependencias;
+  const urlEtapas = painel?.dataset.etapas;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}), dependencias: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}), dependencias: async () => ({}), etapas: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   let pedido = 0, timer = 0, filaVinculos = Promise.resolve();
 
@@ -127,6 +128,16 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         adiar(0);
       }
       return { ok: r.ok, erro: r.erro, itens: r.corpo.vinculos?.[tarefa] || [], ajuste: r.corpo.ajuste || [], pendencias: r.corpo.pendencias || [], nova: r.corpo.nova };
+    },
+    /** Etapas do projeto: sem dados, lista os moldes; com dados, cria as etapas dentro da tarefa. */
+    async etapas(tarefa, dados) {
+      const r = await pedir(urlEtapas, tarefa, dados);
+      if (r.ok && dados) {
+        raiz.dispatchEvent(new CustomEvent('qd-recarregar'));
+        aoMudar();
+        adiar(0);
+      }
+      return { ok: r.ok, erro: r.erro, moldes: r.corpo.moldes || [], cargos: r.corpo.cargos || {}, criadas: r.corpo.criadas || [] };
     },
     /** O que as datas de quem depende fazem quando a predecessora muda: '', 'flexivel' ou 'restrito'. */
     async dependencias(modo) {

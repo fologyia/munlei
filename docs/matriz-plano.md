@@ -63,6 +63,8 @@ no servidor, com permissão e coberto por teste.
 | Fórmulas com condições, datas e textos | Feito | O resultado não entra na busca nem nos relatórios |
 | Conversas: responder, editar, reagir e fixar | Feito | Formatação por marcas, sem tabelas nem imagens no texto |
 | Colunas de contato, valor, tempo, votação e botão | Feito | |
+| Tarefas atribuídas a mim | Feito | Visualização com a regra “Eu”; cada pessoa vê as próprias tarefas |
+| Avanço por etapas (marcos) do projeto | Feito | Molde aplicado à linha da carteira; peso ou duração de cada etapa |
 | Tarefas que se repetem | Feito | Ao concluir ou no dia do prazo; o segundo modo depende do serviço `avisos` |
 | Mover ou copiar para outro quadro | Feito | Desfazer é recusado se as tarefas mudaram no destino |
 | Cores por condição e filtro avançado salvo | Feito | |

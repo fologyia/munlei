@@ -315,7 +315,7 @@
     return;
   }
   // rascunhos: texto digitado em "+ Adicionar tarefa" (por grupo), que sobrevive às re-renderizações
-  const ui = { visao: dados.visao, busca: '', pessoa: '', status: '', rascunhos: Object.create(null), expandidos: new Set(), recolhidosVisao: new Set(), selecionados: new Set(), presenca: [] };
+  const ui = { visao: dados.visao, busca: '', pessoa: '', status: '', rascunhos: Object.create(null), expandidos: new Set(), recolhidosVisao: new Set(), selecionados: new Set(), novos: new Set(), presenca: [] };
   // seleção em lote e redimensionamento de colunas
   let barraLote = null;
   let barraHtml = '';
@@ -343,7 +343,13 @@
 
   const filtrando = () => !!(modulos.regras.atual() || ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
   function passa(t) {
-    return passaSimples(t) && modulos.regras.passa(t);
+    return ui.novos.has(t.id) || (passaSimples(t) && modulos.regras.passa(t));
+  }
+  /** O que acabou de ser criado continua na tela mesmo fora do filtro, até os filtros ou a visualização mudarem. */
+  let filtroDosNovos = '';
+  function conferirNovos() {
+    const a = modulos.aba(), filtro = JSON.stringify([ui.visao, ui.busca, ui.escopoBusca, ui.pessoa, ui.status, a.filtros || {}, a.agrupar || '', modulos.regras.atual()]);
+    if (filtro !== filtroDosNovos) { ui.novos.clear(); filtroDosNovos = filtro; }
   }
   function passaSimples(t) {
     if (ui.pessoa === '-' && t.pessoa) return false;
@@ -558,8 +564,9 @@
     const itens = subitens.get(t.id) || [];
     const linhas = [[`tarefa:${t.id}`, htmlLinha(t, colunas, itens.length, nivel)]];
     if (nivel >= MAX_NIVEIS - 1) return linhas;
-    const visiveis = temFiltro ? itens.filter((f) => passaRamo(f, subitens)) : [...itens];
-    if (!ui.expandidos.has(t.id) && !(temFiltro && visiveis.length)) return linhas;
+    // aberta pela seta, a tarefa mostra todos os subitens; fechada, só os que o filtro procura
+    const aberta = ui.expandidos.has(t.id), visiveis = temFiltro && !aberta ? itens.filter((f) => passaRamo(f, subitens)) : [...itens];
+    if (!aberta && !(temFiltro && visiveis.length)) return linhas;
     if (!nivel) linhas.push([`legenda:${t.id}`, '<tr class="qd-sublegenda"><td class="qd-c-alca"></td><th scope="col" class="qd-c-tarefa">Subitem</th>' +
       colunas.map(c => `<td>${esc(c.nome)}</td>`).join('') + '<td></td></tr>']);
     for (const item of modulos.ordenar(visiveis)) linhas.push(...linhasDaTarefa(item, subitens, colunas, temFiltro, nivel + 1));
@@ -581,7 +588,9 @@
     const pai = tarefa(form.dataset.subform);
     const nome = form.elements.nome.value.trim();
     if (!podePlanejar || !pai || !nome || ancestrais(pai).length + 2 > MAX_NIVEIS) return;
-    dados.tarefas.push(novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:''}));
+    const novo = novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:''});
+    dados.tarefas.push(novo);
+    ui.novos.add(novo.id);
     salvar();
     render();
     const campo = $(`[data-subform="${CSS.escape(pai.id)}"] input`);
@@ -744,7 +753,7 @@
       const todas = porGrupo.get(agrupar ? g.valor : g.id) || [];
       const lista = modulos.ordenar(temFiltro ? todas.filter(t => passaRamo(t, subitens)) : [...todas]);
       return {g, todas, lista};
-    }).filter(({lista}) => !temFiltro || lista.length);
+    }).filter(({g, lista}) => !temFiltro || lista.length || ui.novos.has(g.id));
 
     if (temFiltro && !visiveis.length) {
       tabelaAtual.clear();
@@ -1338,6 +1347,7 @@
     selStatus.replaceChildren(new Option('Status: todos', ''), ...STATUS.map(s => new Option(s.rotulo, s.id)));
     selStatus.value = ui.status;
     sincronizarAbas();
+    conferirNovos();
     const tipo = modulos.aba().tipo;
     const central = $('.cc-abrir');
     if (central) central.hidden = tipo !== 'tabela';
@@ -2056,6 +2066,7 @@
     }
     const nivel = ancestrais(t).length + 1;
     if (podePlanejar && nivel < MAX_NIVEIS) html += itemMenu('subitem', 'Adicionar subitem', 'mais');
+    if (nivel < MAX_NIVEIS && modulos.podeEtapas(t)) html += itemMenu('etapas', 'Criar etapas de um molde…', 'grupo');
     if (podePlanejar && i > 0) html += itemMenu('rebaixar', `Colocar dentro de “${irmas[i - 1].nome}”`, 'seta', { desativado: nivel + altura(id) > MAX_NIVEIS });
     if (podePlanejar && t.pai) html += itemMenu('promover', 'Subir um nível', 'subir');
     if (podePlanejar && !modulos.temSubitens(t)) html += itemMenu('marco', t.marco ? 'Converter em tarefa' : 'Converter em marco', 'calendario');
@@ -2070,6 +2081,7 @@
       aoAcao: (op) => {
         fecharPop(false);
         if (op === 'subitem') abrirSubitens(id, true);
+        else if (op === 'etapas') modulos.etapas.criar(gatilho, t);
         else if (op === 'renomear') { const b = porChave(`nome:${id}`); if (b) editarNome(b, id); }
         else if (op === 'cima' || op === 'baixo') moverRelativo(id, op === 'cima' ? -1 : 1);
         else if (op.startsWith('grupo:')) moverTarefa(id, op.slice(6), {}, `alca:${id}`);
@@ -2280,8 +2292,7 @@
   // ---------------------------------------------------------------- ações
   function garantirVisivel(t) {
     if (passa(t)) return false;
-    modulos.regras.limpar(); ui.busca = ''; ui.pessoa = ''; ui.status = ''; delete modulos.aba().filtros;
-    sincronizarFiltros();
+    ui.novos.add(t.id);
     return true;
   }
 
@@ -2292,7 +2303,7 @@
       id: uid('t'),
       grupo: g.id,
       nome: 'Nova tarefa',
-      pessoa: ui.pessoa && ui.pessoa !== '-' ? ui.pessoa : '',
+      pessoa: ui.pessoa && ui.pessoa !== '-' ? ui.pessoa : modulos.regras.pessoaDoFiltro(),
       status: ui.status || inicial || 'nao',
       inicio: '', fim: '', prazo: '',
       ...extras,
@@ -2315,7 +2326,7 @@
     const limpou = garantirVisivel(t);
     if (salvar() === false) return;
     render({ foco: `nome:${t.id}` });
-    anunciar(`Tarefa criada em ${g.nome}${limpou ? ', filtros limpos para exibi-la' : ''}. Digite o nome e pressione Enter.`);
+    anunciar(`Tarefa criada em ${g.nome}${limpou ? ', à mostra mesmo fora do filtro' : ''}. Digite o nome e pressione Enter.`);
     const b = porChave(`nome:${t.id}`);
     if (b) editarNome(b, t.id);
   }
@@ -2331,7 +2342,7 @@
     const limpou = garantirVisivel(t);
     salvar();
     render({ foco });
-    anunciar(`Tarefa “${t.nome}” adicionada em ${g.nome}${limpou ? '; filtros limpos para exibi-la' : ''}`);
+    anunciar(`Tarefa “${t.nome}” adicionada em ${g.nome}${limpou ? '; à mostra mesmo fora do filtro' : ''}`);
   }
 
   /** Insere a tarefa t no grupo dela: antes de `depois`, senão logo após `antes`, senão no fim do grupo. */
@@ -2374,7 +2385,7 @@
         dados.tarefas.push(...subitens.map((item) => ({ ...paraDevolver(item), grupo: volta.grupo })));
         grupo(volta.grupo).recolhido = false;
         const limpou = garantirVisivel(volta);
-        return { foco: `nome:${volta.id}`, msg: `tarefa “${volta.nome}” restaurada${limpou ? '; filtros limpos para exibi-la' : ''}` };
+        return { foco: `nome:${volta.id}`, msg: `tarefa “${volta.nome}” restaurada${limpou ? '; à mostra mesmo fora do filtro' : ''}` };
       },
     });
   }
@@ -2463,7 +2474,10 @@
     const cor = nomes.find((c) => !usadas.has(c)) || nomes[dados.grupos.length % nomes.length];
     const g = { id: uid('g'), nome: 'Novo grupo', cor, recolhido: false };
     dados.grupos.push(g);
-    if (filtrando()) { modulos.regras.limpar(); ui.busca = ''; ui.pessoa = ''; ui.status = ''; sincronizarFiltros(); }
+    // os grupos de "Agrupar por" não são os do quadro: sem desligá-lo, o novo não teria onde aparecer
+    if (modulos.aba().agrupar) { delete modulos.aba().agrupar; avisar('“Agrupar por” foi desligado para mostrar o novo grupo.'); }
+    conferirNovos();
+    ui.novos.add(g.id);
     salvar();
     render({ foco: `gnome:${g.id}` });
     anunciar('Grupo criado. Digite o nome e pressione Enter.');

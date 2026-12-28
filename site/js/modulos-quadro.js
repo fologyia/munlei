@@ -153,6 +153,7 @@ window.criarModulosQuadro = function (ctx) {
   };
   /* Ícone e resumo de cada visualização no menu "+". */
   const SOBRE_VISTAS = {
+    minhas: ['usuario', 'Cada pessoa vê só as tarefas dela'],
     tabela: ['tabela', 'Linhas e colunas para preencher'],
     gantt: ['gantt', 'Barras no tempo: arraste, estique e vincule'],
     grafico: ['grafico', 'Tarefas por status, pessoa e prazo'],
@@ -169,13 +170,16 @@ window.criarModulosQuadro = function (ctx) {
   const painel = document.getElementById('qd-compartilhado');
   const quadros = JSON.parse(document.getElementById('qd-quadros')?.textContent || '[]').filter((q) => q.id !== painel?.dataset.quadro);
   const catalogo = (tipo, nome, id = uid('m')) => ({ id, tipo, nome });
+  const EU = painel?.dataset.pessoa;
+  /** Uma aba para todos: cada pessoa vê nela as próprias tarefas (regra "@eu" em regras-quadro.js e em orbita/ajustes.py). */
+  const minhasTarefas = (id = 'minhas') => ({ ...catalogo('tabela', 'Tarefas atribuídas a mim', id), avancado: { modo: 'every', regras: [{ campo: 'pessoa', op: 'igual', valor: '@eu' }] } });
   function layout() {
     if (!dados().layout) {
       dados().layout = {
         colunas: ['pessoa', 'crono', 'status', 'prazo', 'arquivos'].map((tipo) =>
           catalogo(tipo, { pessoa: 'Responsável', prazo: 'Prazo' }[tipo] || tipos[tipo][0], tipo),
         ),
-        abas: [catalogo('tabela', 'Quadro principal', 'tabela'), catalogo('kanban', 'Kanban', 'kanban')],
+        abas: [catalogo('tabela', 'Quadro principal', 'tabela'), ...(EU ? [minhasTarefas()] : []), catalogo('kanban', 'Kanban', 'kanban')],
       };
     }
     return dados().layout;
@@ -227,7 +231,6 @@ window.criarModulosQuadro = function (ctx) {
   function inserir(lista, item, depois) {
     lista.splice(depois === null ? 0 : depois ? lista.indexOf(depois) + 1 : lista.length, 0, item);
   }
-  const EU = document.getElementById('qd-compartilhado')?.dataset.pessoa;
   /** Coluna que só algumas pessoas alteram, e esta não é uma delas (orbita/permissao_colunas.py). */
   const travada = (c) => !!c.editores && !ctx.podePlanejar && !c.editores.includes(EU);
   const SEM_RESTRICAO = ['arquivos', 'realizado', 'depende', 'peso', 'hh', 'folga', 'eap', 'farol', 'reprogramacao', 'formula', 'info', 'botao',
@@ -861,8 +864,10 @@ window.criarModulosQuadro = function (ctx) {
     if (n?.violada) dica += '. As datas atuais violam um vínculo.';
     return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ` ${ico('alerta')}` : ''}</button>`;
   }
+  const etapas = window.criarEtapasQuadro?.(ctx, { subitens: (t) => subitens(t), avancoDe: (t) => avancoDe(t), pacoteDe: (t) => pacoteDe(t) });
+  const podeEtapas = (t) => !!etapas && ctx.podePlanejar && plano.disponivel && !['feito', 'cancelado'].includes(t.status) && !ligadoDe(t);
   function editarAvanco(b, t) {
-    if (subitens(t).length) return avisar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
+    if (subitens(t).length) return etapas ? etapas.ver(b, t) : avisar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
     if (t.status === 'feito') return avisar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
     if (t.status === 'cancelado') return avisar('Tarefa cancelada fica fora do avanço. Mude o status para editar.');
     if (ligadoDe(t)) return ligarAvanco(b, t);
@@ -875,11 +880,13 @@ window.criarModulosQuadro = function (ctx) {
       <div class="qm-avanco-pop__marcos" role="group" aria-label="Marcos de medição">${marcos.map(([v, n]) => `<button type="button" data-op="m:${v}" title="${esc(n)}">${v}%</button>`).join('')}</div>
       <div class="qm-avanco-pop__acoes"><button type="button" class="qd-btn" data-op="limpar">Sem % (N/D)</button><button type="button" class="qd-btn qd-btn--primario" data-op="salvar">Salvar</button></div>
       <p class="qm-avanco-pop__nota">O avanço é físico: não depende das horas gastas.</p>
-      ${ctx.podePlanejar && plano.disponivel ? '<button type="button" class="qd-link" data-op="ligar">Trazer do cronograma de outro quadro</button>' : ''}</div>`;
+      ${ctx.podePlanejar && plano.disponivel ? `<div class="qm-avanco-pop__origem"><span>Ou, em vez de informar à mão:</span>${podeEtapas(t) ? '<button type="button" class="qd-link" data-op="etapas">Medir por etapas (projetista, CEDOC…)</button>' : ''}
+        <button type="button" class="qd-link" data-op="ligar">Trazer do cronograma de outro quadro</button></div>` : ''}</div>`;
     const el = abrirPop(b, { tipo: 'dialog', rotulo: `Avanço de ${t.nome}`, classe: 'qm-pop-avanco', html, focar: '[data-faixa]',
       aoAcao: (op) => {
         if (op.startsWith('m:')) return sincronizar(Number(op.slice(2)));
         if (op === 'ligar') return ligarAvanco(b, t);
+        if (op === 'etapas') return etapas.criar(b, t);
         if (op === 'limpar') delete t.avanco;
         else {
           const n = Number(el.querySelector('[data-num]').value);
@@ -2074,7 +2081,7 @@ window.criarModulosQuadro = function (ctx) {
     menu(
       b,
       'Visualizações de quadro',
-      Object.entries(vistas)
+      [...(EU ? [['minhas', 'Tarefas atribuídas a mim']] : []), ...Object.entries(vistas)]
         .filter(([id]) => id !== 'formulario' || ctx.podePlanejar)
         .map(([id, n]) => `<button type="button" class="qd-menu-item qm-widget-op" role="menuitem" data-op="${id}"><i>${ico(SOBRE_VISTAS[id][0])}</i><span><strong>${esc(n)}</strong><small>${SOBRE_VISTAS[id][1]}</small></span></button>`),
       (tipo) => {
@@ -2082,7 +2089,7 @@ window.criarModulosQuadro = function (ctx) {
           anunciar('Limite de visualizações atingido.');
           return;
         }
-        const a = catalogo(tipo, vistas[tipo]);
+        const a = tipo === 'minhas' ? minhasTarefas(uid('m')) : catalogo(tipo, vistas[tipo]);
         if (tipo === 'painel') a.widgets = vis.padrao();
         if (tipo === 'calendario') a.data = vis.dataInicial();
         layout().abas.push(a);
@@ -2309,6 +2316,8 @@ window.criarModulosQuadro = function (ctx) {
     valorCampo,
     cabecalho,
     travada,
+    etapas,
+    podeEtapas,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
     ordenarPorAlca: cfg.ordenarPorAlca,

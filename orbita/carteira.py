@@ -1,4 +1,5 @@
 """Carteiras por responsável, indicadores dos quadros e Minhas atividades."""
+from collections import Counter
 from copy import deepcopy
 from datetime import date, timedelta
 
@@ -45,14 +46,14 @@ def coluna_coordenador(doc):
 
 def carteiras(equipe, quadros, projetos, planejador):
     nomes = {str(p): n for p, n in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
-    itens, grafias, tem_coordenador = [], {}, False
+    itens, tem_coordenador = [], False
     hoje = timezone.localdate().isoformat()
 
     def coordenador(coluna, campos):
         valor = str(campos.get(coluna["id"]) or "").strip() if coluna else ""
         if coluna and coluna["tipo"] == "pessoa":
             valor = nomes.get(valor, "")
-        return grafias.setdefault(normalizar(valor) or valor, valor)  # o mesmo nome escrito de outro jeito é a mesma carteira
+        return valor
 
     for quadro in quadros:
         doc = quadro.documento
@@ -83,7 +84,12 @@ def carteiras(equipe, quadros, projetos, planejador):
                 "situacao": "feito" if p.estado == Projeto.Estado.CONCLUIDO else "aberto",
                 "status": p.get_estado_display(), "url": reverse("projeto", args=[p.id]),
             })
+    # o mesmo nome escrito de outro jeito é a mesma carteira: vale a grafia mais usada
+    grafias = {}
+    for valor, _ in sorted(Counter(i["coordenador"] for i in itens).items(), key=lambda par: (-par[1], par[0])):
+        grafias.setdefault(normalizar(valor) or valor, valor)
     for item in itens:
+        item["coordenador"] = grafias[normalizar(item["coordenador"]) or item["coordenador"]]
         if item["pessoa"] not in nomes:
             item["pessoa"] = ""
         item["atrasado"] = item["situacao"] == "aberto" and bool(item.get("prazo")) and item["prazo"] < hoje

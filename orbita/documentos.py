@@ -21,6 +21,9 @@ CARGOS = {
     "engenheiro_mecanico": "Engenheiro mecânico",
     "engenheiro_eletrico": "Engenheiro elétrico",
     "engenheiro_civil": "Engenheiro civil",
+    "projetista": "Projetista",
+    "engenheiro": "Engenheiro",
+    "documentacao": "Documentação (CEDOC)",
 }
 MAX_DIAS = 366
 MAX_RESPONSAVEIS = 10
@@ -43,6 +46,12 @@ def quadro_vazio(titulo):
         "grupos": [{"id": "g1", "nome": "Planejamento", "cor": "azul"}],
         "tarefas": [],
     }
+
+
+def minhas_tarefas():
+    """A mesma aba mostra a cada pessoa as tarefas dela: "@eu" é quem está vendo (site/js/regras-quadro.js)."""
+    return {"id": "minhas", "tipo": "tabela", "nome": "Tarefas atribuídas a mim",
+            "avancado": {"modo": "every", "regras": [{"campo": "pessoa", "op": "igual", "valor": "@eu"}]}}
 
 
 TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",

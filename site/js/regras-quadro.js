@@ -13,6 +13,7 @@ window.criarRegrasQuadro = function (ctx, api) {
   const CORES = ['#ffd6dc', '#ffe3b8', '#fff3b0', '#c9f2dc', '#cfe6ff', '#e4d7fb', '#ffd3ec', '#dfe3ea'];
   const MAXIMO = 20;
   const equipe = !!document.getElementById('qd-compartilhado');
+  const EU = '@eu'; // quem está vendo: a mesma visualização mostra a cada pessoa as tarefas dela
   const eu = document.querySelector('[data-quadro][data-pessoa]')?.dataset;
   const CHAVE = `orbita:filtro:${eu ? `${eu.pessoa}:${eu.quadro}` : 'demo'}`;
   const desligados = new Set(); // visualizações em que a pessoa limpou o filtro salvo, até recarregar
@@ -23,7 +24,9 @@ window.criarRegrasQuadro = function (ctx, api) {
     for (const c of layout().colunas) if (!mapa.has(c.id) ? !FORA.includes(c.tipo) : c.tipo === c.id) mapa.set(c.id, c.nome);
     return mapa;
   }
-  const opcoes = (id) => (id === 'grupo' ? dados().grupos.map((g) => [g.id, g.nome]) : opcoesCampo(id).filter(([k]) => k));
+  const dePessoa = (id) => id === 'pessoa' || coluna(id)?.tipo === 'pessoa';
+  const opcoes = (id) => (id === 'grupo' ? dados().grupos.map((g) => [g.id, g.nome])
+    : [...(eu && dePessoa(id) ? [[EU, 'Eu (quem está vendo)']] : []), ...opcoesCampo(id).filter(([k]) => k)]);
   function tipo(id) {
     const c = coluna(id);
     if (opcoes(id).length) return 'lista';
@@ -46,6 +49,7 @@ window.criarRegrasQuadro = function (ctx, api) {
   }
   const paraNumero = (x) => { const s = String(x).trim().replace(',', '.').replace(/%$/, ''); return s === '' ? NaN : Number(s); };
   function combina(t, { campo, op, valor }) {
+    if (valor === EU && dePessoa(campo)) valor = eu?.pessoa || EU;
     if (['hoje', 'semana', 'atrasado'].includes(op)) return api.combinaPrazo({ ...t, prazo: t[campo] || t.campos?.[campo] || '' }, op);
     const vs = campo === 'grupo' ? [t.grupo] : valoresCampo(t, campo);
     if (op === 'vazio' || op === 'preenchido') return !!vs.length === (op === 'preenchido');
@@ -83,6 +87,12 @@ window.criarRegrasQuadro = function (ctx, api) {
     return filtro && existentes(filtro.regras).length ? { modo: filtro.modo, regras: existentes(filtro.regras), daVisao: !ui.avancado } : null;
   }
   const passa = (t) => { const f = atual(); return !f || testa(f, t); };
+  /** Quem deve receber a tarefa criada aqui: a pessoa que o filtro exige, se for uma só. */
+  function pessoaDoFiltro() {
+    const f = atual(), r = f && (f.modo === 'every' || f.regras.length === 1) && f.regras.find((x) => x.campo === 'pessoa' && x.op === 'igual');
+    const id = r ? (r.valor === EU ? eu?.pessoa : r.valor) : '';
+    return dados().pessoas.some((p) => p.id === id && !p.sem_acesso) ? id : '';
+  }
   function limpar() {
     ui.avancado = null;
     guardarPessoal();
@@ -173,7 +183,7 @@ window.criarRegrasQuadro = function (ctx, api) {
       if ('nova' in a) linhas.inserir();
       if ('limpar' in a) form.querySelector('.qm-av-regras').replaceChildren();
       if ('remover' in a) e.target.closest('.qm-av-linha').remove();
-      if (a.atalho) linhas.inserir(a.atalho === 'minhas' ? { campo: 'pessoa', op: 'igual', valor: eu.pessoa } : { campo: 'prazo', op: a.atalho });
+      if (a.atalho) linhas.inserir(a.atalho === 'minhas' ? { campo: 'pessoa', op: 'igual', valor: EU } : { campo: 'prazo', op: a.atalho });
       contar();
     };
     form.onsubmit = (e) => {
@@ -256,5 +266,5 @@ window.criarRegrasQuadro = function (ctx, api) {
     }
     if (ui.avancado) { ui.avancado.regras = troca(ui.avancado.regras); if (!ui.avancado.regras.length) ui.avancado = null; guardarPessoal(); }
   }
-  return { atual, passa, limpar, cores, abrirFiltro, abrirCores, tirarColuna, trocarValor };
+  return { atual, passa, pessoaDoFiltro, limpar, cores, abrirFiltro, abrirCores, tirarColuna, trocarValor };
 };

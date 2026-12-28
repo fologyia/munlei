@@ -193,6 +193,27 @@ Use **Planejar etapas** no quadro para ajustar as estimativas e
 recalcular as tarefas abertas, preservando as datas das tarefas concluídas.
 Cada quadro guarda sua própria cópia das etapas.
 
+O **peso** de cada tarefa do molde é opcional: diz quanto ela vale no avanço do
+projeto. Sem peso em todas, conta a duração.
+
+#### Etapas dentro de um projeto
+
+Numa carteira, o avanço de cada linha pode ser informado à mão ou vir das etapas
+dela. Clique na célula do avanço e escolha **Medir por etapas**, ou use **Criar
+etapas de um molde…** no menu da linha. Escolha o molde, quem faz cada cargo e, se
+quiser, a data em que as etapas começam; marque as que já foram feitas ou que não se
+aplicam. As etapas entram como subitens e o avanço da linha passa a ser a soma das
+concluídas. Etapa em andamento sem % informado conta como 0%.
+
+- **Marcos de medição** traz sete marcos com peso, de 10% a 100%.
+- **Projeto de engenharia** traz o levantamento e as fases conceitual e detalhada,
+  com emissões e aprovações.
+
+Com data de início, as etapas ficam em sequência, em dias úteis, ligadas uma à
+outra, e as datas da linha passam a vir delas. Sem data, só o avanço é acompanhado.
+Clicar no avanço de uma linha com etapas mostra quanto falta em cada uma. Ao retirar
+as etapas, volta a valer o avanço informado antes.
+
 O **Calendário** da equipe reúne as tarefas de todos os quadros, em calendário
 (mês ou semana) ou **Gantt**. Clique num dia para criar uma tarefa, arraste para
 mudar a data, estique para mudar a duração e clique na tarefa para editar nome,
@@ -266,6 +287,15 @@ hora, local, votação, país, fuso, cor e botão.
   gravação em `orbita/permissao_colunas.py`. Colunas calculadas ou que já têm regra própria não entram.
 
 A fórmula é calculada na página: busca, relatórios e importação não usam o resultado.
+
+**Tarefas atribuídas a mim** é uma visualização com o filtro avançado
+“Responsável é Eu”: é a mesma para todos, e cada pessoa vê nela as próprias tarefas.
+Os quadros já vêm com ela, e o botão **+** das visualizações cria outra. **Eu** também
+pode ser usado em qualquer regra de coluna de pessoa.
+
+Com um filtro ligado, a tarefa, o subitem ou o grupo recém-criado continua à mostra
+mesmo sem atender ao filtro, até o filtro ou a visualização mudar. Abrir uma tarefa
+pela seta mostra todos os subitens dela.
 
 ### Ligar quadros da mesma área
 

@@ -300,6 +300,7 @@ def formatar_valor(campo, valor):
     if campo == "passos":
         return " → ".join(
             f'{passo["fase"]} · {passo["nome"]} · {CARGOS.get(passo["cargo"], "Cargo livre")} · {passo["dias"]} d'
+            + (f' · peso {passo["peso"]}' if passo.get("peso") else "")
             for passo in valor
         )
     if isinstance(valor, list):

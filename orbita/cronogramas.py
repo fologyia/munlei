@@ -4,7 +4,38 @@ from uuid import uuid4
 from .status import cancelada
 
 
+# fase, tarefa, cargo e, quando o molde já sugere, dias úteis e peso (quanto a etapa vale no % do projeto)
 MOLDES_INICIAIS = {
+    "projeto-engenharia": ("Projeto de engenharia: conceitual e detalhada", (
+        ("Levantamento", "Levantamento de campo", "projetista", 1),
+        ("Engenharia conceitual", "Modelagem da estrutura existente", "projetista", 5),
+        ("Engenharia conceitual", "Estudo de materiais e cálculos iniciais", "engenheiro", 5),
+        ("Engenharia conceitual", "Modelagem da proposta", "projetista", 10),
+        ("Engenharia conceitual", "Reunião de apresentação do conceito", "engenheiro", 1),
+        ("Engenharia conceitual", "Emissão em revisão A", "projetista", 1),
+        ("Engenharia conceitual", "Aprovação da engenharia e do CEDOC", "documentacao", 2),
+        ("Engenharia conceitual", "Emissão em revisão 0", "projetista", 1),
+        ("Engenharia conceitual", "Aprovação final da engenharia e do CEDOC", "documentacao", 2),
+        ("Engenharia detalhada", "Desenhos de fabricação", "projetista", 10),
+        ("Engenharia detalhada", "Desenhos de montagem", "projetista", 3),
+        ("Engenharia detalhada", "Memorial de cálculo", "engenheiro", 4),
+        ("Engenharia detalhada", "Lista de materiais", "projetista", 1),
+        ("Engenharia detalhada", "Planilha de quantidades", "projetista", 1),
+        ("Engenharia detalhada", "Apresentação do pacote final", "engenheiro", 1),
+        ("Engenharia detalhada", "Emissão em revisão A", "projetista", 1),
+        ("Engenharia detalhada", "Aprovação da engenharia e do CEDOC", "documentacao", 2),
+        ("Engenharia detalhada", "Emissão em revisão 0", "projetista", 1),
+        ("Engenharia detalhada", "Aprovação final da engenharia e do CEDOC", "documentacao", 2),
+    )),
+    "marcos-medicao": ("Marcos de medição (10% a 100%)", (
+        ("Medição", "Requisitos definidos", "engenheiro", 1, 10),
+        ("Medição", "Desenvolvimento inicial", "projetista", 1, 20),
+        ("Medição", "Técnico consolidado", "engenheiro", 1, 30),
+        ("Medição", "Detalhamento concluído", "projetista", 1, 20),
+        ("Medição", "Verificado", "engenheiro", 1, 10),
+        ("Medição", "Emitido para aprovação", "projetista", 1, 5),
+        ("Medição", "Aprovado", "documentacao", 1, 5),
+    )),
     "estrutura-metalica": ("Estrutura metálica", (
         ("Levantamento", "Levantamento em campo", "projetista_civil"),
         ("Dimensionamento", "Cálculo da estrutura", "engenheiro_civil"),
@@ -38,8 +69,8 @@ MOLDES_INICIAIS = {
 def molde_inicial(chave):
     nome, passos = MOLDES_INICIAIS[chave]
     return {"chave": chave, "nome": nome, "passos": [
-        {"fase": fase, "nome": etapa, "cargo": cargo, "dias": 1}
-        for fase, etapa, cargo in passos
+        {"fase": fase, "nome": etapa, "cargo": cargo, "dias": resto[0] if resto else 1} | ({"peso": resto[1]} if len(resto) > 1 else {})
+        for fase, etapa, cargo, *resto in passos
     ]}
 
 
@@ -128,6 +159,7 @@ def montar_projeto(titulo, inicio, molde, passos, calendario=SEG_A_SEX):
         tarefas.append({
             "id": str(uuid4()), "grupo": grupos[fase]["id"], "nome": passo["nome"],
             **({"cargo": passo["cargo"]} if passo["cargo"] else {}),
+            **({"peso": passo["peso"]} if passo.get("peso") else {}),
             "dias": passo["dias"], "ordem_planejada": posicao,
             "pessoa": str(passo["pessoa"].id) if passo["pessoa"] else "",
             "status": "nao", "inicio": "", "fim": "", "prazo": "",

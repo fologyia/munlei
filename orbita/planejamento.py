@@ -56,6 +56,7 @@ class PassoForm(forms.Form):
     nome = forms.CharField(label="Tarefa", max_length=120)
     cargo = forms.ChoiceField(label="Cargo", choices=CARGOS_CHOICES, required=False)
     dias = forms.IntegerField(label="Dias úteis", min_value=1, max_value=MAX_DIAS)
+    peso = forms.IntegerField(label="Peso (opcional)", min_value=1, max_value=1000, required=False)
 
 
 class PassoProjetoForm(PassoForm):
@@ -132,8 +133,8 @@ def editar_molde(request, equipe_id, chave=None):
             else:
                 novo = {
                     "nome": form.cleaned_data["nome"],
-                    "passos": [{campo: linha.cleaned_data[campo] for campo in ("fase", "nome", "cargo", "dias")}
-                               for linha in passos.ordered_forms],
+                    "passos": [{campo: linha.cleaned_data[campo] for campo in ("fase", "nome", "cargo", "dias", "peso")
+                                if campo != "peso" or linha.cleaned_data["peso"]} for linha in passos.ordered_forms],
                 }
                 if molde and novo != anterior:
                     molde.nome, molde.passos = novo["nome"], novo["passos"]

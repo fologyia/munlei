@@ -4,7 +4,7 @@
 campos da tarefa: início = emissão da OS, término = previsão atual (CRO), prazo = data original (PO).
 Valores e contratos ficam de fora.
 """
-from .documentos import quadro_vazio
+from .documentos import minhas_tarefas, quadro_vazio
 from .models import Projeto
 
 
@@ -80,6 +80,7 @@ def carteira_vazia(titulo):
         "grupos": [{"id": "g1", "nome": "Ordens de serviço", "cor": "azul"}],
         "layout": {"colunas": colunas, "abas": [
             {"id": "tabela", "tipo": "tabela", "nome": "Carteira de OS"},
+            minhas_tarefas(),
             {"id": "farol", "tipo": "farol", "nome": "Farol"},
             {"id": "gantt", "tipo": "gantt", "nome": "Gantt"},
             {"id": "kanban", "tipo": "kanban", "nome": "Kanban"},
