@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from .conexoes import conexoes
 from .models import EventoAuditoria, Quadro
 
 
@@ -60,4 +61,5 @@ def dados_colunas(request, quadro_id):
     return JsonResponse({
         "historico": historico(quadro) if tipos & {"criacao", "atualizacao"} else {},
         "espelhos": espelhos(quadro, colunas) if "espelho" in tipos else {},
+        "conexoes": conexoes(quadro, colunas),
     })

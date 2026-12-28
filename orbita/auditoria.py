@@ -1,8 +1,11 @@
+import re
+
 from django.utils import timezone
 
 from .avisos import avisar_mudancas
 from .documentos import CARGOS
 from .models import EventoAuditoria
+from .recorrencia import descrever as descrever_recorrencia
 from .status import STATUS
 
 Acao = EventoAuditoria.Acao
@@ -21,6 +24,9 @@ CAMPOS = {
     "fim": "Fim do cronograma",
     "prazo": "Prazo",
     "atualizacoes": "Atualizações publicadas",
+    "conversa_editada": "Atualização editada ou excluída",
+    "recorrencia": "Repetição",
+    "proxima": "Próxima ocorrência",
     "pai": "Tarefa principal",
     "posicao": "Posição",
     "papel": "Papel",
@@ -104,7 +110,7 @@ def ordem_com_nomes(itens, registros):
     return [{"id": item, "nome": registros[item]["nome"]} for item in itens]
 
 
-def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False, restauradas=(), arquivando=False):
+def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False, restauradas=(), arquivando=False, transferidas=None):
     atual = quadro.documento
     novo = anterior is None
     anterior = anterior or {"grupos": [], "tarefas": []}
@@ -136,16 +142,24 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
         depois = atual.get("layout", {}).get(campo, [])
         if antes != depois:
             def descrever(itens):
-                descricoes = []
+                descricoes, nomes = [], {c["id"]: c["nome"] for c in itens}
                 for item in itens:
                     detalhes = [item["nome"]]
                     if item.get("oculta"):
                         detalhes.append("oculta")
                     detalhes.extend(item.get("opcoes", []))
                     detalhes.extend(widget["nome"] for widget in item.get("widgets", []))
-                    for config in ("ordenar", "agrupar", "formula"):
-                        if item.get(config):
+                    for config in ("ordenar", "agrupar", "unidade", "casas", "agregar", "rotulo"):
+                        if item.get(config) is not None:
                             detalhes.append(f"{config} {item[config]}")
+                    if item.get("formula"):  # guarda os identificadores; aqui saem os nomes
+                        detalhes.append("fórmula " + re.sub(r"\{([^{}]+)\}", lambda m: "{" + nomes.get(m[1], m[1]) + "}", item["formula"]))
+                    if item.get("avancado"):
+                        detalhes.append(f"filtro avançado com {len(item['avancado']['regras'])} regra(s)")
+                    if item.get("realce"):
+                        detalhes.append(f"{len(item['realce'])} regra(s) de cor")
+                    if item.get("quadros"):
+                        detalhes.append(f"mais {len(item['quadros'])} quadro(s)")
                     if item.get("desc"):
                         detalhes.append("decrescente")
                     descricoes.append(" · ".join(detalhes))
@@ -197,8 +211,18 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
                 notas = sum(m["tipo"] == "nota" for m in registro.get("conversa", []))
                 if notas:
                     valores["atualizacoes"] = notas
+                if registro.get("recorrencia"):
+                    valores["recorrencia"] = descrever_recorrencia(registro["recorrencia"])
                 if registro.get("referencias"):
                     valores["referencias"] = ", ".join(item["nome"] for item in registro["referencias"])
+        if antigo and tarefa:
+            notas = ([m for m in t.get("conversa", []) if m["tipo"] == "nota"] for t in (antigo, tarefa))
+            if editadas := [(a["texto"], b["texto"]) for a, b in zip(*notas) if a["texto"] != b["texto"]]:
+                antes["conversa_editada"], depois["conversa_editada"] = (" | ".join(textos)[:400] for textos in zip(*editadas))
+            if tarefa.get("proxima") and not antigo.get("proxima"):  # a regra passou para a ocorrência seguinte
+                antes.pop("recorrencia", None)
+                nova = tarefas_atuais.get(tarefa["proxima"], {})
+                depois["proxima"] = nova.get("prazo") or nova.get("fim")
         if antes.get("grupo") != depois.get("grupo"):
             antes["posicao"] = posicoes_antigas.get(tid)
             depois["posicao"] = posicoes_atuais.get(tid)
@@ -240,6 +264,8 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
         }
         if arquivando and not tarefa:
             contexto["arquivada"] = True
+        if transferidas and tid in transferidas:
+            contexto["transferida"] = transferidas[tid]
         if tid in restauradas:
             contexto["restaurada"] = True
         if tarefa and depois["status"] == "feito" and antes.get("status") != "feito":

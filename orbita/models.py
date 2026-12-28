@@ -469,6 +469,13 @@ class Afazer(models.Model):
         PARADO = "parado", "Parado"
         FEITO = "feito", "Feito"
 
+    class Repete(models.TextChoices):
+        DIA = "dia", "Todo dia"
+        UTIL = "util", "Dias úteis"
+        SEMANA = "semana", "Toda semana"
+        MES = "mes", "Todo mês"
+        ANO = "ano", "Todo ano"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="afazeres")
     titulo = models.CharField(max_length=200)
@@ -478,6 +485,8 @@ class Afazer(models.Model):
     data = models.DateField(null=True, blank=True)
     hora = models.TimeField(null=True, blank=True)
     notas = models.TextField(max_length=2000, blank=True)
+    repete = models.CharField(max_length=6, choices=Repete, blank=True, default="", db_default="")
+    repete_dia = models.PositiveSmallIntegerField(null=True, editable=False)  # dia do mês pedido: 31/01 → 28/02 → 31/03
     concluido_em = models.DateTimeField(null=True, editable=False)
     criado_em = models.DateTimeField(default=timezone.now, editable=False)
 

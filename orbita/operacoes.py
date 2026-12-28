@@ -13,9 +13,10 @@ from django.core.exceptions import ValidationError
 from .avanco import descendentes
 from .status import STATUS, coluna_status, etiqueta, operacional
 from .documentos import IDENTIFICADOR, responsaveis_da_tarefa
+from .votacao import colunas_de_votacao, com_voto
 
-CAMPOS = {"nome", "status", "etiqueta", "inicio", "fim", "prazo", "pessoas", "cargo", "dias", "referencias", "avanco", "peso", "hh", "marco", "conclusao"}
-OPCIONAIS = {"dias", "avanco", "peso", "hh", "marco", "conclusao"}  # vazio remove o campo
+CAMPOS = {"nome", "status", "etiqueta", "inicio", "fim", "prazo", "pessoas", "cargo", "dias", "referencias", "avanco", "peso", "hh", "marco", "conclusao", "recorrencia"}
+OPCIONAIS = {"dias", "avanco", "peso", "hh", "marco", "conclusao", "recorrencia"}  # vazio remove o campo
 MAX_OPERACOES = 2000
 AUSENTE = object()
 
@@ -73,12 +74,13 @@ def _posicionar(tarefas, tarefa, depois):
     tarefas.insert(len(tarefas) if ultimo is None else ultimo + 1, tarefa)
 
 
-def aplicar_operacoes(documento, operacoes):
+def aplicar_operacoes(documento, operacoes, autor_id=None):
     """Devolve um novo documento com as operações aplicadas (sem validar o resultado)."""
     if not isinstance(operacoes, list) or not operacoes or len(operacoes) > MAX_OPERACOES:
         raise ValidationError("Envie entre 1 e 2000 operações.")
     novo = deepcopy(documento)
     tarefas = novo["tarefas"]
+    votacoes = {f"campos.{chave}" for chave in colunas_de_votacao(novo)} if autor_id else set()
 
     def achar(chave):
         return next((t for t in tarefas if t["id"] == chave), None)
@@ -95,9 +97,11 @@ def aplicar_operacoes(documento, operacoes):
             if tarefa is None:
                 raise ConflitoOperacao  # a tarefa foi excluída por outra pessoa
             atual, valor = _ler(tarefa, campo), op.get("valor")
+            if campo in votacoes:  # dois votos ao mesmo tempo não conflitam: cada pessoa só muda o seu
+                valor = com_voto(atual, valor, str(autor_id))
             if atual == valor:
                 continue
-            if atual != op.get("antes"):
+            if campo not in votacoes and atual != op.get("antes"):
                 raise ConflitoOperacao
             if campo == "etiqueta":
                 # A escolha e a categoria formam uma única edição concorrente.

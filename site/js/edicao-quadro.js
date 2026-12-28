@@ -197,9 +197,15 @@
           const dia = window.lerDataBR(texto);
           return dia === null ? 'data não reconhecida' : guardar(modulos.segunda(dia));
         }
+        case 'cronometro': case 'avaliacao': case 'telefone': case 'email': case 'hora': case 'local':
+        case 'cor': case 'pais': case 'fuso': case 'votacao': case 'botao': {
+          const r = window.orbitaColunas.ler(c.tipo, texto);
+          return r.erro || guardar(r.valor);
+        }
         case 'longo':
         case 'texto':
         case 'doc': return guardar(String(bruto ?? '').trim().slice(0, 4000));
+        case 'itens': return 'as tarefas conectadas são escolhidas pela própria célula';
         case 'arquivos': return 'os arquivos são anexados pela própria célula';
         case 'realizado': return 'as horas apontadas são lançadas pela própria célula';
         case 'depende': return 'os vínculos são escolhidos pela própria célula';
@@ -286,9 +292,9 @@
         setTimeout(() => { if (!popAberto()) modulos.pedirMotivo(porChave(`crono:${t.id}`), t); }, 60);
     }
     /** Digitar sobre a célula abre o editor dela já com o que foi digitado. */
-    const ACEITA_TEXTO = ['texto', 'lista', 'pessoa', 'quadro', 'status', 'prioridade', 'link', 'depende'];
+    const ACEITA_TEXTO = ['texto', 'lista', 'pessoa', 'quadro', 'status', 'prioridade', 'link', 'depende', 'email', 'local', 'pais', 'fuso', 'telefone'];
     const ACEITA_DATA = ['prazo', 'crono', 'conclusao'];
-    const ACEITA_NUMERO = ['numero', 'hh', 'peso', 'avanco', 'realizado', ...ACEITA_DATA];
+    const ACEITA_NUMERO = ['numero', 'hh', 'peso', 'avanco', 'realizado', 'cronometro', ...ACEITA_DATA];
     function digitar({ el, t, c }, tecla) {
       const b = c.id === 'nome' ? el.querySelector('.qd-nome') : focavelDa(el);
       if (!b || !(c.id === 'nome' || ACEITA_TEXTO.includes(c.tipo) || (/[\d,-]/.test(tecla) && ACEITA_NUMERO.includes(c.tipo)))) return false;

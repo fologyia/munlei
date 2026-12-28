@@ -1,17 +1,19 @@
 import re
-from datetime import date
 
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 
+from .ajustes import completar_aba, completar_coluna
+from .conversas import conferir
 from .dependencias import MAX_DEFASAGEM, TIPOS_VINCULO, ordenar_dependencias
 from .excluidas import devolver_vinculos
 from .kanban import validar_limites, verificar_limites
+from .recorrencia import validar_recorrencia
 from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, coluna_status, etiqueta, operacional, padroes_tarefa
+from .validacao import IDENTIFICADOR, data_opcional, ident, texto  # noqa: F401 (IDENTIFICADOR e texto também saem daqui)
+from .votacao import conferir_votos
 
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
-IDENTIFICADOR = re.compile(r"[a-zA-Z0-9_-]{1,40}")
-CARACTERE_INVALIDO = re.compile(r"[\x00\ud800-\udfff]")
 CARGOS = {
     "projetista_mecanico": "Projetista mecânico",
     "projetista_eletrico": "Projetista elétrico",
@@ -43,42 +45,16 @@ def quadro_vazio(titulo):
     }
 
 
-def texto(valor, limite, campo):
-    if not isinstance(valor, str) or CARACTERE_INVALIDO.search(valor):
-        raise ValidationError(f"{campo} inválido.")
-    valor = valor.strip()
-    if not valor or len(valor) > limite:
-        raise ValidationError(f"{campo} deve ter entre 1 e {limite} caracteres.")
-    return valor
-
-
-def ident(valor, vistos):
-    if not isinstance(valor, str) or not IDENTIFICADOR.fullmatch(valor) or valor in vistos:
-        raise ValidationError("Há um identificador ausente, inválido ou repetido no quadro.")
-    vistos.add(valor)
-    return valor
-
-
-def data_opcional(valor):
-    if valor == "":
-        return valor
-    try:
-        data = date.fromisoformat(valor)
-        if data.year >= 100 and data.isoformat() == valor:
-            return valor
-    except (TypeError, ValueError):
-        pass
-    raise ValidationError("Use uma data válida no formato AAAA-MM-DD.")
-
-
 TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",
                 "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado", "eap",
                 "conclusao", "farol", "reprogramacao", "depende", "longo", "tags", "semana",
-                "identificador", "sequencia", "progresso", "criacao", "atualizacao", "espelho"}
+                "identificador", "sequencia", "progresso", "criacao", "atualizacao", "espelho",
+                "cronometro", "avaliacao", "telefone", "email", "hora", "local", "botao", "votacao", "cor", "pais", "fuso",
+                "itens", "reflexo"}
 COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado", "eap", "conclusao", "farol", "reprogramacao", "depende",
                   "identificador", "sequencia", "progresso", "criacao", "atualizacao", "espelho"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
 TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude", "farol"}
-TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero"}
+TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero", "quadros", "atrasadas"}
 
 
 def validar_modulos(layout):
@@ -152,8 +128,7 @@ def validar_modulos(layout):
             if not isinstance(cor, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", cor):
                 raise ValidationError("Cor da coluna inválida.")
             coluna["cor"] = cor
-        if original.get("formula"):
-            coluna["formula"] = texto(original["formula"], 160, "Fórmula")
+        completar_coluna(original, coluna)
         largura = original.get("largura")
         if type(largura) is int and LARGURA_COLUNA[0] <= largura <= LARGURA_COLUNA[1]:
             coluna["largura"] = largura
@@ -232,12 +207,13 @@ def validar_modulos(layout):
             for config, widget in itens(original.get("widgets", []), TIPOS_WIDGET):
                 if isinstance(config.get("status"), str) and config["status"] in status_validos:
                     widget["status"] = config["status"]
-                if widget["tipo"] == "numero" and config.get("coluna") in [c["id"] for c in colunas if c["tipo"] == "numero"]:
+                if widget["tipo"] == "numero" and config.get("coluna") in [c["id"] for c in colunas if c["tipo"] in ("numero", "formula")]:
                     widget["coluna"] = config["coluna"]
                 widgets.append(widget)
             aba["widgets"] = widgets
         if aba["tipo"] == "doc" and original.get("conteudo"):
             aba["conteudo"] = texto(original["conteudo"], 20000, "Documento")
+        completar_aba(original, aba, colunas)
         abas.append(aba)
     if not any(aba["id"] == "tabela" and aba["tipo"] == "tabela" for aba in abas):
         raise ValidationError("Mantenha a aba do quadro principal.")
@@ -290,7 +266,7 @@ def ligar(registros, vinculos, tipos):
                 registro["tipos_vinculo"] = dados
 
 
-def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None, excluidas=(), restaurar=None):
+def validar_documento(documento, membros, importacao=False, *, preservar_vinculos_de=None, autor_atual=None, autor_id=None, excluidas=(), restaurar=None):
     if not isinstance(documento, dict):
         raise ValidationError("O quadro precisa conter título, grupos e tarefas.")
     titulo = texto(documento.get("titulo"), 80, "Título")
@@ -386,32 +362,8 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         lembrada = antiga if voltou else {}  # quem devolve uma tarefa excluída pode não conhecer todos os campos dela
         cargo = tarefa.get("cargo", lembrada.get("cargo", ""))
         conversa = tarefa.get("conversa", antiga.get("conversa", []))
-        if not isinstance(conversa, list) or len(conversa) > 500:
-            raise ValidationError("Histórico de tarefa inválido.")
-        if conversa:
-            registro["conversa"] = []
-            for mensagem in conversa:
-                if not isinstance(mensagem, dict) or mensagem.get("tipo") not in ("nota", "atividade"):
-                    raise ValidationError("Mensagem inválida.")
-                evento = {
-                    campo: texto(mensagem.get(campo), limite, campo)
-                    for campo, limite in (("tipo", 10), ("texto", 4000), ("autor", 80), ("data", 40))
-                }
-                chave_email = mensagem.get("chave_email")
-                if isinstance(chave_email, str) and re.fullmatch(r"[0-9a-f]{64}", chave_email):
-                    evento["chave_email"] = chave_email
-                registro["conversa"].append(evento)
-        if autor_atual is not None:
-            anteriores = [m for m in antiga.get("conversa", []) if m["tipo"] == "nota"]
-            notas = [m for m in registro.get("conversa", []) if m["tipo"] == "nota"]
-            if notas[:len(anteriores)] != anteriores:
-                if not voltou:
-                    raise ValidationError("As atualizações publicadas devem ser preservadas.")
-                # a cópia do navegador estava desatualizada: vale a conversa do momento da exclusão
-                registro["conversa"], notas = antiga["conversa"], anteriores
-            for nota in notas[len(anteriores):]:
-                nota["autor"] = autor_atual
-                nota.pop("chave_email", None)
+        if conversa := conferir(conversa, antiga.get("conversa", []), autor=autor_atual, autor_id=autor_id, voltou=bool(voltou), importacao=importacao):
+            registro["conversa"] = conversa
         campos = tarefa.get("campos", antiga.get("campos", {}))
         if not isinstance(campos, dict):
             raise ValidationError("Valores de coluna inválidos.")
@@ -501,6 +453,11 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
             conclusao = timezone.localdate().isoformat()
         if conclusao and status == "feito":
             registro["conclusao"] = conclusao
+        if recorrencia := validar_recorrencia(tarefa.get("recorrencia", antiga.get("recorrencia"))):
+            registro["recorrencia"] = recorrencia
+        # qual ocorrência nasceu desta: quem escreve é o servidor (ver orbita.recorrencia)
+        if proxima := (tarefa if preservar_vinculos_de is None and not importacao else antiga).get("proxima"):
+            registro["proxima"] = ident(proxima, set())
         if vinculos_existentes is None:
             predecessoras = tarefa.get("predecessoras", [])
             if not isinstance(predecessoras, list):
@@ -541,5 +498,7 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
     if molde := documento.get("molde"):
         resultado["molde"] = texto(molde, 80, "Molde")
     if preservar_vinculos_de is not None:
+        if autor_id:
+            conferir_votos(resultado, preservar_vinculos_de, excluidas, str(autor_id))
         verificar_limites(preservar_vinculos_de, resultado)
     return resultado

@@ -16,10 +16,23 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
       texto: 'Registre códigos, nomes e referências curtas.',
       longo: 'Escreva observações técnicas com várias linhas.',
       arquivos: 'Anexe desenhos, planilhas e documentos à tarefa.',
+      botao: 'Mude o status, a data ou o responsável com um clique.',
+    }],
+    ['Contato e opinião', {
+      telefone: 'Ligue para o contato direto da tabela.',
+      email: 'Escreva para o contato direto da tabela.',
+      local: 'Guarde o endereço e abra no mapa.',
+      votacao: 'Cada pessoa vota uma vez em cada tarefa.',
+      avaliacao: 'Dê uma nota de 1 a 5 estrelas.',
+      pais: 'Escolha o país do cliente ou do fornecedor.',
+      fuso: 'Veja a hora local de quem está em outro fuso.',
+      cor: 'Registre uma cor, como a da pintura ou da etiqueta.',
     }],
     ['Planejamento', {
       depende: 'Defina dependências entre etapas no quadro e no Gantt.',
       semana: 'Escolha a semana de campo ou da parada programada.',
+      hora: 'Marque o horário de uma visita ou reunião.',
+      cronometro: 'Meça o tempo de trabalho com iniciar e pausar.',
       farol: 'Identifique prazos vencidos e entregas próximas.',
       avanco: 'Acompanhe a medição do avanço físico.',
       progresso: 'Veja a proporção de status concluídos e confirmações marcadas.',
@@ -33,8 +46,10 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
     }],
     ['Dados e histórico', {
       quadro: 'Associe a tarefa a outro quadro da mesma área.',
+      itens: 'Ligue a tarefa a tarefas de outro quadro da área.',
+      reflexo: 'Mostre aqui uma coluna das tarefas conectadas.',
       espelho: 'Veja o percentual concluído no primeiro quadro conectado.',
-      formula: 'Faça cálculos com os valores das colunas.',
+      formula: 'Calcule com condições, datas, números e textos das colunas.',
       link: 'Abra links para documentos, desenhos ou pastas.',
       doc: 'Mantenha um documento de texto por tarefa.',
       info: 'Consulte os anexos vinculados à tarefa.',
@@ -53,9 +68,10 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
     ['longo', 'Ata de reunião', 'Registre decisões, responsáveis e próximos passos.'],
     ['check', 'Aprovação técnica', 'Marque as entregas validadas pela engenharia.'],
     ['link', 'Desenho técnico', 'Acesse o documento no repositório da equipe.'],
+    ['numero', 'Valor', 'Registre valores em reais, com a soma no rodapé.', null, { unidade: 'R$', lado: 'antes', casas: 2 }],
   ];
   const grupos = secoes.map(([nome, itens]) => [nome, Object.entries(itens)
-    .filter(([tipo]) => equipe || !['criacao', 'atualizacao', 'espelho', 'quadro'].includes(tipo))
+    .filter(([tipo]) => equipe || !['criacao', 'atualizacao', 'espelho', 'quadro', 'itens', 'reflexo'].includes(tipo))
     .map(([tipo, dica]) => ({ tipo, nome: tipos[tipo][0], dica, op: tipo }))]);
   grupos.splice(1, 0, ['Engenharia', sugestoes.map(([tipo, nome, dica, opcoes], i) =>
     ({ tipo, nome, dica, opcoes, op: 'sugestao:' + i }))]);
@@ -97,8 +113,8 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
       }
       let modelo;
       if (op.startsWith('sugestao:')) {
-        const [tipo, nome, , opcoes] = sugestoes[Number(op.slice(9))];
-        modelo = { tipo, nome, ...(opcoes ? { opcoes } : {}) };
+        const [tipo, nome, , opcoes, formato] = sugestoes[Number(op.slice(9))];
+        modelo = { tipo, nome, ...(opcoes ? { opcoes } : {}), ...formato };
       } else if (op.startsWith('modelo:')) modelo = modelos[Number(op.slice(7))];
       const erro = adicionar(op, modelo);
       if (erro) el.querySelector('.cc-erro').textContent = erro;

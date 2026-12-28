@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from .conversas import nova_nota
 from .models import Membro, Quadro
 from .quadros import salvar_documento
 from .views import equipe_do_usuario
@@ -85,8 +86,7 @@ def publicar_email(conteudo):
             return False
         if len(historico) >= 500:
             raise ValueError("Limite de atualizações atingido.")
-        registro = {"tipo": "nota", "texto": nota, "autor": membro.pessoa.first_name or "Membro",
-                    "data": timezone.now().isoformat(), "chave_email": chave}
+        registro = nova_nota(nota, membro.pessoa.first_name or "Membro", membro.pessoa_id, chave_email=chave)
         novo = documento | {"tarefas": [
             t | {"conversa": [*historico, registro]} if t is tarefa else t for t in documento["tarefas"]
         ]}

@@ -24,6 +24,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from .auditoria import Acao, Objeto, registrar, registrar_quadro
+from .conversas import agir
 from .documentos import CARGOS, quadro_vazio, responsaveis_da_tarefa, validar_documento
 from .excluidas import restaurar_arquivo, resumo_arquivo
 from .operacoes import ConflitoOperacao, aplicar_operacoes
@@ -312,7 +313,7 @@ def aceitar_convite(request, token):
 def planejamento_alterado(anterior, documento):
     """Perfis sem planejamento não criam, excluem, reatribuem nem mudam o que é decisão de planejamento; status, datas e avanço, sim."""
     def mapa(doc):
-        return {t["id"]: (responsaveis_da_tarefa(t), *(t.get(campo) for campo in ("cargo", "dias", "peso", "hh", "pai", "marco"))) for t in doc["tarefas"]}
+        return {t["id"]: (responsaveis_da_tarefa(t), *(t.get(campo) for campo in ("cargo", "dias", "peso", "hh", "pai", "marco", "recorrencia"))) for t in doc["tarefas"]}
     return mapa(anterior) != mapa(documento)
 
 
@@ -388,7 +389,7 @@ def api_quadro(request, quadro_id):
         try:
             documento = validar_documento(
                 dados.get("documento"), {pessoa["id"] for pessoa in pessoas}, preservar_vinculos_de=anterior, autor_atual=request.user.first_name or "Membro",
-                excluidas=quadro.excluidas,
+                autor_id=request.user.id, excluidas=quadro.excluidas,
             )
         except ValidationError as erro:
             return erro_documento(erro)
@@ -461,11 +462,15 @@ def api_operacoes(request, quadro_id):
                 else:
                     restaurar = chave
                     alterado = restaurar_arquivo(quadro, chave, {p["id"] for p in pessoas})
+            elif isinstance(unica, dict) and unica.get("tipo") == "conversa":
+                alterado = agir(anterior, unica, request.user.first_name or "Membro", request.user.id, contexto_equipe(request, equipe)["planejador"])
+                salvar_documento(quadro, alterado, request.user, {pessoa["id"]: pessoa["nome"] for pessoa in pessoas}, operacao=operacao)
+                return resposta_quadro(quadro, pessoas)
             else:
-                alterado = aplicar_operacoes(anterior, operacoes)
+                alterado = aplicar_operacoes(anterior, operacoes, request.user.id)
             documento = validar_documento(
                 alterado, {pessoa["id"] for pessoa in pessoas}, preservar_vinculos_de=anterior,
-                autor_atual=request.user.first_name or "Membro", excluidas=quadro.excluidas, restaurar=restaurar,
+                autor_atual=request.user.first_name or "Membro", autor_id=request.user.id, excluidas=quadro.excluidas, restaurar=restaurar,
             )
         except ConflitoOperacao:
             return resposta_quadro(quadro, pessoas, status=409)

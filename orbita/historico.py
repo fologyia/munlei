@@ -63,13 +63,13 @@ ACOES_CONVITE = {Acao.ACEITACAO: "Convite aceito", Acao.REVOGACAO: "Convite canc
 CAMPOS_FILTRO = {
     "status": ("Status", ("status",)),
     "pessoas": ("Responsáveis", ("pessoa", "pessoas")),
-    "datas": ("Datas", ("inicio", "fim", "prazo")),
+    "datas": ("Datas", ("inicio", "fim", "prazo", "recorrencia")),
     "avanco": ("Avanço", ("avanco", "avanco_ligado")),
     "esforco": ("Horas e duração", ("hh", "dias")),
     "nome": ("Nome", ("nome", "titulo")),
     "grupo": ("Grupo", ("grupo",)),
     "vinculos": ("Vínculos", ("predecessoras", "tipos_vinculo")),
-    "conversa": ("Conversa", ("atualizacoes",)),
+    "conversa": ("Conversa", ("atualizacoes", "conversa_editada")),
     "estrutura": ("Colunas e visualizações", ("colunas", "abas")),
 }
 
@@ -83,7 +83,7 @@ NOMES = CAMPOS | {
     "horas_semanais": "Horas por semana", "antecedencia_prazo": "Antecedência",
 }
 RUIDO = {"posicao", "ordem_planejada"}  # acompanham outra mudança e não dizem nada sozinhos
-DATAS = {"inicio", "fim", "prazo", "conclusao", "inicio_planejado", "data_apontamento"}
+DATAS = {"inicio", "fim", "prazo", "conclusao", "proxima", "inicio_planejado", "data_apontamento"}
 LISTAS = {"pessoas": ", ", "referencias": ", ", "tipos_vinculo": "; ", "colunas": " → ", "abas": " → "}  # guardadas em um texto só
 UNIDADES = {"avanco": "%", "hh": " h", "horas": " h", "horas_semanais": " h"}
 PRIORIDADES = {"Urgente": "#333333", "Alta": "#482098", "Média": "#565bce", "Baixa": "#377bc9"}  # as cores do quadro
@@ -170,7 +170,19 @@ def valor_da_coluna(coluna, valor, contexto):
     if tipo == "quadro":
         return contexto["titulos"].get(valor, "Quadro excluído")
     if tipo == "numero":
-        return numero(valor)
+        texto, unidade = numero(valor), coluna.get("unidade")
+        return f"{unidade} {texto}" if unidade and coluna.get("lado") == "antes" else f"{texto} {unidade}" if unidade else texto
+    if tipo == "avaliacao" and valor in ("1", "2", "3", "4", "5"):
+        return f"{valor} de 5"
+    if tipo == "cronometro":
+        segundos, _, contando = valor.partition("|")
+        if segundos.isdecimal():
+            horas, resto = divmod(int(segundos), 3600)
+            return f"{horas:02}:{resto // 60:02}:{resto % 60:02}" + (" (contando)" if contando else "")
+    if tipo == "votacao":
+        return ", ".join(contexto["pessoas"].get(pessoa, "Ex-membro") for pessoa in valor.split(","))
+    if tipo == "itens":
+        return quantos(len(valor.split(",")), "tarefa conectada", "tarefas conectadas")
     if tipo in ("prazo", "crono"):
         return datas(*valor.split("/")[:2])
     return valor
@@ -280,6 +292,8 @@ def mudancas_json(evento, contexto):
             juntar("coluna", titulo.removesuffix(f" ({chave})"), *(valor_da_coluna(coluna, v, contexto) for v in (antes, depois)))
         else:
             juntar(campo, nome, valor_json(campo, antes, quadro), valor_json(campo, depois, quadro))
+    if transferida := evento.contexto.get("transferida"):
+        linhas.append({"campo": "quadro", "nome": "Quadro", "texto": transferida})
     if reprogramacao := evento.contexto.get("reprogramacao"):
         linhas.append({"campo": "datas", "nome": "Término", "texto": reprogramacao})
     return linhas
@@ -357,7 +371,7 @@ def contexto_dos_eventos(equipe, eventos):
     tipos = {coluna["tipo"] for quadro in quadros.values() for coluna in quadro["colunas"].values()}
     return {
         "quadros": quadros,
-        "pessoas": {pessoa: nome for pessoa, (nome, _) in pessoas_da_atividade(equipe).items()} if "pessoa" in tipos else {},
+        "pessoas": {pessoa: nome for pessoa, (nome, _) in pessoas_da_atividade(equipe).items()} if tipos & {"pessoa", "votacao"} else {},
         "titulos": {str(chave): str(titulo) for chave, titulo in equipe.quadros.values_list("id", "documento__titulo")} if "quadro" in tipos else {},
     }
 

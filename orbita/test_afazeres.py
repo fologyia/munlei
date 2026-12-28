@@ -88,7 +88,7 @@ class AfazeresTestes(TestCase):
         chave = self.novo("  Reunião   de projeto ", tipo="reuniao", prioridade="alta", data="2026-12-23", hora="14:30")
         self.assertEqual(self.itens()[chave], {
             "origem": "pessoal", "id": chave, "titulo": "Reunião de projeto", "tipo": "reuniao", "prioridade": "alta",
-            "status": "nao", "data": "2026-12-23", "hora": "14:30", "notas": "",
+            "status": "nao", "data": "2026-12-23", "hora": "14:30", "notas": "", "repete": "",
         })
         self.enviar({"id": chave, "status": "feito"})
         item = Afazer.objects.get(id=chave)

@@ -25,6 +25,7 @@ def avisar_mudancas(quadro, eventos):
         if evento.objeto == EventoAuditoria.Objeto.TAREFA
         and evento.acao in (EventoAuditoria.Acao.ALTERACAO, EventoAuditoria.Acao.CRIACAO)
         and not evento.contexto.get("restaurada")  # desfazer uma exclusão não avisa de novo
+        and not evento.contexto.get("transferida")
         and ("pessoa" in evento.mudancas or "pessoas" in evento.mudancas
              or evento.mudancas.get("status", {}).get("depois") == "parado")
     ]
@@ -70,7 +71,8 @@ def avisar_mencoes(quadro, anterior, autor):
         notas = [m for m in tarefa.get("conversa", []) if m["tipo"] == "nota"]
         for posicao, nota in enumerate(notas[len(notas_anteriores):], len(notas_anteriores)):
             mencionados = set(re.findall(r"@\[[^\]\n]+\]\{([a-zA-Z0-9_-]+)\}", nota["texto"]))
-            if not mencionados:
+            respondido = next((n.get("autor_id") for n in notas if nota.get("resposta") and n.get("id") == nota["resposta"]), None)
+            if not mencionados and not respondido:
                 continue
             if membros is None:
                 membros = {
@@ -78,10 +80,13 @@ def avisar_mencoes(quadro, anterior, autor):
                     for pessoa, membro in quadro.equipe.membros.filter(pessoa__is_active=True)
                     .exclude(pessoa_id=autor.pk).values_list("pessoa_id", "pk")
                 }
+            chave = f"{quadro.revisao}:{tarefa['id']}:{posicao}"
             for pessoa in mencionados & membros.keys():
-                chave = f"{quadro.revisao}:{tarefa['id']}:{posicao}"
                 avisos.append(aviso(membros[pessoa], quadro.pk, tarefa["id"], Tipo.MENCAO, chave,
                                     f"{autor.first_name} mencionou você na tarefa «{tarefa['nome']}»."))
+            if respondido in membros and respondido not in mencionados:
+                avisos.append(aviso(membros[respondido], quadro.pk, tarefa["id"], Tipo.MENCAO, chave,
+                                    f"{autor.first_name} respondeu à sua atualização na tarefa «{tarefa['nome']}»."))
     if avisos:
         Notificacao.objects.bulk_create(avisos, ignore_conflicts=True)
 

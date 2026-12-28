@@ -66,7 +66,7 @@ VINCULO = re.compile(r"(?P<ref>.+?)\s*(?P<tipo>TI|II|TT|IT|FS|SS|FF|SF)\s*(?:(?P
 MAX_NOME = 120
 MAX_PESSOAS_NOVAS = 50
 # colunas próprias do quadro que uma planilha pode preencher, e outros títulos comuns para elas
-TIPOS_IMPORTAVEIS = {"texto", "longo", "tags", "semana", "numero", "lista", "prioridade", "prazo"}
+TIPOS_IMPORTAVEIS = {"texto", "longo", "tags", "semana", "numero", "lista", "prioridade", "prazo", "telefone", "email", "local"}
 SINONIMOS_COLUNA = {
     "gerencia de area": ("gerencia area",),
     "prazo da os dias": ("prazo os", "prazo da os"),

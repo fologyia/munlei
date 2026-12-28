@@ -7,6 +7,7 @@ from .avanco import consolidar_datas
 from .avisos import avisar_mencoes
 from .excluidas import guardar, que_voltam
 from .models import Quadro
+from .recorrencia import repetir
 from .tempo_real import avisar_quadro
 
 
@@ -32,9 +33,10 @@ def datar_conclusoes(anterior, tarefas):
     ]
 
 
-def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False, arquivar=None):
+def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False, arquivar=None, transferidas=None):
     """Grava uma nova revisão e registra seus efeitos na mesma transação.
 
+    `transferidas`: {id: frase} das tarefas que vieram de outro quadro ou foram para ele (ver orbita.transferir).
     Na importação a data de conclusão vem só da planilha: sem ela, a tarefa fica sem data.
     """
     from .planejamento_api import avanco_mudou, registrar_medicao  # evita import circular
@@ -43,14 +45,16 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
 
     anterior = quadro.documento
     tarefas = documento["tarefas"] if importacao else datar_conclusoes(anterior, documento["tarefas"])
+    if not importacao:
+        tarefas = repetir(quadro, anterior, documento | {"tarefas": tarefas}, timezone.localdate())
     documento = documento | {"tarefas": consolidar_datas(aplicar_vinculos(quadro, tarefas))}
     if documento == anterior:
         return
 
-    voltaram = que_voltam(quadro, documento)
+    voltaram, transferidas = que_voltam(quadro, documento), transferidas or {}
     campos = {
         "documento": documento,
-        "excluidas": guardar(quadro, documento, arquivar),
+        "excluidas": [i for i in guardar(quadro, documento, arquivar) if i["tarefa"]["id"] not in transferidas],
         "revisao": quadro.revisao + 1,
         "ultima_operacao": operacao,
         "modificado_em": timezone.now(),
@@ -60,10 +64,11 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
             raise RevisaoDesatualizada
         for campo, valor in campos.items():
             setattr(quadro, campo, valor)
-        registrar_quadro(quadro, autor, anterior, nomes, restauradas=voltaram, arquivando=bool(arquivar))
+        registrar_quadro(quadro, autor, anterior, nomes, restauradas=voltaram, arquivando=bool(arquivar), transferidas=transferidas)
         if avanco_mudou(anterior, documento):
             registrar_medicao(quadro, nomes.get(str(autor.id), autor.first_name) if autor else "Órbita")
         registrar_mudancas(quadro, anterior, autor)
-        avisar_mencoes(quadro, {"tarefas": [*anterior["tarefas"], *voltaram.values()]}, autor)
+        conhecidas = [t for t in documento["tarefas"] if t["id"] in transferidas]
+        avisar_mencoes(quadro, {"tarefas": [*anterior["tarefas"], *voltaram.values(), *conhecidas]}, autor)
         avisar_quadro(quadro.pk, quadro.revisao)
         propagar_avanco(quadro, autor, nomes)

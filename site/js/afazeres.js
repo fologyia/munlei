@@ -16,8 +16,9 @@
   const STATUS = { nao: 'Não iniciado', andamento: 'Em andamento', parado: 'Parado', feito: 'Feito' };
   const NO_QUADRO = { urgente: 'Urgente', alta: 'Alta', media: 'Média', baixa: 'Baixa', '': '' }; // como o quadro guarda
   const CONCLUIDAS = { chave: 'concluidas', nome: 'Concluídas', cor: '#7c8092', de: '', ate: '', cair: '' };
-  const CAMPOS = ['titulo', 'tipo', 'prioridade', 'status', 'data', 'hora', 'notas'];
-  const EM_BRANCO = { titulo: '', tipo: 'tarefa', prioridade: '', status: 'nao', data: '', hora: '', notas: '' };
+  const CAMPOS = ['titulo', 'tipo', 'prioridade', 'status', 'data', 'hora', 'notas', 'repete'];
+  const EM_BRANCO = { titulo: '', tipo: 'tarefa', prioridade: '', status: 'nao', data: '', hora: '', notas: '', repete: '' };
+  const REPETE = { '': 'Não repete', dia: 'Todo dia', util: 'Dias úteis', semana: 'Toda semana', mes: 'Todo mês', ano: 'Todo ano' };
   const POR_GRUPO = 40, POR_ENVIO = 200;
   const DO_QUADRO = 'A data desta tarefa é a do quadro. Abra a tarefa para mudar.', DO_PROJETO = 'O término do projeto vem dos quadros dele.';
 
@@ -110,6 +111,8 @@
       if (campos.status === 'feito') i.anterior = i.status; // reabrir volta para onde estava
       Object.assign(i, campos);
     }
+    // concluir um item que se repete cria o próximo no servidor, e reabrir pode desfazer: a lista é relida
+    if (pares.some(([i, campos]) => campos.status && (i.repete || (campos.status !== 'feito' && i.anterior)))) reler = true;
     enviar(pares.map(([i, campos]) => ({ id: i.id, ...campos })));
     mostrarMudanca(pares[0][0], foco, sair);
     if (msg) avisar(msg, volta ? { desfazer: () => mudar(antes, { msg: 'Alteração desfeita.', volta: false }) } : {});
@@ -224,7 +227,7 @@
     const dia = i.data ? `<span class="td-dia${marca}">${esc(nomeDoDia(i.data))}${i.hora ? ` <b>${i.hora}</b>` : ''}</span>` : '<span class="td-vazio">Sem data</span>';
     const detalhe = [i.codigo, i.com].filter(Boolean).join(' · ');
     const nome = meu
-      ? `<button type="button" class="td-titulo" data-td="abrir" data-k="abrir:${esc(i.chave)}" aria-haspopup="dialog" aria-expanded="false" title="${esc(i.titulo)}"><span>${esc(i.titulo)}</span>${i.notas ? `<i title="${esc(i.notas.slice(0, 300))}">${icone(DESENHOS.notas)}<span class="sr-only">Tem notas</span></i>` : ''}<em aria-hidden="true">Abrir</em></button>`
+      ? `<button type="button" class="td-titulo" data-td="abrir" data-k="abrir:${esc(i.chave)}" aria-haspopup="dialog" aria-expanded="false" title="${esc(i.titulo)}"><span>${esc(i.titulo)}</span>${i.notas ? `<i title="${esc(i.notas.slice(0, 300))}">${icone(DESENHOS.notas)}<span class="sr-only">Tem notas</span></i>` : ''}${i.repete ? `<i title="${REPETE[i.repete]}">${icone(DESENHOS.trocar)}<span class="sr-only">${REPETE[i.repete]}</span></i>` : ''}<em aria-hidden="true">Abrir</em></button>`
       : `<a class="td-titulo" href="${esc(i.url)}" draggable="false" data-k="abrir:${esc(i.chave)}" title="${esc(i.titulo)}"><span>${esc(i.titulo)}</span>${detalhe ? `<small>${esc(detalhe)}</small>` : ''}<em aria-hidden="true">Abrir</em></a>`;
     return `<li class="td-linha${feito ? ' is-concluida' : ''}${meu ? ' is-minha' : ''}" data-item="${esc(i.chave)}">
       ${projeto ? fixa('check', '') : `<button type="button" class="td-cel td-cel--check" role="checkbox" aria-checked="${feito}" data-td="concluir" data-k="concluir:${esc(i.chave)}" aria-label="Concluir ${esc(i.titulo)}" title="${feito ? 'Reabrir' : 'Concluir'}"><i>${icone(DESENHOS.certo)}</i></button>`}
@@ -384,6 +387,7 @@
         ${item ? lista('Status', 'is-cor', Object.entries(STATUS).map(([id, nome]) => opcao('status', id, nome, `var(--st-${id})`)).join('')) : ''}
         ${lista('Dia', '', [...diasRapidos(), ['', 'Sem data']].map(([data, nome]) => opcao('data', data, esc(nome))).join('') +
           '<input type="date" name="data" min="1900-01-01" max="9999-12-31" aria-label="Outro dia" title="Outro dia"><input type="time" name="hora" aria-label="Horário (opcional)" title="Horário (opcional)">')}
+        <label class="td-ficha__campo"><span>Repetir</span><select name="repete">${Object.entries(REPETE).map(([id, nome]) => `<option value="${id}"${id === r().repete ? ' selected' : ''}>${nome}</option>`).join('')}</select></label>
         <label class="td-ficha__campo"><span>Notas</span><textarea name="notas" rows="3" maxlength="2000" placeholder="Pauta, endereço, links, detalhes…">${esc(r().notas)}</textarea></label>
         <footer>${item ? '<button type="button" class="orb-link orb-link--perigo" data-excluir>Excluir</button><button class="orb-botao">Pronto</button>' : '<button type="button" class="orb-botao orb-botao--secundario" data-fechar>Cancelar</button><button class="orb-botao">Criar</button>'}</footer></form>`,
     });
@@ -422,6 +426,7 @@
     });
     form.addEventListener('change', (e) => {
       if (e.target === data) { if (data.value ? data.validity.valid : !data.validity.badInput) mudou({ data: data.value, hora: data.value ? hora.value : '' }); }
+      else if (e.target.name === 'repete') mudou({ repete: e.target.value });
       else if (item && [titulo, notas].includes(e.target)) gravarTextos();
     });
     form.addEventListener('click', (e) => {

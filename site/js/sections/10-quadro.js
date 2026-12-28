@@ -486,7 +486,7 @@
   const modulos = window.criarModulosQuadro({
     raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, passaSimples, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
-    agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens,
+    agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens, moverTarefa,
     edicao: () => edicao, etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
@@ -1496,7 +1496,11 @@
     } else if (chave === 'hh') {
       if (!pacote && !ehMarco(t)) igualar('hh');
     } else if (chave === 'peso' || chave === 'prazo') igualar(chave);
-    else if (chave.startsWith('campos.')) (t.campos ||= {})[chave.slice(7)] = origem.campos[chave.slice(7)] || '';
+    else if (chave.startsWith('campos.')) {
+      // cada tarefa tem o seu tempo e os seus votos: estes dois não se copiam para as outras marcadas
+      if (['cronometro', 'votacao'].includes(modulos.coluna(chave.slice(7))?.tipo)) return;
+      (t.campos ||= {})[chave.slice(7)] = origem.campos?.[chave.slice(7)] || '';
+    }
   }
 
   // ---------------------------------------------------------------- desfazer

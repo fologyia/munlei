@@ -5,7 +5,7 @@ nenhuma tela da equipe. As tarefas dos quadros são lidas na hora e continuam se
 operações do próprio quadro. A página e o resumo mostrado uma vez por dia partem do mesmo retrato.
 """
 from datetime import timedelta
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from django import forms
 from django.contrib.auth.decorators import login_required
@@ -21,8 +21,10 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .avanco import folhas
+from .cronogramas import SEG_A_SEX
 from .documentos import responsaveis_da_tarefa
 from .models import Afazer, Equipe, Pessoa, Projeto, Quadro
+from .recorrencia import proxima_data
 from .status import cancelada, encerrada, configuracao_status, etiqueta
 from .views import api_login, ler_json
 
@@ -45,7 +47,7 @@ class ItemAusente(Exception):
 class AfazerForm(forms.ModelForm):
     class Meta:
         model = Afazer
-        fields = ("titulo", "tipo", "prioridade", "status", "data", "hora", "notas")
+        fields = ("titulo", "tipo", "prioridade", "status", "data", "hora", "notas", "repete")
         error_messages = {
             "titulo": {"required": "Escreva o que precisa ser feito.", "max_length": "O nome do item passou de 200 letras."},
             "notas": {"max_length": "As notas passaram de 2.000 letras."},
@@ -97,6 +99,7 @@ def item_json(item):
         "origem": "pessoal", "id": str(item.id), "titulo": item.titulo, "tipo": item.tipo, "prioridade": item.prioridade,
         "status": item.status, "data": item.data.isoformat() if item.data else "",
         "hora": item.hora.strftime("%H:%M") if item.hora else "", "notas": item.notas,
+        "repete": item.repete,
     }
 
 
@@ -236,6 +239,28 @@ def aplicar(item, campos):
         item.concluido_em = timezone.now()
 
 
+def repetir(item, estava_feito):
+    """Concluir um item que se repete cria o próximo; reabrir desfaz o próximo, se ninguém mexeu nele."""
+    chave, feito = uuid5(item.id, "proxima"), item.status == Afazer.Status.FEITO
+    if feito == estava_feito:
+        return
+    proximo = Afazer.objects.filter(id=chave, pessoa=item.pessoa).first()
+    if not feito:
+        if proximo and proximo.status == Afazer.Status.NAO and (proximo.titulo, proximo.notas) == (item.titulo, item.notas):
+            item.repete, item.repete_dia = proximo.repete, proximo.repete_dia
+            proximo.delete()
+            item.save()
+    elif item.repete and not proximo:
+        hoje = timezone.localdate()
+        base = item.data or hoje
+        dia = item.repete_dia or base.day
+        if data := proxima_data(base, {"cada": 1, "unidade": item.repete, "dia": dia}, hoje, SEG_A_SEX):
+            Afazer.objects.create(id=chave, pessoa=item.pessoa, titulo=item.titulo, tipo=item.tipo, prioridade=item.prioridade,
+                                  data=data, hora=item.hora, notas=item.notas, repete=item.repete, repete_dia=dia)
+            item.repete, item.repete_dia = "", None
+            item.save()
+
+
 @transaction.atomic
 def gravar(pessoa, mudancas):
     """[{"id", campos…}] muda; com "novo": true cria (repetir o envio não duplica); com "excluir": true apaga."""
@@ -262,8 +287,12 @@ def gravar(pessoa, mudancas):
                 raise ItemAusente
             item, criou = itens.setdefault(chave, Afazer(id=chave, pessoa=pessoa)), True
             campos.setdefault("titulo", "")
+        estava_feito = item.status == Afazer.Status.FEITO and not item._state.adding
         aplicar(item, campos)
+        if {"data", "repete"} & set(campos):
+            item.repete_dia = None  # um dia novo recomeça a contagem
         item.save()
+        repetir(item, estava_feito)
         gravados[chave] = item
     if criou and pessoa.afazeres.filter(concluido_em=None).count() > MAX_ABERTOS:
         raise ValidationError(f"Você já tem {MAX_ABERTOS} itens abertos. Conclua ou exclua alguns antes de criar outros.")

@@ -57,7 +57,10 @@ window.criarModulosQuadro = function (ctx) {
     criacao: ['Criação', '+', '#138883'],
     atualizacao: ['Última atualização', '↻', '#4071ca'],
     espelho: ['Espelho', '◫', '#007ab4'],
+    ...window.orbitaColunas.TIPOS,
+    ...window.criarConexoes.TIPOS,
   };
+  const F = window.orbitaFormulas, X = window.orbitaColunas;
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
   const CALCULADAS = ['identificador', 'sequencia', 'progresso', 'criacao', 'atualizacao', 'espelho'];
   const UNICAS = [...CALCULADAS, 'arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao', 'depende'];
@@ -382,8 +385,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   function salvarModeloColuna(c) {
     const modelos = modelosColuna();
-    const { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao } = c;
-    const pronto = { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao };
+    const { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao, unidade, lado, casas, agregar } = c;
+    const pronto = { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao, unidade, lado, casas, agregar };
     const outras = modelos.filter((item) => item.nome !== nome || item.tipo !== tipo);
     try {
       localStorage.setItem(chaveModelos, JSON.stringify([...outras.slice(-49), pronto]));
@@ -395,7 +398,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   function adicionarColuna(b, depois) {
     const lista = layout().colunas;
-    const larguras = { longo: 240, tags: 192, semana: 185, progresso: 176, espelho: 190, criacao: 220, atualizacao: 220, identificador: 180 };
+    const larguras = { cronometro: 150, avaliacao: 140, telefone: 180, email: 220, local: 230, botao: 150, fuso: 190, itens: 230, reflexo: 180, longo: 240, tags: 192, semana: 185, progresso: 176, espelho: 190, criacao: 220, atualizacao: 220, identificador: 180 };
     const grupo = b.closest('.qd-grupo');
     const mostrar = (id) => {
       const seletor = `[data-mod="coluna"][data-id="${CSS.escape(id)}"]`;
@@ -419,6 +422,7 @@ window.criarModulosQuadro = function (ctx) {
       }
       const tipo = modelo?.tipo || op;
       const conectar = tipo === 'espelho' && !lista.some((c) => c.tipo === 'quadro');
+      if (tipo === 'reflexo' && !lista.some((c) => c.tipo === 'itens' && c.quadro)) return 'Adicione antes uma coluna “Conectar tarefas”. O espelho mostra um dado das tarefas conectadas.';
       if (lista.length + (conectar ? 2 : 1) > 80) return 'O quadro comporta até 80 colunas. Remova uma para continuar.';
       const original = UNICAS.includes(tipo) || (!modelo && ['pessoa', 'status', 'crono', 'prazo'].includes(tipo) && !coluna(tipo));
       const nova = catalogo(tipo, modelo?.nome || tipos[tipo][0], original ? tipo : uid('c'));
@@ -430,6 +434,7 @@ window.criarModulosQuadro = function (ctx) {
       if (modelo?.concluidos) nova.concluidos = [...modelo.concluidos];
       if (cfg.hex(modelo?.cor)) nova.cor = modelo.cor;
       if (Array.isArray(modelo?.cores) && modelo.cores.every(cfg.hex)) nova.cores = modelo.cores;
+      for (const k of ['unidade', 'lado', 'casas', 'agregar']) if (modelo?.[k] !== undefined && X.COM_FORMATO.includes(tipo)) nova[k] = modelo[k];
       if (larguras[tipo]) nova.largura = larguras[tipo];
       if (conectar) {
         const conexao = catalogo('quadro', tipos.quadro[0], uid('c'));
@@ -440,6 +445,8 @@ window.criarModulosQuadro = function (ctx) {
       concluir();
       const gatilho = mostrar(nova.id);
       if (tipo === 'formula' && gatilho) configurarFormula(gatilho, nova);
+      if (tipo === 'botao' && gatilho) extras.configurarBotao(gatilho, nova);
+      if (conexoes.tem(nova) && gatilho) conexoes.configurar(gatilho, nova);
       if (tipo === 'espelho') avisar('Escolha um quadro em Conectar quadros para ver as entregas concluídas.');
     });
   }
@@ -488,7 +495,17 @@ window.criarModulosQuadro = function (ctx) {
     if ((c.concluidos || ['feito']).includes(id)) return 'feito';
     return id === 'feito' || c.extras?.includes(id) ? 'andamento' : id;
   }
+  const extras = window.criarColunasExtras(ctx, {
+    coluna, colunas: () => layout().colunas, valor, etiquetas, concluir, formulario, entrada, escolha,
+    contraste: (cor) => ({ cor: cfg.hex(cor) ? cor : '#0073ea', texto: cfg.contraste(cfg.hex(cor) ? cor : '#0073ea') }),
+    seletor: (...args) => seletor(...args), aplicar: (c, t, texto) => ctx.edicao().aplicarTexto(c, t, texto),
+  });
+  const conexoes = window.criarConexoes(ctx, {
+    coluna, colunas: () => layout().colunas, tarefa, valor, concluir, formulario, escolha, quadros, remotos: () => remotos,
+    textoValor: (...args) => textoValor(...args), estiloOpcao: (...args) => cfg.estiloOpcao(...args), numeroExtra: extras.numero,
+  });
   const cfg = window.criarConfiguracaoColunas(ctx, {
+    extras, trocarNaFormula: (...a) => trocarNaFormula(...a), usaNaFormula: (...a) => usaNaFormula(...a),
     layout, aba, tipos, unicas: UNICAS, quadros, categoria, etiquetas, tagsDe, valor, visivel: c => visivel(c), concluir, escolha, entrada,
     escolhasDe: v => escolhasDe(v),
   });
@@ -502,6 +519,8 @@ window.criarModulosQuadro = function (ctx) {
     if (['lista','tags','status','prioridade'].includes(c.tipo))
       itens.push(op('opcoes', 'Editar opções e cores', 'lapis'));
     if (c.tipo === 'formula') itens.push(op('formula', 'Configurar fórmula', 'lapis'));
+    if (c.tipo === 'botao') itens.push(op('botao', 'O que o botão faz', 'lapis'));
+    if (conexoes.tem(c)) itens.push(op('conexao', c.tipo === 'itens' ? 'Escolher o quadro conectado' : 'Escolher a coluna espelhada', 'elo'));
     if (livre && c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
       itens.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
     itens.push(separador, op('asc', 'Ordenar crescente', 'subir'), op('desc', 'Ordenar decrescente', 'descer'));
@@ -510,7 +529,7 @@ window.criarModulosQuadro = function (ctx) {
     if (!c.plano) itens.push(op('nova', 'Adicionar coluna à direita'));
     if (livre) {
       itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'), op('mover', 'Mover coluna', 'alca'));
-      if (![...UNICAS, 'formula'].includes(c.tipo)) itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
+      if (![...UNICAS, 'formula', 'botao', 'itens', 'reflexo'].includes(c.tipo)) itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
     }
     itens.push(separador);
     if (livre) itens.push(op('nome', 'Renomear', 'lapis'));
@@ -547,6 +566,8 @@ window.criarModulosQuadro = function (ctx) {
       }
       if (acao === 'nova') return adicionarColuna(b, tarefaFixa ? null : c);
       if (acao === 'formula') return configurarFormula(b, c);
+      if (acao === 'botao') return extras.configurarBotao(b, c);
+      if (acao === 'conexao') return conexoes.configurar(b, c);
       const lista = layout().colunas;
       if (acao === 'excluir') return cfg.excluir(b, c, () => {
         // as visualizações param de agrupar, ordenar e filtrar por ela; o desfazer devolve esses ajustes
@@ -608,51 +629,139 @@ window.criarModulosQuadro = function (ctx) {
       }
     }, 'cfg-menu');
   }
-  function configurarFormula(b, c) {
-    const numeros = layout()
-      .colunas.filter((col) => col.tipo === 'numero')
-      .map((col) => [col.id, col.nome]);
-    if (!numeros.length) {
-      menu(b, 'Fórmula', [op('numero', 'Adicionar coluna de números')], () => {
-        const n = catalogo('numero', 'Números');
-        inserir(layout().colunas, n, c);
-        concluir();
-        configurarFormula(raiz.querySelector(`[data-mod="coluna"][data-id="${c.id}"]`), c);
-      });
-      return;
+  // ---------------------------------------------------------------- fórmulas (o cálculo está em formulas.js)
+  const arvores = new Map();
+  function arvoreDaFormula(fonte) {
+    if (!arvores.has(fonte)) {
+      if (arvores.size > 300) arvores.clear();
+      try { arvores.set(fonte, F.analisar(fonte)); } catch (e) { arvores.set(fonte, { erro: e.message }); }
     }
-    const [a, oper, bid] = (c.formula || '').split(' ');
-    formulario(
-      b,
-      'Configurar fórmula',
-      escolha('Primeira coluna', 'a', numeros, a) +
-        escolha(
-          'Operação',
-          'op',
-          [
-            ['+', 'Somar'],
-            ['-', 'Subtrair'],
-            ['*', 'Multiplicar'],
-            ['/', 'Dividir'],
-          ],
-          oper,
-        ) +
-        escolha('Segunda coluna', 'b', numeros, bid),
-      (f) => {
-        if (f.get('a') && f.get('op') && f.get('b')) {
-          c.formula = [f.get('a'), f.get('op'), f.get('b')].join(' ');
-          concluir();
-        }
-      },
-    );
+    return arvores.get(fonte);
   }
-  function formula(c, t) {
-    const [a, oper, b] = (c.formula || '').split(' ');
-    if (!t.campos?.[a] || !t.campos?.[b]) return '';
-    const x = Number(t.campos[a]),
-      y = Number(t.campos[b]);
-    const n = { '+': x + y, '-': x - y, '*': x * y, '/': x / y }[oper];
-    return Number.isFinite(n) ? n.toLocaleString('pt-BR') : '—';
+  const SEM_FORMULA = ['botao', 'info'];
+  /** O que pode entrar numa fórmula: o nome, o grupo e as colunas do quadro. */
+  const colunasDaFormula = (c) => [{ id: 'nome', nome: 'Tarefa' }, { id: 'grupo', nome: 'Grupo' },
+    ...layout().colunas.filter((x) => x !== c && x.id !== c?.id && !SEM_FORMULA.includes(x.tipo)).map(({ id, nome }) => ({ id, nome }))];
+  function valorNaFormula(id, t, caminho) {
+    if (id === 'nome') return t.nome;
+    if (id === 'grupo') return dados().grupos.find((g) => g.id === t.grupo)?.nome || null;
+    const c = coluna(id);
+    if (!c) throw new F.ErroFormula('A fórmula usa uma coluna que não existe mais.');
+    const v = valor(c, t), dia = (d) => (dataValida(d) ? { data: d } : null);
+    switch (c.tipo) {
+      case 'numero': return v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : v;
+      case 'avanco': return avancoDe(t);
+      case 'peso': return t.peso ?? null;
+      case 'hh': return horasPlanejadas(t);
+      case 'realizado': return horasApontadas(t) || null;
+      case 'folga': return noCpm(t)?.folga ?? null;
+      case 'sequencia': case 'progresso': case 'espelho': return calculada(c.tipo, t).ordem || (calculada(c.tipo, t).ordem === 0 ? 0 : null);
+      case 'arquivos': return (arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0);
+      case 'prazo': return dia(c.id === 'prazo' ? t.prazo : v);
+      case 'semana': return dia(v);
+      case 'conclusao': return t.status === 'feito' ? dia(t.conclusao) : null;
+      case 'criacao': case 'atualizacao': return dia(String(calculada(c.tipo, t).ordem).slice(0, 10));
+      case 'crono': {
+        const [inicio, fim] = c.id === 'crono' ? [t.inicio, t.fim] : v.split('/');
+        return dataValida(inicio) ? { inicio, fim: dataValida(fim) ? fim : inicio } : null;
+      }
+      case 'check': return Boolean(v);
+      case 'itens': return conexoes.numero(c, t) || 0;
+      case 'reflexo': return conexoes.numero(c, t) ?? (conexoes.texto(c, t) || null);
+      case 'formula': {
+        if (caminho.includes(id)) throw new F.ErroFormula('A fórmula depende dela mesma.');
+        const r = resultado(c, t, [...caminho, id]);
+        if (r.erro) throw new F.ErroFormula(r.erro);
+        return r.v;
+      }
+      default: {
+        const n = extras.numero(c, v);
+        return n !== undefined ? n : ctx.edicao().textoCelula(c, t) || null;
+      }
+    }
+  }
+  /** { v } ou { erro }. As fórmulas antigas ("idA + idB") continuam pedindo as duas colunas preenchidas. */
+  function resultado(c, t, caminho = [c.id]) {
+    const fonte = c.formula || '';
+    if (!fonte) return { v: null };
+    if (!fonte.startsWith('=')) {
+      const [a, oper, b] = fonte.split(' ');
+      if (!t.campos?.[a] || !t.campos?.[b]) return { v: null };
+      const x = Number(t.campos[a]), y = Number(t.campos[b]);
+      const n = { '+': x + y, '-': x - y, '*': x * y, '/': x / y }[oper];
+      return Number.isFinite(n) ? { v: n } : { erro: 'A conta não tem resultado. Confira se há divisão por zero.' };
+    }
+    const arvore = arvoreDaFormula(fonte);
+    if (arvore.erro) return { erro: arvore.erro };
+    const feriado = (dia) => (plano.estado.dados?.feriados || []).some((f) => f.inicio <= dia && dia <= f.fim);
+    return F.calcular(arvore, { valor: (id) => valorNaFormula(id, t, caminho), hoje: ctx.hoje(), feriado });
+  }
+  const textoResultado = (c, r) => (r.erro || r.v == null ? '' : typeof r.v === 'number' ? X.formatarNumero(c, r.v) : F.texto(r.v));
+  /** Número da célula, para somar e ordenar; null quando está vazia ou não é número. */
+  function numeroDe(c, t) {
+    if (c.tipo === 'formula') { const { v } = resultado(c, t); return typeof v === 'number' ? v : null; }
+    if (conexoes.tem(c)) return conexoes.numero(c, t);
+    const v = valor(c, t), n = extras.numero(c, v);
+    if (n !== undefined) return n;
+    return v !== '' && Number.isFinite(Number(v)) ? Number(v) : null;
+  }
+  const comoNova = (fonte) => (!fonte || fonte.startsWith('=') ? fonte || '' : `=${fonte.split(' ').map((p, i) => (i === 1 ? p : `{${p}}`)).join(' ')}`);
+  const usaNaFormula = (c, id) => c.tipo === 'formula' && F.referencias(comoNova(c.formula)).includes(id);
+  /** Uma coluna que mudou de tipo pode ganhar outro id: as fórmulas acompanham. */
+  function trocarNaFormula(de, para) {
+    for (const c of layout().colunas) if (usaNaFormula(c, de)) c.formula = comoNova(c.formula).replaceAll(`{${de}}`, `{${para}}`);
+  }
+  function configurarFormula(b, c) {
+    const colunas = colunasDaFormula(c), nomes = F.rotular(colunas);
+    const amostra = dados().tarefas.filter((t) => t.status !== 'cancelado').slice(0, 200);
+    const pop = abrirPop(b, {
+      tipo: 'dialog', rotulo: `Fórmula de ${c.nome}`, classe: 'qm-editor qx-formula', focar: 'textarea',
+      html: `<form class="qm-form"><strong>Fórmula · ${esc(c.nome)}</strong>
+        <textarea name="formula" rows="3" maxlength="${F.MAX}" spellcheck="false" autocomplete="off" aria-label="Fórmula" aria-describedby="qx-previa" placeholder='=SE({Horas} > 40; "Alto"; "Normal")'>${esc(F.paraTela(comoNova(c.formula), colunas))}</textarea>
+        <div id="qx-previa" class="qx-formula__previa" role="status"></div>
+        <div class="qx-formula__blocos"><section><h4>Colunas</h4><div class="qx-formula__colunas">${colunas.map(({ id }) => `<button type="button" data-inserir="{${esc(nomes.get(id))}}">${esc(nomes.get(id))}</button>`).join('')}</div></section>
+        <section><h4>Funções</h4><div class="qx-formula__funcoes">${F.funcoes.map(([grupo, lista]) => `<h5>${grupo}</h5>${lista.map((f) => `<button type="button" data-inserir="${esc(f.nome)}()" data-dica="${esc(`${f.modelo}: ${f.dica}`)}" title="${esc(f.dica)}">${esc(f.nome)}</button>`).join('')}`).join('')}</div></section></div>
+        <p class="qm-nota" data-ajuda>Escreva as colunas entre chaves, os textos entre aspas e separe os itens com ponto e vírgula.</p>
+        <footer><button type="button" class="qd-btn qd-btn--sutil" data-cancelar>Cancelar</button><button class="qd-btn qd-btn--primario">Salvar</button></footer></form>`,
+    });
+    const form = pop.querySelector('form'), campo = form.elements.formula, previa = pop.querySelector('.qx-formula__previa'), salvarBtn = form.querySelector('footer .qd-btn--primario');
+    const ajuda = pop.querySelector('[data-ajuda]');
+    function ler() {
+      if (!campo.value.trim() || campo.value.trim() === '=') return '';
+      return F.paraArquivo(campo.value, colunas);
+    }
+    function pintar() {
+      let fonte = '', erro = '';
+      try { fonte = ler(); } catch (e) { if (!(e instanceof F.ErroFormula)) throw e; erro = e.message; }
+      salvarBtn.disabled = Boolean(erro);
+      previa.classList.toggle('is-erro', Boolean(erro));
+      if (erro || !fonte) { previa.textContent = erro || 'O resultado aparece aqui enquanto você escreve.'; return; }
+      const linhas = amostra.map((t) => [t, resultado({ ...c, formula: fonte }, t)]);
+      const mostrar = [...linhas.filter(([, r]) => r.erro || r.v != null), ...linhas.filter(([, r]) => !r.erro && r.v == null)].slice(0, 3);
+      previa.innerHTML = mostrar.length ? `<ul>${mostrar.map(([t, r]) => `<li><span>${esc(t.nome)}</span><b${r.erro ? ' class="is-erro"' : ''}>${esc(r.erro || textoResultado(c, r) || 'em branco')}</b></li>`).join('')}</ul>` : 'Fórmula válida. O quadro ainda não tem tarefas.';
+    }
+    pop.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-inserir]');
+      if (!x) return;
+      if (!campo.value.trim()) campo.value = '=';
+      const trecho = x.dataset.inserir, a = Math.max(campo.selectionStart, campo.value.startsWith('=') ? 1 : 0), f = Math.max(a, campo.selectionEnd);
+      campo.setRangeText(trecho, a, f, 'end');
+      if (trecho.endsWith('()')) campo.selectionStart = campo.selectionEnd = a + trecho.length - 1;
+      campo.focus();
+      if (x.dataset.dica) ajuda.textContent = x.dataset.dica;
+      pintar();
+    });
+    campo.oninput = pintar;
+    campo.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!salvarBtn.disabled) form.requestSubmit(); } };
+    form.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      try { c.formula = ler(); } catch (erro) { if (!(erro instanceof F.ErroFormula)) throw erro; return pintar(); }
+      if (!c.formula) delete c.formula;
+      concluir(b.dataset.k);
+    };
+    pintar();
+    campo.setSelectionRange(campo.value.length, campo.value.length);
   }
   function celulaPlano(c, t) {
     const base = `data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
@@ -1133,19 +1242,19 @@ window.criarModulosQuadro = function (ctx) {
   }
 
   // Somente os quadros que usam as colunas remotas consultam o histórico e os vínculos.
-  let extras = null, versaoExtras = 0, timerExtras = 0;
-  const precisaExtras = () => painel?.dataset.colunas && layout().colunas.some((c) => ['criacao', 'atualizacao', 'espelho'].includes(c.tipo));
+  let remotos = null, versaoExtras = 0, timerExtras = 0;
+  const precisaExtras = () => painel?.dataset.colunas && layout().colunas.some((c) => ['criacao', 'atualizacao', 'espelho', 'itens'].includes(c.tipo));
   async function carregarExtras() {
     if (!precisaExtras() || document.hidden) return;
     const atual = ++versaoExtras;
     try {
       const novos = await window.orbita.pedir(painel.dataset.colunas);
-      if (atual !== versaoExtras || JSON.stringify(novos) === JSON.stringify(extras)) return;
-      extras = novos;
+      if (atual !== versaoExtras || JSON.stringify(novos) === JSON.stringify(remotos)) return;
+      remotos = novos;
       ctx.agendarRender();
     } catch {
-      if (atual === versaoExtras && !extras?.erro) {
-        extras = { erro: true };
+      if (atual === versaoExtras && !remotos?.erro) {
+        remotos = { erro: true };
         ctx.agendarRender();
       }
     }
@@ -1158,7 +1267,7 @@ window.criarModulosQuadro = function (ctx) {
     raiz.addEventListener('qd-salvo', atualizar);
     raiz.addEventListener('qd-atualizado', atualizar);
     document.addEventListener('visibilitychange', atualizar);
-    setInterval(() => { if (precisaExtras() && (extras?.erro || coluna('espelho'))) atualizar(); }, 30000);
+    setInterval(() => { if (precisaExtras() && (remotos?.erro || layout().colunas.some((c) => c.tipo === 'espelho' || c.tipo === 'itens'))) atualizar(); }, 30000);
     atualizar();
   }
 
@@ -1183,16 +1292,16 @@ window.criarModulosQuadro = function (ctx) {
       }
       return percentual(feitas, total, linhas.join('\n') || 'Adicione colunas de status ou de confirmação.');
     }
-    if (!extras || extras.erro) return simples('', '', extras ? 'Dados indisponíveis. Nova tentativa automática.' : 'Aguardando dados do quadro.');
+    if (!remotos || remotos.erro) return simples('', '', remotos ? 'Dados indisponíveis. Nova tentativa automática.' : 'Aguardando dados do quadro.');
     if (tipo === 'espelho') {
       const ligacao = layout().colunas.find((c) => c.tipo === 'quadro' && valor(c, t));
       if (!ligacao) return simples('', '', 'Escolha um quadro na coluna Conectar quadros.');
       const id = valor(ligacao, t);
-      if (!Object.hasOwn(extras.espelhos, id)) return simples('', '', 'Quadro indisponível ou aguardando sincronização.');
-      const q = extras.espelhos[id];
+      if (!Object.hasOwn(remotos.espelhos, id)) return simples('', '', 'Quadro indisponível ou aguardando sincronização.');
+      const q = remotos.espelhos[id];
       return percentual(q.feitas, q.total, `${q.nome} · linhas principais sem canceladas`);
     }
-    const evento = extras.historico[t.id]?.[tipo];
+    const evento = remotos.historico[t.id]?.[tipo];
     if (!evento) return simples('', '', 'Sem registro disponível para esta tarefa.');
     const [data, autor] = evento;
     return simples(`${dataBR(data.slice(0, 10))} ${data.slice(11, 16)} · ${autor}`, data);
@@ -1213,10 +1322,12 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'semana' && dataValida(v)) return semanaBR(v);
     if (c.tipo === 'check') return v ? 'Sim' : '';
     if (!v) return '';
+    if (extras.tem(c)) return extras.texto(c, v);
+    if (c.tipo === 'itens') return ((n) => `${n} ${n === 1 ? 'tarefa' : 'tarefas'}`)(conexoes.idsDe(v).length);
     if (c.tipo === 'status' || c.tipo === 'prioridade') return etiquetas(c).find(([id]) => id === v)?.[1] || '';
     if (c.tipo === 'pessoa') return pessoa(v)?.nome || '';
     if (c.tipo === 'quadro') return quadros.find((q) => q.id === v)?.documento__titulo || '';
-    if (c.tipo === 'numero') return Number.isFinite(Number(v)) ? numeroBR(v) : v;
+    if (c.tipo === 'numero') return Number.isFinite(Number(v)) ? X.formatarNumero(c, v) : v;
     if (c.tipo === 'prazo') return dataValida(v) ? ctx.curta(v) : v;
     if (c.tipo === 'crono') {
       const [a, f] = v.split('/');
@@ -1242,9 +1353,13 @@ window.criarModulosQuadro = function (ctx) {
       if (enviados) nomes.unshift(`${enviados} arquivo(s) na biblioteca`);
       return `<span title="${esc(nomes.join(', '))}" class="qm-info-arquivos">${esc(nomes.join(', ') || '—')}</span>`;
     }
-    const texto = c.tipo === 'formula' ? formula(c, t) : textoValor(c, v);
+    const conta = c.tipo === 'formula' ? resultado(c, t) : null;
+    const texto = conta ? textoResultado(c, conta) : textoValor(c, v);
     const rotulo = `${c.nome} de ${t.nome}`;
     const base = `type="button" data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
+    if (extras.tem(c)) return extras.celula(c, t, v, base);
+    if (conexoes.tem(c)) return conexoes.celula(c, t, base);
+    if (conta?.erro) return `<button ${base} class="qm-cel is-erro" aria-haspopup="dialog" title="${esc(conta.erro)}" aria-label="${esc(rotulo)}: erro. ${esc(conta.erro)}">—</button>`;
     if (c.tipo === 'check')
       return `<button ${base} role="checkbox" aria-checked="${Boolean(v)}" class="qm-cel is-check" aria-label="${esc(rotulo)}">${v ? ico('check') : ''}</button>`;
     if (c.tipo === 'link' && /^https?:\/\//i.test(v))
@@ -1256,7 +1371,7 @@ window.criarModulosQuadro = function (ctx) {
     if (texto && c.tipo === 'lista') miolo = `<span class="qm-chip-valor"${estiloChip(c, v)}>${esc(texto)}</span>`;
     if (texto && c.tipo === 'crono') miolo = `<span class="qm-periodo">${esc(texto)}</span>`;
     if (texto && c.tipo === 'pessoa') [classe, miolo] = [' is-pessoa', `${ctx.htmlAvatar(pessoa(v), 24)}<span>${esc(texto)}</span>`];
-    const abre = ['prazo', 'crono', 'link', 'doc', 'tags', 'semana', 'longo'].includes(c.tipo) ? 'dialog' : ['status', 'prioridade', 'pessoa', 'lista', 'quadro'].includes(c.tipo) ? 'menu' : '';
+    const abre = ['prazo', 'crono', 'link', 'doc', 'tags', 'semana', 'longo', 'formula'].includes(c.tipo) ? 'dialog' : ['status', 'prioridade', 'pessoa', 'lista', 'quadro'].includes(c.tipo) ? 'menu' : '';
     return `<button ${base} class="qm-cel${classe}"${c.tipo === 'prioridade' ? ` data-prioridade="${esc(v)}"` : ''}${abre ? ` aria-haspopup="${abre}"` : ''} aria-label="${esc(rotulo)}: ${esc(texto || 'vazio')}"${texto ? ` title="${esc(texto)}"` : ''}${estilo}>${miolo}</button>`;
   }
   /** Rodapé do grupo: soma dos números, proporção das etiquetas e intervalo das datas. */
@@ -1275,8 +1390,24 @@ window.criarModulosQuadro = function (ctx) {
       return `<span class="qd-bateria" role="img" aria-label="Resumo de ${esc(c.nome)}: ${esc(lista.map(([nome, p]) => `${nome}: ${p.n}`).join(', '))}">${lista
         .map(([nome, p]) => `<span style="flex-grow:${p.n};background:${p.cor}" title="${esc(nome)}: ${p.n}"></span>`).join('')}</span>`;
     };
+    const rodape = (valor, rotulo) => `<span class="qd-sum-num"><span><strong>${esc(valor)}</strong></span><span class="qd-sum-rotulo">${esc(rotulo)}</span></span>`;
+    if (extras.tem(c)) {
+      const r = extras.resumo(c, lista.map((t) => valor(c, t)));
+      return r ? rodape(r.valor, r.rotulo) : '';
+    }
+    if (conexoes.tem(c)) {
+      const r = conexoes.resumo(c, lista);
+      return r ? rodape(r.valor, r.rotulo) : '';
+    }
     switch (c.tipo) {
-      case 'numero': return soma(lista.map((t) => valor(c, t)));
+      case 'numero':
+      case 'formula': {
+        const modo = c.agregar || 'soma', n = X.agregar(modo, lista.map((t) => numeroDe(c, t)));
+        if (n === null) return '';
+        const nome = { soma: 'soma', media: 'média', mediana: 'mediana', min: 'mínimo', max: 'máximo', contar: 'preenchidas' }[modo];
+        // a média de inteiros ganha até duas casas; o resto segue o formato da coluna
+        return rodape(modo === 'contar' ? String(n) : X.formatarNumero(c, Number.isInteger(c.casas) ? n : Math.round(n * 100) / 100), nome);
+      }
       case 'hh': return soma(lista.map(horasPlanejadas), ' h');
       case 'realizado': return soma(lista.map((t) => horasApontadas(t) || null), ' h');
       case 'peso': return soma(lista.map((t) => t.peso));
@@ -1317,6 +1448,7 @@ window.criarModulosQuadro = function (ctx) {
     const n = (x) => (x == null || x === '' ? '' : String(x).replace('.', ','));
     const v = valor(c, t);
     if (CALCULADAS.includes(c.tipo)) return calculada(c.tipo, t).texto;
+    if (conexoes.tem(c)) return conexoes.texto(c, t);
     switch (c.tipo) {
       case 'semana': return dataValida(v) ? dataBR(v) : v;
       case 'arquivos': return n((arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0) || null);
@@ -1333,7 +1465,7 @@ window.criarModulosQuadro = function (ctx) {
         const x = noCpm(t);
         return !x || t.status === 'cancelado' ? '' : t.status === 'feito' ? 'Concluída' : x.critica ? 'Crítica' : `${x.folga} d`;
       }
-      case 'formula': return formula(c, t);
+      case 'formula': { const r = resultado(c, t); return typeof r.v === 'number' ? n(r.v) : textoResultado(c, r); }
       case 'info': return (t.referencias || []).map((r) => r.nome).join(', ');
       case 'numero': return n(v);
       case 'prazo': return dataValida(v) ? dataBR(v) : v;
@@ -1401,7 +1533,9 @@ window.criarModulosQuadro = function (ctx) {
     });
     filtrar();
   }
-  function editarValor(b, c, t) {
+  function editarValor(b, c, t, ev) {
+    if (extras.editar(b, c, t, valor(c, t), ev)) return;
+    if (conexoes.tem(c)) return conexoes.editar(b, c, t);
     if (c.tipo === 'formula') return configurarFormula(b, c);
     if (c.tipo === 'avanco') return editarAvanco(b, t);
     if (c.tipo === 'folga') return abrirTipo('gantt');
@@ -1518,6 +1652,13 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'hh') return String(horasPlanejadas(t) ?? '');
     if (id === 'realizado') return String(horasApontadas(t) || '');
     if (id === 'folga') return String(noCpm(t)?.folga ?? '');
+    const c = coluna(id);
+    if (c?.tipo === 'formula') {
+      const { v } = resultado(c, t);
+      return v == null ? '' : F.ehData(v) ? v.data : typeof v === 'number' ? String(v) : F.texto(v);
+    }
+    if (c?.tipo === 'cronometro') return String(numeroDe(c, t) ?? '');
+    if (conexoes.tem(c)) return c.tipo === 'reflexo' && conexoes.numero(c, t) !== null ? String(conexoes.numero(c, t)) : conexoes.texto(c, t);
     return id === 'crono' ? t.inicio : String(t[id] ?? t.campos?.[id] ?? '');
   }
   function rotuloCampo(id, v) {
@@ -1529,6 +1670,8 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'avanco') return `${v}%`;
     if (id === 'hh' || id === 'realizado') return hora(Number(v));
     const c = coluna(id);
+    if (c?.tipo === 'formula') return Number.isFinite(Number(v)) ? X.formatarNumero(c, v) : v;
+    if (c?.tipo === 'cronometro') return X.duracao(Math.round(Number(v) * 3600));
     return (c && textoValor(c, v)) || v;
   }
   const valoresCampo = (t, id) =>
@@ -1632,8 +1775,12 @@ window.criarModulosQuadro = function (ctx) {
       if (c?.tipo === 'arquivos')
         return (arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0);
       if (CALCULADAS.includes(id)) return calculada(id, t).ordem;
+      if (conexoes.tem(c)) return c.tipo === 'reflexo' ? conexoes.numero(c, t) ?? conexoes.texto(c, t) : conexoes.texto(c, t);
       if (c?.tipo === 'semana') return valor(c, t);
-      if (c?.tipo === 'formula') return formula(c, t);
+      if (c?.tipo === 'formula' || c?.tipo === 'numero' || extras.numero(c || {}, '') !== undefined) {
+        const n = numeroDe(c, t);
+        return n ?? (c.tipo === 'formula' ? valorCampo(t, id) || null : null);
+      }
       if (c?.tipo === 'farol') {
         // pela urgência; dentro dela, quem está mais atrasado ou mais perto de vencer
         const f = farolDe(t), falta = ['vence', 'no_prazo'].includes(f?.[0]);
@@ -1641,7 +1788,7 @@ window.criarModulosQuadro = function (ctx) {
       }
       if (c?.tipo === 'reprogramacao') return reprogramacoesDe(t)?.n || 0;
       const v = valorCampo(t, id);
-      if (['numero', 'avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
+      if (['avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
       return rotuloCampo(id, v);
     };
     if (!regras.length) return ts;
@@ -2063,7 +2210,10 @@ window.criarModulosQuadro = function (ctx) {
         menuColuna(b, b.dataset.id === 'nome' ? principal() : c || ctx.colunasPlano().find(x => x.id === b.dataset.id));
         break;
       case 'valor':
-        editarValor(b, c, tarefa(b.dataset.tarefa));
+        editarValor(b, c, tarefa(b.dataset.tarefa), e);
+        break;
+      case 'cronometro':
+        extras.cronometro(b, c, tarefa(b.dataset.tarefa));
         break;
       case 'vistas':
         menuAbas(b);
@@ -2219,7 +2369,7 @@ window.criarModulosQuadro = function (ctx) {
     resumo,
     ajustes,
     textoCelula,
-    linkValido, tagsDe, segunda,
+    linkValido, tagsDe, segunda, coluna, numeroDe,
     ligadoDe,
     quadros: quadros.map((q) => [q.id, q.documento__titulo]),
     recalcularArvore: () => { arvoreAtual = null; },

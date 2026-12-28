@@ -2,7 +2,7 @@
 window.criarConfiguracaoColunas = function (ctx, funcoes) {
   'use strict';
   const { raiz, dados, esc, ico, normalizar, abrirPop, fecharPop, uid, edicao, ui, registrarDesfazer } = ctx;
-  const { layout, aba, tipos, unicas, quadros, categoria, etiquetas, tagsDe, valor, visivel, concluir, escolha, entrada, escolhasDe } = funcoes;
+  const { extras, trocarNaFormula, usaNaFormula, layout, aba, tipos, unicas, quadros, categoria, etiquetas, tagsDe, valor, visivel, concluir, escolha, entrada, escolhasDe } = funcoes;
   const paleta = ['#0073ea', '#00a779', '#fdab3d', '#df2f4a', '#784bd1', '#0086a8', '#ef6a98', '#536178'];
   const padrao = {
     feito: '#00c875', andamento: '#fdab3d', parado: '#df2f4a', nao: '#c4c4c4',
@@ -59,7 +59,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       entrada('Largura em pixels', 'largura', largura || '', 'number', `placeholder="Automática" ${tarefa ? 'min="160" max="900"' : 'min="60" max="800"'}`) +
       (tarefa ? '<p class="qm-nota">O nome e a largura da primeira coluna valem para esta visualização.</p>' :
         `<div class="cfg-cor"><label><input type="checkbox" name="destacar" ${c.cor ? 'checked' : ''}> Destacar cabeçalho</label>
-          <input type="color" name="cor" aria-label="Cor do cabeçalho" value="${fundo}"></div>`),
+          <input type="color" name="cor" aria-label="Cor do cabeçalho" value="${fundo}"></div>${extras.camposFormato(c)}`),
       'Salvar', f => {
         const nome = f.get('nome').trim();
         if (!nome) return 'Informe um nome.';
@@ -69,6 +69,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
         if (f.get('largura')) obj[k] = Number(f.get('largura')); else delete obj[k];
         if (!tarefa) {
           if (f.has('destacar')) c.cor = f.get('cor'); else delete c.cor;
+          extras.lerFormato(c, f);
         }
         concluir(b.dataset.k);
       });
@@ -436,7 +437,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     });
   }
   function dependencias(c) {
-    const formulas = layout().colunas.filter(x => x.tipo === 'formula' && x.formula?.split(' ').includes(c.id));
+    const formulas = layout().colunas.filter(x => usaNaFormula(x, c.id));
     const paineis = layout().abas.filter(a => a.widgets?.some(w => w.coluna === c.id) || a.data?.split(':')[0] === c.id);
     const nomes = [...formulas, ...paineis].map(x => x.nome);
     return nomes.length ? `Confira as referências em ${nomes.join(', ')}. Elas deixarão de receber estes valores.` : '';
@@ -451,7 +452,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
   function alterarTipo(b, c) {
     const lista = layout().colunas;
     const opcoes = Object.entries(tipos).filter(([id]) => id !== c.tipo && !unicas.includes(id)
-      && (id !== 'quadro' || quadros.length)).map(([id, [nome]]) => [id, nome]);
+      && !['itens', 'reflexo'].includes(id) && (id !== 'quadro' || quadros.length)).map(([id, [nome]]) => [id, nome]);
     const form = dialogo(b, 'Alterar tipo · ' + c.nome,
       escolha('De ' + tipos[c.tipo][0] + ' para', 'tipo', opcoes) +
       '<div data-previa class="cfg-previa"></div><label data-backup hidden><input type="checkbox" name="backup"> Manter a coluna original ao lado</label>',
@@ -492,6 +493,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
           for (const t of dados().tarefas) if (t.campos) delete t.campos.status;
           for (const a of layout().abas) for (const w of a.widgets || []) if (c.extras?.includes(w.status)) delete w.status;
         }
+        if (!manter && nova.id !== c.id) trocarNaFormula(c.id, nova.id);
         for (const [t, v] of valores) {
           if (v) (t.campos ||= {})[nova.id] = v;
           else if (t.campos) delete t.campos[nova.id];
@@ -512,7 +514,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       if (c.largura) nova.largura = c.largura;
       if (tipo === 'lista') nova.opcoes = [];
       const valores = [], falhas = [];
-      const calculada = ['formula', 'info'].includes(tipo);
+      const calculada = ['formula', 'info', 'botao', 'votacao', 'itens', 'reflexo'].includes(tipo);
       let total = 0;
       for (const t of dados().tarefas) {
         const texto = edicao().textoCelula(c, t);
@@ -544,5 +546,5 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     form.elements.backup.onchange = preparar;
     preparar();
   }
-  return { ordenarPorAlca, estiloOpcao, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
+  return { ordenarPorAlca, estiloOpcao, contraste, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
 };
