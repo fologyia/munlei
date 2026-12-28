@@ -1,23 +1,29 @@
 """Vínculos entre tarefas, editados na coluna "Depende de" e no Gantt do quadro.
 
 Cada pedido cria, altera ou remove um vínculo só: duas pessoas na mesma tarefa não se atropelam.
-As datas nunca mudam sozinhas: a resposta traz o ajuste que os vínculos pedem, e o quadro só o
-aplica quando a pessoa confirma.
+No modo Nenhuma as datas não mudam sozinhas: a resposta traz o ajuste que os vínculos pedem, e o
+quadro só o aplica quando a pessoa confirma. Nos modos Flexível e Restrito quem ajusta é
+`salvar_documento`, em toda gravação (ver orbita.dependencias.acompanhar).
 """
+from uuid import uuid4
+
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_POST, require_http_methods
 
+from .auditoria import Acao, Objeto, registrar
 from .avanco import folhas
-from .dependencias import CAMPOS_DATA, ajustar_dependencias, vinculo_de, violada
-from .documentos import MAX_NIVEIS, validar_tipos_vinculo
+from .dependencias import CAMPOS_DATA, MODOS, ajustar_em_cadeia, alcance, vinculo_de, violada
+from .documentos import texto, validar_tipos_vinculo
 from .feriados import calendario_da_equipe
+from .kanban import verificar_limites
 from .models import Quadro
 from .quadros import salvar_documento
+from .status import ao_nascer
 from .views import contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
 
 MAX_PREDECESSORAS = 100
@@ -64,34 +70,11 @@ def vinculos_do_quadro(tarefas, calendario):
     return resultado
 
 
-def alcance(tarefas, chave):
-    """A tarefa, quem depende dela (direta ou indiretamente) e os pacotes cujas datas mudam junto."""
-    por_id, sucessoras = {t["id"]: t for t in tarefas}, {}
-    for t in tarefas:
-        for anterior in t.get("predecessoras", ()):
-            sucessoras.setdefault(anterior, []).append(t["id"])
-    vistas, fila = set(), [chave]
-    while fila:
-        atual = fila.pop()
-        if atual in vistas:
-            continue
-        vistas.add(atual)
-        fila.extend(sucessoras.get(atual, ()))
-        if pai := por_id[atual].get("pai"):
-            fila.append(pai)
-    return vistas
-
-
 def propor_ajuste(tarefas, chave, calendario):
     """(novas datas de quem precisa andar para os vínculos valerem, pendências que o ajuste não resolve)."""
     atuais = {t["id"]: t for t in tarefas}
-    proposta, alvos, pendencias = [t.copy() for t in tarefas], alcance(tarefas, chave), []
     try:
-        for _ in range(MAX_NIVEIS):  # um subitem que anda pode empurrar quem depende do pacote dele
-            anterior = [t.copy() for t in proposta]
-            pendencias = ajustar_dependencias(proposta, calendario, alvos)
-            if proposta == anterior:
-                break
+        proposta, pendencias = ajustar_em_cadeia(tarefas, alcance(tarefas, [chave]), calendario)
     except OverflowError:
         return [], [{"nome": atuais[chave]["nome"], "motivo": "O ajuste passa do intervalo de datas suportado."}]
     leves = {t["id"] for t in folhas(tarefas)}  # as datas dos pacotes acompanham as dos subitens
@@ -121,6 +104,18 @@ def com_vinculo(tarefa, chave, dados, por_id):
     return nova | ({"predecessoras": predecessoras} if predecessoras else {}) | ({"tipos_vinculo": tipos} if tipos else {})
 
 
+def com_nova(tarefas, tarefa, nome, documento):
+    """(tarefas com uma nova logo acima da que vai depender dela, id da nova). A nova é sempre uma tarefa principal."""
+    por_id, raiz = {t["id"]: t for t in tarefas}, tarefa
+    while raiz.get("pai"):
+        raiz = por_id[raiz["pai"]]
+    status, valores = ao_nascer(documento)
+    nova = {"id": str(uuid4()), "grupo": raiz["grupo"], "nome": texto(nome, 120, "Nome da tarefa"), "pessoa": "", "status": status,
+            "inicio": "", "fim": "", "prazo": ""} | ({"campos": valores} if valores else {})
+    posicao = next(i for i, t in enumerate(tarefas) if t["id"] == raiz["id"])
+    return [*tarefas[:posicao], nova, *tarefas[posicao:]], nova["id"]
+
+
 def erro(mensagem, status=400):
     return JsonResponse({"erro": mensagem}, status=status)
 
@@ -129,7 +124,8 @@ def erro(mensagem, status=400):
 @login_required
 @require_http_methods(["GET", "POST"])
 def api_vinculos(request, quadro_id, tarefa_id):
-    """GET lê; POST cria ou altera um vínculo ({id, tipo, defasagem}) ou o remove ({id, remover: true})."""
+    """GET lê; POST cria ou altera um vínculo ({id, tipo, defasagem}), o remove ({id, remover: true}) ou cria uma
+    tarefa e já depende dela ({nova: nome})."""
     enviando = request.method == "POST"
     base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
@@ -148,6 +144,10 @@ def api_vinculos(request, quadro_id, tarefa_id):
         if enviando:
             chave = str(dados.get("id") or "")
             try:
+                if "nova" in dados:
+                    tarefas, chave = com_nova(tarefas, por_id[tarefa_id], dados["nova"], quadro.documento)
+                    por_id = {t["id"]: t for t in tarefas}
+                    verificar_limites(quadro.documento, quadro.documento | {"tarefas": tarefas})
                 nova = com_vinculo(por_id[tarefa_id], chave, dados, por_id)
             except ValidationError as falha:
                 return erro(falha.messages[0])
@@ -159,4 +159,30 @@ def api_vinculos(request, quadro_id, tarefa_id):
             tarefas = quadro.documento["tarefas"]
         calendario = calendario_da_equipe(equipe)
     ajuste, pendencias = propor_ajuste(tarefas, tarefa_id, calendario)
-    return JsonResponse({"vinculos": vinculos_do_quadro(tarefas, calendario), "ajuste": ajuste, "pendencias": pendencias})
+    return JsonResponse({"vinculos": vinculos_do_quadro(tarefas, calendario), "ajuste": ajuste, "pendencias": pendencias}
+                        | ({"nova": chave} if "nova" in dados else {}))
+
+
+@never_cache
+@login_required
+@require_POST
+def api_dependencias(request, quadro_id):
+    """O que acontece com as datas de quem depende quando a predecessora muda: {modo}, um de MODOS. Vale das próximas edições em diante."""
+    base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
+    try:
+        modo = ler_json(request).get("modo")
+    except ValidationError as falha:
+        return erro(falha.messages[0])
+    if not isinstance(modo, str) or modo not in MODOS:
+        return erro("Escolha o modo das dependências.")
+    with transaction.atomic():
+        equipe = equipe_do_usuario(request.user, base.equipe_id, bloquear=True)
+        if not contexto_equipe(request, equipe)["planejador"]:
+            return erro("Só o planejamento pode mudar as dependências.", 403)
+        quadro = get_object_or_404(equipe.quadros, id=quadro_id)
+        if quadro.dependencias != modo:
+            antes, quadro.dependencias = quadro.dependencias, modo
+            quadro.save(update_fields=["dependencias"])
+            registrar(equipe, request.user, Acao.ALTERACAO, Objeto.CONFIG, quadro.id, "Dependências do quadro",
+                      antes={"dependencias": MODOS[antes]}, depois={"dependencias": MODOS[modo]}, quadro=quadro)
+    return JsonResponse({"dependencias": modo})

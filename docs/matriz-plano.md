@@ -67,6 +67,7 @@ no servidor, com permissão e coberto por teste.
 | Mover ou copiar para outro quadro | Feito | Sem Desfazer |
 | Cores por condição e filtro avançado salvo | Feito | |
 | Automações criadas pela pessoa | Feito | Agem só no próprio quadro; as de data e horário dependem do serviço `avisos` |
+| Datas que andam com a predecessora (flexível ou restrito) | Feito | Desligado por padrão, escolhido por quadro; Desfazer no flexível não traz de volta as que andaram |
 | Convidado, leitor e quadro privado | Feito | Sem acesso por coluna ou por tarefa |
 | E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
 | Formulário com campos, link público e anexos | Feito | Sem perguntas condicionais e sem incorporar em outro site |
@@ -81,7 +82,7 @@ no servidor, com permissão e coberto por teste.
 | T03 EAP e rollup de 47,0% | Atende | `test_eap.py` usa o exemplo do plano em três níveis |
 | T04 Desvio de +12 dias | Atende | `test_importacao.py` usa as datas do caso B |
 | T05 Calendário | Atende | `test_marcos.py` cobre o marco entre duas tarefas |
-| T06 Dependências | Atende | `test_vinculos_quadro.py`: tipos, defasagem, ciclos pelos níveis e ajuste das datas |
+| T06 Dependências | Atende | `test_vinculos_quadro.py`: tipos, defasagem, ciclos pelos níveis, ajuste das datas e modos flexível e restrito |
 | T07 N/D sem base ou HH | Atende | |
 | T08 48 HH em 40 HH | Atende | `test_horas.py` |
 | T09 Documento reprovado | Fora do escopo | Tratado no programa interno da empresa |

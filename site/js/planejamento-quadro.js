@@ -11,8 +11,9 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const urlReprogramacoes = painel?.dataset.reprogramacoes;
   const urlLigado = painel?.dataset.avancoLigado;
   const urlVinculos = painel?.dataset.vinculos;
+  const urlDependencias = painel?.dataset.dependencias;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}), dependencias: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   let pedido = 0, timer = 0, filaVinculos = Promise.resolve();
 
@@ -112,7 +113,8 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
       }
       return { ok: r.ok, erro: r.erro, quadros: r.corpo.quadros || [], tarefas: r.corpo.tarefas || [] };
     },
-    /** Vínculos de uma tarefa: sem dados, lê; { id, tipo, defasagem } cria ou altera um; { id, remover: true } tira.
+    /** Vínculos de uma tarefa: sem dados, lê; { id, tipo, defasagem } cria ou altera um; { id, remover: true } tira;
+        { nova: nome } cria uma tarefa e já depende dela.
         O ajuste de datas que eles pedem vem junto, e só o quadro o aplica, depois da confirmação. */
     async vinculos(tarefa, dados) {
       const enviar = () => pedir(urlVinculos, tarefa, dados);
@@ -124,7 +126,13 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         aoMudar();
         adiar(0);
       }
-      return { ok: r.ok, erro: r.erro, itens: r.corpo.vinculos?.[tarefa] || [], ajuste: r.corpo.ajuste || [], pendencias: r.corpo.pendencias || [] };
+      return { ok: r.ok, erro: r.erro, itens: r.corpo.vinculos?.[tarefa] || [], ajuste: r.corpo.ajuste || [], pendencias: r.corpo.pendencias || [], nova: r.corpo.nova };
+    },
+    /** O que as datas de quem depende fazem quando a predecessora muda: '', 'flexivel' ou 'restrito'. */
+    async dependencias(modo) {
+      const r = await pedir(urlDependencias, '', { modo });
+      if (r.ok && estado.dados) estado.dados.dependencias = r.corpo.dependencias;
+      return { ok: r.ok, erro: r.erro };
     },
     /** Horas de uma tarefa: sem dados, lista; com dados, lança ou remove ({ remover: id }). */
     async horas(tarefa, dados) {

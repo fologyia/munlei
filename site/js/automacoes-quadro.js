@@ -1,16 +1,41 @@
-/* A janela "Automações" do quadro: a lista, o editor "quando, se, então" e o histórico de cada uma.
+/* A janela "Automações" do quadro: Criar (modelos e a frase "quando isto acontecer, então faça isto") e Gerir (a lista e o histórico).
    O que existe para escolher e a regra em palavras vêm do servidor (orbita/automacoes.py), que confere tudo de novo ao salvar. */
 (() => {
   'use strict';
   const painel = document.getElementById('qd-compartilhado'), botao = document.querySelector('[data-automatizar]');
   const API = painel?.dataset.automacoes;
   if (!API || !botao) return;
-  const { esc, pedir, avisar, confirmar, plural, tempo, dataHora, icone } = window.orbita;
+  const { esc, pedir, avisar, confirmar, plural, tempo, dataHora, icone, normal, popover } = window.orbita;
   const RAIO = '<path d="m13 3-8 11h6l-1 7 9-11h-6l1-7Z"/>';
-  const QUANDO = [['muda', 'uma coluna mudar'], ['criada', 'uma tarefa for criada'], ['atribuida', 'alguém receber a tarefa'], ['subitens', 'todos os subitens forem concluídos'],
-    ['prazo', 'uma data chegar'], ['agenda', 'for um dia e horário']];
-  const ENTAO = [['campo', 'mudar uma coluna'], ['mover', 'mover para o grupo'], ['pessoa', 'mudar os responsáveis'], ['data', 'definir uma data'],
-    ['subitem', 'criar um subitem'], ['criar', 'criar uma tarefa'], ['avisar', 'avisar pessoas']];
+  const SINAIS = {
+    status: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 9.7h16M4 14.3h16"/>', coluna: '<rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M10 5v14m5-14v14"/>',
+    nova: '<circle cx="12" cy="12" r="8"/><path d="M12 8.5v7M8.5 12h7"/>', relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
+    data: '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M4 10h16M8.5 3.5v4m7-4v4"/>', pessoa: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+    sub: '<path d="M6 4v11a2 2 0 0 0 2 2h4"/><rect x="12" y="13.5" width="8" height="7" rx="1.5"/><rect x="3.5" y="3" width="8" height="5" rx="1.5"/>', mover: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+    sino: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 21h4"/>', certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', desce: '<path d="M12 4v15m-6-6 6 6 6-6"/>',
+  };
+  const QUANDO = { muda: 'uma coluna mudar', criada: 'uma tarefa for criada', atribuida: 'alguém receber a tarefa', subitens: 'todos os subitens forem concluídos', prazo: 'uma data chegar', agenda: 'chegar um dia e horário' };
+  const ENTAO = { campo: 'mudar uma coluna', mover: 'mover para um grupo', pessoa: 'mudar os responsáveis', data: 'definir uma data', subitem: 'criar um subitem', criar: 'criar uma tarefa', avisar: 'avisar alguém' };
+  const DE_HORARIO = ['criar', 'avisar']; // sem uma tarefa, só cabem estas
+  /** O que aparece ao abrir "Quando isto acontecer" e "Então faça isto": [grupo, sinal, texto, o que muda no começo padrão do tipo]. */
+  const LISTA_QUANDO = [
+    ['Mais usados', 'status', 'o status mudar para um valor', () => quandoNovo('muda')], ['Mais usados', 'nova', 'uma tarefa for criada', () => quandoNovo('criada')],
+    ['Mais usados', 'data', 'faltarem dias para uma data', () => quandoNovo('prazo')], ['Mais usados', 'relogio', 'chegar um dia e horário', () => quandoNovo('agenda')],
+    ['Mudanças', 'coluna', 'uma coluna mudar', () => ({ tipo: 'muda', campo: '' })],
+    ['Mudanças', 'status', 'o status mudar de um valor para outro', () => ({ ...quandoNovo('muda'), de: opcoesDe('status').find(([v]) => v !== concluido())?.[0] })],
+    ['Mudanças', 'sub', 'o status de um subitem mudar', () => ({ ...quandoNovo('muda'), nivel: 'subitem' })], ['Mudanças', 'mover', 'a tarefa mudar de grupo', () => ({ tipo: 'muda', campo: 'grupo' })],
+    ['Mudanças', 'pessoa', 'alguém receber a tarefa', () => quandoNovo('atribuida')], ['Mudanças', 'certo', 'todos os subitens forem concluídos', () => quandoNovo('subitens')],
+    ['Datas e horários', 'data', 'chegar o dia de uma data', () => ({ ...quandoNovo('prazo'), dias: 0 })], ['Datas e horários', 'data', 'uma data passar', () => ({ ...quandoNovo('prazo'), dias: 1 })],
+    ['Datas e horários', 'relogio', 'for um dia útil', () => ({ ...quandoNovo('agenda'), cada: 'util' })], ['Datas e horários', 'relogio', 'for um dia da semana', () => quandoNovo('agenda')],
+    ['Datas e horários', 'relogio', 'for um dia do mês', () => ({ ...quandoNovo('agenda'), cada: 'mes', dia: 1 })],
+  ];
+  const LISTA_ENTAO = [
+    ['Mais usados', 'mover', 'mover para um grupo', () => acao('mover')], ['Mais usados', 'status', 'mudar o status', () => acao('campo')], ['Mais usados', 'sino', 'avisar alguém', () => acao('avisar')],
+    ['Mais usados', 'data', 'definir uma data', () => acao('data')], ['Mais usados', 'sub', 'criar um subitem', () => acao('subitem')],
+    ['Na tarefa', 'coluna', 'mudar uma coluna', () => ({ tipo: 'campo', campo: '', valor: '' })], ['Na tarefa', 'data', 'colocar a data de hoje', () => ({ ...acao('data'), dias: 0, uteis: false })],
+    ['Na tarefa', 'pessoa', 'atribuir a alguém', () => acao('pessoa')], ['Na tarefa', 'pessoa', 'tirar os responsáveis', () => ({ tipo: 'pessoa', modo: 'tirar' })],
+    ['No quadro', 'nova', 'criar uma tarefa', () => acao('criar')],
+  ];
   const OPERADORES = {
     escolha: [['igual', 'é'], ['diferente', 'não é'], ['vazio', 'está vazio'], ['preenchido', 'está preenchido']],
     texto: [['contem', 'contém'], ['exclui', 'não contém'], ['igual', 'é'], ['diferente', 'não é'], ['vazio', 'está vazio'], ['preenchido', 'está preenchido']],
@@ -21,7 +46,8 @@
   const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
   const QUALQUER = '*'; // "qualquer valor": no servidor, a regra sem a chave "valor"
   const MAXIMO = 5;
-  let E = null, dlg = null, tela = null, vista = 'lista', R = null, ocupado = false;
+  let E = null, dlg = null, tela = null, vista = 'lista', R = null, H = null, ocupado = false;
+  const filtro = { texto: '', estado: '' };
 
   // ------------------------------------------------------------ o que há no quadro
   const campo = (id) => E.campos.find((c) => c.id === id);
@@ -31,11 +57,14 @@
   const definiveis = () => E.campos.filter((c) => c.define && c.tipo !== 'data').map((c) => [c.id, c.nome]);
   const datas = (so) => E.campos.filter((c) => c.tipo === 'data' && (!so || c.define)).map((c) => [c.id, c.nome]);
   const concluido = () => (campo('status').opcoes.find(([v]) => v === 'feito') || campo('status').opcoes[0])[0];
+  const outraData = () => datas(true).find(([id]) => id !== 'prazo')?.[0];
   const eu = painel.dataset.pessoa;
 
   // ------------------------------------------------------------ modelos prontos
   const RECEITAS = [
     { nome: 'Arrumar o que terminou', texto: 'Quando o status for concluído, mover para outro grupo', regra: () => ({ quando: { tipo: 'muda', campo: 'status', valor: concluido() }, entao: [{ tipo: 'mover', grupo: grupos().at(-1)[0] }] }) },
+    { nome: 'Anotar quando terminou', texto: 'Quando o status for concluído, colocar a data de hoje numa coluna', cabe: () => !!outraData(), regra: () => ({ quando: { tipo: 'muda', campo: 'status', valor: concluido() }, entao: [{ tipo: 'data', campo: outraData(), dias: 0, uteis: false }] }) },
+    { nome: 'Avisar na véspera', texto: 'Quando faltar 1 dia para o término e não estiver concluído, avisar os responsáveis', regra: () => ({ quando: { tipo: 'prazo', campo: 'fim', dias: -1, hora: 8 }, se: [{ campo: 'status', op: 'diferente', valor: concluido() }], entao: [{ tipo: 'avisar', quem: ['responsaveis'], texto: '«{tarefa}» termina amanhã e está {status}.' }] }) },
     { nome: 'Dar um responsável', texto: 'Quando uma tarefa for criada, atribuir a alguém', regra: () => ({ quando: { tipo: 'criada', nivel: 'principal' }, se: [{ campo: 'pessoa', op: 'vazio' }], entao: [{ tipo: 'pessoa', modo: 'trocar', pessoa: '' }] }) },
     { nome: 'Lembrar do prazo', texto: 'Quando faltarem 3 dias, avisar os responsáveis', regra: () => ({ quando: { tipo: 'prazo', campo: 'prazo', dias: -3, hora: 8 }, entao: [{ tipo: 'avisar', quem: ['responsaveis'], texto: '«{tarefa}» vence em {prazo}.' }] }) },
     { nome: 'Cobrar o atraso', texto: 'Quando o prazo passar, avisar responsáveis e planejamento', regra: () => ({ quando: { tipo: 'prazo', campo: 'prazo', dias: 1, hora: 8 }, entao: [{ tipo: 'avisar', quem: ['responsaveis', 'planejamento'], texto: '«{tarefa}» venceu em {prazo} e está {status}.' }] }) },
@@ -59,11 +88,11 @@
     return entrada(c, f.tipo === 'data' ? 'date' : 'text', atual, `Valor de ${esc(f.nome)}`, `maxlength="200" placeholder="Valor"${f.tipo === 'numero' ? ' inputmode="decimal"' : ''}`);
   }
   function editarQuando(q) {
-    const p = [lista('quando.tipo', QUANDO, q.tipo, 'Quando')];
+    const p = [];
     if (q.tipo === 'muda') {
       const c = campo(q.campo);
       p.push(lista('quando.campo', E.campos.map((x) => [x.id, x.nome]), q.campo, 'Coluna', 'Escolha…'));
-      if (c?.tipo === 'escolha') p.push('<span>para</span>', lista('quando.valor', [[QUALQUER, 'qualquer valor'], ...opcoesDe(q.campo)], q.valor ?? QUALQUER, 'Novo valor'));
+      if (c?.tipo === 'escolha') p.push('<span>de</span>', lista('quando.de', [[QUALQUER, 'qualquer valor'], ...opcoesDe(q.campo)], q.de ?? QUALQUER, 'Valor anterior'), '<span>para</span>', lista('quando.valor', [[QUALQUER, 'qualquer valor'], ...opcoesDe(q.campo)], q.valor ?? QUALQUER, 'Novo valor'));
     } else if (q.tipo === 'atribuida') p.push(lista('quando.pessoa', [['', 'qualquer pessoa'], ...pessoas()], q.pessoa || '', 'Pessoa'));
     else if (q.tipo === 'prazo') {
       const lado = q.dias < 0 ? 'antes' : q.dias > 0 ? 'depois' : 'no';
@@ -85,16 +114,19 @@
       ${f ? lista(`${base}.op`, OPERADORES[f.tipo], c.op, 'Condição') + (SEM_VALOR.includes(c.op) ? '' : valorDe(`${base}.valor`, c.campo, c.valor)) : ''}</div>
       <button type="button" class="ar-tirar" data-op="tirar" data-valor="${base}" data-k="tirar:${base}" aria-label="Remover condição">×</button></li>`;
   }
+  /** A parte grande da frase: um botão que abre a lista de escolhas. Sem escolha ainda, é o convite. */
+  const titulo = (onde, antes, escolha) => `<button type="button" class="ar-grande" data-op="escolher" data-valor="${onde}" data-k="escolher:${onde}" aria-haspopup="dialog">${escolha ? `${antes} <u>${escolha}</u>` : `<u>${antes}</u>`}</button>`;
   const PISTA = '<small class="ar-pista">Pode usar {tarefa}, {status}, {grupo}, {prazo}, {responsavel}, {quadro} e {data}.</small>';
   const PISTA_HORARIO = '<small class="ar-pista">Pode usar {quadro} e {data}.</small>';
   function editarAcao(a, i, comTarefa) {
-    const b = `entao.${i}`, p = [lista(`${b}.tipo`, ENTAO.filter(([t]) => comTarefa || ['criar', 'avisar'].includes(t)), a.tipo, 'O que fazer')];
+    const b = `entao.${i}`, p = [];
     let resto = '';
     if (a.tipo === 'campo') p.push(lista(`${b}.campo`, definiveis(), a.campo, 'Coluna', 'Escolha…'), ...(campo(a.campo) ? ['<span>para</span>', campo(a.campo).tipo === 'escolha' && a.campo !== 'status' && !opcoesDe(a.campo).some(([v]) => v === '')
       ? lista(`${b}.valor`, [['', '(em branco)'], ...opcoesDe(a.campo)], a.valor || '', 'Novo valor') : valorDe(`${b}.valor`, a.campo, a.valor)] : []));
     else if (a.tipo === 'mover') p.push(lista(`${b}.grupo`, grupos(), a.grupo, 'Grupo', 'Escolha…'));
     else if (a.tipo === 'pessoa') p.push(lista(`${b}.modo`, [['trocar', 'atribuir só a'], ['somar', 'incluir também'], ['tirar', 'tirar todos']], a.modo, 'Como'), a.modo === 'tirar' ? '' : lista(`${b}.pessoa`, pessoas(), a.pessoa, 'Pessoa', 'Escolha…'));
-    else if (a.tipo === 'data') p.push(lista(`${b}.campo`, datas(true), a.campo, 'Data', 'Escolha…'), '<span>para daqui a</span>', numero(`${b}.dias`, a.dias, 'Dias', 0, 366), lista(`${b}.uteis`, [['nao', 'dias corridos'], ['sim', 'dias úteis']], a.uteis ? 'sim' : 'nao', 'Tipo de dia'));
+    else if (a.tipo === 'data') p.push(lista(`${b}.campo`, datas(true), a.campo, 'Data', 'Escolha…'), '<span>para</span>', lista(`${b}.lado`, [['hoje', 'hoje'], ['daqui', 'daqui a']], a.dias ? 'daqui' : 'hoje', 'Qual dia'),
+      ...(a.dias ? [numero(`${b}.quantos`, a.dias, 'Dias', 1, 366), lista(`${b}.uteis`, [['nao', 'dias corridos'], ['sim', 'dias úteis']], a.uteis ? 'sim' : 'nao', 'Tipo de dia')] : []));
     else if (a.tipo === 'avisar') {
       const nomes = { responsaveis: 'Responsáveis pela tarefa', planejamento: 'Quem planeja' }, quem = a.quem || [];
       const nome = (q) => nomes[q] || E.pessoas.find(([id]) => id === q)?.[1] || 'Pessoa que saiu', fora = quem.filter((q) => E.pessoas.some(([id, , ve]) => id === q && !ve));
@@ -107,50 +139,111 @@
       p.push(...(a.tipo === 'criar' ? ['<span>em</span>', lista(`${b}.grupo`, grupos(), a.grupo, 'Grupo', 'Escolha…')] : []), '<span>para</span>', lista(`${b}.pessoa`, [['', 'ninguém'], ...pessoas()], a.pessoa || '', 'Responsável'));
       resto = `${entrada(`${b}.nome`, 'text', a.nome, 'Nome da tarefa', 'maxlength="120" placeholder="Nome da nova tarefa" class="ar-largo" required')}${comTarefa ? PISTA : PISTA_HORARIO}`;
     }
-    return `<li class="ar-linha"><div class="ar-partes">${p.join('')}${resto}</div>
-      <button type="button" class="ar-tirar" data-op="tirar" data-valor="${b}" data-k="tirar:${b}" aria-label="Remover ação"${R.entao.length === 1 ? ' hidden' : ''}>×</button></li>`;
+    return `<li class="ar-passo">${titulo(b, i ? 'e também' : 'Então', ENTAO[a.tipo])}
+      <button type="button" class="ar-tirar" data-op="tirar" data-valor="${b}" data-k="tirar:${b}" aria-label="Remover: ${ENTAO[a.tipo]}">×</button>
+      <div class="ar-partes">${p.join('')}${resto}</div></li>`;
   }
 
   // ------------------------------------------------------------ vistas
+  const semQuando = (f) => f.quando.replace(/^Quando /, '');
+  const emFrase = (f) => `${f.quando.startsWith('Quando ') ? 'Quando ' : ''}<b>${esc(semQuando(f))}</b>${f.se ? `, se <b>${esc(f.se)}</b>` : ''}, <b>${esc(f.entao)}</b>`;
+  /** O nome que alguém escolheu. Sem ele, o servidor repete o que a automação faz, e aqui não vale a pena repetir de novo. */
+  const nomeProprio = (a) => (a.frase && a.nome.toLowerCase() === a.frase.entao.slice(0, 80).toLowerCase() ? '' : a.nome);
   function cartao(a) {
-    const uso = a.usos ? `Rodou ${plural(a.usos, 'vez', 'vezes')} em 30 dias · última ${tempo(a.ultima)}` : 'Ainda não rodou nos últimos 30 dias';
-    const partes = a.frase ? `<b>${esc(a.frase.quando)}</b>${a.frase.se ? `, se <b>${esc(a.frase.se)}</b>` : ''}: <b>${esc(a.frase.entao)}</b>.` : '';
-    return `<li class="ar-cartao${a.ativa ? '' : ' is-desligada'}">
-      <header><h3>${esc(a.nome)}</h3><button type="button" class="orb-chave" role="switch" aria-checked="${a.ativa}" aria-label="${esc(a.nome)}" data-op="ligar" data-valor="${a.id}" data-k="ligar:${a.id}"><span>${a.ativa ? 'Ligada' : 'Desligada'}</span><i></i></button></header>
-      ${a.problema ? `<p class="ar-alerta" role="status">Não está rodando. ${esc(a.problema)} Edite para ajustar.</p>` : `<p>${partes}</p>`}
-      <footer><span>${uso}${a.falhas ? ` · <span class="ar-falhas">${plural(a.falhas, 'vez não pôde', 'vezes não pôde')} agir</span>` : ''}</span>
-        <span><button type="button" class="orb-link" data-op="historico" data-valor="${a.id}" data-k="historico:${a.id}">Histórico</button>
-        <button type="button" class="orb-link" data-op="editar" data-valor="${a.id}" data-k="editar:${a.id}">Editar</button>
-        <button type="button" class="orb-link ar-excluir" data-op="excluir" data-valor="${a.id}" data-k="excluir:${a.id}">Excluir</button></span></footer></li>`;
+    const uso = a.usos ? `Rodou ${plural(a.usos, 'vez', 'vezes')} em 30 dias, a última ${tempo(a.ultima)}` : 'Não rodou nos últimos 30 dias';
+    return `<li class="ar-cartao${a.ativa ? '' : ' is-desligada'}" data-busca="${esc(normal(`${a.nome} ${a.frase ? Object.values(a.frase).join(' ') : ''}`))}" data-estado="${a.problema ? 'problema' : a.ativa ? 'ligada' : 'desligada'}">
+      <div>${a.frase ? `<p class="ar-frase">${emFrase(a.frase)}</p>` : `<p class="ar-frase"><b>${esc(a.nome)}</b></p>`}
+        ${a.problema ? `<p class="ar-alerta" role="status">Não está rodando. ${esc(a.problema)} Edite para ajustar.</p>` : ''}
+        <ul class="ar-dados">${[a.frase && nomeProprio(a) && `<b>${esc(a.nome)}</b>`, `Atualizada ${tempo(a.atualizada)}`, a.autor && `Criada por ${esc(a.autor)}`, uso, a.falhas && `<span class="ar-falhas">${plural(a.falhas, 'vez não pôde', 'vezes não pôde')} agir</span>`].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul></div>
+      <button type="button" class="orb-chave" role="switch" aria-checked="${a.ativa}" aria-label="Ligada: ${esc(a.nome)}" title="${a.ativa ? 'Ligada' : 'Desligada'}" data-op="ligar" data-valor="${a.id}" data-k="ligar:${a.id}"><i></i></button>
+      <button type="button" class="ar-mais" data-op="menu" data-valor="${a.id}" data-k="menu:${a.id}" aria-haspopup="menu" aria-label="Opções de ${esc(a.nome)}">${icone(window.orbitaTela.DESENHOS.pontos)}</button></li>`;
   }
-  const receitas = () => `<ul class="ar-receitas">${RECEITAS.map((r, i) => `<li><button type="button" data-op="receita" data-valor="${i}" data-k="receita:${i}"><b>${r.nome}</b><small>${r.texto}</small></button></li>`).join('')}</ul>`;
+  const modelos = () => `<button type="button" class="ar-zero" data-op="zero" data-k="zero"><span><u>Quando isto acontecer</u></span>${icone(SINAIS.desce)}<span><u>Então faça isto</u></span><b class="orb-botao">Criar do zero</b></button>
+    <h3 class="ar-sub">Ou comece por um modelo</h3>
+    <ul class="ar-receitas">${RECEITAS.map((r, i) => (r.cabe && !r.cabe() ? '' : `<li><button type="button" data-op="receita" data-valor="${i}" data-k="receita:${i}"><b>${r.nome}</b><small>${r.texto}</small></button></li>`)).join('')}</ul>`;
+  const abas = () => `<div class="ar-abas" role="group" aria-label="Gerir">${[['gerir', 'lista', 'Automações'], ['historico', 'execucoes', 'Histórico de execuções']].map(([op, v, nome]) => `<button type="button" data-op="${op}" data-k="aba:${v}" aria-pressed="${vista === v}">${nome}</button>`).join('')}</div>`;
   const VISTAS = {
-    lista: () => [E.automacoes.length ? 'Automações do quadro' : 'Automações', E.automacoes.length
-      ? `<ul class="ar-lista">${E.automacoes.map(cartao).join('')}</ul>`
-      : `<p class="ar-abertura">O quadro faz sozinho o que se repete: “quando isto acontecer, faça aquilo”. Comece por um modelo e ajuste, ou crie do zero.</p>${receitas()}`,
-    `<button type="button" class="orb-botao" data-op="${E.automacoes.length ? 'nova' : 'zero'}" data-k="nova"${E.automacoes.length >= E.limite ? ' disabled' : ''}>${E.automacoes.length ? 'Nova automação' : 'Criar do zero'}</button>`],
-    modelos: () => ['Nova automação', receitas(), '<button type="button" class="orb-botao orb-botao--secundario" data-op="voltar" data-k="voltar">Voltar</button><button type="button" class="orb-botao" data-op="zero" data-k="zero">Criar do zero</button>'],
+    lista: () => [`<div class="ar-topo"><h3>Automações deste quadro</h3><button type="button" class="orb-botao" data-op="criar" data-k="nova"${E.automacoes.length >= E.limite ? ` disabled title="O quadro aceita até ${E.limite}"` : ''}>Criar automação</button></div>${abas()}
+      ${E.automacoes.length > 1 ? `<div class="ar-filtros"><input type="search" data-filtro="texto" data-k="busca" value="${esc(filtro.texto)}" placeholder="Pesquisar" aria-label="Pesquisar automações" autocomplete="off">
+        <select data-filtro="estado" data-k="estado" aria-label="Mostrar">${[['', 'Todas'], ['ligada', 'Ligadas'], ['desligada', 'Desligadas'], ['problema', 'Com problema']].map(([v, n]) => `<option value="${v}"${v === filtro.estado ? ' selected' : ''}>${n}</option>`).join('')}</select></div>` : ''}
+      ${E.automacoes.length ? `<ul class="ar-lista">${E.automacoes.map(cartao).join('')}</ul><p class="ar-abertura" data-nada hidden>Nenhuma automação encontrada.</p>` : '<p class="ar-abertura">Este quadro ainda não tem automações.</p>'}`],
+    modelos: () => [`<p class="ar-abertura">O quadro faz sozinho o que se repete.</p>${modelos()}`],
     editor() {
-      const comTarefa = R.quando.tipo !== 'agenda';
-      return [R.id ? 'Editar automação' : 'Nova automação', `<form id="ar-form" class="ar-editor">
-        <section><h3>Quando</h3><div class="ar-partes">${editarQuando(R.quando)}</div></section>
-        ${comTarefa ? `<section><h3>Se <small>opcional; todas precisam valer</small></h3><ul>${R.se.map(editarCondicao).join('')}</ul>
+      const q = R.quando, comTarefa = q?.tipo !== 'agenda';
+      return [`<form id="ar-form" class="ar-editor">
+        <section class="ar-passo">${titulo('quando', q ? 'Quando' : 'Quando isto acontecer', q && QUANDO[q.tipo])}${q ? `<div class="ar-partes">${editarQuando(q)}</div>` : ''}</section>
+        ${q && comTarefa ? `<section class="ar-se">${R.se.length ? `<h3>Só se <small>todas precisam valer</small></h3><ul>${R.se.map(editarCondicao).join('')}</ul>` : ''}
           ${R.se.length < MAXIMO ? '<button type="button" class="orb-link" data-op="mais-se" data-k="mais-se">+ Condição</button>' : ''}</section>` : ''}
-        <section><h3>Então</h3><ul>${R.entao.map((a, i) => editarAcao(a, i, comTarefa)).join('')}</ul>
-          ${R.entao.length < MAXIMO ? '<button type="button" class="orb-link" data-op="mais-entao" data-k="mais-entao">+ Ação</button>' : ''}</section>
+        <span class="ar-seta">${icone(SINAIS.desce)}</span>
+        <ul class="ar-passos">${R.entao.map((a, i) => editarAcao(a, i, comTarefa)).join('')}${R.entao.length ? '' : `<li class="ar-passo">${titulo('entao', 'Então faça isto').replace('<button ', q ? '<button ' : '<button disabled ')}</li>`}</ul>
+        ${R.entao.length && R.entao.length < MAXIMO ? '<button type="button" class="orb-link" data-op="escolher" data-valor="entao" data-k="escolher:entao">+ Fazer mais uma coisa</button>' : ''}
         <label class="ar-nome">Nome<input type="text" ${chave('nome')} maxlength="80" value="${esc(R.nome)}" placeholder="Opcional: sem nome, usamos o que ela faz"></label></form>`,
-      '<button type="button" class="orb-botao orb-botao--secundario" data-op="voltar" data-k="voltar">Cancelar</button><button type="submit" form="ar-form" class="orb-botao" data-k="salvar">Salvar</button>'];
+      `<button type="button" class="orb-botao orb-botao--secundario" data-op="voltar" data-k="voltar">Cancelar</button><button type="submit" form="ar-form" class="orb-botao" data-k="salvar"${q && R.entao.length ? '' : ' disabled'}>${R.id ? 'Salvar' : 'Criar automação'}</button>`];
     },
-    historico: () => [`Histórico: ${R.nome}`, R.linhas.length ? `<ul class="ar-historico">${R.linhas.map((l) => `<li${l.erro ? ' class="is-falha"' : ''}><time datetime="${l.em}" title="${esc(dataHora(l.em))}">${esc(tempo(l.em))}</time>
-        <span>${l.tarefa_nome ? `<b>${esc(l.tarefa_nome)}</b>` : ''}${esc(l.erro ? `Não rodou: ${l.erro}` : l.resumo)}</span></li>`).join('')}</ul>` : '<p class="ar-abertura">Esta automação ainda não rodou.</p>',
-    '<button type="button" class="orb-botao orb-botao--secundario" data-op="voltar" data-k="voltar">Voltar</button>'],
+    execucoes: () => [`<div class="ar-topo"><h3>Automações deste quadro</h3></div>${abas()}
+      ${H.id ? `<p class="ar-so">Só de <b>${esc(H.nome)}</b> <button type="button" class="orb-link" data-op="historico" data-k="todas">Ver de todas</button></p>` : ''}
+      ${H.linhas.length ? `<ul class="ar-historico">${H.linhas.map((l) => `<li${l.erro ? ' class="is-falha"' : ''}><time datetime="${l.em}" title="${esc(dataHora(l.em))}">${esc(tempo(l.em))}</time>
+        <span>${l.tarefa_nome ? `<b>${esc(l.tarefa_nome)}</b>` : ''}${esc(l.erro ? `Não rodou: ${l.erro}` : l.resumo)}${H.id || l.resumo?.toLowerCase().startsWith(l.nome.toLowerCase()) ? '' : `<small>${esc(l.nome)}</small>`}</span></li>`).join('')}</ul>` : '<p class="ar-abertura">Nada rodou nos últimos 90 dias.</p>'}`],
   };
   function desenhar(foco) {
-    const [titulo, corpo, rodape] = VISTAS[vista]();
-    tela.pintar(`<header><h2 id="ar-titulo">${icone(RAIO)}${esc(titulo)}</h2><button type="button" aria-label="Fechar" data-op="fechar" data-k="fechar">×</button></header>
-      <div class="ar-corpo">${corpo}</div><p class="gq-erro" role="alert"></p><footer>${rodape}</footer>`, foco === undefined ? {} : { foco });
+    const [corpo, rodape] = VISTAS[vista](), criando = vista === 'modelos' || (vista === 'editor' && !R.id), n = E.automacoes.length;
+    tela.pintar(`<header><h2 id="ar-titulo">${icone(RAIO)}Automações <small>${esc(document.getElementById('qd-page-title')?.textContent || '')}</small></h2>
+      <div class="ar-modos" role="group" aria-label="Automações"><button type="button" data-op="criar" data-k="modo:criar" aria-pressed="${criando}">Criar</button><button type="button" data-op="gerir" data-k="modo:gerir" aria-pressed="${!criando}">Gerir${n ? ` / ${n}` : ''}</button></div>
+      <button type="button" aria-label="Fechar" data-op="fechar" data-k="fechar">×</button></header>
+      <div class="ar-corpo">${corpo}</div><p class="gq-erro" role="alert"></p>${rodape ? `<footer>${rodape}</footer>` : ''}`, foco === undefined ? {} : { foco });
+    if (vista === 'lista') filtrar();
+  }
+  function filtrar() {
+    const q = normal(filtro.texto.trim()), poucas = E.automacoes.length < 2, cartoes = [...dlg.querySelectorAll('.ar-cartao')];
+    for (const c of cartoes) c.hidden = !poucas && !(c.dataset.busca.includes(q) && (!filtro.estado || c.dataset.estado === filtro.estado));
+    const nada = dlg.querySelector('[data-nada]');
+    if (nada) nada.hidden = cartoes.some((c) => !c.hidden);
   }
   const mostrar = (nova, foco) => { vista = nova; desenhar(foco); dlg.querySelector('.ar-corpo').scrollTop = 0; };
+
+  // ------------------------------------------------------------ a lista com busca que completa a frase
+  function escolherParte(b, onde) {
+    const [parte, i] = onde.split('.'), quando = parte === 'quando';
+    const itens = quando ? LISTA_QUANDO : LISTA_ENTAO.filter(([, , , faz]) => R.quando.tipo !== 'agenda' || DE_HORARIO.includes(faz().tipo));
+    let grupo = '';
+    const pop = popover(b, {
+      classe: 'ar-escolha', rotulo: quando ? 'Quando isto acontecer' : 'Então faça isto',
+      html: `<input type="search" autocomplete="off" autofocus placeholder="Pesquisar" aria-label="Pesquisar">
+        <div>${itens.map(([g, sinal, texto], n) => `${g === grupo ? '' : `<h4>${(grupo = g)}</h4>`}<button type="button" data-n="${n}">${icone(SINAIS[sinal])}<span>${texto}</span></button>`).join('')}<p hidden>Nada encontrado.</p></div>`,
+    });
+    if (!pop) return;
+    const busca = pop.el.querySelector('input'), caixa = pop.el.querySelector('div'), botoes = [...caixa.querySelectorAll('button')];
+    const visiveis = () => botoes.filter((x) => !x.hidden);
+    busca.addEventListener('input', () => {
+      const q = normal(busca.value.trim());
+      for (const x of botoes) x.hidden = !normal(x.textContent).includes(q);
+      for (const h of caixa.querySelectorAll('h4')) { let x = h.nextElementSibling, tem = false; for (; x?.matches('button'); x = x.nextElementSibling) tem ||= !x.hidden; h.hidden = !tem; }
+      caixa.lastElementChild.hidden = visiveis().length > 0;
+    });
+    pop.el.addEventListener('keydown', (e) => {
+      const passo = { ArrowDown: 1, ArrowUp: -1 }[e.key], pontos = [busca, ...visiveis()];
+      if (passo) { e.preventDefault(); pontos[Math.max(0, Math.min(pontos.indexOf(document.activeElement) + passo, pontos.length - 1))].focus(); }
+      else if (e.key === 'Enter' && e.target === busca) { e.preventDefault(); if (busca.value.trim()) visiveis()[0]?.click(); }
+    });
+    caixa.addEventListener('click', (e) => {
+      const x = e.target.closest('[data-n]');
+      if (!x) return;
+      pop.fechar();
+      const novo = itens[x.dataset.n][3]();
+      if (quando) usarQuando(novo);
+      else if (i === undefined) R.entao.push(novo);
+      else R.entao[Number(i)] = novo;
+      const base = quando ? 'quando' : `entao.${i ?? R.entao.length - 1}`;
+      desenhar(null);
+      // continua no primeiro controle do que foi escolhido; sem nenhum, na próxima parte da frase
+      (dlg.querySelector(`[data-c^="${base}."]`) || dlg.querySelector('[data-k="escolher:entao"]') || dlg.querySelector('[data-k=salvar]')).focus({ preventScroll: true });
+      dlg.querySelector(`[data-k="escolher:${base}"]`)?.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function usarQuando(novo) {
+    R.quando = novo;
+    if (novo.tipo === 'agenda') { R.se = []; R.entao = R.entao.filter((a) => a.tipo === 'criar'); }
+  }
 
   // ------------------------------------------------------------ editar
   const NOVA_ACAO = {
@@ -162,6 +255,7 @@
     prazo: () => ({ campo: 'prazo', dias: -1, hora: 8 }), agenda: () => ({ cada: 'semana', dia: 0, hora: 8 }),
   };
   const acao = (tipo) => ({ tipo, ...NOVA_ACAO[tipo]() });
+  const quandoNovo = (tipo) => ({ tipo, ...NOVO_QUANDO[tipo]() });
   function novoOperador(id, c) {
     const f = campo(id);
     c.op = OPERADORES[f.tipo][0][0];
@@ -173,16 +267,11 @@
     if (caminho === 'nome') { R.nome = valor; return false; }
     const partes = caminho.split('.'), nome = partes.at(-1), alvo = partes[0] === 'quando' ? R.quando : R[partes[0]][Number(partes[1])];
     if (partes[0] === 'quando') {
-      if (nome === 'tipo') {
-        R.quando = { tipo: valor, ...NOVO_QUANDO[valor]() };
-        if (valor === 'agenda') { R.se = []; R.entao = R.entao.filter((a) => a.tipo === 'criar'); if (!R.entao.length) R.entao = [acao('criar')]; }
-        return true;
-      }
       if (nome === 'quantos') { alvo.dias = Math.sign(alvo.dias) * (Math.abs(Number(valor)) || 1); return false; } // vazio não passa pelo "required"
       if (nome === 'lado') { alvo.dias = { antes: -1, no: 0, depois: 1 }[valor] * (Math.abs(alvo.dias) || 1); return true; }
       if (nome === 'cada') { alvo.cada = valor; alvo.dia = valor === 'mes' ? 1 : 0; return true; }
-      if (nome === 'campo' && alvo.tipo === 'muda') delete alvo.valor;
-      if (nome === 'valor' && valor === QUALQUER) { delete alvo.valor; return false; }
+      if (nome === 'campo' && alvo.tipo === 'muda') { delete alvo.valor; delete alvo.de; }
+      if ((nome === 'valor' || nome === 'de') && valor === QUALQUER) { delete alvo[nome]; return false; }
       if ((nome === 'nivel' || nome === 'pessoa') && !valor) { delete alvo[nome]; return false; }
     }
     if (partes[0] === 'se') {
@@ -190,7 +279,8 @@
       if (nome === 'op') { alvo.op = valor; return true; }
     }
     if (partes[0] === 'entao') {
-      if (nome === 'tipo') { R.entao[Number(partes[1])] = acao(valor); return true; }
+      if (nome === 'lado') { alvo.dias = valor === 'hoje' ? 0 : 3; return true; }
+      if (nome === 'quantos') { alvo.dias = Number(valor) || 1; return false; }
       if (nome === 'mais') { if (valor) alvo.quem.push(valor); return true; }
       if (nome === 'campo' && alvo.tipo === 'campo') { alvo.campo = valor; alvo.valor = campo(valor).tipo === 'escolha' ? campo(valor).opcoes[0]?.[0] ?? '' : ''; return true; }
       if (nome === 'modo') { alvo.modo = valor; return true; }
@@ -201,7 +291,7 @@
   }
   const abrirEditor = (regra, extra = {}) => {
     R = { id: '', nome: '', se: [], ...structuredClone(regra), ...extra };
-    mostrar('editor', 'quando.tipo');
+    mostrar('editor', 'escolher:quando');
   };
 
   // ------------------------------------------------------------ servidor
@@ -230,23 +320,28 @@
   const achar = (id) => E.automacoes.find((a) => a.id === id);
   const OPS = {
     fechar: () => dlg.close(),
-    voltar: () => mostrar('lista', R?.id ? `editar:${R.id}` : 'nova'),
-    nova: () => { R = null; mostrar('modelos', 'receita:0'); },
-    zero: () => { R = { quando: {} }; abrirEditor({ quando: { tipo: 'muda', ...NOVO_QUANDO.muda() }, entao: [{ tipo: 'mover', grupo: '' }] }); },
+    voltar: () => (R.id ? mostrar('lista', `menu:${R.id}`) : mostrar('modelos', 'zero')),
+    gerir: () => mostrar('lista', 'modo:gerir'),
+    criar: () => mostrar('modelos', 'zero'),
+    zero: () => abrirEditor({ quando: null, entao: [] }),
+    escolher: (onde, b) => escolherParte(b, onde),
     receita: (i) => { const r = RECEITAS[Number(i)]; abrirEditor(r.regra(), { nome: r.nome }); },
-    editar: (id) => { const a = achar(id); abrirEditor(a.regra, { id, nome: a.nome }); },
+    duplicar: (id) => { const a = achar(id); abrirEditor(a.regra, { nome: nomeProprio(a) && `${a.nome.slice(0, 72)} (cópia)` }); },
+    menu: (id, b) => tela.menu(b, `Opções de ${achar(id).nome}`, [
+      { op: 'editar', nome: 'Editar', valor: id }, E.automacoes.length < E.limite && { op: 'duplicar', nome: 'Duplicar', valor: id }, { op: 'historico', nome: 'Histórico', valor: id }, '-', { op: 'excluir', nome: 'Excluir', valor: id, perigo: true },
+    ], (op, valor) => void OPS[op](valor)),
+    editar: (id) => { const a = achar(id); abrirEditor(a.regra, { id, nome: nomeProprio(a) }); },
     ligar: (id) => { const a = achar(id); void mudar({ acao: 'ligar', id, ativa: !a.ativa }, a.ativa ? 'Automação desligada.' : 'Automação ligada.', `ligar:${id}`); },
     async excluir(id) {
       const a = achar(id);
       if (await confirmar({ titulo: `Excluir “${a.nome}”?`, texto: 'O histórico dela também sai. O que ela já fez nas tarefas continua.', acao: 'Excluir', perigo: true })) await mudar({ acao: 'excluir', id }, 'Automação excluída.', 'nova');
     },
     async historico(id) {
-      const r = await fazer(undefined, `${API}?historico=${id}`);
-      if (r) { R = { id, nome: achar(id).nome, linhas: r.historico }; mostrar('historico', 'voltar'); }
+      const r = await fazer(undefined, `${API}?historico=${id || 'todas'}`);
+      if (r) { H = { id, nome: id && achar(id).nome, linhas: r.historico }; mostrar('execucoes', 'aba:execucoes'); }
     },
     'mais-se': () => { const c = { campo: 'status' }; novoOperador('status', c); R.se.push(c); desenhar(`se.${R.se.length - 1}.campo`); },
-    'mais-entao': () => { R.entao.push(acao('avisar')); desenhar(`entao.${R.entao.length - 1}.tipo`); },
-    tirar: (onde) => { const [parte, i] = onde.split('.'); R[parte].splice(Number(i), 1); desenhar(`mais-${parte}`); },
+    tirar: (onde) => { const [parte, i] = onde.split('.'); R[parte].splice(Number(i), 1); desenhar(parte === 'se' ? 'mais-se' : 'escolher:entao'); },
     'sem-pessoa': (v) => { const i = v.indexOf(':'), a = R.entao[Number(v.slice(0, i))]; a.quem = a.quem.filter((q) => q !== v.slice(i + 1)); desenhar(`entao.${v.slice(0, i)}.mais`); },
   };
 
@@ -262,19 +357,22 @@
     dlg.addEventListener('cancel', (e) => { if (vista === 'editor') { e.preventDefault(); OPS.voltar(); } });
     dlg.addEventListener('click', (e) => {
       const b = e.target.closest('[data-op]');
-      if (b && !ocupado) void OPS[b.dataset.op](b.dataset.valor);
+      if (b && !ocupado && dlg.firstElementChild.contains(b)) void OPS[b.dataset.op](b.dataset.valor, b); // os menus respondem sozinhos
     });
+    dlg.addEventListener('input', (e) => { if (e.target.dataset.filtro) { filtro[e.target.dataset.filtro] = e.target.value; filtrar(); } });
     dlg.addEventListener('input', (e) => { if (e.target.dataset.c && e.target.matches('input')) levar(e.target.dataset.c, e.target.value); });
     dlg.addEventListener('change', (e) => { if (e.target.dataset.c && e.target.matches('select') && levar(e.target.dataset.c, e.target.value)) desenhar(); });
     dlg.addEventListener('submit', (e) => {
       e.preventDefault();
       const { quando, se, entao } = R;
-      void mudar({ acao: 'salvar', ...(R.id ? { id: R.id } : {}), nome: R.nome.trim(), regra: { quando, se, entao } }, R.id ? 'Automação salva.' : 'Automação criada e ligada.', R.id ? `editar:${R.id}` : 'nova');
+      if (!quando || !entao.length) return;
+      void mudar({ acao: 'salvar', ...(R.id ? { id: R.id } : {}), nome: R.nome.trim(), regra: { quando, se, entao } }, R.id ? 'Automação salva.' : 'Automação criada e ligada.', R.id ? `menu:${R.id}` : 'nova');
     });
     vista = 'lista';
+    Object.assign(filtro, { texto: '', estado: '' });
     dlg.showModal();
     const dados = await fazer(undefined);
-    if (dados && dlg) { E = dados; mostrar('lista', E.automacoes.length ? 'nova' : 'receita:0'); }
+    if (dados && dlg) { E = dados; if (E.automacoes.length) mostrar('lista', 'nova'); else mostrar('modelos', 'zero'); }
   }
   botao.addEventListener('click', () => void abrir());
   // a página Automações da área abre o quadro já nesta janela

@@ -58,7 +58,7 @@ def copiar(q, nome, autor, *, estrutura, modelo):
         for t in doc["tarefas"]:
             for chave in ("conversa", "referencias", "ref_externa"):
                 t.pop(chave, None)
-    novo = Quadro.todos.create(equipe=q.equipe, documento=doc, modelo_quadro=modelo, tipo=q.tipo, privado=q.privado)
+    novo = Quadro.todos.create(equipe=q.equipe, documento=doc, modelo_quadro=modelo, tipo=q.tipo, privado=q.privado, dependencias=q.dependencias)
     # a cópia de um quadro privado continua privada, com as mesmas pessoas
     acessos = dict(q.acessos.values_list("pessoa_id", "nivel")) if q.privado or not (estrutura or modelo) else {}
     if q.privado:

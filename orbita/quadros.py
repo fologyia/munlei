@@ -5,6 +5,7 @@ from django.utils import timezone
 from .auditoria import registrar_quadro
 from .avanco import consolidar_datas
 from .avisos import avisar_mencoes
+from .dependencias import MODOS, acompanhar
 from .excluidas import guardar, que_voltam
 from .models import Quadro
 from .recorrencia import repetir
@@ -41,12 +42,17 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
     Na importação a data de conclusão vem só da planilha: sem ela, a tarefa fica sem data.
     """
     from .automacoes import gravar, rodar  # evita import circular
+    from .feriados import calendario_da_equipe
     from .planejamento_api import avanco_mudou, registrar_medicao
     from .reprogramacoes import registrar_mudancas
     from .vinculos_avanco import aplicar_vinculos, propagar_avanco
 
     anterior, transferidas, motor = quadro.documento, transferidas or {}, None
-    voltaram = que_voltam(quadro, documento)
+    voltaram, seguiram = que_voltam(quadro, documento), set()
+    if quadro.dependencias and not importacao and documento != anterior:  # antes das automações, que podem reagir às datas novas
+        tarefas, seguiram = acompanhar(anterior["tarefas"], documento["tarefas"], quadro.dependencias,
+                                       lambda: calendario_da_equipe(quadro.equipe), {*voltaram, *transferidas})
+        documento = documento | {"tarefas": tarefas}
     if not importacao and documento != anterior and (motor := rodar(quadro, anterior, documento, {*voltaram, *transferidas})):
         documento, nomes = documento | {"tarefas": motor.tarefas}, motor.pessoas | nomes
     tarefas = documento["tarefas"] if importacao else datar_conclusoes(anterior, documento["tarefas"])
@@ -57,6 +63,8 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
         return
 
     automacoes = (automacoes or {}) | (motor.tocadas if motor else {})
+    for chave in seguiram:
+        automacoes[chave] = [*automacoes.get(chave, ()), f"dependências em modo {MODOS[quadro.dependencias].lower()}"]
     campos = {
         "documento": documento,
         "excluidas": [i for i in guardar(quadro, documento, arquivar) if i["tarefa"]["id"] not in transferidas],

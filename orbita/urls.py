@@ -95,6 +95,7 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/reprogramacoes/<str:tarefa_id>/", reprogramacoes.api_reprogramacoes, name="api_reprogramacoes"),
     path("api/v1/quadros/<uuid:quadro_id>/avanco-ligado/<str:tarefa_id>/", vinculos_avanco.api_vinculo_avanco, name="api_vinculo_avanco"),
     path("api/v1/quadros/<uuid:quadro_id>/vinculos/<str:tarefa_id>/", vinculos_quadro.api_vinculos, name="api_vinculos"),
+    path("api/v1/quadros/<uuid:quadro_id>/dependencias/", vinculos_quadro.api_dependencias, name="api_dependencias"),
     path("api/v1/quadros/<uuid:quadro_id>/presenca/", views.api_presenca, name="api_presenca"),
     path("api/v1/equipes/<uuid:equipe_id>/quadros/importar/", views.importar_quadro, name="importar_quadro"),
 ]

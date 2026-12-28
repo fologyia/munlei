@@ -119,6 +119,12 @@ class MotorTestes(SimpleTestCase):
         self.assertTrue(rodou(quando("muda", campo="status"), [a], [a | {"status": "parado"}]))
         self.assertTrue(rodou(quando("muda", campo="valor"), [a], [a | {"campos": {"valor": "2"}}]))
         self.assertTrue(rodou(quando("muda", campo="grupo", valor="g2"), [a], [a | {"grupo": "g2"}]))
+        de_para = quando("muda", campo="status", de="parado", valor="feito")
+        self.assertTrue(rodou(de_para, [a | {"status": "parado"}], [a | {"status": "feito"}]))
+        self.assertFalse(rodou(de_para, [a], [a | {"status": "feito"}]))
+        self.assertFalse(rodou(de_para, [a | {"status": "parado"}], [a | {"status": "andamento"}]))
+        self.assertTrue(rodou(quando("muda", campo="status", de="parado"), [a | {"status": "parado"}], [a | {"status": "andamento"}]))
+        self.assertTrue(rodou(quando("muda", campo="ok", de=""), [a], [a | {"campos": {"ok": "sim"}}]))
         self.assertTrue(rodou(quando("criada"), [], [a]))
         self.assertFalse(rodou(quando("criada", nivel="subitem"), [], [a]))
         self.assertTrue(rodou(quando("criada", nivel="subitem"), [a], [a, t("b", pai="a")]))
@@ -220,6 +226,7 @@ class MotorTestes(SimpleTestCase):
         self.assertEqual(validar(boa | {"lixo": 1}, existentes, PESSOAS), boa)
         ruins = [
             {}, {"quando": quando("nunca")}, {"quando": quando("muda", campo="saiu")}, {"quando": quando("muda", campo="status", valor="x")},
+            {"quando": quando("muda", campo="status", de="x")}, {"quando": quando("muda", campo="status", de="parado", valor="parado")},
             {"quando": quando("atribuida", pessoa="p9")}, {"quando": quando("prazo", campo="obs", dias=1)}, {"quando": quando("prazo", campo="prazo", dias=61)},
             {"quando": quando("prazo", campo="prazo", dias=True)}, {"quando": quando("agenda", cada="semana", dia=7)},
             {"se": [{"campo": "status", "op": "maior", "valor": "feito"}]}, {"se": [{"campo": "valor", "op": "maior", "valor": "abc"}]}, {"se": ["x"]}, {"se": [{"campo": "obs", "op": "vazio"}] * 6},
@@ -244,6 +251,8 @@ class MotorTestes(SimpleTestCase):
                          {"quando": "Quando Situação mudar para Entregue", "se": "Prioridade for Alta e Prazo for antes de 01/02/2027", "entao": "mover para o grupo Concluídas; avisar os responsáveis"})
         for q, espera in (
             (quando("muda", campo="grupo", valor="g2"), "Quando a tarefa for para o grupo Concluídas"), (quando("criada", nivel="principal"), "Quando uma tarefa for criada (só tarefas principais)"),
+            (quando("muda", campo="status", de="parado", valor="feito"), "Quando Situação mudar de Parado para Pronto"), (quando("muda", campo="status", de="parado"), "Quando Situação mudar de Parado"),
+            (quando("muda", campo="grupo", de="g1", valor="g2"), "Quando a tarefa sair do grupo Projeto e for para o grupo Concluídas"), (quando("muda", campo="grupo", de="g1"), "Quando a tarefa sair do grupo Projeto"),
             (quando("atribuida", pessoa="p1"), "Quando Lia receber a tarefa"), (quando("prazo", campo="prazo", dias=-1), "Quando faltar 1 dia para Prazo"),
             (quando("prazo", campo="prazo", dias=0), "Quando chegar o dia de Prazo"), (quando("prazo", campo="prazo", dias=2), "Quando passarem 2 dias de Prazo"),
         ):
@@ -427,6 +436,23 @@ class AutomacaoTestes(TestCase):
         resumo = self.client.get(self.url).json()["automacoes"][0]
         self.assertEqual((resumo["usos"], resumo["falhas"], bool(resumo["ultima"])), (1, 0, True))
         self.assertEqual(self.client.get(self.url, {"historico": "x"}).status_code, 404)
+
+    def test_historico_de_todas_e_quando_foi_mudada(self):
+        self.criar(FEITO, faz("mover", grupo="g2"), nome="Arrumar")
+        self.criar(FEITO, faz("mover", grupo="g9"), nome="Quebrada")
+        self.criar(FEITO, AVISA, nome="Avisar", quadro=Quadro.objects.create(equipe=self.equipe, documento=documento()))
+        self.status("feito")
+        linhas = self.client.get(self.url, {"historico": "todas"}).json()["historico"]
+        self.assertEqual([(x["nome"], x["resumo"]) for x in linhas if not x["erro"]], [("Arrumar", "mover para o grupo Concluídas")])
+        lista = self.client.get(self.url).json()["automacoes"]
+        self.assertEqual({a["nome"] for a in lista}, {"Arrumar", "Quebrada"})
+        self.assertTrue(all(a["atualizada"] for a in lista))
+        arrumar = Automacao.objects.get(nome="Arrumar")
+        self.mandar({"acao": "ligar", "id": str(arrumar.id), "ativa": False})
+        self.assertEqual(Automacao.objects.get(id=arrumar.id).atualizada_em, arrumar.atualizada_em)  # ligar e desligar não muda a regra
+        self.mandar({"acao": "salvar", "id": str(arrumar.id), "nome": "Arrumar", "regra": {"quando": FEITO, "se": [], "entao": [AVISA]}})
+        self.assertGreater(Automacao.objects.get(id=arrumar.id).atualizada_em, arrumar.atualizada_em)
+        self.assertEqual(self.membro.get(self.url, {"historico": "todas"}).status_code, 404)
 
     def test_copia_do_quadro_leva_as_automacoes(self):
         self.criar(FEITO, faz("mover", grupo="g2"), nome="Arrumar", ativa=False)

@@ -218,6 +218,8 @@ class Quadro(models.Model):
     estado = models.CharField(max_length=10, choices=Estado, default=Estado.ATIVO, db_default="ativo")
     modelo_quadro = models.BooleanField(default=False, db_default=False)
     privado = models.BooleanField(default=False, db_default=False)  # só a lista de acesso e o dono da área veem
+    # fora do documento, que qualquer membro envia: só o planejamento muda. Ver orbita.dependencias.MODOS
+    dependencias = models.CharField(max_length=10, default="", db_default="", blank=True)
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     equipe = models.ForeignKey(Equipe, on_delete=models.CASCADE, related_name="quadros")
@@ -385,6 +387,7 @@ class Automacao(models.Model):
     ativa = models.BooleanField(default=True)
     ativada_em = models.DateTimeField(default=timezone.now)
     criada_em = models.DateTimeField(default=timezone.now, editable=False)
+    atualizada_em = models.DateTimeField(auto_now=True)
     criada_por = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
 
     class Meta:

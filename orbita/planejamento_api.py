@@ -87,6 +87,7 @@ def montar(quadro, status, base=None, versao=None):
         "pacotes": {k: rollup_json(v) | {"valor": None if v.valor is None else float(round(v.valor, 1))}
                     for k, v in calculo.pacotes(tarefas, resumo["real"].base, calendario).items()},
         "vinculos": vinculos_do_quadro(tarefas, calendario),
+        "dependencias": quadro.dependencias,
         "cpm": {
             "erro": r.erro, "avisos": r.avisos, "caminhos": r.caminhos,
             "fim": r.fim_do_projeto.isoformat() if r.fim_do_projeto else None,

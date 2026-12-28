@@ -79,6 +79,7 @@ CAMPOS = {
     "projeto_quadro": "Projeto do quadro",
     "tipo_quadro": "Tipo de quadro",
     "automacao": "Automação",
+    "dependencias": "Quando a data muda, quem depende",
 }
 
 

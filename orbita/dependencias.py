@@ -5,9 +5,11 @@ from django.core.exceptions import ValidationError
 
 from .avanco import consolidar_datas
 from .cronogramas import SEG_A_SEX
-from .status import cancelada
+from .status import cancelada, encerrada
 
 CAMPOS_DATA = ("inicio", "fim", "prazo")
+MODOS = {"": "Nenhuma", "flexivel": "Flexível", "restrito": "Restrito"}  # Quadro.dependencias
+VOLTAS = 10  # um subitem que anda muda o pacote dele, que pode mudar quem depende do pacote: mais que os níveis do quadro
 
 
 def ordenar_dependencias(tarefas):
@@ -115,6 +117,97 @@ def ajustar_dependencias(tarefas, calendario=SEG_A_SEX, somente=None):
         tarefa.update(inicio=novo_inicio.isoformat(), fim=novo_fim.isoformat())
     tarefas[:] = consolidar_datas(tarefas)
     return pendencias
+
+
+def alcance(tarefas, chaves):
+    """As tarefas, quem depende delas (direta ou indiretamente) e os pacotes cujas datas mudam junto."""
+    por_id, sucessoras = {t["id"]: t for t in tarefas}, {}
+    for t in tarefas:
+        for anterior in t.get("predecessoras", ()):
+            sucessoras.setdefault(anterior, []).append(t["id"])
+    vistas, fila = set(), list(chaves)
+    while fila:
+        atual = fila.pop()
+        if atual in vistas:
+            continue
+        vistas.add(atual)
+        fila.extend(sucessoras.get(atual, ()))
+        if pai := por_id[atual].get("pai"):
+            fila.append(pai)
+    return vistas
+
+
+def ajustar_em_cadeia(tarefas, alvos, calendario):
+    """(cópia com os vínculos dos `alvos` respeitados, pendências que o ajuste não resolve)."""
+    proposta, pendencias = [t.copy() for t in tarefas], []
+    for _ in range(VOLTAS):
+        anterior = [t.copy() for t in proposta]
+        pendencias = ajustar_dependencias(proposta, calendario, alvos)
+        if proposta == anterior:
+            break
+    return proposta, pendencias
+
+
+def _remarcada(antiga, tarefa):
+    """A edição mudou as datas da tarefa ou criou ou alterou um vínculo dela? Retirar um vínculo não conta."""
+    if antiga is None:
+        return bool(tarefa.get("inicio"))
+    if (antiga["inicio"], antiga["fim"]) != (tarefa["inicio"], tarefa["fim"]):
+        return True
+    return any(p not in antiga.get("predecessoras", ()) or vinculo_de(antiga, p) != vinculo_de(tarefa, p) for p in tarefa.get("predecessoras", ()))
+
+
+def manter_intervalo(antes, tarefas, editadas, calendario):
+    """Modo Restrito: quem depende anda os mesmos dias úteis que a predecessora, sempre contados das datas de `antes`.
+
+    Com várias predecessoras vale a que andou mais para a frente. O que a pessoa acabou de remarcar fica como ela deixou.
+    """
+    def andou(chave, tipo, por_id):
+        antiga, nova, ponta = antes.get(chave), por_id[chave], "fim" if tipo in ("TI", "TT") else "inicio"
+        if not antiga or not antiga[ponta] or not nova[ponta]:
+            return 0
+        return calendario.indice(date.fromisoformat(nova[ponta])) - calendario.indice(date.fromisoformat(antiga[ponta]))
+
+    pais = {t["pai"] for t in tarefas if t.get("pai")}
+    for _ in range(VOLTAS):
+        por_id, mudou = {t["id"]: t for t in tarefas}, False
+        for chave in ordenar_dependencias(tarefas):
+            t, antiga = por_id[chave], antes.get(chave)
+            vinculos = [(p, vinculo_de(t, p)[0]) for p in t.get("predecessoras", ()) if not cancelada(por_id[p])]
+            if not vinculos or antiga is None or chave in editadas or chave in pais or encerrada(t) or not (antiga["inicio"] and antiga["fim"]):
+                continue
+            passo = max(andou(p, tipo, por_id) for p, tipo in vinculos)
+            inicio, fim = antiga["inicio"], antiga["fim"]
+            if passo:
+                novo = calendario.data_do_indice(calendario.indice(calendario.dia_util(date.fromisoformat(inicio))) + passo)
+                inicio, fim = novo.isoformat(), calendario.ultimo_dia_util(novo, calendario.dias_uteis(inicio, fim) or 1).isoformat()
+            if (inicio, fim) != (t["inicio"], t["fim"]):
+                t.update({"prazo": fim} if t["prazo"] == t["fim"] else {}, inicio=inicio, fim=fim)
+                mudou = True
+        if not mudou:
+            break
+        tarefas[:] = consolidar_datas(tarefas)
+
+
+def acompanhar(antes, tarefas, modo, calendario, ignorar=()):
+    """As datas de quem depende do que acabou de mudar, no modo do quadro. Devolve (tarefas, ids que andaram sozinhos).
+
+    `antes`: as tarefas da versão anterior; `calendario`: função, chamada só se houver o que ajustar. Conflitos que já
+    existiam longe da mudança ficam como estão.
+    """
+    antigas, atuais = {t["id"]: t for t in antes}, consolidar_datas([t.copy() for t in tarefas])
+    editadas = {t["id"] for t in atuais if t["id"] not in ignorar and _remarcada(antigas.get(t["id"]), t)}
+    if not editadas or not any(t.get("predecessoras") for t in atuais):
+        return tarefas, set()
+    dias, proposta = calendario(), [t.copy() for t in atuais]
+    try:
+        if modo == "restrito":
+            manter_intervalo(antigas, proposta, editadas, dias)
+        proposta, _ = ajustar_em_cadeia(proposta, alcance(proposta, editadas), dias)
+    except OverflowError:  # datas fora do que o calendário suporta: a edição vale, o ajuste não
+        return tarefas, set()
+    sozinhas = {n["id"] for n, t in zip(proposta, atuais) if any(n[campo] != t[campo] for campo in CAMPOS_DATA)}
+    return (proposta, sozinhas) if sozinhas else (tarefas, set())
 
 
 def datas_alteradas(antes, depois):

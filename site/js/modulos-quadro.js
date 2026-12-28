@@ -530,6 +530,7 @@ window.criarModulosQuadro = function (ctx) {
       itens.push(op('opcoes', 'Editar opções e cores', 'lapis'));
     if (c.tipo === 'formula') itens.push(op('formula', 'Configurar fórmula', 'lapis'));
     if (c.tipo === 'botao') itens.push(op('botao', 'O que o botão faz', 'lapis'));
+    if (c.tipo === 'depende' && podeModo()) itens.push(op('dependencias', 'Datas de quem depende', 'elo'));
     if (conexoes.tem(c)) itens.push(op('conexao', c.tipo === 'itens' ? 'Escolher o quadro conectado' : 'Escolher a coluna espelhada', 'elo'));
     if (livre && c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
       itens.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
@@ -551,6 +552,7 @@ window.criarModulosQuadro = function (ctx) {
       if (acao === 'realce') return regras.abrirCores(b, c.id);
       if (acao === 'config') return cfg.configurar(b, c);
       if (acao === 'opcoes') return editarOpcoes(b, c);
+      if (acao === 'dependencias') return escolherModo(b);
       if (acao === 'tipo') return cfg.alterarTipo(b, c);
       if (acao === 'mover') return cfg.mover(b, c);
       if (acao === 'duplicar') return cfg.duplicar(b, c);
@@ -935,14 +937,51 @@ window.criarModulosQuadro = function (ctx) {
     };
   }
   /** Vínculos da tarefa: escolher de quem ela depende, o tipo e a defasagem. Cada mudança já fica salva e tem Desfazer. */
+  // ------------------------------------------------------------ o que as datas fazem quando a predecessora muda
+  const barra = (x, y, l, cor) => `<rect x="${x}" y="${y}" width="${l}" height="12" rx="3" fill="${cor}"/>`;
+  const seta = (x, y, x2, y2) => `<path d="M${x} ${y}H${x2 + 6}V${y2 - 5}" fill="none" stroke="#676879" stroke-width="1.5"/><path d="M${x2 + 2} ${y2 - 6}h8l-4 6Z" fill="#676879"/>`;
+  /** Antes (claro) e depois (cheio) de a primeira tarefa atrasar. */
+  const desenhoModo = (passo2, passo3) => `<svg viewBox="0 0 212 74" aria-hidden="true">${barra(4, 8, 50, '#c5dcfb')}${barra(34, 8, 50, '#0073ea')}
+    ${passo2 ? barra(72, 32, 36, '#fde2b8') : ''}${barra(72 + passo2, 32, 36, '#fdab3d')}${passo3 ? barra(144, 56, 34, '#fde2b8') : ''}${barra(144 + passo3, 56, 34, '#fdab3d')}
+    ${seta(84, 14, 76 + passo2, 32)}${seta(108 + passo2, 38, 148 + passo3, 56)}</svg>`;
+  const MODOS = [
+    ['flexivel', 'Flexível', 'As datas de quem depende só vão para a frente, e só o preciso para não ficar por cima.', desenhoModo(18, 0)],
+    ['restrito', 'Restrito', 'O intervalo entre as tarefas é mantido: quem depende anda os mesmos dias úteis, para a frente ou para trás.', desenhoModo(30, 30)],
+    ['', 'Nenhuma ação', 'As datas não mudam sozinhas. O conflito aparece em vermelho e você decide se ajusta.', ''],
+  ];
+  const modoAtual = () => plano.estado.dados?.dependencias || '';
+  const podeModo = () => ctx.podePlanejar && plano.disponivel && !!plano.estado.dados;
+  const nomeModo = () => MODOS.find(([id]) => id === modoAtual())[1];
+  function escolherModo(b) {
+    const el = abrirPop(b, {
+      tipo: 'dialog', rotulo: 'Dependências entre tarefas', classe: 'qm-editor qm-modos', focar: 'input:checked',
+      html: `<form><strong>Dependências entre tarefas</strong><p class="qm-nota">Quando a data de uma tarefa muda, o que acontece com as que dependem dela. Vale para o quadro todo.</p>
+        <div role="radiogroup" aria-label="Modo das dependências">${MODOS.map(([id, nome, texto, figura]) => `<label><input type="radio" name="modo" value="${id}"${id === modoAtual() ? ' checked' : ''}><span><b>${nome}</b><small>${texto}</small></span>${figura}</label>`).join('')}</div>
+        <p class="qm-nota">Vale das próximas mudanças em diante. Tarefas concluídas não andam, e as datas de uma tarefa com subitens continuam vindo deles.</p>
+        <p class="qm-feriados__erro" role="alert"></p>
+        <footer><button type="button" class="qd-btn qd-btn--sutil" data-cancelar>Cancelar</button><button type="submit" class="qd-btn qd-btn--primario">Salvar</button></footer></form>`,
+    });
+    const form = el.querySelector('form'), enviar = form.querySelector('[type=submit]');
+    form.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
+    form.onsubmit = async (e) => {
+      e.preventDefault();
+      if (enviar.disabled) return;
+      enviar.disabled = true;
+      const r = await plano.dependencias(form.elements.modo.value);
+      enviar.disabled = false;
+      if (r.ok) { if (el.isConnected) fecharPop(true); avisar(`Dependências: ${nomeModo()}.`); } else if (el.isConnected) form.querySelector('[role=alert]').textContent = r.erro; else avisar(r.erro);
+    };
+  }
   function editarVinculos(b, t) {
     const pode = ctx.podePlanejar;
+    const criadas = new Map(); // o quadro só se redesenha quando esta janela fecha; até lá, é daqui que vem a tarefa criada nela
+    const achar = (id) => tarefa(id) || criadas.get(id);
     let itens = vinculosDe(t), ajuste = [], pendencias = [], fila = Promise.resolve();
     if (!pode && !itens.length) return avisar('Os vínculos são definidos pelo planejamento.');
     const codigo = layout().colunas.find((c) => c.chave);
     const periodo = (x) => (x.inicio ? ctx.intervalo(x.inicio, x.fim) : 'sem cronograma');
     const linha = (v) => {
-      const x = tarefa(v.id), nome = esc(x.nome);
+      const x = achar(v.id), nome = esc(x.nome);
       const regra = pode
         ? `<select data-campo="tipo" aria-label="Tipo do vínculo com ${nome}">${Object.entries(TIPOS_VINCULO).map(([id, n]) => `<option value="${id}"${id === v.tipo ? ' selected' : ''}>${n} (${id})</option>`).join('')}</select>
            <label title="Dias úteis de espera; negativo adianta"><input type="number" data-campo="defasagem" min="-366" max="366" step="1" value="${v.defasagem}" aria-label="Defasagem em dias úteis do vínculo com ${nome}">dias</label>`
@@ -959,16 +998,20 @@ window.criarModulosQuadro = function (ctx) {
     const el = abrirPop(b, {
       tipo: 'dialog', rotulo: `Vínculos de ${t.nome}`, classe: 'qm-editor qm-vinculos', focar: pode ? '.qd-pessoa-busca' : 'button',
       html: `<strong>${esc(t.nome)} depende de</strong><ul data-itens></ul><div data-aviso></div>
-        ${pode ? `<input type="search" class="qd-pessoa-busca" maxlength="80" autocomplete="off" placeholder="Buscar tarefa para vincular" aria-label="Buscar tarefa para vincular"><div class="qm-vinculos__opcoes" data-livres></div><p class="qm-nota" data-nada hidden>Nenhuma tarefa encontrada.</p>` : ''}
+        ${pode ? `<input type="search" class="qd-pessoa-busca" maxlength="80" autocomplete="off" placeholder="Buscar tarefa para vincular" aria-label="Buscar tarefa para vincular"><div class="qm-vinculos__opcoes" data-livres></div><p class="qm-nota" data-nada hidden>Nenhuma tarefa encontrada.</p>
+          <button type="button" class="qd-btn qm-vinculos__nova" data-op="nova" data-criar hidden></button>
+          <p class="qm-vinculos__modo">Quando a data muda: <button type="button" data-op="modo">${esc(nomeModo())}</button></p>` : ''}
         <p class="qm-feriados__erro" role="alert" data-erro></p>`,
       aoAcao: (op, botao) => {
         if (op === 'tirar') {
           const id = botao.closest('li').dataset.id;
-          return mudar({ id, remover: true }, `“${tarefa(id).nome}” não é mais predecessora.`);
+          return mudar({ id, remover: true }, `“${achar(id).nome}” não é mais predecessora.`);
         }
         if (op === 'ajustar') return ajustar();
+        if (op === 'modo') return escolherModo(b);
+        if (op === 'nova') { const nova = busca.value.trim(); return mudar({ nova }, `“${nova}” foi criada, e esta tarefa depende dela.`); }
         const id = op.slice(2);
-        mudar({ id }, `Agora depende de “${tarefa(id).nome}”.`);
+        mudar({ id }, `Agora depende de “${achar(id).nome}”.`);
       },
     });
     const parte = (nome) => el.querySelector(`[data-${nome}]`), busca = el.querySelector('.qd-pessoa-busca');
@@ -976,17 +1019,20 @@ window.criarModulosQuadro = function (ctx) {
       const q = ctx.normalizar(busca.value), botoes = [...parte('livres').children];
       for (const x of botoes) x.hidden = !x.dataset.nome.includes(q);
       parte('nada').hidden = botoes.some((x) => !x.hidden);
+      const novo = busca.value.trim(), criar = parte('criar');
+      criar.hidden = !novo || [...dados().tarefas, ...criadas.values()].some((x) => ctx.normalizar(x.nome) === ctx.normalizar(novo));
+      criar.textContent = `+ Adicionar “${novo}” como nova tarefa`;
     }
     function pintarAviso() {
       for (const li of parte('itens').children) li.classList.toggle('is-conflito', !!itens.find((v) => v.id === li.dataset.id)?.conflito);
       const n = ajuste.length;
-      const mudam = ajuste.slice(0, 5).map((a) => tarefa(a.id) && `<li><b>${esc(tarefa(a.id).nome)}</b> ${esc(periodo(tarefa(a.id)))} → ${esc(periodo(a))}</li>`).filter(Boolean).join('');
+      const mudam = ajuste.slice(0, 5).map((a) => achar(a.id) && `<li><b>${esc(achar(a.id).nome)}</b> ${esc(periodo(achar(a.id)))} → ${esc(periodo(a))}</li>`).filter(Boolean).join('');
       parte('aviso').innerHTML = (n
         ? `<div class="qm-vinculos__ajuste" role="status"><p>Para respeitar os vínculos, ${n === 1 ? '1 tarefa muda' : `${n} tarefas mudam`} de data:</p><ul>${mudam}${n > 5 ? `<li>e mais ${n - 5}</li>` : ''}</ul>${pode ? '<button type="button" class="qd-btn qd-btn--primario" data-op="ajustar">Ajustar datas</button>' : ''}</div>` : '') +
         pendencias.slice(0, 5).map((p) => `<p class="qm-nota"><b>${esc(p.nome)}</b>: ${esc(p.motivo)}</p>`).join('');
     }
     function pintar() {
-      parte('itens').innerHTML = itens.filter((v) => tarefa(v.id)).map(linha).join('');
+      parte('itens').innerHTML = itens.filter((v) => achar(v.id)).map(linha).join('');
       if (pode) { parte('livres').innerHTML = opcoes(); filtrar(); }
       pintarAviso();
     }
@@ -994,19 +1040,20 @@ window.criarModulosQuadro = function (ctx) {
     function mudar(pedido, msg, soAviso = false) {
       fila = fila.then(async () => {
         const antes = itens.find((v) => v.id === pedido.id);
-        const volta = antes ? { id: antes.id, tipo: antes.tipo, defasagem: antes.defasagem } : { id: pedido.id, remover: true };
         const r = await plano.vinculos(t.id, pedido);
+        const volta = antes ? { id: antes.id, tipo: antes.tipo, defasagem: antes.defasagem } : { id: pedido.id || r.nova, remover: true };
         if (!r.ok) {
           if (!el.isConnected) return avisar(r.erro);
           pintar();
           parte('erro').textContent = r.erro;
           return;
         }
+        if (r.nova) criadas.set(r.nova, { id: r.nova, nome: pedido.nova });
         registrarDesfazer({
           msg, manter: true,
           desfazer: () => {
             plano.vinculos(t.id, volta).then((x) => { if (!x.ok) avisar(x.erro); });
-            return { msg: 'o vínculo voltou ao que era' };
+            return { msg: pedido.nova ? 'o vínculo foi retirado; a tarefa criada continua no quadro' : 'o vínculo voltou ao que era' };
           },
         });
         ({ itens, ajuste, pendencias } = r);
@@ -1037,13 +1084,13 @@ window.criarModulosQuadro = function (ctx) {
       const v = itens.find((x) => x.id === li.dataset.id), numero = li.querySelector('[data-campo="defasagem"]');
       if (!numero.checkValidity() || numero.value === '') { numero.value = v.defasagem; parte('erro').textContent = 'Use dias inteiros, de -366 a 366.'; return; }
       const novo = { id: v.id, tipo: li.querySelector('[data-campo="tipo"]').value, defasagem: Number(numero.value) };
-      mudar(novo, `Vínculo com “${tarefa(v.id).nome}” alterado.`, true);
+      mudar(novo, `Vínculo com “${achar(v.id).nome}” alterado.`, true);
     });
     el.addEventListener('keydown', (e) => {
       const passo = { ArrowDown: 1, ArrowUp: -1 }[e.key];
       if (e.key === 'Enter' && e.target === busca) {
         e.preventDefault();
-        if (busca.value.trim()) parte('livres').querySelector('button:not([hidden])')?.click();
+        if (busca.value.trim()) (parte('livres').querySelector('button:not([hidden])') || el.querySelector('[data-criar]:not([hidden])'))?.click();
       } else if (passo && (e.target === busca || e.target.closest('[data-livres]'))) {
         e.preventDefault();
         const pontos = [busca, ...parte('livres').querySelectorAll('button:not([hidden])')];

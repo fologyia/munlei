@@ -209,4 +209,27 @@
 .qm-vinculos__ajuste .qd-btn { justify-self:start; }
 .qm-vinculos [data-aviso] > .qm-nota { margin-bottom:12px; }
 .qm-vinculos [data-erro]:not(:empty) { margin:8px 0 0; }
+.quadro .qm-vinculos__nova { display:block; width:100%; height:auto; min-height:34px; margin-top:6px; padding:6px 12px; background:var(--c-primary); color:#fff; overflow-wrap:anywhere; white-space:normal; }
+.quadro .qm-vinculos__nova:hover { background:#0060b9; color:#fff; }
+.quadro .qm-vinculos__nova[hidden] { display:none; }
+.qm-vinculos__modo { margin:10px 0 0; padding-top:10px; border-top:1px solid var(--qd-linha); color:var(--qd-mudo); font-size:13px; }
+.quadro .qm-vinculos__modo button { padding:2px 4px; border:0; border-radius:4px; background:none; color:#0060b9; font:inherit; font-weight:500; cursor:pointer; }
+.quadro .qm-vinculos__modo button:hover { text-decoration:underline; }
+/* o que as datas de quem depende fazem quando a predecessora muda */
+.quadro .qm-modos { width:min(500px,calc(100vw - 16px)); }
+.qm-modos form { display:grid; gap:12px; }
+.qm-modos p { margin:0; }
+.qm-modos p:empty { display:none; }
+.qm-modos [role=radiogroup] { display:grid; gap:8px; }
+.qm-modos label { display:grid; grid-template-columns:auto 1fr 150px; gap:10px; align-items:center; min-height:72px; padding:10px 12px; border:1px solid var(--qd-linha-2); border-radius:8px; cursor:pointer; }
+.qm-modos label:has(:checked) { border-color:var(--c-primary); background:#f0f6ff; }
+.qm-modos label:has(:focus-visible) { outline:2px solid var(--c-primary); outline-offset:1px; }
+.qm-modos label > span { display:grid; gap:3px; }
+.qm-modos label:last-child > span { grid-column:2 / -1; }
+.qm-modos b { font-weight:600; }
+.qm-modos small { color:var(--qd-mudo); font-size:13px; line-height:1.4; }
+.qm-modos input { width:18px; height:18px; margin:0; accent-color:var(--c-primary); }
+.qm-modos svg { display:block; width:100%; }
+.qm-modos footer { display:flex; justify-content:flex-end; gap:8px; }
+@media (max-width:520px) { .qm-modos label { grid-template-columns:auto 1fr; } .qm-modos svg { grid-column:2; max-width:170px; } }
 

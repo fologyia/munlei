@@ -285,10 +285,15 @@ existiu permanece. Mencionar alguém numa resposta ou numa edição avisa essa p
 
 ### Automações
 
-Em **Automações**, no topo do quadro, quem planeja cria regras “quando isto acontecer, se a tarefa for assim, faça aquilo”.
-Há modelos prontos para começar.
+Em **Automações**, no topo do quadro, quem planeja cria regras “quando isto acontecer, então faça isto”.
 
-- **Quando:** uma coluna mudar, uma tarefa for criada, alguém receber a tarefa, todos os subitens terminarem, uma data
+- **Criar:** comece por um modelo pronto ou do zero. Cada parte da frase abre uma lista com busca.
+- **Gerir:** pesquise, filtre por ligadas, desligadas ou com problema, e ligue ou desligue cada uma. O menu **⋯** edita,
+  duplica, exclui e mostra o histórico dela; a aba **Histórico de execuções** mostra o do quadro inteiro.
+
+O que cabe numa regra:
+
+- **Quando:** uma coluna mudar (para qualquer valor, para um valor ou de um valor para outro), uma tarefa for criada, alguém receber a tarefa, todos os subitens terminarem, uma data
   chegar (até 60 dias antes ou depois) ou for um dia e horário (todo dia, dia útil, semana ou mês).
 - **Se:** até cinco condições sobre as colunas da tarefa.
 - **Então:** até cinco ações: mudar uma coluna, mover de grupo, mudar os responsáveis, definir uma data em dias corridos ou
@@ -442,11 +447,30 @@ Cada vínculo tem um tipo e uma defasagem em dias úteis (positiva ou negativa):
 término) e **IT** (início → término). A sucessora nunca começa/termina antes do
 limite imposto; com várias predecessoras vale a mais restritiva.
 
-As datas não mudam sozinhas. Quando elas não respeitam um vínculo, a célula e a
-seta ficam vermelhas, e a janela mostra quais tarefas mudam e para quando;
-**Ajustar datas** aplica. O ajuste só empurra datas para a frente, mantém a
-duração em dias úteis e não mexe em tarefas concluídas. Numa tarefa com subitens,
-as datas vêm deles, então o ajuste é feito nos subitens. Um vínculo que fecharia
+Se a tarefa que falta ainda não existe, digite o nome e use **+ Adicionar “nome”
+como nova tarefa**: ela nasce no mesmo grupo e já vinculada.
+
+O que acontece quando a data de uma tarefa muda é escolhido por quadro, em
+**Datas de quem depende** (menu da coluna Depende de) ou no pé da janela de
+vínculos. Só quem planeja escolhe:
+
+| Modo | O que faz |
+|---|---|
+| **Nenhuma ação** (padrão) | As datas não mudam sozinhas. O conflito fica em vermelho, a janela mostra quais tarefas mudam e para quando, e **Ajustar datas** aplica |
+| **Flexível** | Quem depende é empurrado para a frente, só o preciso para respeitar o vínculo |
+| **Restrito** | O intervalo é mantido: quem depende anda os mesmos dias úteis, para a frente ou para trás |
+
+As datas que andam sozinhas entram na mesma gravação e aparecem no Registro do
+quadro com o nome do modo. Só as tarefas que dependem da que mudou são tocadas;
+conflitos antigos em outras partes ficam como estavam. Importar planilha não
+move ninguém. **Desfazer** traz de volta a tarefa editada; no Restrito as outras
+voltam junto, pelo mesmo intervalo, e no Flexível elas ficam onde estão. Num
+quadro com a coluna Reprogramações, cada data que andou sozinha entra como
+reprogramação sem motivo informado.
+
+Em todos os casos a duração em dias úteis é mantida e tarefas concluídas não
+andam. Uma tarefa com subitens também não anda, porque as datas dela vêm deles: o
+conflito fica em vermelho até alguém ajustar os subitens. Um vínculo que fecharia
 um ciclo é recusado, também entre uma tarefa e o pacote em que ela está, e a
 falta de cronograma é avisada pelo nome da tarefa.
 

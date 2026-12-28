@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Count, Max, Q
+from django.db.models import Count, F, Max, Q
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -28,7 +28,7 @@ from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_us
 log = logging.getLogger("orbita.automacoes")
 AUTOMACAO = Sistema("Automação")
 MAX_POR_QUADRO = 50
-GUARDAR, PERIODO_USO, NO_HISTORICO = timedelta(days=90), timedelta(days=30), 40
+GUARDAR, PERIODO_USO, NO_HISTORICO, NO_HISTORICO_GERAL = timedelta(days=90), timedelta(days=30), 40, 100
 
 
 def nomes_da_equipe(equipe):
@@ -151,14 +151,15 @@ def retrato(quadro):
         except ValidationError as erro:
             problema = erro.messages[0]
         lista.append({"id": a.id, "nome": a.nome, "ativa": a.ativa, "regra": a.regra, "frase": partes, "problema": problema,
-                      "autor": a.criada_por.first_name if a.criada_por else "", "usos": a.usos, "falhas": a.falhas, "ultima": a.ultima})
+                      "autor": a.criada_por.first_name if a.criada_por else "", "usos": a.usos, "falhas": a.falhas, "ultima": a.ultima, "atualizada": a.atualizada_em})
     avisaveis = {str(p) for p in com_acesso(quadro)}
     return {"automacoes": lista, "limite": MAX_POR_QUADRO, "campos": [{"id": chave} | campo for chave, campo in existentes.items()],
             "pessoas": [[chave, nome, chave in avisaveis] for chave, nome in pessoas.items()]}
 
 
-def historico(automacao):
-    return {"historico": list(automacao.execucoes.values("em", "tarefa", "tarefa_nome", "resumo", "erro")[:NO_HISTORICO])}
+def historico(execucoes, quantas):
+    linhas = execucoes.order_by("-em", "-id").values("em", "tarefa", "tarefa_nome", "resumo", "erro", nome=F("automacao__nome"))
+    return {"historico": list(linhas[:quantas])}
 
 
 def em_palavras(partes):
@@ -224,7 +225,7 @@ def mudar(quadro, autor, dados):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def api_regras(request, quadro_id):
-    """GET: as automações do quadro e o que elas podem usar; com ?historico=<id>, as últimas vezes de uma. POST: salvar, ligar ou excluir."""
+    """GET: as automações do quadro e o que elas podem usar; com ?historico=<id>, as últimas vezes de uma, e com ?historico=todas, as do quadro. POST: salvar, ligar ou excluir."""
     if not request.user.is_authenticated:
         return api_login()
     base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
@@ -234,9 +235,11 @@ def api_regras(request, quadro_id):
             quadro = get_object_or_404(equipe.quadros, id=quadro_id)
             if request.method == "POST":
                 mudar(quadro, request.user, ler_json(request))
-            elif chave := request.GET.get("historico"):
+            elif (chave := request.GET.get("historico")) == "todas":
+                return JsonResponse(historico(ExecucaoAutomacao.objects.filter(automacao__quadro=quadro), NO_HISTORICO_GERAL))
+            elif chave:
                 try:
-                    return JsonResponse(historico(get_object_or_404(quadro.automacoes, id=UUID(chave))))
+                    return JsonResponse(historico(get_object_or_404(quadro.automacoes, id=UUID(chave)).execucoes, NO_HISTORICO))
                 except ValueError:
                     raise Http404 from None
             return JsonResponse(retrato(quadro))

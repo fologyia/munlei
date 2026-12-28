@@ -154,6 +154,10 @@ def _quando(quando, existentes, pessoas):
         limpo["campo"] = quando["campo"]
         if "valor" in quando and campo["tipo"] == ESCOLHA:
             limpo["valor"] = _opcao(quando["valor"], campo)
+        if "de" in quando and campo["tipo"] == ESCOLHA:
+            limpo["de"] = _opcao(quando["de"], campo)
+            if limpo["de"] == limpo.get("valor"):
+                raise ValidationError(f"{campo['nome']}: escolha dois valores diferentes.")
     elif tipo == "atribuida" and quando.get("pessoa"):
         if quando["pessoa"] not in pessoas:
             raise ValidationError("A pessoa usada nesta automação não faz mais parte da equipe.")
@@ -261,8 +265,9 @@ def frase_quando(q, existentes, pessoas):
     if tipo == "muda":
         campo = existentes[q["campo"]]
         if q["campo"] == "grupo":
-            return (f"a tarefa for para o grupo {rotulo(campo, q['valor'])}" if "valor" in q else "a tarefa mudar de grupo") + nivel
-        return f"{campo['nome']} mudar" + (f" para {rotulo(campo, q['valor'])}" if "valor" in q else "") + nivel
+            sair, ir = f"sair do grupo {rotulo(campo, q['de'])}" if "de" in q else "", f"for para o grupo {rotulo(campo, q['valor'])}" if "valor" in q else ""
+            return "a tarefa " + (" e ".join(filter(None, (sair, ir))) or "mudar de grupo") + nivel
+        return f"{campo['nome']} mudar" + (f" de {rotulo(campo, q['de'])}" if "de" in q else "") + (f" para {rotulo(campo, q['valor'])}" if "valor" in q else "") + nivel
     if tipo == "criada":
         return "uma tarefa for criada" + nivel
     if tipo == "atribuida":
@@ -372,8 +377,8 @@ def disparadas(quando, antes, depois):
             return quando["pessoa"] in novos if "pessoa" in quando else bool(novos)
         if antiga is None or antiga is t:
             return False
-        agora = valores(t, quando["campo"])
-        return agora != valores(antiga, quando["campo"]) and ("valor" not in quando or quando["valor"] in (agora or [""]))
+        era, agora = valores(antiga, quando["campo"]), valores(t, quando["campo"])
+        return era != agora and ("valor" not in quando or quando["valor"] in (agora or [""])) and ("de" not in quando or quando["de"] in (era or [""]))
 
     return [chave for chave, t in depois.items() if no_nivel(t, quando) and aconteceu(t)]
 
