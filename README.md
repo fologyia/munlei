@@ -802,8 +802,20 @@ pode executar `docker compose exec web python manage.py changepassword EMAIL`.
 Use `docker compose ps` e `docker compose logs web proxy` para acompanhar a
 inicialização.
 
-Antes de uma atualização, faça um backup e depois repita o build, a migração
-e a inicialização. Os volumes do PostgreSQL e do Caddy são persistentes.
+Para atualizar o servidor, rode na pasta do Órbita:
+
+```bash
+bash scripts/atualizar.sh
+```
+
+O script copia o banco, os arquivos e o `.env` para `../orbita-copias`, baixa a `main`, constrói,
+migra, sobe e confere se a página responde. Se algo falhar, volta à versão anterior. Ele para antes de
+mexer em qualquer coisa quando o servidor tem código que não está no GitHub. `--conferir` só mostra
+o que mudaria. `--agendar` passa a buscar a `main` a cada cinco minutos, e `--desagendar` desliga: com ele
+ligado, tudo o que entra na `main` vai para produção.
+
+Para fazer à mão, copie o banco e depois repita o build, a migração e a inicialização. Os volumes do
+PostgreSQL e do Caddy são persistentes.
 
 ```bash
 docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > orbita.dump
