@@ -38,7 +38,9 @@ window.criarModulosQuadro = function (ctx) {
     link: ['Link', '↗', '#3371bc'],
     quadro: ['Conectar quadros', '⊞', '#7664ba'],
     info: ['Resumo de anexos', 'ⓘ', '#00848f'],
+    previsto: ['% previsto', '◔', '#5b6b8c'],
     avanco: ['Avanço físico', '◔', '#00a36c'],
+    desvio: ['Desvio do previsto', '±', '#b35f00'],
     peso: ['Peso', '⚖', '#7e5bd6'],
     folga: ['Caminho crítico', '⚑', '#d83a52'],
     hh: ['Horas planejadas', '◷', '#3371bc'],
@@ -63,7 +65,7 @@ window.criarModulosQuadro = function (ctx) {
   const F = window.orbitaFormulas, X = window.orbitaColunas;
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
   const CALCULADAS = ['identificador', 'sequencia', 'progresso', 'criacao', 'atualizacao', 'espelho'];
-  const UNICAS = [...CALCULADAS, 'arquivos', 'avanco', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao', 'depende'];
+  const UNICAS = [...CALCULADAS, 'arquivos', 'previsto', 'avanco', 'desvio', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao', 'depende'];
   /* Farol de prazo, calculado no servidor pela data de hoje: [rótulo no filtro, texto da célula, cor, texto escuro?].
      A ordem é a da urgência e também a da ordenação da coluna. */
   const FAROL = {
@@ -128,6 +130,8 @@ window.criarModulosQuadro = function (ctx) {
   };
   const hora = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' h';
   const farolDe = (t) => plano.estado.dados?.farol?.[t.id] || null;
+  /** Quanto deveria estar pronto hoje, pelas datas: { valor, inicio, fim, origem }. */
+  const previstoDe = (t) => plano.estado.dados?.previstos?.[t.id] || null;
   const reprogramacoesDe = (t) => plano.estado.dados?.reprogramacoes?.tarefas?.[t.id] || null;
   const ligadoDe = (t) => (subitens(t).length ? null : plano.estado.dados?.ligados?.[t.id] || null);
   /** De quem a tarefa depende. O vínculo só existe no servidor; aqui ele chega com o planejamento. */
@@ -233,7 +237,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   /** Coluna que só algumas pessoas alteram, e esta não é uma delas (orbita/permissao_colunas.py). */
   const travada = (c) => !!c.editores && !ctx.podePlanejar && !c.editores.includes(EU);
-  const SEM_RESTRICAO = ['arquivos', 'realizado', 'depende', 'peso', 'hh', 'folga', 'eap', 'farol', 'reprogramacao', 'formula', 'info', 'botao',
+  const SEM_RESTRICAO = ['arquivos', 'realizado', 'depende', 'peso', 'hh', 'folga', 'eap', 'farol', 'previsto', 'desvio', 'reprogramacao', 'formula', 'info', 'botao',
     'reflexo', 'sequencia', 'progresso', 'espelho', 'criacao', 'atualizacao', 'votacao'];
   function quemEdita(b, c) {
     const pessoas = dados().pessoas.filter((p) => !p.sem_acesso);
@@ -803,6 +807,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   function celulaPlano(c, t) {
     const base = `data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
+    if (c.tipo === 'previsto' || c.tipo === 'desvio') return andamento.celula(c.tipo, t, base);
     if (c.tipo === 'avanco') {
       const pct = avancoDe(t);
       const pacote = subitens(t).length ? pacoteDe(t) : null;
@@ -864,44 +869,12 @@ window.criarModulosQuadro = function (ctx) {
     if (n?.violada) dica += '. As datas atuais violam um vínculo.';
     return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ` ${ico('alerta')}` : ''}</button>`;
   }
-  const etapas = window.criarEtapasQuadro?.(ctx, { subitens: (t) => subitens(t), avancoDe: (t) => avancoDe(t), pacoteDe: (t) => pacoteDe(t) });
+  const etapas = window.criarEtapasQuadro?.(ctx);
   const podeEtapas = (t) => !!etapas && ctx.podePlanejar && plano.disponivel && !['feito', 'cancelado'].includes(t.status) && !ligadoDe(t);
-  function editarAvanco(b, t) {
-    if (subitens(t).length) return etapas ? etapas.ver(b, t) : avisar('O avanço desta tarefa é calculado pelos subitens. Atualize cada subitem.');
-    if (t.status === 'feito') return avisar('Tarefa concluída conta como 100%. Mude o status para editar o avanço.');
-    if (t.status === 'cancelado') return avisar('Tarefa cancelada fica fora do avanço. Mude o status para editar.');
-    if (ligadoDe(t)) return ligarAvanco(b, t);
-    const atual = Number.isInteger(t.avanco) ? t.avanco : avancoDe(t) ?? 0;
-    const marcos = [[0, 'Não iniciado'], [10, 'Requisitos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
-      [80, 'Detalhamento concluído'], [90, 'Verificado'], [95, 'Emitido para aprovação'], [100, 'Aprovado']];
-    const html = `<div class="qm-avanco-pop"><p class="qm-avanco-pop__titulo">Avanço físico de <strong>${esc(t.nome)}</strong></p>
-      <div class="qm-avanco-pop__linha"><input type="range" min="0" max="100" step="5" value="${atual}" aria-label="Avanço em %" data-faixa>
-      <label class="qm-avanco-pop__num"><input type="number" min="0" max="100" step="1" value="${atual}" aria-label="Avanço exato em %" data-num>%</label></div>
-      <div class="qm-avanco-pop__marcos" role="group" aria-label="Marcos de medição">${marcos.map(([v, n]) => `<button type="button" data-op="m:${v}" title="${esc(n)}">${v}%</button>`).join('')}</div>
-      <div class="qm-avanco-pop__acoes"><button type="button" class="qd-btn" data-op="limpar">Sem % (N/D)</button><button type="button" class="qd-btn qd-btn--primario" data-op="salvar">Salvar</button></div>
-      <p class="qm-avanco-pop__nota">O avanço é físico: não depende das horas gastas.</p>
-      ${ctx.podePlanejar && plano.disponivel ? `<div class="qm-avanco-pop__origem"><span>Ou, em vez de informar à mão:</span>${podeEtapas(t) ? '<button type="button" class="qd-link" data-op="etapas">Medir por etapas (projetista, CEDOC…)</button>' : ''}
-        <button type="button" class="qd-link" data-op="ligar">Trazer do cronograma de outro quadro</button></div>` : ''}</div>`;
-    const el = abrirPop(b, { tipo: 'dialog', rotulo: `Avanço de ${t.nome}`, classe: 'qm-pop-avanco', html, focar: '[data-faixa]',
-      aoAcao: (op) => {
-        if (op.startsWith('m:')) return sincronizar(Number(op.slice(2)));
-        if (op === 'ligar') return ligarAvanco(b, t);
-        if (op === 'etapas') return etapas.criar(b, t);
-        if (op === 'limpar') delete t.avanco;
-        else {
-          const n = Number(el.querySelector('[data-num]').value);
-          if (!Number.isInteger(n) || n < 0 || n > 100) return avisar('Use um número inteiro de 0 a 100.');
-          t.avanco = n;
-        }
-        concluir(b.dataset.k);
-        anunciar(op === 'limpar' ? 'Avanço removido.' : `Avanço de ${t.nome}: ${t.avanco}%.`);
-      } });
-    const faixa = el.querySelector('[data-faixa]'), num = el.querySelector('[data-num]');
-    function sincronizar(v) { faixa.value = num.value = v; }
-    faixa.oninput = () => (num.value = faixa.value);
-    num.oninput = () => (faixa.value = num.value);
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); el.querySelector('[data-op="salvar"]').click(); } });
-  }
+  const andamento = window.criarAndamentoQuadro(ctx, {
+    coluna, colunas: () => layout().colunas, travada, etiquetas, categoria, subitens, folhasDe, avancoDe, pacoteDe, previstoDe, ligadoDe, podeEtapas, etapas,
+    datasDosSubitens: ctx.datasDosSubitens, ligarAvanco: (b, t) => ligarAvanco(b, t),
+  });
   /** O avanço vem de uma linha do cronograma em outro quadro; o servidor recalcula a cada gravação. */
   function ligarAvanco(b, t) {
     const v = ligadoDe(t);
@@ -1500,6 +1473,8 @@ window.criarModulosQuadro = function (ctx) {
       case 'peso': return soma(lista.map((t) => t.peso));
       case 'check':
         return lista.length ? `<span class="qd-sum-num"><span><strong>${lista.filter((t) => valor(c, t)).length}</strong> / ${lista.length}</span></span>` : '';
+      case 'desvio':
+        return bateria(Object.entries(andamento.FAIXAS).flatMap(([k, [, nome, cor]]) => lista.filter((t) => { const d = andamento.desvioDe(t); return d !== null && andamento.faixa(d) === k; }).map(() => [nome, cor])));
       case 'farol':
         return bateria(Object.keys(FAROL).flatMap((k) => lista.filter((t) => farolDe(t)?.[0] === k).map(() => [FAROL[k][0], FAROL[k][2]])));
       case 'lista':
@@ -1540,6 +1515,8 @@ window.criarModulosQuadro = function (ctx) {
       case 'semana': return dataValida(v) ? dataBR(v) : v;
       case 'arquivos': return n((arquivos?.rotulo(t.id, t.nome).quantidade || 0) + (t.referencias?.length || 0) || null);
       case 'avanco': return avancoDe(t) === null ? '' : `${n(avancoDe(t))}%`;
+      case 'previsto': { const p = previstoDe(t)?.valor; return p == null ? '' : `${n(p)}%`; }
+      case 'desvio': { const d = andamento.desvioDe(t); return d === null ? '' : `${n(d)}%`; }
       case 'peso': return n(t.peso);
       case 'hh': return n(horasPlanejadas(t));
       case 'realizado': return n(horasApontadas(t) || null);
@@ -1624,7 +1601,8 @@ window.criarModulosQuadro = function (ctx) {
     if (extras.editar(b, c, t, valor(c, t), ev)) return;
     if (conexoes.tem(c)) return conexoes.editar(b, c, t);
     if (c.tipo === 'formula') return configurarFormula(b, c);
-    if (c.tipo === 'avanco') return editarAvanco(b, t);
+    if (['previsto', 'desvio'].includes(c.tipo) || (c.tipo === 'avanco' && !ligadoDe(t))) return andamento.abrir(b, t);
+    if (c.tipo === 'avanco') return ligarAvanco(b, t);
     if (c.tipo === 'folga') return abrirTipo('gantt');
     if (c.tipo === 'realizado') return apontarHoras(b, t);
     if (c.tipo === 'farol') return explicarFarol(b, t);
@@ -1732,6 +1710,8 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'status') return ctx.etiquetaStatus(t);
     if (CALCULADAS.includes(id)) return calculada(id, t).texto;
     if (id === 'avanco') return String(avancoDe(t) ?? '');
+    if (id === 'previsto') return String(previstoDe(t)?.valor ?? '');
+    if (id === 'desvio') return String(andamento.desvioDe(t) ?? '');
     if (id === 'eap') return eap(t);
     if (id === 'farol') return farolDe(t)?.[0] || '';
     if (id === 'reprogramacao') { const r = reprogramacoesDe(t); return !r ? '' : r.pendentes ? 'pendente' : 'informado'; }
@@ -1754,7 +1734,8 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'depende') return tarefa(v)?.nome || v;
     if (coluna(id)?.tipo === 'semana' && dataValida(v)) return semanaBR(v);
     if (dataValida(v)) return ctx.curta(v);
-    if (id === 'avanco') return `${v}%`;
+    if (id === 'avanco' || id === 'previsto') return `${v}%`;
+    if (id === 'desvio') return andamento.sinal(Number(v));
     if (id === 'hh' || id === 'realizado') return hora(Number(v));
     const c = coluna(id);
     if (c?.tipo === 'formula') return Number.isFinite(Number(v)) ? X.formatarNumero(c, v) : v;
@@ -1875,7 +1856,7 @@ window.criarModulosQuadro = function (ctx) {
       }
       if (c?.tipo === 'reprogramacao') return reprogramacoesDe(t)?.n || 0;
       const v = valorCampo(t, id);
-      if (['avanco', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
+      if (['avanco', 'previsto', 'desvio', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
       return rotuloCampo(id, v);
     };
     if (!regras.length) return ts;
@@ -2177,6 +2158,9 @@ window.criarModulosQuadro = function (ctx) {
       case 'valor':
         editarValor(b, c, tarefa(b.dataset.tarefa), e);
         break;
+      case 'andamento':
+        andamento.abrir(b, tarefa(b.dataset.tarefa));
+        break;
       case 'cronometro':
         extras.cronometro(b, c, tarefa(b.dataset.tarefa));
         break;
@@ -2318,6 +2302,7 @@ window.criarModulosQuadro = function (ctx) {
     travada,
     etapas,
     podeEtapas,
+    andamento,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,
     ordenarPorAlca: cfg.ordenarPorAlca,

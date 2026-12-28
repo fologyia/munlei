@@ -4,6 +4,7 @@ Alimenta as colunas e abas interativas do quadro (site/js/planejamento-quadro.js
 """
 import json
 from datetime import date
+from decimal import Decimal
 
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -20,7 +21,7 @@ from .farol import farol
 from .feriados import calendario_da_equipe, feriados_json
 from .horas import resumo_horas
 from .models import LinhaBase, MedicaoAvanco, Quadro
-from .reprogramacoes import resumo_reprogramacoes
+from .reprogramacoes import primeiros_terminos, resumo_reprogramacoes
 from .vinculos_avanco import vinculos_json
 from .vinculos_quadro import vinculos_do_quadro
 from .views import contexto_equipe, equipe_do_usuario, pessoas_da_equipe
@@ -59,6 +60,7 @@ def montar(quadro, status, base=None, versao=None):
     itens = escolhida.itens if escolhida else None
     resumo = calculo.resumo(tarefas, itens, status, base, calendario)
     r = cpm.calcular(tarefas, calendario)
+    consolidados = calculo.pacotes(tarefas, base, calendario, resumo["real"].base)
     curva = {"base": None, "previsto": [], "real": []}
     if itens:
         datados = [i for i in itens if i.get("inicio") and i.get("fim")]
@@ -85,7 +87,11 @@ def montar(quadro, status, base=None, versao=None):
         },
         "avancos": {t["id"]: numero(calculo.avanco_da_tarefa(t)) for t in tarefas},
         "pacotes": {k: rollup_json(v) | {"valor": None if v.valor is None else float(round(v.valor, 1))}
-                    for k, v in calculo.pacotes(tarefas, resumo["real"].base, calendario).items()},
+                    for k, v in consolidados.items()},
+        # como o farol, sempre para hoje e pela última linha de base, mesmo com outra data ou versão na tela
+        "previstos": {k: v | {"valor": None if v["valor"] is None else int(v["valor"] + Decimal("0.5"))}
+                      for k, v in calculo.previstos(tarefas, hoje, versoes[0].itens if versoes else None, primeiros_terminos(quadro),
+                                                    consolidados, calendario).items()},
         "vinculos": vinculos_do_quadro(tarefas, calendario),
         "dependencias": quadro.dependencias,
         "cpm": {

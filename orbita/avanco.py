@@ -36,14 +36,20 @@ def descendentes(tarefas, chave):
     return achadas
 
 
-def pacotes(tarefas, base=None, calendario=SEG_A_SEX):
-    """Avanço consolidado de cada tarefa com subitens, só com as folhas dela (id → Rollup)."""
+def pacotes(tarefas, base=None, calendario=SEG_A_SEX, preferida=None):
+    """Avanço consolidado de cada tarefa com subitens, só com as folhas dela (id → Rollup).
+
+    `base` foi escolhida por alguém e vale para todas. Sem ela, quem tem peso em todas as etapas usa o peso, mesmo que o
+    resto do quadro só tenha duração; as outras seguem a `preferida` (a do quadro inteiro).
+    """
     leves = {t["id"] for t in folhas(tarefas)}
     resultado = {}
     for t in tarefas:
         if t["id"] not in leves:
             suas = [f for f in descendentes(tarefas, t["id"]) if f["id"] in leves]
-            resultado[t["id"]] = rollup(suas, {f["id"]: avanco_da_tarefa(f) for f in suas}, base, calendario)
+            ativas = [f for f in suas if not cancelada(f)]
+            propria = base or ("peso" if escolher_base(ativas, None, calendario) == "peso" else preferida)
+            resultado[t["id"]] = rollup(suas, {f["id"]: avanco_da_tarefa(f) for f in suas}, propria, calendario)
     return resultado
 
 
@@ -151,6 +157,63 @@ def previsto_na_data(item, status, calendario=SEG_A_SEX):
     total = calendario.dias_uteis(inicio, fim) or 1
     decorrido = calendario.dias_uteis(inicio, status.isoformat()) or 0
     return Decimal(100) * min(decorrido, total) / total
+
+
+def periodo_combinado(tarefa, item_base=None, originais=None):
+    """(início, fim, origem) contra o qual o avanço é cobrado; None sem datas.
+
+    Vale a linha de base; sem ela, o prazo original, para uma previsão empurrada não esconder o atraso. Numa etapa que
+    andou junto com a predecessora o prazo também andou: aí vale o primeiro término, guardado nas reprogramações.
+    """
+    if item_base and item_base.get("inicio") and item_base.get("fim"):
+        return item_base["inicio"], item_base["fim"], "linha_base"
+    inicio, fim, prazo = (tarefa.get(k) or "" for k in ("inicio", "fim", "prazo"))
+    if not inicio:
+        return None
+    if prazo and prazo != fim:
+        fim, origem = prazo, "prazo"
+    elif tarefa.get("pai") and tarefa["id"] in (originais or {}):
+        fim, origem = originais[tarefa["id"]], "original"
+    else:
+        origem = "prazo" if prazo else "previsao"
+    return min(inicio, fim), fim, origem
+
+
+def previstos(tarefas, hoje, itens_base=None, originais=None, consolidados=None, calendario=SEG_A_SEX):
+    """O que cada tarefa deveria ter pronto em `hoje`: id → {valor, inicio, fim, origem}; valor None = sem como cobrar.
+
+    Com etapas datadas, é a soma delas, com os mesmos pesos do avanço real; faltando data em alguma, vale o período da
+    própria tarefa. Etapa já concluída que nunca teve data não adianta nem atrasa: conta como prevista.
+    """
+    base, consolidados = {i["id"]: i for i in itens_base or ()}, consolidados or {}
+    leves, resultado = {t["id"] for t in folhas(tarefas)}, {}
+    vazio = {"valor": None, "inicio": "", "fim": "", "origem": ""}
+
+    def proprio(t):
+        periodo = None if cancelada(t) else periodo_combinado(t, base.get(t["id"]), originais)
+        if not periodo:
+            return vazio
+        inicio, fim, origem = periodo
+        return {"valor": previsto_na_data({"inicio": inicio, "fim": fim}, hoje, calendario), "inicio": inicio, "fim": fim, "origem": origem}
+
+    for t in tarefas:
+        if t["id"] in leves:
+            resultado[t["id"]] = proprio(t)
+    for t in tarefas:
+        if t["id"] in leves:
+            continue
+        resultado[t["id"]] = proprio(t)
+        if cancelada(t):
+            continue
+        suas = [f for f in descendentes(tarefas, t["id"]) if f["id"] in leves and not cancelada(f)]
+        valores = {f["id"]: Decimal(100) if resultado[f["id"]]["valor"] is None and f["status"] == "feito" else resultado[f["id"]]["valor"] for f in suas}
+        datadas = [resultado[f["id"]] for f in suas if resultado[f["id"]]["valor"] is not None]
+        pacote = consolidados.get(t["id"])
+        if datadas and None not in valores.values() and pacote and pacote.base:
+            soma = rollup(suas, valores, pacote.base, calendario).valor
+            if soma is not None:
+                resultado[t["id"]] = {"valor": soma, "inicio": min(d["inicio"] for d in datadas), "fim": max(d["fim"] for d in datadas), "origem": "etapas"}
+    return resultado
 
 
 def instantaneo(tarefas):

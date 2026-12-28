@@ -46,7 +46,7 @@ def tarefas_json(documento, base, calendario, ligadas):
     tarefas = documento["tarefas"]
     leves = {t["id"] for t in folhas(tarefas)}
     no_escopo = [t for t in tarefas if t["id"] in leves and not cancelada(t)]
-    consolidados = pacotes(tarefas, escolher_base(no_escopo, None, calendario), calendario)
+    consolidados = pacotes(tarefas, None, calendario, escolher_base(no_escopo, None, calendario))
     nos, vinculos = cpm.calcular(tarefas, calendario).nos, vinculos_do_quadro(tarefas, calendario)
     dos_subitens = com_datas_dos_subitens(tarefas, leves)
     resultado = []

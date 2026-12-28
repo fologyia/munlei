@@ -211,8 +211,31 @@ concluídas. Etapa em andamento sem % informado conta como 0%.
 
 Com data de início, as etapas ficam em sequência, em dias úteis, ligadas uma à
 outra, e as datas da linha passam a vir delas. Sem data, só o avanço é acompanhado.
-Clicar no avanço de uma linha com etapas mostra quanto falta em cada uma. Ao retirar
-as etapas, volta a valer o avanço informado antes.
+Clicar no avanço de uma linha com etapas abre a lista delas, para marcar cada uma como
+a fazer, fazendo ou pronta. Ao retirar as etapas, volta a valer o avanço informado antes.
+
+#### Previsto, real e desvio
+
+As colunas **% previsto** e **Desvio** dizem quanto cada linha deveria ter hoje e a
+diferença para o % real. Já vêm na Carteira de OS e podem ser acrescentadas a qualquer
+quadro em **+ Coluna**.
+
+- O **previsto** cresce por igual, em dias úteis, do início até o prazo original. Se
+  houver linha de base, valem as datas dela. Empurrar a previsão atual não diminui o
+  previsto. Numa linha com etapas, ele é a soma das etapas, com o peso de cada uma.
+- O **desvio** é o real menos o previsto: vermelho a partir de 10 pontos abaixo, amarelo
+  a partir de 5, verde dentro do previsto e azul a partir de 5 pontos à frente.
+- Sem início e prazo não há previsto: a célula mostra **Definir datas**.
+
+Clicar em qualquer uma das três colunas abre a janela **Andamento**, com as datas e o %
+da tarefa. Cada clique já grava e pode ser desfeito, o status acompanha o %, e as setas
+passam para a próxima tarefa em aberto. Em **Tarefas atribuídas a mim**, uma faixa
+mostra quantas tarefas da pessoa estão abaixo do previsto ou sem data ou %, e o botão
+**Preencher o que falta** começa pela primeira delas. Quem executa preenche as próprias
+datas e o %, desde que a coluna não esteja restrita em **Quem edita esta coluna**.
+
+Aplique `python manage.py migrate` (`0034`), que acrescenta as duas colunas às carteiras
+que já existem.
 
 O **Calendário** da equipe reúne as tarefas de todos os quadros, em calendário
 (mês ou semana) ou **Gantt**. Clique num dia para criar uma tarefa, arraste para

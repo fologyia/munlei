@@ -65,6 +65,7 @@ no servidor, com permissão e coberto por teste.
 | Colunas de contato, valor, tempo, votação e botão | Feito | |
 | Tarefas atribuídas a mim | Feito | Visualização com a regra “Eu”; cada pessoa vê as próprias tarefas |
 | Avanço por etapas (marcos) do projeto | Feito | Molde aplicado à linha da carteira; peso ou duração de cada etapa |
+| Previsto, real e desvio por linha | Feito | Previsto linear em dias úteis até o prazo original ou a linha de base; os marcos de 0 a 100% são fixos |
 | Tarefas que se repetem | Feito | Ao concluir ou no dia do prazo; o segundo modo depende do serviço `avisos` |
 | Mover ou copiar para outro quadro | Feito | Desfazer é recusado se as tarefas mudaram no destino |
 | Cores por condição e filtro avançado salvo | Feito | |

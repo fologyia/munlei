@@ -100,20 +100,105 @@
 .qm-horas-pessoas .qm-barras>div { grid-template-columns:minmax(80px,180px) 1fr auto; }
 .qm-horas-pessoas .qm-barras b { white-space:nowrap; }
 
-/* ---------- popover de avanço ---------- */
-.qm-pop-avanco { width:min(340px,92vw); padding:14px; }
-.qm-avanco-pop { display:grid; gap:12px; }
-.qm-avanco-pop__titulo { margin:0; font-size:14px; }
-.qm-avanco-pop__linha { display:flex; align-items:center; gap:10px; }
-.qm-avanco-pop__linha input[type=range] { flex:1; accent-color:var(--s-done); }
-.qm-avanco-pop__num { display:flex; align-items:center; gap:2px; font-weight:600; }
-.qm-avanco-pop__num input { width:58px; padding:4px 6px; border:1px solid var(--qd-linha); border-radius:4px; text-align:right; }
+/* ---------- andamento: previsto, real e desvio ---------- */
+.an-previsto .qm-avanco__trilho i { background:#9aa5c0; }
+.qm-cel.an-convite { width:100%; height:100%; font-size:13px; color:#0060b9; text-align:center; }
+.qm-cel.an-convite:hover { text-decoration:underline; }
+.qm-cel.an-convite.is-feita { color:var(--qd-mudo); }
+.an-desvio { display:grid; place-items:center; width:100%; height:100%; }
+.an-selo { min-width:62px; padding:3px 10px; border-radius:12px; background:var(--faixa); color:#fff; font-size:13px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
+.an-selo.is-escuro { color:#1f2333; }
+.an-desvio:hover .an-selo { box-shadow:0 0 0 2px #cce5ff; }
+
+.an-minha { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; width:100%; padding:10px 14px; border:1px solid var(--qd-linha); border-radius:8px; background:#f7f9ff; font-size:14px; }
+.an-minha span::before { content:""; display:inline-block; width:8px; height:8px; margin-right:7px; border-radius:50%; background:#9aa5c0; }
+.an-minha .is-abaixo::before { background:var(--s-stuck); }
+.an-minha .is-falta::before { background:#fdab3d; }
+.an-minha .qd-btn { margin-left:auto; }
+
+/* fica no mesmo lugar ao passar de uma tarefa para outra, com a tabela à vista ao lado */
+.quadro .an-janela { position:fixed !important; top:72px !important; right:16px; left:auto !important; z-index:60; display:flex; flex-direction:column; width:min(440px,calc(100vw - 16px)); max-height:calc(100dvh - 88px); padding:0; overflow:hidden; border-radius:12px; }
+.an-topo { display:flex; align-items:center; gap:8px; padding:14px 12px 12px 18px; border-bottom:1px solid var(--qd-linha); }
+.an-topo__nome { flex:1; min-width:0; }
+.an-topo__nome small { display:block; color:var(--qd-mudo); font-size:12px; }
+.an-topo__nome strong { display:block; overflow:hidden; font-size:16px; line-height:1.3; text-overflow:ellipsis; white-space:nowrap; }
+.an-topo__ir { display:flex; align-items:center; gap:2px; color:var(--qd-mudo); font-size:12px; white-space:nowrap; }
+.quadro .an-topo .qd-ibtn { width:30px; height:30px; font-size:20px; line-height:1; }
+.an-topo .qd-ibtn:disabled { opacity:.35; }
+.an-corpo { display:grid; gap:18px; padding:16px 18px 18px; overflow:auto; overscroll-behavior:contain; }
+.an-corpo > :empty { display:none; }
+.an-corpo h4 { display:flex; align-items:baseline; gap:8px; margin:0 0 8px; font-size:14px; font-weight:600; }
+.an-corpo h4 small { color:var(--qd-mudo); font-weight:400; }
+.an-corpo h4 .qd-link { margin-left:auto; font-size:13px; font-weight:400; }
+.an-corpo .qm-nota, .an-corpo .qm-feriados__erro { margin:6px 0 0; }
+.an-corpo [data-nota]:empty { display:none; }
+.an-resumo { --an:#9aa5c0; --an-fundo:#f5f6f8; padding:14px 16px; border-radius:10px; background:var(--an-fundo); }
+.an-resumo[data-faixa=atrasado] { --an:var(--s-stuck); --an-fundo:#fdeff1; }
+.an-resumo[data-faixa=atencao] { --an:#fdab3d; --an-fundo:#fff6e8; }
+.an-resumo[data-faixa=certo] { --an:var(--s-done); --an-fundo:#eafaf2; }
+.an-resumo[data-faixa=adiantado] { --an:#0073ea; --an-fundo:#eaf3ff; }
+.an-resumo[aria-busy=true] dl { opacity:.5; }
+.an-resumo dl { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:0; transition:opacity .15s; }
+.an-resumo dt { color:var(--qd-mudo); font-size:12px; }
+.an-resumo dd { margin:0; font-size:24px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums; }
+.an-resumo__desvio dd { width:max-content; padding-bottom:1px; border-bottom:4px solid var(--an); }
+.an-resumo p { margin:10px 0 0; font-size:14px; font-weight:500; }
+.an-resumo small { display:block; margin-top:2px; color:var(--qd-mudo); font-size:12px; }
+.an-barra { position:relative; height:10px; margin-top:14px; border-radius:5px; background:#dfe3ec; }
+.an-barra i { display:block; height:100%; border-radius:5px; background:var(--an); transition:width .25s ease; }
+.an-barra span { position:absolute; top:-4px; width:3px; height:18px; margin-left:-1px; border-radius:2px; background:#323443; }
+.an-datas { display:grid; grid-template-columns:repeat(auto-fit,minmax(122px,1fr)); gap:10px; }
+.an-datas label { display:grid; gap:4px; color:var(--qd-mudo); font-size:12px; }
+.an-datas input { width:100%; height:36px; padding:0 8px; border:1px solid var(--qd-linha); border-radius:6px; background:#fff; color:var(--qd-texto); font:inherit; font-size:13px; }
+.an-datas input:disabled { background:#f5f6f8; color:var(--qd-mudo); }
+.an-datas .is-falta input { border-color:#fdab3d; box-shadow:0 0 0 2px #ffe9cc; }
+.an-motivo { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding:10px 12px; border-radius:8px; background:#fff6e8; font-size:13px; }
+.an-motivo span { width:100%; font-weight:500; }
+.an-motivo button { padding:4px 11px; border:1px solid #e4c796; border-radius:14px; background:#fff; font-size:13px; }
+.an-motivo button:hover { border-color:var(--c-primary); color:#0060b9; }
+.an-marcos { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.an-marcos button { display:flex; align-items:center; gap:8px; min-height:40px; padding:5px 10px; border:1px solid var(--qd-linha); border-radius:8px; background:#fff; font-size:13px; line-height:1.2; text-align:left; }
+.an-marcos b { min-width:38px; font-variant-numeric:tabular-nums; }
+.an-marcos button:hover:not(:disabled) { border-color:var(--c-primary); }
+.an-marcos .is-passada { border-color:#bfe9d5; background:#f1fbf6; }
+.an-marcos [aria-pressed=true] { border-color:#037f4c; background:#dff6ea; box-shadow:inset 0 0 0 1px #037f4c; }
+.an-exato { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:10px; font-size:13px; }
+.an-janela input[type=number] { width:56px; height:30px; padding:0 6px; border:1px solid var(--qd-linha); border-radius:6px; background:#fff; font:inherit; text-align:right; }
+.an-etapas { margin:0; padding:0; list-style:none; }
+.an-fase { padding:12px 0 4px; color:var(--qd-mudo); font-size:12px; font-weight:600; }
+.an-etapa { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; padding:9px 0; border-bottom:1px solid var(--qd-linha); font-size:14px; }
+.an-etapa__nome { flex:1 1 150px; min-width:0; overflow-wrap:anywhere; }
+.an-etapa.is-minha .an-etapa__nome { font-weight:600; }
+.an-etapa.is-feita .an-etapa__nome { color:var(--qd-mudo); }
+.an-etapa small { display:block; color:var(--qd-mudo); font-size:12px; font-weight:400; }
+.an-etapa small b { color:#b3203a; font-weight:500; }
+.an-etapa__controle, .an-unica { display:grid; justify-items:end; gap:6px; }
+.an-unica { justify-items:start; }
+.an-seg { display:inline-flex; border:1px solid var(--qd-linha); border-radius:8px; overflow:hidden; background:#fff; }
+.an-seg button { padding:6px 10px; border-left:1px solid var(--qd-linha); font-size:13px; white-space:nowrap; }
+.an-seg button:first-child { border-left:0; }
+.an-seg button:hover:not(:disabled) { background:#f0f5ff; }
+.an-seg [aria-pressed=true] { background:#e6e9ef; font-weight:600; }
+.an-seg [data-v=andamento][aria-pressed=true] { background:#ffe3b8; }
+.an-seg [data-v="100"][aria-pressed=true] { background:#c4f0da; }
+.an-quanto { display:flex; align-items:center; gap:4px; font-size:13px; }
+.an-quanto button { padding:4px 9px; border:1px solid var(--qd-linha); border-radius:12px; background:#fff; font-size:12px; }
+.an-quanto [aria-pressed=true] { border-color:#c98a2b; background:#fff0d9; font-weight:600; }
+.an-janela button:disabled, .an-janela input:disabled { cursor:not-allowed; }
+.an-seg button:disabled, .an-marcos button:disabled, .an-quanto button:disabled { opacity:.55; }
+.an-janela :is(button, input):focus-visible { outline:2px solid var(--c-primary); outline-offset:1px; }
+.an-corpo footer { display:flex; flex-wrap:wrap; gap:8px 18px; padding-top:12px; border-top:1px solid var(--qd-linha); font-size:13px; }
+@media (max-width:600px) {
+  .quadro .an-janela { top:auto !important; right:0; bottom:0; width:100vw; max-width:none; max-height:88dvh; border-radius:14px 14px 0 0; }
+  .an-janela input { font-size:16px; }
+  .an-seg button { padding:9px 12px; }
+  .an-minha .qd-btn { width:100%; margin-left:0; }
+}
+
+/* ---------- botões de escolha e etapas ---------- */
 .qm-avanco-pop__marcos { display:flex; flex-wrap:wrap; gap:6px; }
 .qm-avanco-pop__marcos button { padding:3px 9px; border:1px solid var(--qd-linha); border-radius:12px; font-size:12px; background:#fff; }
 .qm-avanco-pop__marcos button:hover { border-color:var(--c-primary); color:var(--c-primary); }
-.qm-avanco-pop__acoes { display:flex; justify-content:space-between; gap:8px; }
-.qm-avanco-pop__origem { display:grid; justify-items:start; gap:6px; padding-top:10px; border-top:1px solid var(--qd-linha); font-size:13px; }
-.qm-avanco-pop__origem span { color:var(--qd-mudo); }
 .quadro .qm-etapas { width:min(460px,calc(100vw - 16px)); max-height:min(640px,calc(100vh - 16px)); overflow:auto; }
 .qm-etapas form > footer { position:sticky; bottom:-16px; display:flex; justify-content:flex-end; gap:8px; padding:10px 0; background:#fff; }
 .qm-etapas [data-corpo] { display:grid; gap:12px; }
@@ -121,11 +206,9 @@
 .qm-etapas__lista { margin:0; padding:0; list-style:none; }
 .qm-etapas__lista li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--qd-linha); font-size:14px; }
 .qm-etapas__lista li > span { min-width:0; overflow-wrap:anywhere; }
-.qm-etapas__lista + .qd-btn { margin-top:12px; }
 .qm-etapas__lista small { display:block; color:var(--qd-mudo); font-size:12px; }
 .qm-etapas__lista select { flex:none; width:auto; }
 .qm-etapas__lista .qm-etapas__fase { padding-top:12px; font-weight:600; }
-.qm-avanco-pop__nota { margin:0; font-size:12px; color:var(--qd-mudo); }
 
 /* ---------- barra de controles (chips) ---------- */
 .qm-plano-barra { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 14px; }

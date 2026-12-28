@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError
 from .status import etiqueta
 
 # calculadas, ou alteradas por telas próprias com regras próprias: não há o que restringir aqui
-SEM_RESTRICAO = {"arquivos", "realizado", "depende", "peso", "hh", "folga", "eap", "farol", "reprogramacao", "formula", "info", "botao",
+SEM_RESTRICAO = {"arquivos", "realizado", "depende", "peso", "hh", "folga", "eap", "farol", "previsto", "desvio", "reprogramacao", "formula", "info", "botao",
                  "reflexo", "sequencia", "progresso", "espelho", "criacao", "atualizacao", "votacao"}
 APARENCIA = {"nome", "largura", "oculta", "cor"}
 

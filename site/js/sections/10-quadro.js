@@ -1281,8 +1281,10 @@
   function renderInfo() {
     if (!filtrando()) { info.hidden = true; info.innerHTML = ''; return; }
     const n = dados.tarefas.filter(passa).length;
+    const minhas = modulos.regras.minhas(), faixa = minhas ? modulos.andamento.faixaMinha() : '';
     info.hidden = false;
-    info.innerHTML = `<span>Mostrando <strong>${n}</strong> de ${plural(dados.tarefas.length, 'tarefa', 'tarefas')}</span><button type="button" class="qd-link" data-acao="limpar-filtros" data-k="limpar-info">Limpar filtros</button>`;
+    if (faixa && minhas.so && !ui.busca && !ui.pessoa && !ui.status && !modulos.ajustes('filtros')) { info.innerHTML = faixa; return; }
+    info.innerHTML = `${faixa}<span>Mostrando <strong>${n}</strong> de ${plural(dados.tarefas.length, 'tarefa', 'tarefas')}</span><button type="button" class="qd-link" data-acao="limpar-filtros" data-k="limpar-info">Limpar filtros</button>`;
   }
 
   const linkPainel = document.querySelector('[data-painel-quadro]');
@@ -1398,6 +1400,7 @@
     if (painelModular === painelAtual()) modulos.vistaDesenhada();
     renderInfo();
     painelItem.repintar();
+    modulos.andamento.repintar();
 
     let alvo = porChave(chave);
     if (!alvo && op.reserva) for (const k of op.reserva) { alvo = porChave(k); if (alvo) break; }

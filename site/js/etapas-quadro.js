@@ -1,10 +1,9 @@
 /* Etapas do projeto dentro da linha dele: um molde vira subitens com quem faz, dias úteis e peso.
    Com etapas, o % real da linha passa a vir delas; quem cria e confere é o servidor (orbita/etapas.py). */
-window.criarEtapasQuadro = function (ctx, api) {
+window.criarEtapasQuadro = function (ctx) {
   'use strict';
-  const { dados, ui, esc, abrirPop, fecharPop, render, avisar, anunciar, registrarDesfazer, plano, hoje, tarefa } = ctx;
+  const { dados, ui, esc, abrirPop, fecharPop, avisar, registrarDesfazer, plano, hoje } = ctx;
   const moldesUrl = document.getElementById('qd-compartilhado')?.dataset.moldes;
-  const CARGOS = JSON.parse(document.getElementById('qd-cargos')?.textContent || '{}');
   const opcoes = (pares, v = '') => pares.map(([k, n]) => `<option value="${esc(k)}"${k === v ? ' selected' : ''}>${esc(n)}</option>`).join('');
 
   /** Etapas que o % informado à mão já cobre: só quando todas têm peso e a soma é 100. */
@@ -98,27 +97,5 @@ window.criarEtapasQuadro = function (ctx, api) {
     };
   }
 
-  /** De onde vem o % de uma linha com subitens: uma por linha, sem abrir o quadro inteiro. */
-  function ver(b, t) {
-    const itens = api.subitens(t).filter((f) => f.status !== 'cancelado'), pct = api.avancoDe(t), pacote = api.pacoteDe(t);
-    const nomes = (f) => {
-      const dentro = api.subitens(f).filter((x) => x.status !== 'cancelado');
-      if (dentro.length) return `${dentro.filter((x) => x.status === 'feito').length} de ${dentro.length} concluídas`;
-      return ctx.responsaveis(f).map((id) => ctx.pessoa(id)?.nome).filter(Boolean).join(', ') || CARGOS[f.cargo];
-    };
-    abrirPop(b, {
-      tipo: 'dialog', rotulo: `Avanço de ${t.nome}`, classe: 'qm-editor qm-etapas', focar: 'button',
-      html: `<strong>${esc(t.nome)}: ${pct === null ? 'N/D' : `${pct.toLocaleString('pt-BR')}%`}</strong>
-        <p class="qm-nota">${pct === null ? esc(pacote.motivo || 'Sem % calculável.') : 'O % vem das etapas. Marque cada uma como concluída para ele andar.'}</p>
-        <ol class="qm-etapas__lista">${itens.map((f) => { const n = api.avancoDe(f); return `<li><span>${esc(f.nome)}<small>${esc(nomes(f) || 'Sem responsável')}</small></span><b>${n === null ? 'N/D' : `${n.toLocaleString('pt-BR')}%`}</b></li>`; }).join('')}</ol>
-        <button type="button" class="qd-btn qd-btn--contorno" data-op="abrir">Ver as etapas no quadro</button>`,
-      aoAcao: () => {
-        fecharPop(false);
-        ui.expandidos.add(t.id);
-        render({ foco: `sub:${t.id}` });
-        anunciar(`Etapas de ${tarefa(t.id)?.nome || t.nome} abertas.`);
-      },
-    });
-  }
-  return { criar, ver };
+  return { criar };
 };

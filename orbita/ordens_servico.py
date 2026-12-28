@@ -24,7 +24,9 @@ COLUNAS = (
     ("prazo", "prazo", "Prazo original (PO)"),
     ("crono", "crono", "Emissão → previsão (CRO)"),
     ("reprogramacao", "reprogramacao", "Reprogramações"),
+    ("previsto", "previsto", "% previsto"),
     ("avanco", "avanco", "% real"),
+    ("desvio", "desvio", "Desvio"),
     ("conclusao", "conclusao", "Conclusão"),
     ("fase", "lista", "Fase do processo"),
     ("engenharia", "lista", "Engenharia solicitada"),
@@ -55,10 +57,14 @@ OCULTAS = {"gerencia_executiva", "entrada", "prazo_os", "cc_wbs", "fonte", "ano_
 
 # em pixels, para o título da coluna e o conteúdo mais comum aparecerem inteiros
 LARGURAS = {"nti": 96, "mm": 90, "projetista": 160, "coordenador": 160, "farol": 150, "prazo": 160, "crono": 210, "reprogramacao": 140,
-            "avanco": 140, "conclusao": 120, "fase": 180, "engenharia": 180, "prioridade_os": 120, "solicitante": 150,
+            "previsto": 120, "avanco": 140, "desvio": 100, "conclusao": 120, "fase": 180, "engenharia": 180, "prioridade_os": 120, "solicitante": 150,
             "gerencia_executiva": 160, "gerencia_area": 160, "entrada": 160, "prazo_os": 150, "cc_wbs": 140, "fonte": 150,
             "ano_execucao": 140, "implantacao": 180, "liberado": 210, "acao": 240, "responsavel_acao": 180,
             "impactos": 220, "comentarios": 240}
+
+
+# o que a própria pessoa preenche ou acompanha; o resto volta em "Mostrar ou ocultar colunas"
+MINHAS = {"nti", "pessoa", "status", "crono", "previsto", "avanco", "desvio"}
 
 
 def carteira_vazia(titulo):
@@ -80,7 +86,7 @@ def carteira_vazia(titulo):
         "grupos": [{"id": "g1", "nome": "Ordens de serviço", "cor": "azul"}],
         "layout": {"colunas": colunas, "abas": [
             {"id": "tabela", "tipo": "tabela", "nome": "Carteira de OS"},
-            minhas_tarefas(),
+            minhas_tarefas() | {"ocultas": [*(c["id"] for c in colunas if c["id"] not in MINHAS), "cargo", "dias"]},
             {"id": "farol", "tipo": "farol", "nome": "Farol"},
             {"id": "gantt", "tipo": "gantt", "nome": "Gantt"},
             {"id": "kanban", "tipo": "kanban", "nome": "Kanban"},

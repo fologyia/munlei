@@ -55,12 +55,12 @@ def minhas_tarefas():
 
 
 TIPOS_COLUNA = {"pessoa", "crono", "status", "prazo", "arquivos", "texto", "numero", "lista",
-                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "peso", "folga", "hh", "realizado", "eap",
+                "prioridade", "check", "doc", "link", "formula", "quadro", "info", "avanco", "previsto", "desvio", "peso", "folga", "hh", "realizado", "eap",
                 "conclusao", "farol", "reprogramacao", "depende", "longo", "tags", "semana",
                 "identificador", "sequencia", "progresso", "criacao", "atualizacao", "espelho",
                 "cronometro", "avaliacao", "telefone", "email", "hora", "local", "botao", "votacao", "cor", "pais", "fuso",
                 "itens", "reflexo"}
-COLUNAS_UNICAS = {"avanco", "peso", "folga", "hh", "realizado", "eap", "conclusao", "farol", "reprogramacao", "depende",
+COLUNAS_UNICAS = {"avanco", "previsto", "desvio", "peso", "folga", "hh", "realizado", "eap", "conclusao", "farol", "reprogramacao", "depende",
                   "identificador", "sequencia", "progresso", "criacao", "atualizacao", "espelho"}  # ligadas a campos próprios da tarefa: uma por quadro, id = tipo
 TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "galeria", "doc", "formulario", "curva", "saude", "farol"}
 TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero", "quadros", "atrasadas"}

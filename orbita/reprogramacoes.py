@@ -64,6 +64,14 @@ def registrar_mudancas(quadro, anterior, autor):
     Reprogramacao.objects.bulk_create(novas)
 
 
+def primeiros_terminos(quadro):
+    """O término que cada tarefa tinha antes da primeira reprogramação (id → data ISO)."""
+    primeiros = {}
+    for chave, de in quadro.reprogramacoes.order_by("criado_em", "id").values_list("tarefa_id", "de"):
+        primeiros.setdefault(chave, de.isoformat())
+    return primeiros
+
+
 def resumo_reprogramacoes(quadro):
     """Totais por tarefa e por motivo; None quando o quadro não acompanha reprogramações."""
     if not ativa(quadro.documento):

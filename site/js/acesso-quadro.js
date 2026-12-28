@@ -12,7 +12,7 @@
     raiz.classList.add('is-leitura');
     const ACOES = new Set(['nova-tarefa', 'nova-tarefa-status', 'lote', 'editar-nome', 'status', 'renomear', 'prazo', 'pessoa', 'novo-grupo',
       'excluir', 'editar-titulo', 'editar-grupo', 'crono', 'menu-criar', 'menu-coluna-k', 'menu-tarefa', 'menu-grupo', 'menu-card', 'kb-arquivo']);
-    const MODULOS = new Set(['coluna', 'valor', 'referencia', 'cronometro', 'linha-base', 'vinculos', 'widget', 'realce', 'colunas', 'painel-quadros', 'ferramentas']);
+    const MODULOS = new Set(['coluna', 'valor', 'andamento', 'referencia', 'cronometro', 'linha-base', 'vinculos', 'widget', 'realce', 'colunas', 'painel-quadros', 'ferramentas']);
     const muda = (el) => el?.closest?.('[data-acao], [data-mod]');
     const recusar = (e) => {
       const b = muda(e.target);

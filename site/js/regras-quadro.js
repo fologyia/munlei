@@ -7,7 +7,7 @@ window.criarRegrasQuadro = function (ctx, api) {
   const { dados, ui, esc, abrirPop, fecharPop, render, normalizar } = ctx;
   const { aba, coluna, layout, opcoesCampo, valoresCampo, rotuloCampo } = api;
   const NATIVOS = [['nome', 'Tarefa'], ['grupo', 'Grupo'], ['pessoa', 'Responsável'], ['status', 'Status'], ['prazo', 'Prazo'], ['inicio', 'Início'], ['fim', 'Término'], ['avanco', 'Avanço (%)']];
-  const NUMEROS = ['avanco', 'hh', 'realizado', 'folga', 'progresso', 'espelho', 'sequencia', 'peso'];
+  const NUMEROS = ['avanco', 'previsto', 'desvio', 'hh', 'realizado', 'folga', 'progresso', 'espelho', 'sequencia', 'peso'];
   const SEM_VALOR = ['vazio', 'preenchido', 'hoje', 'semana', 'atrasado'];
   const FORA = ['arquivos', 'crono', 'depende', 'botao', 'info'];
   const CORES = ['#ffd6dc', '#ffe3b8', '#fff3b0', '#c9f2dc', '#cfe6ff', '#e4d7fb', '#ffd3ec', '#dfe3ea'];
@@ -92,6 +92,11 @@ window.criarRegrasQuadro = function (ctx, api) {
     const f = atual(), r = f && (f.modo === 'every' || f.regras.length === 1) && f.regras.find((x) => x.campo === 'pessoa' && x.op === 'igual');
     const id = r ? (r.valor === EU ? eu?.pessoa : r.valor) : '';
     return dados().pessoas.some((p) => p.id === id && !p.sem_acesso) ? id : '';
+  }
+  /** A visualização é a de cada pessoa ("Responsável é Eu"): `so` quando não há nenhuma outra regra. */
+  function minhas() {
+    const f = atual(), r = f?.daVisao && (f.modo === 'every' || f.regras.length === 1) && f.regras.find((x) => x.campo === 'pessoa' && x.op === 'igual' && x.valor === EU);
+    return r ? { so: f.regras.length === 1 } : null;
   }
   function limpar() {
     ui.avancado = null;
@@ -266,5 +271,5 @@ window.criarRegrasQuadro = function (ctx, api) {
     }
     if (ui.avancado) { ui.avancado.regras = troca(ui.avancado.regras); if (!ui.avancado.regras.length) ui.avancado = null; guardarPessoal(); }
   }
-  return { atual, passa, pessoaDoFiltro, limpar, cores, abrirFiltro, abrirCores, tirarColuna, trocarValor };
+  return { atual, passa, minhas, pessoaDoFiltro, limpar, cores, abrirFiltro, abrirCores, tirarColuna, trocarValor };
 };
