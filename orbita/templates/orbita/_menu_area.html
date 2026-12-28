@@ -1,0 +1,22 @@
+<details class="ga-opcoes{% if lateral %} ga-opcoes--lateral{% endif %}">
+  <summary title="Opções da área de trabalho" aria-label="Opções da área {{ area.nome }}">{% include "orbita/icone.html" with nome="opcoes" only %}</summary>
+  <div class="gq-menu" data-area-api="{% url 'gerir_area' area.id %}" data-areas-url="{% url 'app' %}" data-area-url="{% url 'equipe' area.id %}">
+    <strong>Área de trabalho</strong>
+    <a href="{% url 'equipe' area.id %}">{% include "orbita/icone.html" with nome="equipes" only %}Pessoas e quadros</a>
+    {% if area.dono_id == request.user.id %}
+      <button type="button" data-acao-area="editar">{% include "orbita/icone.html" with nome="editar" only %}Editar área de trabalho</button>
+    {% endif %}
+    {% if administrador or area.dono_id == request.user.id %}
+      <a href="{% url 'automacoes' area.id %}">{% include "orbita/icone.html" with nome="automacoes" only %}Automações da área</a>
+    {% endif %}
+    <hr>
+    <a href="{% url 'app' %}?nova=1">{% include "orbita/icone.html" with nome="mais" only %}Nova área de trabalho</a>
+    {% if not areas_pagina %}<a href="{% url 'app' %}">{% include "orbita/icone.html" with nome="quadro" only %}Todas as áreas</a>{% endif %}
+    <a href="{% url 'app' %}?aba=arquivadas">{% include "orbita/icone.html" with nome="historico" only %}Áreas arquivadas e lixeira</a>
+    {% if area.dono_id == request.user.id %}
+      <hr>
+      <button type="button" data-acao-area="arquivar">{% include "orbita/icone.html" with nome="arquivar" only %}Arquivar área</button>
+      <button type="button" data-acao-area="excluir">{% include "orbita/icone.html" with nome="lixeira" only %}Excluir área de trabalho</button>
+    {% endif %}
+  </div>
+</details>

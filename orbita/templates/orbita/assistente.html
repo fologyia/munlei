@@ -1,0 +1,37 @@
+{% extends "orbita/base_operacao.html" %}
+{% block titulo %}Assistente · {{ equipe.nome }} · Órbita{% endblock %}
+{% block conteudo %}
+<div class="orb-operacao__cabecalho">
+  <div class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Assistente do Órbita</h1>
+    <p>Tire dúvidas sobre o programa e consulte o resumo de um quadro.</p>
+  </div>
+  {% if administrador %}<a class="orb-botao orb-botao--secundario" href="{% url 'orientar_assistente' equipe.id %}">Orientações da equipe</a>{% endif %}
+</div>
+<div class="orb-paineis orb-assistente__layout">
+  <section class="orb-card orb-card--acao">
+    <h2><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="assistente" only %}</span>Nova consulta</h2>
+    <form method="post" class="orb-form orb-operacao__form" data-consultar-assistente>
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div>{{ form.modo.label_tag }}{{ form.modo }}{{ form.modo.errors }}</div>
+      {% if not online_disponivel %}<p class="orb-nota" data-opcao-online>O modo online precisa de configuração no servidor.</p>{% endif %}
+      <div>{{ form.quadro.label_tag }}{{ form.quadro }}{{ form.quadro.errors }}</div>
+      <div>{{ form.pergunta.label_tag }}{{ form.pergunta }}{{ form.pergunta.errors }}</div>
+      <p class="orb-nota" data-opcao-online>No modo online, a pergunta é enviada à OpenAI. O contexto da equipe é incluído quando a opção abaixo estiver marcada.</p>
+      <div class="orb-operacao__toggle" data-opcao-online>{{ form.enviar_contexto }}{{ form.enviar_contexto.label_tag }}{{ form.enviar_contexto.errors }}</div>
+      <button class="orb-botao" type="submit">Consultar assistente</button>
+    </form>
+  </section>
+  <section class="orb-card orb-assistente__resposta" aria-labelledby="titulo-resposta">
+    <h2 id="titulo-resposta"><span class="orb-icone-caixa orb-icone-caixa--menta">{% include "orbita/icone.html" with nome="molde" only %}</span>Resposta</h2>
+    {% if resposta %}
+      <p class="orb-nota">{{ nome_modo }}</p>
+      <div class="orb-assistente__texto">{{ resposta }}</div>
+    {% else %}
+      <p class="orb-nota">Escolha um modo e envie uma pergunta. Para consultar prazos ou tarefas, selecione um quadro.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

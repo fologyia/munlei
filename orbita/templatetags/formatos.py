@@ -1,0 +1,15 @@
+"""Filtros de exibição usados nas telas."""
+from datetime import date
+
+from django import template
+
+register = template.Library()
+
+
+@register.filter
+def data_br(texto):
+    """Data ISO, como fica guardada no documento do quadro, no formato dd/mm/aaaa."""
+    try:
+        return date.fromisoformat(texto).strftime("%d/%m/%Y")
+    except (TypeError, ValueError):
+        return texto

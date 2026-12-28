@@ -1,0 +1,26 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}Automações · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--automacoes{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/automacoes.css' %}">
+{% endblock %}
+{% block conteudo %}
+<section class="td" data-automacoes="{% url 'api_automacoes' equipe.id %}" aria-label="Automações">
+  <div class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Automações</h1>
+    <p>Os avisos chegam no sino, no alto da tela. Quem fez a mudança não recebe aviso dela.</p>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">Esta tela precisa do JavaScript ligado no navegador.</p></noscript>
+  <p class="orb-nota">O resumo do dia é de cada pessoa: fica em <a class="orb-link" href="{% url 'afazeres' %}">Meu To Do</a>, no botão “Aviso diário”.</p>
+</section>
+{{ dados|json_script:"automacoes-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/automacoes.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,17 @@
+{$ORB_DOMAIN} {
+	encode zstd gzip
+
+	@envio_arquivo path_regexp envio_arquivo ^/app/quadros/[^/]+/arquivos/(tarefa/[^/]+/)?$
+	request_body @envio_arquivo {
+		max_size 26MiB
+	}
+
+	handle_path /static/* {
+		root * /srv/static
+		file_server
+	}
+
+	handle {
+		reverse_proxy web:8000
+	}
+}

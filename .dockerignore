@@ -1,0 +1,8 @@
+.git
+.venv
+.env
+**/__pycache__
+*.sqlite3
+analise
+node_modules
+arquivos

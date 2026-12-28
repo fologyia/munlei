@@ -1,11 +1,26 @@
-.topo { position: sticky; top: 0; z-index: 50; background: #fff; border-bottom: 1px solid #eceef3; }
-.topo__inner { display: flex; align-items: center; gap: 32px; height: 72px; }
-.topo__logo img { width: 132px; height: 32px; }
-.topo__nav { display: flex; gap: 28px; font-size: 15px; color: var(--c-ink-2); margin-right: auto; }
-.topo__nav a:hover { color: var(--c-primary); }
-@media (max-width: 479px) {
-  .topo__inner { height: 62px; gap: 16px; }
-  .topo__logo img { width: 110px; }
-  .topo__nav { gap: 16px; font-size: 14px; }
+.topo {
+  position: sticky; top: 0; z-index: 50;
+  background: rgb(255 255 255 / .96); border-bottom: 1px solid var(--c-line);
+}
+.topo__inner { display: flex; align-items: center; gap: 24px; min-height: 68px; }
+.topo__logo img, .publico-rodape img { width: 101px; height: auto; }
+.topo__nav { display: flex; align-items: center; gap: 24px; margin-left: auto; }
+.topo__nav a, .publico-rodape nav a { color: var(--c-muted); font-size: 14px; font-weight: 700; }
+.topo__nav a:hover, .publico-rodape nav a:hover { color: var(--c-primary); text-decoration: underline; }
+.topo__entrar { color: var(--c-primary); font-size: 14px; font-weight: 800; }
+.topo__entrar:hover { text-decoration: underline; }
+.publico-rodape { background: #fff; border-top: 1px solid var(--c-line); }
+.publico-rodape__inner, .publico-rodape nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 24px; }
+.publico-rodape__inner { min-height: 88px; padding-block: 18px; justify-content: space-between; }
+
+@media (max-width: 580px) {
+  .topo__inner { min-height: 58px; gap: 12px; }
+  .topo__nav { gap: 12px; }
+  .topo__nav a, .topo__entrar { font-size: 13px; }
   .topo .btn { display: none; }
+}
+
+@media (max-width: 359px) {
+  .topo__inner, .topo__nav { gap: 8px; }
+  .topo__logo img { width: 82px; }
 }

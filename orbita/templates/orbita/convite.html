@@ -1,0 +1,27 @@
+{% extends "orbita/base.html" %}
+{% block titulo %}Convite · Órbita{% endblock %}
+{% block corpo %}orb-app--acesso{% endblock %}
+{% block conteudo %}
+<section class="orb-card orb-card--form">
+  <h1>{% if convite %}Convite para {{ convite.equipe.nome }}{% else %}Convite para o Órbita{% endif %}</h1>
+  {% if convite %}<p class="orb-nota orb-email">Enviado para {{ convite.email }}</p>{% endif %}
+  {% if erro %}
+    <p class="orb-erro" role="alert">{{ erro }}</p>
+    {% if convite and request.user.is_authenticated %}
+      <form action="{% url 'sair' %}" method="post" class="orb-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button type="submit" class="orb-botao">Sair para trocar de conta</button>
+      </form>
+    {% endif %}
+  {% elif form or request.user.is_authenticated %}
+    <form method="post" class="orb-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit" class="orb-botao">{% if form %}Criar conta e entrar na equipe{% else %}Aceitar convite{% endif %}</button>
+    </form>
+  {% else %}
+    <a class="orb-botao" href="{% url 'entrar' %}?next={{ request.path|urlencode }}">Entrar para aceitar</a>
+  {% endif %}
+</section>
+{% endblock %}

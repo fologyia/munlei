@@ -1,0 +1,17 @@
+<article class="orb-card">
+  <h3><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="molde" only %}</span>{{ molde.nome }}</h3>
+  <details class="orb-metodologia">
+    <summary>Ver {{ molde.passos|length }} {{ molde.passos|length|pluralize:"tarefa,tarefas" }}</summary>
+    <ol class="orb-molde-resumo">
+      {% for passo in molde.passos %}<li>{{ passo.nome }}</li>{% endfor %}
+    </ol>
+  </details>
+  {% if planejador %}<div class="orb-projeto__acoes">
+    <a class="orb-botao" href="{% url 'criar_projeto' equipe.id molde.chave %}" aria-label="Usar molde {{ molde.nome }}">Usar molde</a>
+    {% if administrador %}
+      <a class="orb-link" href="{% url 'editar_molde' equipe.id molde.chave %}">
+        {% if editavel %}Editar{% else %}Personalizar{% endif %}
+      </a>
+    {% endif %}
+  </div>{% endif %}
+</article>

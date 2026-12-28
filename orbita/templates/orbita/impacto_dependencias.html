@@ -1,0 +1,28 @@
+{% if previa.datas %}
+  <div class="orb-tabela-rolagem" role="region" aria-label="Comparação das datas" tabindex="0">
+    <table class="orb-tabela orb-vinculos__impacto">
+      <thead><tr><th scope="col">Tarefa</th><th scope="col">Datas atuais</th><th scope="col">Datas propostas</th></tr></thead>
+      <tbody>
+        {% for linha in previa.datas %}
+          <tr>
+            <th scope="row">{{ linha.nome }}</th>
+            <td>{% if linha.antes.inicio %}{{ linha.antes.inicio|date:"d/m/Y" }} a {{ linha.antes.fim|date:"d/m/Y" }}{% else %}Sem cronograma{% endif %}
+                {% if linha.antes.prazo %}<br><span class="orb-nota">Prazo em {{ linha.antes.prazo|date:"d/m/Y" }}</span>{% endif %}</td>
+            <td>{% if linha.depois.inicio %}{{ linha.depois.inicio|date:"d/m/Y" }} a {{ linha.depois.fim|date:"d/m/Y" }}{% else %}Sem cronograma{% endif %}
+                {% if linha.depois.prazo %}<br><span class="orb-nota">Prazo em {{ linha.depois.prazo|date:"d/m/Y" }}</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="orb-nota">{% if previa.vinculos_alterados %}Os vínculos propostos não alteram as datas atuais.{% else %}Nenhuma alteração de data prevista.{% endif %}</p>
+{% endif %}
+{% if previa.pendencias %}
+  <div class="orb-vinculos__pendencias">
+    <h3>Verifique estes vínculos</h3>
+    <ul>
+      {% for nome, motivo in previa.pendencias %}<li><strong>{{ nome }}</strong> · {{ motivo }}</li>{% endfor %}
+    </ul>
+  </div>
+{% endif %}

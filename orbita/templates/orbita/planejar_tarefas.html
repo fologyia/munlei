@@ -1,0 +1,60 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}Planejamento · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--planejar{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/calendario.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/agenda.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/planejar.css' %}">
+{% endblock %}
+{% block conteudo %}
+<section class="td" data-planejar="{{ equipe.id }}" data-api="{% url 'api_agenda' equipe.id %}" data-equipe="{% url 'equipe' equipe.id %}" data-moldes="{% url 'moldes' equipe.id %}" aria-label="Planejamento da equipe">
+  <div class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Planejamento</h1>
+    <p>Quem faz cada tarefa, em quanto tempo e até quando, em todos os quadros.</p>
+  </div>
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    <button type="button" class="orb-botao" data-pj="criar" aria-haspopup="dialog" aria-expanded="false">Criar tarefa</button>
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" aria-label="Pesquisar tarefas, quadros e pessoas" autocomplete="off" spellcheck="false"></label>
+    <button type="button" class="orb-filtro" data-filtro="quadro" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="quadro" only %}<span>Quadro</span></button>
+    <button type="button" class="orb-filtro" data-filtro="pessoa" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="equipes" only %}<span>Pessoa</span></button>
+    <button type="button" class="orb-filtro" data-filtro="status" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="status" only %}<span>Status</span></button>
+    <button type="button" class="orb-filtro" data-pj="agrupar" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="planejamento" only %}<span>Agrupar</span></button>
+    <button type="button" class="orb-link" data-filtro="limpar" hidden>Limpar filtros</button>
+    <span class="orb-barra__info" role="status"></span>
+  </div>
+  <div class="td-chips pj-falta" role="group" aria-label="Mostrar só o que falta definir" hidden>
+    <span data-pj-resumo></span>
+    <button type="button" data-pj="falta" data-valor="responsavel" aria-pressed="false"></button>
+    <button type="button" data-pj="falta" data-valor="datas" aria-pressed="false"></button>
+    <button type="button" data-pj="falta" data-valor="estimativa" aria-pressed="false"></button>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">Esta tela precisa do JavaScript ligado no navegador.</p></noscript>
+  <div class="td-lote" role="toolbar" aria-label="Mudar as tarefas marcadas" hidden>
+    <b data-quantas aria-hidden="true"></b>
+    <strong role="status"></strong>
+    <div>
+      <button type="button" data-lote="pessoas" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="pessoa" only %}Responsáveis</button>
+      <button type="button" data-lote="cargo" aria-haspopup="menu" aria-expanded="false">{% include "orbita/icone.html" with nome="etiqueta" only %}Cargo</button>
+      <button type="button" data-lote="dias" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="relogio" only %}Dias úteis</button>
+      <button type="button" data-lote="crono" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="calendario" only %}Cronograma</button>
+      <button type="button" data-lote="prazo" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="bandeira" only %}Prazo</button>
+      <button type="button" data-lote="status" aria-haspopup="menu" aria-expanded="false">{% include "orbita/icone.html" with nome="status" only %}Status</button>
+      <button type="button" data-lote="mover" aria-haspopup="menu" aria-expanded="false">{% include "orbita/icone.html" with nome="mover" only %}Mover para</button>
+      <button type="button" data-lote="excluir" class="is-perigo">{% include "orbita/icone.html" with nome="lixeira" only %}Excluir</button>
+    </div>
+    <button type="button" data-lote="limpar" aria-label="Desmarcar todas" title="Desmarcar todas (Esc)">{% include "orbita/icone.html" with nome="fechar" only %}</button>
+  </div>
+</section>
+{{ dados|json_script:"planejar-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/tarefas-equipe.js' %}" defer></script>
+<script src="{% estatico 'js/planejar.js' %}" defer></script>
+{% endblock %}

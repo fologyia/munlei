@@ -1,0 +1,112 @@
+{% extends "orbita/base_metricas.html" %}
+{% block painel_metricas %}
+{% if painel %}
+  <dl class="orb-indicadores">
+    <div class="orb-card orb-indicador orb-indicador--entregas">
+      <dt>Concluídas no período</dt>
+      <dd>{{ painel.concluidas }}</dd>
+    </div>
+    <div class="orb-card orb-indicador orb-indicador--andamento">
+      <dt>Em andamento agora</dt>
+      <dd>{{ painel.andamento }}</dd>
+    </div>
+    <div class="orb-card orb-indicador orb-indicador--atrasadas">
+      <dt>Atrasadas agora</dt>
+      <dd>{{ painel.atrasadas }}</dd>
+    </div>
+    <div class="orb-card orb-indicador orb-indicador--prazo">
+      <dt>Entregues no prazo</dt>
+      <dd>{% if painel.contagem_prazo %}{{ painel.no_prazo }}%{% else %}—{% endif %}</dd>
+      <dd class="orb-nota">{{ painel.contagem_prazo }} com prazo definido</dd>
+    </div>
+    <div class="orb-card orb-indicador orb-indicador--ciclo">
+      <dt>Tempo de ciclo mediano</dt>
+      <dd>{{ painel.ciclo|default:"—" }}</dd>
+      <dd class="orb-nota">{{ painel.contagem_ciclo }} com início registrado</dd>
+    </div>
+  </dl>
+  <div class="orb-metricas__distribuicao">
+    <section class="orb-card">
+      <h2>Entregas por semana</h2>
+      {% if painel.concluidas %}
+        <ul class="orb-barras">
+          {% for semana in painel.semanas %}
+            <li>
+              <span id="orb-semana-{{ forloop.counter }}">{{ semana.inicio|date:"d/m" }}–{{ semana.fim|date:"d/m" }}</span>
+              <meter min="0" max="{{ semana.escala }}" value="{{ semana.entregas }}" aria-labelledby="orb-semana-{{ forloop.counter }}"></meter>
+              <strong>{{ semana.entregas }}</strong>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="orb-nota">Nenhuma conclusão registrada no período.</p>
+      {% endif %}
+    </section>
+    <section class="orb-card">
+      <h2>Status atual das tarefas</h2>
+      <ul class="orb-lista">
+        {% for nome, total in painel.situacoes %}
+          <li><span class="orb-situacao orb-situacao--{{ forloop.counter }}"><i aria-hidden="true"></i>{{ nome }}</span><strong>{{ total }}</strong></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+  <section class="orb-card orb-metricas__equipe">
+    <h2>Entregas e carga por responsável</h2>
+    {% if painel.pessoas %}
+      <div class="orb-tabela-rolagem orb-carga-tabela" tabindex="0" role="region" aria-label="Entregas e carga por responsável">
+        <table class="orb-tabela">
+          <thead>
+            <tr>
+              <th scope="col">Responsável</th>
+              <th scope="col">Concluídas no período</th>
+              <th scope="col">Abertas agora</th>
+              <th scope="col">Em andamento agora</th>
+              <th scope="col">Atrasadas agora</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for pessoa in painel.pessoas %}
+              <tr>
+                <th scope="row">
+                  {{ pessoa.nome }}{% if pessoa.email %}<span class="orb-nota orb-carga-email">{{ pessoa.email }}</span>{% endif %}
+                </th>
+                <td>{{ pessoa.concluidas }}</td>
+                <td>{{ pessoa.abertas }}</td>
+                <td>{{ pessoa.andamento }}</td>
+                <td>{{ pessoa.atrasadas }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <ul class="orb-carga-lista">
+        {% for pessoa in painel.pessoas %}
+          <li>
+            <h3>{{ pessoa.nome }}</h3>
+            {% if pessoa.email %}<p class="orb-nota orb-carga-email">{{ pessoa.email }}</p>{% endif %}
+            <dl>
+              <div><dt>Concluídas no período</dt><dd>{{ pessoa.concluidas }}</dd></div>
+              <div><dt>Abertas agora</dt><dd>{{ pessoa.abertas }}</dd></div>
+              <div><dt>Em andamento agora</dt><dd>{{ pessoa.andamento }}</dd></div>
+              <div><dt>Atrasadas agora</dt><dd>{{ pessoa.atrasadas }}</dd></div>
+            </dl>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="orb-nota">Nenhuma carga atual ou conclusão registrada para estes filtros.</p>
+    {% endif %}
+    <details class="orb-metodologia">
+      <summary>Como as métricas são calculadas</summary>
+      <ul>
+        <li>A última transição de cada tarefa para Feito no período conta uma entrega para quem era responsável na ocasião.</li>
+        <li>A pontualidade compara a data da entrega com o prazo registrado naquele momento. Tarefas sem prazo ficam fora do percentual.</li>
+        <li>O tempo de ciclo mede do primeiro início registrado em Em andamento até a conclusão do ciclo, incluindo pausas.</li>
+        <li>A carga atual considera tarefas existentes hoje. Uma tarefa aberta está atrasada quando o prazo é anterior a hoje.</li>
+        <li>Os indicadores históricos começam com a auditoria. Tarefas criadas ou importadas em Feito aparecem na distribuição atual por status.</li>
+      </ul>
+    </details>
+  </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "orbita/base_operacao.html" %}
+{% block titulo %}Biblioteca de quadros · {{ equipe.nome }}{% endblock %}
+{% block conteudo %}
+<section class="gq-biblioteca">
+  <header class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Biblioteca de quadros</h1>
+    <p>Restaure quadros ou use um modelo para começar um novo.</p>
+  </header>
+  <nav aria-label="Biblioteca de quadros">
+    {% for chave, nome in secoes.items %}<a href="?aba={{ chave }}"{% if secao == chave %} aria-current="page"{% endif %}>{{ nome }}</a>{% endfor %}
+  </nav>
+  {% if itens %}<input class="gq-busca" type="search" placeholder="Buscar por nome" aria-label="Buscar por nome">{% endif %}
+  {% for item in itens %}
+    <article data-gestao="{% url 'gerir_quadro' equipe.id item.id %}" data-id-quadro="{{ item.id }}">
+      {% if item.modelo_quadro %}{% include "orbita/icone.html" with nome="molde" only %}{% else %}{% include "orbita/icone.html" with nome="quadro" only %}{% endif %}
+      <div><h2>{{ item.documento.titulo }}</h2>
+      <p>{% if item.modelo_quadro %}Modelo{% else %}{{ item.documento.tarefas|length }} tarefa{{ item.documento.tarefas|length|pluralize:"s" }}{% endif %}{% if item.projeto %} · {{ item.projeto.titulo }}{% endif %} · {{ item.modificado_em|date:"d/m/Y H:i" }}</p></div>
+      <footer>
+        {% if item.modelo_quadro and secao == "modelos" %}
+          <button type="button" data-gerir="usar" class="orb-botao">Usar modelo</button>
+          <button type="button" data-gerir="renomear">Renomear</button>
+        {% else %}<button type="button" data-gerir="restaurar" class="orb-botao">Restaurar</button>{% endif %}
+        {% if secao != "lixeira" %}<button type="button" data-gerir="excluir">Excluir</button>{% endif %}
+      </footer>
+    </article>
+  {% empty %}
+    <p class="gq-vazio">{% if secao == "lixeira" %}A lixeira está vazia.{% elif secao == "modelos" %}Use “Salvar como modelo” no menu de um quadro para reutilizar a estrutura.{% else %}Nenhum quadro arquivado.{% endif %}</p>
+  {% endfor %}
+  <p class="gq-vazio" data-sem-resultados hidden>Nenhum resultado para esta busca.</p>
+</section>
+{% endblock %}

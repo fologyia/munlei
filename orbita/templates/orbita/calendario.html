@@ -1,0 +1,42 @@
+{% extends "orbita/base.html" %}
+{% load static estaticos %}
+{% block titulo %}Calendário · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--agenda{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/calendario.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/gantt.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/agenda.css' %}">
+{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+  <h1>Calendário da equipe</h1>
+</div>
+<section class="ag" data-agenda="{{ equipe.id }}" data-api="{% url 'api_agenda' equipe.id %}" aria-label="Calendário da equipe">
+  <div class="orb-abas" role="tablist" aria-label="Visualizações">
+    <button type="button" role="tab" data-visao="calendario" aria-selected="false">{% include "orbita/icone.html" with nome="calendario" only %}Calendário</button>
+    <button type="button" role="tab" data-visao="gantt" aria-selected="false">{% include "orbita/icone.html" with nome="gantt" only %}Gantt</button>
+  </div>
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    {% if planejador %}<button type="button" class="orb-botao" data-ag-criar aria-haspopup="dialog" aria-expanded="false">Criar tarefa</button>{% endif %}
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" aria-label="Pesquisar tarefas, quadros e pessoas" autocomplete="off" spellcheck="false"></label>
+    <button type="button" class="orb-filtro" data-filtro="minhas" aria-pressed="false">{% include "orbita/icone.html" with nome="pessoa" only %}<span>Minhas tarefas</span></button>
+    <button type="button" class="orb-filtro" data-filtro="pessoa" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="equipes" only %}<span>Pessoa</span></button>
+    <button type="button" class="orb-filtro" data-filtro="quadro" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="quadro" only %}<span>Quadro</span></button>
+    <button type="button" class="orb-filtro" data-filtro="status" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="status" only %}<span>Status</span></button>
+    <button type="button" class="orb-link" data-filtro="limpar" hidden>Limpar filtros</button>
+    <span class="orb-barra__info" role="status"></span>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">O calendário da equipe precisa do JavaScript ligado no navegador.</p></noscript>
+</section>
+{{ dados|json_script:"agenda-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/gantt.js' %}" defer></script>
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/tarefas-equipe.js' %}" defer></script>
+<script src="{% estatico 'js/agenda.js' %}" defer></script>
+{% endblock %}

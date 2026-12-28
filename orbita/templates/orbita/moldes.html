@@ -1,0 +1,30 @@
+{% extends "orbita/base.html" %}
+{% block titulo %}Moldes de projeto · {{ equipe.nome }}{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+  <h1>Moldes de projeto</h1>
+  {% if planejador %}<p>Escolha um molde e ajuste as etapas, os responsáveis e os dias úteis antes de criar o quadro.</p>{% endif %}
+</div>
+{% if administrador %}
+  <a class="orb-botao orb-moldes__novo" href="{% url 'novo_molde' equipe.id %}">Novo molde da equipe</a>
+{% endif %}
+{% if personalizados %}
+  <section class="orb-moldes" aria-labelledby="moldes-equipe">
+    <h2 id="moldes-equipe">Da equipe</h2>
+    <div class="orb-moldes__lista">
+      {% for molde in personalizados %}
+        {% include "orbita/cartao_molde.html" with editavel=True %}
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+<section class="orb-moldes" aria-labelledby="moldes-iniciais">
+  <h2 id="moldes-iniciais">Moldes iniciais</h2>
+  <div class="orb-moldes__lista">
+    {% for molde in iniciais %}
+      {% include "orbita/cartao_molde.html" with editavel=False %}
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

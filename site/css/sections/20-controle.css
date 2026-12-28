@@ -1,18 +1,18 @@
 /* 20 — Controle
-   Desktop/tablet: título gigante + grade de recursos (3 → 2 colunas), todos os
+   Desktop/tablet: grade de recursos (3 → 2 colunas), todos os
    textos visíveis e títulos como texto simples. Mobile (<768px): a mesma
    marcação vira acordeão num cartão branco sobre fundo cinza pontilhado; o JS
    troca cada título por um <button>. O recolhimento só existe no mobile e só
    quando há JS (media feature scripting, já no 1º paint, ou .controle--acordeao). */
 
 .controle {
-  --controle-violeta: var(--c-violet);
-  --controle-linha: #e4e6f1;
-  --controle-sinal: #7d7e86;
+  --controle-violeta: var(--c-primary);
+  --controle-linha: var(--c-line);
+  --controle-sinal: var(--c-muted);
   --controle-duracao: .42s;
   --controle-espera-js: 2.5s; /* prazo para o JS assumir o acordeão (ver o fim do arquivo) */
-  padding-block: 64px 97px;
-  background: var(--c-white);
+  padding-block: clamp(54px, 6vw, 94px);
+  background: var(--c-gray-bg);
   scroll-margin-top: 76px; /* o topo é sticky: a âncora #controle não fica sob ele */
 }
 
@@ -23,28 +23,33 @@
 
 /* ---------- título ---------- */
 .controle__titulo {
-  font-size: 128px;
-  line-height: .8;
-  font-weight: 500;
-  letter-spacing: -0.04em;
+  max-width: 18ch;
+  font-size: clamp(2rem, 4.35vw, 3.95rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -.055em;
+  text-wrap: balance;
 }
-.controle__titulo > span { display: block; }
 
 /* ---------- grade ---------- */
 .controle__lista {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 50px 48px;
-  margin-top: 81px;
+  gap: 14px;
+  margin-top: 31px;
 }
+.controle__item { padding: 23px; border: 1px solid var(--c-line); border-radius: 16px; background: #fff; }
 
 /* Ícones desenhados na área 2–18 (viewBox "2 2 16 16"): ocupam a caixa de 20px.
    O traço de 1.3 unidade vira ~1,6px na tela (escala 1,25). O recuo de 2px põe
    o centro do glifo em coluna + 11,5px, como numa caixa de 24px com folga de 2px. */
 .controle__icone {
-  width: 20px;
-  height: 20px;
-  margin: 0 0 16px 2px;
+  width: 38px;
+  height: 38px;
+  margin: 0 0 13px;
+  padding: 10px;
+  border-radius: 11px;
+  background: var(--c-accent-bg);
   color: var(--controle-violeta);
   fill: none;
   stroke: currentColor;
@@ -52,12 +57,14 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.controle__item:nth-child(3n + 2) .controle__icone { background: #e2f4ee; color: #176b59; }
+.controle__item:nth-child(3n + 3) .controle__icone { background: #f1eafc; color: #6540a5; }
 .controle__icone .controle__icone-fino { stroke-width: 1.1; } /* asterisco: 3 traços cruzados pedem traço mais leve */
 
 .controle__cabeca {
-  font-size: 16px;
-  line-height: 20px;
-  font-weight: 600;
+  font-size: 17px;
+  line-height: 1.35;
+  font-weight: 800;
 }
 
 /* .controle__botao é um <span> (texto do título) fora do mobile e sem JS, e um
@@ -86,49 +93,31 @@
 
 .controle__texto {
   max-width: 338px;
-  padding-top: 14px;
-  font-size: 16px;
-  line-height: 1.5;
+  padding-top: 8px;
+  color: var(--c-muted);
+  font-size: 15px;
+  line-height: 1.6;
 }
 
 /* ---------- tablet ---------- */
 @media (max-width: 991px) {
-  .controle { padding-block: 72px; }
-  .controle__titulo { font-size: 80px; }
   .controle__lista {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 40px 32px;
-    margin-top: 56px;
   }
 }
 
 /* ---------- mobile: acordeão ---------- */
 @media (max-width: 767px) {
-  .controle {
-    padding-block: 48px 49px;
-    background-color: var(--c-gray-bg);
-    background-image: radial-gradient(circle, #ebebeb 1.6px, transparent 2.4px);
-    background-size: 24px 24px;
-    background-position: -9px 4px;
-  }
-
-  .controle__titulo {
-    font-size: min(32px, calc(10vw - 3px)); /* 32px até ~350px; abaixo encolhe e continua em 1 linha */
-    line-height: .8;
-    font-weight: 400;
-    text-align: center;
-    text-wrap: balance;
-  }
-  .controle__titulo > span { display: inline; }
-
   .controle__lista {
     display: block;
     margin-top: 23px;
     background: var(--c-white);
-    border-radius: 10px;
+    border: 1px solid var(--c-line);
+    border-radius: 16px;
     /* sem overflow: hidden — ele tornaria o cartão um contêiner de rolagem e
        cortaria o scroll-margin do 1º botão ao receber foco (fica sob o topo). */
   }
+  .controle__item { padding: 0; border: 0; background: transparent; }
   .controle__item + .controle__item { border-top: 1px solid var(--controle-linha); }
 
   .controle__icone { display: none; }
@@ -136,7 +125,7 @@
   .controle__cabeca {
     font-size: 18px;
     line-height: 1.5;
-    font-weight: 500;
+    font-weight: 750;
   }
   /* Abaixo de 360px sobram < 240px para o rótulo: 16px mantém todos em 1 linha
      até 320px; a entrelinha de 27px preserva a altura de 75px de cada cabeçalho. */

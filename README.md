@@ -1,10 +1,10 @@
 # munlei
 
-Estudo de layout de landing page SaaS, usando como referência
-<https://monday.com/lang/pt> e o [REA](https://github.com/morluto/rea) para
-analisar a página.
+O Órbita é um aplicativo de gestão de tarefas para equipes, com tabela, Kanban,
+convites e quadros compartilhados. O repositório também inclui a demonstração
+local criada como estudo de layout com o [REA](https://github.com/morluto/rea).
 
-## 1. Analisar a página com o REA
+## Analisar a página com o REA
 
 Requisitos: Node.js 22.19+ (ou 24.11+), Python 3 e Chrome/Chromium.
 
@@ -25,9 +25,9 @@ roda `rea list-browser-targets`, `inspect-web-page`, `analyze-web-bundle` e
 
 Variáveis opcionais: `CHROME=/caminho/do/chrome`, `CDP_PORT=9222`.
 
-## 2. Cópia de estudo (`site/`)
+## Demonstração pública (`site/`)
 
-Duas partes foram estudadas e reconstruídas com a marca fictícia **Órbita**:
+A apresentação do Órbita dá acesso a duas áreas da demonstração.
 
 - **Quadro de gerenciamento** (`#quadro`): mini-app funcional com tabela em
   grupos (responsável, cronograma, status, prazo), visão Kanban, edição inline,
@@ -43,10 +43,779 @@ python3 -m http.server 8000 --directory site           # abre em http://127.0.0.
 Cada seção é um par `site/partials/NN-nome.html` + `site/css/sections/NN-nome.css`
 (+ `site/js/sections/NN-nome.js`); a base visual fica em `site/css/base.css`.
 
-O que foi reproduzido é **estrutura e técnica**: grid, escala tipográfica,
-espaçamentos, cores de status e comportamento.
+Os textos, a marca e as ilustrações da demonstração são próprios do Órbita.
+As capturas brutas da análise ficam em `analise/`, ignorada pelo Git.
 
-Não copie o que é deles: logo, nome, ilustrações, fotos, vídeos e textos de
-marketing. Use textos próprios, uma marca fictícia e imagens de placeholder.
-Por isso `analise/` fica no `.gitignore` e as capturas brutas não vão para o
-repositório.
+## Aplicativo para equipes
+
+A página inicial abre a demonstração. O link **Entrar** leva à área autenticada
+em `/app/`. Os membros acompanham os quadros da equipe e atualizam o andamento.
+O dono gerencia os perfis em **Pessoas e quadros** e pode escolher **Planejador** para
+quem cadastra, reatribui e exclui tarefas. Essas permissões também estão
+disponíveis para o dono e os administradores. O link de convite vence após
+sete dias e pode ser utilizado uma vez.
+
+Cada **área de trabalho** representa uma equipe, com seus próprios acessos,
+quadros, projetos e relatórios. Para consultar a carteira de uma pessoa
+entre disciplinas, mantenha os projetos na mesma área e indique a disciplina
+predominante de cada projeto.
+
+No menu **⋯** ao lado de **Área de trabalho**, o dono pode editar nome, cor
+e descrição, arquivar ou excluir. Arquivar suspende o acesso e preserva os
+convites até o vencimento. Excluir também cancela os convites pendentes.
+Em **Todas as áreas**, o dono pode restaurar a área em **Arquivadas** ou
+**Lixeira**. As permissões dos membros e o estado de cada quadro são mantidos.
+
+Na tabela, abra **+ Coluna** para pesquisar, adicionar ou voltar a mostrar
+colunas. Em **Engenharia**, há modelos para disciplina predominante, fase,
+risco, aprovação técnica, ata de reunião e desenho técnico. Use **Tags** para
+filtrar por várias etiquetas e **Semana** para selecionar uma semana inteira
+a partir de qualquer dia dela.
+
+- O ID identifica a tarefa dentro do quadro. A numeração automática acompanha
+  a ordem original, mesmo quando a visualização está ordenada por outra coluna.
+- **Progresso por etapas** conta os status concluídos e as confirmações marcadas
+  na linha. Ignora status cancelados e mantém o avanço físico independente.
+- **Criação** e **Última atualização** exibem data, hora e autor quando há
+  registro no histórico.
+- **Espelho** exibe, em modo de leitura, o percentual de linhas principais
+  concluídas no primeiro quadro conectado à linha. Só considera outro quadro
+  ativo da mesma área e exclui subitens e cancelamentos. Com a página visível,
+  consulta o quadro conectado a cada 30 segundos.
+
+Use **⋯** no cabeçalho de uma coluna para configurar o nome, a largura e a
+cor de destaque. Em **Editar opções e cores**, escolha a cor ao lado de cada
+nome. Listas, tags, status e prioridades aceitam novas opções. As opções
+personalizadas têm identificadores estáveis para que renomear ou trocar uma
+cor preserve tarefas e filtros. Ao remover uma opção em uso, escolha outra
+para receber as tarefas.
+
+Em **Editar opções e cores**, arraste as alças dos status e prioridades ou
+use as setas do teclado. Escolha o **Padrão para novas tarefas** e clique em
+**Salvar**. A prioridade e os status secundários podem começar em branco.
+A ordem do status principal também vale para o Kanban. Arrastar a alça do
+cabeçalho no Kanban atualiza essa mesma ordem. Criar um cartão diretamente
+em uma coluna usa o status dela. Mudar o padrão preserva as tarefas existentes.
+
+Na coluna principal de status, marque **Conclui** em todas as etapas que
+encerram a tarefa. O quadro recalcula as linhas existentes, inclusive datas
+de conclusão e avanço. Mantenha ao menos um status de conclusão. Não iniciado
+e Cancelado são reservados. Nas demais colunas de status, **Conclui** conta
+para **Progresso por etapas**. Prioridades indicam urgência e não encerram tarefas.
+
+- **Mover coluna** permite escolher a posição de destino em todo o quadro.
+- **Duplicar coluna** oferece uma cópia com ou sem valores. Para campos únicos
+  do planejamento e indicadores calculados, cria um retrato em texto.
+- **Alterar tipo de coluna** verifica os valores em todas as tarefas. Quando há
+  incompatibilidades, preserva a coluna original e cria uma cópia só com os
+  valores convertidos. **Excluir coluna** pede confirmação e permite desfazer.
+- A primeira coluna identifica as tarefas. Seu título e largura podem mudar
+  por visualização. Cargo e duração são definidos pelo planejamento.
+
+No menu **⋯** do quadro, a equipe pode renomear e configurar a tabela.
+Altura das linhas, cabeçalho, coluna fixa e destaque de atrasos são preferências
+do usuário neste navegador. A prévia lateral permite pesquisar tarefas sem sair da página.
+
+O dono, administradores e planejadores podem mover quadros entre projetos da mesma
+equipe, duplicar, salvar modelos, arquivar e excluir. **Arquivados e lixeira**
+permite restaurar inclusive o último quadro da equipe. A exclusão é reversível e
+preserva tarefas, arquivos e histórico. As cópias começam sem projeto, histórico,
+anexos, conversas ou linhas de base. Os modelos guardam a estrutura sem tarefas.
+
+Em **Alterar tipo**, o modo automático reconhece a coluna NTI. **Carteira de projetos**
+conta cada linha principal como um projeto, mesmo sem NTI. **Quadro de tarefas**
+deixa as linhas fora da carteira por pessoa. Trocar de tipo preserva o conteúdo.
+
+Quadros compartilhados atualizam a cada cinco segundos enquanto a página está
+visível e o quadro está disponível para receber mudanças. Edições de tarefas
+(células, criação, exclusão, movimentação, novas atualizações e ações em lote)
+são enviadas como operações para `api/v1/quadros/<id>/operacoes/`: o servidor
+aplica cada uma sobre a versão atual, então duas pessoas editando células
+diferentes não entram em conflito. Só há conflito quando a mesma célula mudou
+dos dois lados; nesse caso a página tenta mesclar e, se não der, a pessoa pode
+baixar suas alterações em JSON e carregar a versão atual do quadro. Mudanças de
+estrutura (título, grupos e colunas) continuam gravando o documento inteiro.
+
+Uma tarefa pode ter até dez responsáveis (`pessoas`); o primeiro também fica em
+`pessoa`, que os relatórios, a agenda e a capacidade continuam usando. A página
+avisa a cada 15 segundos quem está com o quadro aberto (`presenca/`) e mostra a
+célula em que cada pessoa está.
+As consultas usam a revisão e a lista de pessoas para verificar se o quadro
+mudou. Quando ambos continuam iguais, o servidor confirma a versão sem
+buscar ou reenviar o documento. As alterações confirmadas gravam o documento,
+o histórico e os avisos na mesma transação.
+O serviço `orbita.quadros.salvar_documento` concentra a validação da revisão e
+a gravação compartilhada pelos fluxos de edição.
+
+Para transferir dados da demonstração com um perfil de planejamento, faça uma edição nela e abra
+**Importar quadro deste navegador** na página da equipe. Use o mesmo
+navegador e o mesmo endereço do site, incluindo a porta se houver.
+A importação cria um quadro com os grupos, tarefas, ordem, datas e status
+salvos. Os responsáveis fictícios ficam livres para serem reatribuídos.
+
+### Arquivos dos quadros
+
+Na coluna **Arquivos** do quadro ou no cartão do Kanban, abra o painel
+da tarefa para anexar, visualizar ou baixar arquivos. O clipe indica
+quantos anexos há na tarefa. O link **Arquivos** do quadro abre a
+biblioteca, onde também é possível enviar arquivos gerais e buscar ou
+filtrar por tipo e tarefa.
+
+São aceitas imagens JPG, PNG, GIF e WebP, PDFs e documentos do Word,
+Excel e PowerPoint de até 25 MB. Fotos e PDFs abrem no navegador.
+Qualquer membro da equipe pode enviar e baixar arquivos. Quem enviou o
+arquivo e os perfis de planejamento podem removê-lo. Envios e remoções
+ficam no histórico do quadro.
+
+O banco guarda os metadados e os arquivos ficam no diretório privado
+`arquivos/`. Em desenvolvimento, `ORB_ARQUIVOS_DIR` permite indicar
+outro diretório. O Compose usa o volume persistente `arquivos`. Inclua
+esse volume no mesmo backup do PostgreSQL e restaure os dois juntos.
+
+### Projetos com moldes e calendário
+
+Em **Planejamento**, agrupe as tarefas por quadro ou pessoa. Use **Criar tarefa**
+ou edite diretamente as células de responsáveis, cargo, dias úteis, horas,
+cronograma, prazo e status. Selecione várias linhas para editar em lote.
+O responsável vê a tarefa no quadro e em **Minhas atividades**. O cadastro
+e as mudanças de responsabilidade ficam no histórico.
+
+Em **Moldes de projeto**, escolha um ponto de partida como **Estrutura
+metálica**. Na criação do projeto, o planejador pode acrescentar, remover
+e reordenar tarefas, escolher o cargo e o responsável de cada etapa e informar
+a duração em dias úteis. O dono e os administradores também podem salvar
+moldes próprios da equipe ou personalizar os exemplos iniciais.
+
+O quadro criado agrupa as tarefas pelas etapas do molde. As datas são
+calculadas em sequência a partir da data escolhida, em dias úteis de segunda a
+sexta-feira, pulando os feriados da equipe.
+Use **Planejar etapas** no quadro para ajustar as estimativas e
+recalcular as tarefas abertas, preservando as datas das tarefas concluídas.
+Cada quadro guarda sua própria cópia das etapas.
+
+O **Calendário** da equipe reúne as tarefas de todos os quadros, em calendário
+(mês ou semana) ou **Gantt**. Clique num dia para criar uma tarefa, arraste para
+mudar a data, estique para mudar a duração e clique na tarefa para editar nome,
+status, responsáveis, datas, prazo e avanço. Cada mudança é gravada na hora, com
+as permissões do quadro, e pode ser desfeita. Solte uma tarefa em **Sem data** para
+tirar a data dela.
+
+Os filtros de pessoa, quadro, status e texto ficam no endereço, para compartilhar.
+O calendário mostra o cronograma, só o término, o prazo ou a conclusão, e abre em
+**Término** quando a maioria das tarefas dura mais de 14 dias. O Gantt agrupa por
+quadro ou pessoa; puxe o ponto no fim de uma barra para vincular tarefas do mesmo
+quadro. O que outras pessoas mudam aparece em até 30 segundos. A página carrega
+todas as tarefas da equipe de uma vez.
+
+Em **Atividade**, cada linha é uma gravação, com o antes e o depois de cada
+campo. Quem muda quatro ou mais itens de uma vez gera uma linha resumida, que se
+abre no lugar. Pesquise pelo nome do item, quadro ou autor (com ou sem acentos) e
+filtre por quadro, pessoa, o que mudou, tipo de registro e período, sem recarregar
+a página. O filtro de pessoa inclui as mudanças feitas por ela e aquelas em tarefas
+sob sua responsabilidade. O que a equipe muda entra no alto em até 30 segundos.
+O botão **Registro** e o menu do quadro abrem a mesma lista só daquele quadro.
+O dono e os administradores têm também a aba **Histórico completo**, com pessoas,
+convites, configurações e e-mails.
+
+Em instalações existentes, aplique as migrações com `python manage.py migrate`
+antes de iniciar a nova versão. A migração preserva os perfis atuais.
+
+### Preencher o quadro
+
+Preencher é como numa planilha, e a lista completa está em **Atalhos do
+teclado**, no menu `⋯` do quadro:
+
+- Digitar sobre a célula já começa a edição; **Tab** vai para a próxima célula a
+  preencher, **Enter** abre, **Delete** limpa e **F2** renomeia a tarefa.
+- **Ctrl+C** e **Ctrl+V** copiam células ou um bloco vindo do Excel. O que não
+  couber numa célula (data inválida, pessoa fora da equipe) fica de fora, e o
+  aviso diz o motivo. Uma lista colada em **+ Adicionar tarefa** cria uma tarefa
+  por linha.
+- Com várias tarefas marcadas, mudar uma célula muda todas elas.
+- **Ctrl+Z** ou **Desfazer** no aviso revertem edições, exclusões de tarefas,
+  grupos e visualizações, e vínculos. O servidor guarda as tarefas excluídas por
+  um dia: ao desfazer, voltam também os vínculos e os autores das atualizações.
+- **Filtro** mostra os valores que existem no quadro, com a contagem de cada um.
+  Filtro, ordem, colunas ocultas e agrupamento mudam na hora, e a combinação
+  pode ser salva como uma visualização nova. O rodapé de cada grupo resume datas,
+  status, números e pessoas.
+
+No celular, a tabela, o Kanban, o Gantt e o painel da tarefa se ajustam à
+largura da tela.
+
+### Busca e avisos na barra do topo
+
+A barra aparece em todas as páginas:
+
+- **Busca (Ctrl+K):** procura quadros e tarefas de todas as equipes da pessoa, pelo
+  nome e pelas colunas de texto, número, lista, link e documento (um código de NTI,
+  por exemplo), sem diferenciar acentos. As tarefas do quadro aberto vêm primeiro. As
+  setas e **Enter** escolhem, e a tarefa abre no próprio quadro. Pessoas, datas,
+  status e prioridade ficam para o **Filtro** do quadro.
+- **Sino:** mostra os avisos de todas as equipes. Clicar num aviso abre a tarefa (uma
+  menção abre a conversa) e o marca como lido; o ponto azul alterna entre lido e não
+  lido. **Marcar todas como lidas** pode ser desfeito. Ninguém recebe aviso do que
+  acabou de fazer. Avisos anteriores à migração `0020` abrem só o quadro.
+
+O endereço da página acompanha a tarefa aberta: copie-o para mandar o link dela.
+Limite: a busca lê todos os quadros da pessoa a cada consulta; isso não foi medido
+com centenas de quadros.
+
+### Calendário e Gantt do quadro
+
+No Gantt, **Ajustar** enquadra o período na tela. Use **Dias**, **Semanas**
+ou **Meses** para examinar um trecho. A seta ao lado de **Tarefa** recolhe
+a lista e as setas de cada grupo deixam só o resumo com início, fim e duração.
+Em **Exibição**, escolha agrupamento, cores e etiquetas ou ative **Só abertas**.
+Quadros de OS começam por responsável, com cores de status. Nos demais,
+a divisão e as cores seguem os grupos do quadro. O navegador lembra o
+agrupamento, as cores, as etiquetas, os vínculos visíveis e a exibição de dias
+não úteis por usuário e visualização nos quadros compartilhados.
+
+Use **Avançado** na barra do quadro para combinar condições com **E** ou **OU**.
+Os atalhos de responsável e prazo acrescentam regras. Confira a contagem
+antes de aplicar. As regras acompanham a troca de abas até limpar ou recarregar,
+sem alterar as preferências dos colegas.
+
+No **Painel**, o panorama por grupo mostra o período, os atrasos pelo prazo
+original e a fração de tarefas concluídas entre as filtradas, sem canceladas.
+
+As duas visualizações mudam datas com o mouse, com o dedo (segure e arraste) ou
+com o teclado, e cada mudança tem **Desfazer**:
+
+- **Mover:** arraste a tarefa. Ela mantém a quantidade de dias úteis e pula fim
+  de semana e feriado; o texto ao lado do ponteiro mostra as datas novas.
+- **Esticar:** puxe uma das pontas para mudar só o começo ou só o fim.
+- **Sem data:** no Calendário, arraste da lista **Sem data** para um dia, ou de
+  volta para ela para tirar a data. No Gantt, clique ou desenhe o período na linha
+  da tarefa.
+- **Criar:** no Calendário, clique num dia vazio (só quem planeja).
+- **Vincular:** no Gantt, puxe o ponto no fim da barra até a tarefa que vem
+  depois. Se as datas não respeitarem o vínculo, a janela oferece **Ajustar datas**.
+- **Teclado:** **Alt** com as setas move a tarefa em foco; com **Shift**, muda só o
+  fim. **Esc** desiste do arraste.
+
+No Calendário, **Datas** escolhe a coluna que posiciona as tarefas (o cronograma
+inteiro, só o término, o prazo ou uma coluna de data própria) e **Cor** alterna
+entre status e grupo; a escolha fica guardada na visualização. Num quadro de
+tarefas longas, ele já começa pelo término. Tarefas cujas datas vêm dos subitens
+não são arrastadas: mudam pelos subitens.
+
+### Planejamento dentro do quadro (avanço, linha de base, CPM, curva S)
+
+Tudo acontece no próprio quadro, sem telas à parte:
+
+- **Colunas** (botão `+` da tabela): **Avanço físico** (barra de progresso;
+  clique para escolher o % com controle deslizante ou marcos 0/10/30/…/100, ou
+  "Sem % (N/D)"), **Peso** (só planejamento edita), **Depende de** (vínculos) e
+  **Caminho crítico** (folga em dias úteis; vermelho = crítica). Qualquer membro
+  atualiza o avanço.
+- **Abas** (`+` ao lado das abas): **Gantt** com barras de status preenchidas
+  pelo avanço, barra hachurada da linha de base, setas dos vínculos, linha de
+  hoje (é onde ele abre), contorno vermelho no caminho crítico, filtro "Só
+  caminho crítico" e escala em dias, semanas ou meses; clique numa barra abre a
+  tarefa. **Curva S** com previsto
+  (tracejado) e real (contínuo), leitura ao passar o mouse ou focar os pontos.
+  **Avanço e saúde** com saúde e motivo, cartões de real/previsto/desvio físico/
+  desvio de prazo/término calculado, caminho crítico, impedimentos, avanço por
+  grupo e o botão **Salvar linha de base** (nova versão exige motivo).
+- Data de status, base de peso e versão da linha de base mudam na hora pelos
+  chips no topo das abas. Os números vêm do servidor
+  (`GET api/v1/quadros/<id>/planejamento/`) e se atualizam sozinhos após cada
+  edição. `?visao=saude|curva|gantt` abre a aba direto (os endereços antigos
+  `/avanco/`, `/curva-s/` e `/caminho-critico/` redirecionam para elas).
+
+Regras: o avanço real é Σ(peso × avanço) ÷ Σ peso sobre as tarefas sem
+subitens; a base de peso é o peso informado, depois a duração em dias úteis, ou
+a média simples escolhida explicitamente, e nunca se misturam. Concluída vale
+100%, não iniciada 0%; em andamento sem % deixa o resultado **N/D**
+(desconhecido nunca vira 0). A linha de base é uma cópia imutável e versionada;
+mudanças de escopo aparecem à parte. O previsto é linear em dias úteis na data
+de status; o desvio físico compara o mesmo escopo e o desvio de prazo usa dias
+corridos. Cada gravação que muda status, avanço ou peso registra a medição do
+dia (`MedicaoAvanco`) usada no real da curva S. Aplique `python manage.py migrate`.
+
+### Vínculos entre tarefas
+
+Na coluna **Depende de**, no painel da tarefa ou no elo ao lado do nome no Gantt,
+o planejamento escolhe de quais tarefas do mesmo quadro ela depende: digite para
+buscar, e Enter inclui a primeira. Cada mudança é gravada na hora, fica no
+histórico e tem **Desfazer**. Os demais membros consultam.
+
+Cada vínculo tem um tipo e uma defasagem em dias úteis (positiva ou negativa):
+**TI** (término → início, o padrão), **II** (início → início), **TT** (término →
+término) e **IT** (início → término). A sucessora nunca começa/termina antes do
+limite imposto; com várias predecessoras vale a mais restritiva.
+
+As datas não mudam sozinhas. Quando elas não respeitam um vínculo, a célula e a
+seta ficam vermelhas, e a janela mostra quais tarefas mudam e para quando;
+**Ajustar datas** aplica. O ajuste só empurra datas para a frente, mantém a
+duração em dias úteis e não mexe em tarefas concluídas. Numa tarefa com subitens,
+as datas vêm deles, então o ajuste é feito nos subitens. Um vínculo que fecharia
+um ciclo é recusado, também entre uma tarefa e o pacote em que ela está, e a
+falta de cronograma é avisada pelo nome da tarefa.
+
+Limites: a semana é sempre de segunda a sexta; não há restrições de data fixa;
+a defasagem é sempre em dias úteis.
+
+### Importar planilha
+
+Na seta de **Criar tarefa**, o planejamento usa **Importar planilha (CSV ou
+XLSX)**: escolhe o arquivo, confere as colunas reconhecidas (dá para trocar cada
+uma), vê a prévia linha a linha e só então grava. Aceita nome, ID externo,
+código EAP, grupo, responsáveis, status, início, término, prazo, duração,
+avanço, horas, peso, predecessoras (`10TI+2d; 12II`) e datas da linha de base.
+Datas e decimais seguem o padrão brasileiro.
+
+- **Reimportar não duplica.** A linha é reconhecida pelo ID externo, senão pelo
+  código EAP, senão por grupo e nome. Prefira o ID: o EAP muda quando o
+  cronograma é renumerado. Célula vazia não apaga o valor atual, e tarefa que
+  saiu da planilha não é excluída do quadro.
+- **Linha com erro fica de fora** (data inválida, chave repetida, sem nome) e as
+  demais entram. Predecessora, pessoa ou nível não encontrados viram aviso;
+  nenhum vínculo é inventado. Um ciclo impede a importação inteira.
+- **Linha de base:** com as colunas de início e término da base, cria uma nova
+  versão só com as tarefas da planilha que têm essas datas.
+- **Colunas do próprio quadro** (texto, número, lista, prioridade e data) também
+  são reconhecidas pelo nome. No menu de uma coluna de texto, **Usar como código
+  na importação** faz dela a chave que reconhece a linha.
+- **Pessoas que não estão na equipe** podem ser cadastradas na importação, sem
+  acesso ao sistema, marcando a opção na prévia.
+
+Limites: 5 MB, 2.000 linhas, uma aba por vez; `.xls` antigo e `.mpp` não são
+lidos. Duração zero vira marco. No Excel, formate a
+coluna de EAP como texto: como número, `1.10` vira `1.1`.
+
+### Carteira de OS
+
+Em **Adicionar quadro**, o tipo **Carteira de OS** cria um quadro comum já com as
+colunas de quem contrata projetos: NTI, MM, projetista, prazo original (PO),
+emissão e previsão (CRO), fase, engenharia solicitada, solicitante e outras. As
+menos usadas começam ocultas, e todas podem ser renomeadas, ocultadas ou
+excluídas. NTI e MM são números diferentes e ficam em colunas separadas; a
+importação reconhece a linha pelo NTI. Valores e contratos ficam de fora.
+
+- **Farol** (coluna): calculado no servidor pela data de hoje, e não pelo status
+  escolhido. Uma OS "em andamento" com a data vencida aparece vencida. Sem data, ou
+  sem a data de conclusão, ele diz isso em vez de supor.
+- **Farol** (visualização): cartões por situação que filtram a lista, e a
+  pontualidade por projetista, responsável ou outra coluna. "No prazo" compara a
+  conclusão com o prazo original.
+- **Reprogramações**: enquanto o quadro tem essa coluna, cada mudança da previsão
+  de uma OS aberta fica registrada com os dias de diferença. O motivo (cliente,
+  mudança de escopo, projetista, verba, equipe interna ou outro) é informado na
+  hora ou depois; até lá, aparece como pendente. Definir a primeira data não é
+  reprogramação.
+- **% real pelo cronograma**: na célula do avanço, **Trazer do cronograma de outro
+  quadro** liga a OS a uma linha de outro quadro da equipe, e o percentual passa a
+  acompanhar aquela linha. Um quadro que recebe avanço não pode fornecer.
+
+Aplique `python manage.py migrate` (`0018` e `0019`).
+
+### Status
+
+Além de Não iniciado, Em andamento, Parado e Feito, há **Em verificação**,
+**Em aprovação**, **Em correção** e **Cancelado**. Os nomes podem ser
+trocados por quadro em **Editar etiquetas**.
+
+### Kanban
+
+Use **Agrupar por** para escolher status, prioridade ou responsável. Se faltar
+a coluna de prioridade, o menu permite adicioná-la ao quadro. Cada aba guarda
+seu próprio agrupamento, os campos dos cartões, os filtros rápidos e a
+ordenação. Essas escolhas são compartilhadas com quem acessa o quadro.
+
+- Para reordenar na mesma coluna, arraste o cartão ou a alça ao lado dos
+  três pontos. Com a alça em foco, use ↑, ↓, Home ou End. A ordem fica salva
+  por aba e agrupamento e não altera a tabela. Com filtros, os cartões ocultos
+  mantêm suas posições. Mover um cartão na coluna substitui a classificação
+  automática. Use **Desfazer** para voltar à ordem anterior ou **Ordenar →
+  Restaurar ordem da tabela neste agrupamento** para remover a ordem manual.
+- Em **Personalizar cartões**, pesquise e marque os campos desejados. O nome
+  da tarefa permanece visível. Também é possível ocultar colunas vazias.
+- Use o **+** da coluna para criar uma tarefa com o valor correspondente.
+  Arraste o cartão, use o botão de mover ou pressione Alt e uma seta lateral
+  nesse botão. A lista de destinos inclui também as colunas vazias ocultas.
+- Cada tarefa aparece uma vez, na coluna do responsável principal. Movê-la
+  para outra pessoa troca o principal e mantém os demais responsáveis.
+  Movê-la para **Sem responsável** remove todas as atribuições.
+
+No menu **⋯** da coluna, escolha **Definir limite de cartões**. A ocupação
+inclui subitens e cartões fora do filtro. O contador fica amarelo quando a
+coluna está cheia e vermelho se o limite for reduzido abaixo do total atual.
+Nesse caso, é possível editar e retirar cartões. Novas entradas ficam
+bloqueadas até haver vaga. Os limites são salvos por aba e agrupamento.
+Cada aba aplica os limites do seu agrupamento atual ao quadro inteiro.
+
+No menu **⋯** do cartão, use **Mover para**, **Duplicar**, **Arquivar** ou
+**Excluir**. Duplicar copia os subitens com novos identificadores e deixa o
+histórico de conversas no original. Arquivar retira o cartão e seus subitens
+das visões ativas. Em **Arquivados**, procure o nome e clique em **Restaurar**.
+Excluir oferece **Desfazer** e não envia o cartão ao arquivo. As ações de
+planejamento exigem o perfil correspondente na equipe.
+
+As regras seguem categorias internas (`orbita/status.py`): aberto, ativo,
+bloqueado e encerrado. Verificação, aprovação e correção contam como trabalho em
+andamento e não mudam o avanço sozinhas. **Cancelado** sai do escopo: não conta
+em avanço, previsto, horas planejadas, capacidade, atrasos, caminho crítico nem
+nas datas do pacote, e aparece em **Mudança de escopo** quando estava na linha de
+base. A linha de base salva e a curva S prevista não mudam. No quadro, cancelar
+uma tarefa com subitens cancela também os subitens abertos, com desfazer.
+
+### Marcos e datas do pacote
+
+No menu da linha, o planejamento usa **Converter em marco**: a tarefa passa a ter
+uma data só, sem dias úteis nem horas, e aparece como losango no quadro e no
+Gantt. O marco acontece no fim do dia dele, então a sucessora TI começa no dia
+útil seguinte. Ele só conta no avanço quando tem **Peso** e o peso é a base; no
+previsto, passa de 0% a 100% na data. **Planejar etapas** não move marcos, só os
+vínculos movem.
+
+Uma tarefa com subitens vai do primeiro início ao último término deles, e a
+célula de cronograma deixa de ser editável. Sem nenhum subitem com datas, valem
+as datas da própria tarefa. O prazo continua manual, mas acompanha o término
+quando os dois eram iguais. Quadros antigos são ajustados na próxima gravação;
+linhas de base salvas não mudam.
+
+### EAP em vários níveis
+
+Uma tarefa pode ter subitens dentro de subitens, até 6 níveis. No menu da linha
+(alça à esquerda) o planejamento usa **Adicionar subitem**, **Colocar dentro
+de…** (a tarefa logo acima) e **Subir um nível**; tudo o que está abaixo vai
+junto e dá para desfazer. O servidor recusa ciclos, pais de outro grupo e níveis
+demais. A coluna **Código EAP** numera as tarefas (1, 1.1, 1.1.1) pela ordem do
+quadro: é só leitura, muda ao reordenar e nunca identifica a tarefa.
+
+Uma tarefa com subitens é um pacote: avanço e horas são calculados pelas folhas
+dela, na mesma base de peso do quadro, e os valores próprios deixam de contar.
+Ela também não entra na carga da Capacidade, para não somar o trabalho duas
+vezes.
+
+### Feriados
+
+No Gantt do quadro, o botão **Feriados** lista os feriados da equipe; o
+planejamento adiciona e remove ali mesmo. São os mesmos registros de **toda a
+equipe** da tela Capacidade (folgas de uma pessoa não entram). Um feriado não
+conta como dia útil no caminho crítico, nos vínculos, na curva S, no previsto da
+linha de base, nos moldes, em **Planejar etapas** e na carga da Capacidade.
+Cadastrar um feriado recalcula os indicadores, inclusive o previsto de linhas de
+base já salvas, mas não altera as datas das tarefas nem as medições gravadas:
+vínculos que passaram a conflitar aparecem sinalizados para replanejar.
+
+### Horas (HH) e apontamentos
+
+Duas colunas do quadro (botão `+` da tabela):
+
+- **Horas planejadas**: só o planejamento edita. Em tarefas com subitens, é a
+  soma deles.
+- **Horas apontadas**: clique para lançar data, horas e o que foi feito. Cada
+  membro lança e remove as próprias horas; o planejamento também lança e remove
+  as de outras pessoas. O total por pessoa e dia na equipe não passa de 24 h e
+  não se apontam datas futuras. Para corrigir, remova e lance de novo; tudo fica
+  no histórico de alterações.
+
+A aba **Avanço e saúde** mostra horas planejadas, apontadas, **ganhas**
+(planejadas × avanço físico) e o trabalho restante (planejadas − ganhas), além
+do total por pessoa. Horas gastas nunca mudam o avanço. Com uma tarefa em
+andamento sem %, as horas ganhas ficam N/D. As horas de tarefas excluídas
+continuam no total e aparecem à parte.
+
+As horas planejadas podem ser a base de peso do avanço, escolhida no chip
+**Base de peso**; linhas de base salvas antes de informar as horas ficam sem
+previsto nessa base. Na **Capacidade**, elas substituem a estimativa de 8 h por
+dia e são divididas por igual entre os responsáveis; a página também mostra as
+horas apontadas na semana. Não há aprovação de apontamentos nem divisão
+desigual entre responsáveis. Aplique `python manage.py migrate`.
+
+### Caminho crítico (CPM)
+
+O cálculo (coluna **Caminho crítico** e Gantt do quadro) usa passagem direta e
+reversa em dias úteis, com datas mais cedo e mais tarde, **folga total** e os
+caminhos críticos (mais de um quando houver ramos independentes), respeitando
+TI/II/TT/IT e defasagens. O início atual de cada tarefa vale como "não começar
+antes de"; o prazo não é restrição, e tarefas concluídas não contam como
+críticas. Só tarefas sem subitens e com cronograma entram na rede; o resto, e
+os vínculos ignorados, aparecem em avisos na aba Avanço e saúde. Ciclos geram
+erro, nunca são resolvidos em silêncio, e datas atuais que violam vínculos são
+sinalizadas. Limites: semana de segunda a sexta, sem restrições de data fixa, sem calendário por tarefa e sem nivelamento de recursos.
+
+### Projetos opcionais
+
+Um **projeto** agrupa quadros da equipe com código opcional (único na equipe
+quando informado), título, descrição, responsável, prioridade (baixa a crítica)
+e estado (ativo, pausado, concluído, arquivado). Planejadores, administradores e
+o dono criam e editam em **Carteira → Novo projeto**; qualquer membro consulta.
+O projeto abre num **painel lateral** sobre a Carteira (clique no nome), onde se
+edita, vincula e desvincula quadros sem sair da tela. Quadros continuam
+funcionando sem projeto, e cada quadro pertence a no máximo um projeto (sempre
+da mesma equipe). O painel mostra os indicadores consolidados, com a mesma regra de pesos
+do quadro, sem misturar bases e sem média simples entre escopos diferentes. A
+Carteira lista projetos e quadros, com filtro de prioridade e estado; arquivar
+esconde o projeto e seus quadros da carteira sem apagar nada, e excluir um
+projeto (pelo admin) deixa os quadros sem projeto. Criação, edição e vínculos
+entram no histórico de alterações. Aplique `python manage.py migrate`.
+
+Limites: não há carteiras personalizadas (um projeto em várias carteiras), nem
+calendário, baseline ou EAP no nível do projeto (continuam por quadro), nem filtro
+por área ou empresa.
+
+### Meu To Do e o aviso diário
+
+**Meu To Do** (menu lateral) é a lista pessoal de cada um. Ela reúne, em grupos por
+dia (atrasadas, hoje, amanhã, esta semana, próxima semana, mais tarde, sem data):
+
+- **Itens seus:** tarefas, reuniões, projetos e outros, com prioridade, status, dia,
+  horário e notas. Só você vê: eles não entram no histórico, na busca, no assistente
+  nem nas telas da equipe. Ficam no banco do servidor, como os demais dados.
+- **Tarefas dos quadros** que estão com você e projetos sob sua responsabilidade. O
+  status e a prioridade mudam ali mesmo e são gravados no quadro; a data muda no
+  quadro. **Acompanhar quadros** traz também as tarefas das outras pessoas.
+
+Em **+ Adicionar**, escreva e tecle Enter. "Reunião de projeto 14h" já vira uma
+reunião às 14:00. As células mudam com um clique, a linha pode ser arrastada para
+outro dia e tudo tem **Desfazer**. A aba **Calendário** mostra o mesmo por mês ou
+semana. Sem conexão, os itens pessoais ficam guardados na página aberta e são
+gravados quando ela volta.
+
+Na **primeira visita de cada dia**, em qualquer página, uma janela mostra o que há de
+atrasado, para hoje, para amanhã e até domingo (de sexta em diante, também a próxima
+semana), do mais ao menos prioritário. Em **Aviso diário**, dá para desligar a janela
+e ligar a **notificação do navegador**, que leva o mesmo resumo. Ela depende da
+permissão da pessoa e de HTTPS (ou `localhost`), e vale para cada navegador.
+
+Limites: o aviso só sai com o Órbita aberto; não há lembrete minutos antes de uma
+reunião nem repetição automática (cada reunião é criada à parte; **Duplicar** ajuda).
+Aplique `python manage.py migrate` (`0021_afazeres`, que só acrescenta tabelas).
+
+### Todos os projetos
+
+Em **Visões da equipe**, o painel reúne os quadros selecionados e permite
+filtrar por pessoa, disciplina e texto. Cada linha principal de OS conta
+como projeto mesmo sem NTI. As demais linhas principais contam como tarefas.
+Os totais incluem cancelados, que ficam fora da conclusão, do período e da
+carga. A conclusão indica a fração de itens concluídos por quadro.
+
+Cada item aberto conta uma vez para seu responsável principal em cada semana
+do cronograma. Sem cronograma, vale a semana do prazo original. Os demais
+aparecem em **Sem data**. O total aberto abrange todas as semanas e conta
+cada item uma vez. Clique em uma célula ou indicador para conferir os itens.
+**Exportar CSV** baixa a lista em exibição.
+
+### Carteira e Minhas atividades
+
+**Minhas atividades** (menu lateral) reúne as tarefas abertas atribuídas a você
+em todos os quadros e equipes, em grupos por prazo (atrasadas, hoje, esta
+semana, próxima semana, mais tarde, sem data), no visual do quadro. Os chips
+(abertas, esta semana, atrasadas, bloqueadas, próximas entregas) e a busca
+filtram sem recarregar, as colunas ordenam ao clicar no título e o **status
+muda na própria linha** (grava no quadro). Não há cadastro separado: é uma
+projeção dos mesmos registros dos quadros.
+
+A **Carteira** da equipe abre em **Por pessoa**. Cada linha principal de um
+quadro de OS como *Carteira de OS* conta como um projeto, mesmo sem NTI.
+Subtarefas ficam de fora. Quando há vários responsáveis, o projeto conta uma
+vez, na carteira do primeiro. Projetos cadastrados em **Novo projeto** também
+entram na contagem, exceto os arquivados. Use **Abertos** para ver apenas os
+projetos que ainda precisam de acompanhamento.
+
+Abra uma pessoa para consultar seus projetos. Cada projeto tem uma
+**disciplina predominante** independente da especialidade do responsável.
+Quem planeja pode classificar uma OS na linha ou marcar várias da mesma
+carteira e do mesmo quadro para classificá-las juntas. Na primeira alteração,
+o sistema acrescenta a coluna ao quadro de OS se ela ainda não existir.
+Projetos cadastrados têm o campo no formulário. Até a classificação, o
+projeto aparece em **A definir**. Aplique `python manage.py migrate` para
+instalar a migração `0022_disciplina_projeto`.
+
+Em **Projetos e quadros**, consulte saúde, prioridade, estado, avanço real
+e previsto, desvio, término, próxima entrega e impedimentos. Os indicadores
+usam a linha de base mais recente de cada quadro. Não há média global entre
+quadros, pois os escopos diferem.
+
+Ainda **não implementados** da especificação: carteiras personalizadas, alguns
+tipos de campo (moeda, percentual, período, múltipla seleção), restrições de data
+fixa, calendários por tarefa, previsão do real futuro, aprovação de apontamentos e
+papéis de convidado. A lista de documentos e revisões ficou fora do escopo. O
+estado de cada requisito está em `docs/matriz-plano.md`.
+
+### Auditoria e métricas
+
+Na página da equipe, use **Histórico de alterações** e **Métricas da equipe**.
+O dono pode dar ou retirar acesso a essas páginas em **Membros**. Cada
+administrador vê apenas as equipes em que tem esse papel. Convites e gestão
+de membros ficam com o dono.
+
+Na aba **Gráficos**, use **Adicionar gráfico** para escolher a métrica e a
+visualização. O menu de cada cartão muda o formato, a ordem ou remove o
+gráfico do painel. O layout é salvo por conta e equipe. Os filtros de quadro
+e período se aplicam aos gráficos da mesma forma que à visão geral.
+
+O histórico registra as alterações confirmadas em quadros, grupos e tarefas,
+além da criação de equipes, importações, convites e mudanças de membros e
+papéis. Cada registro guarda o autor, o horário e os valores alterados.
+Os filtros permitem consultar quadro, autor, tipo de registro, ação e datas.
+Senhas e links de convite ficam fora dos registros.
+
+O painel mostra entregas por semana, tarefas em andamento e atrasadas,
+pontualidade e tempo de ciclo mediano. Filtre por quadro e período para
+analisar as entregas e consulte a distribuição por responsável. A página
+explica o cálculo de cada indicador.
+
+Em uma instalação existente, rode as migrações antes de reiniciar o
+aplicativo. O histórico começa a ser preenchido após a atualização. Os
+quadros antigos aparecem nos indicadores de carga atual assim que o painel
+fica disponível.
+
+### Capacidade e notificações
+
+Em **Capacidade**, planejadores e administradores consultam a carga por
+pessoa e disciplina em dias ou semanas. Escolha **Tarefas** ou **Horas** e
+abra uma bolha para ver e redistribuir o trabalho. Ajuste a disciplina e a
+jornada de cada pessoa na tela da equipe. A jornada começa em 40 horas por
+semana. Em **Feriados e folgas**, cadastre ausências individuais ou feriados
+da equipe para reduzir a disponibilidade.
+O painel usa as horas planejadas da tarefa ou, sem elas, 8 horas por dia
+estimado, distribuídas pelos dias úteis do
+cronograma e destaca sobrecarga, conflitos de disponibilidade e tarefas
+sem cronograma.
+
+O sino da barra do topo reúne os avisos individuais. Em **Automações**, o dono e
+os administradores ativam ou desativam avisos de atribuição, tarefa parada
+e prazo, além de configurar quantos dias antes do prazo notificar. Atribuições
+e mudanças de status geram avisos na gravação. O serviço `avisos` do Compose
+confere prazos a cada cinco minutos. Em desenvolvimento local, rode
+`python manage.py notificar_prazos` para uma conferência ou
+`python manage.py notificar_prazos --intervalo 300` para mantê-la ativa.
+O serviço confirma a revisão de cada quadro antes de gravar os lembretes
+em lotes. Avisos já entregues são identificados pela tarefa, pelo prazo e
+pelo destinatário.
+
+### Assistente local e online
+
+Abra **Assistente** para tirar dúvidas sobre o Órbita ou consultar um quadro.
+Em **Orientações da equipe**, o dono e os administradores podem cadastrar
+procedimentos e termos para o assistente consultar. O contexto do quadro
+inclui contagens por status e até 30 tarefas. As orientações ficam no
+Órbita e são consultadas a cada pergunta.
+
+- **Local (Ollama)**. Inicie o Ollama com `OLLAMA_NO_CLOUD=1` no servidor e
+  baixe o modelo com `ollama pull qwen2.5:1.5b`. O Compose já desativa as
+  funções de nuvem do Ollama. Em desenvolvimento, o endereço padrão é
+  `http://127.0.0.1:11434`. No Compose, use
+  `docker compose --profile ia-local up -d` e
+  `docker compose exec ollama ollama pull qwen2.5:1.5b`. Um serviço Ollama
+  já existente pode ser selecionado por `ORB_OLLAMA_URL`. Use
+  `ORB_OLLAMA_MODEL` para configurar outro modelo disponível nesse servidor.
+- **Online (OpenAI)**. Defina `OPENAI_API_KEY` no ambiente do servidor ou
+  no `.env` do Compose. O modelo é selecionado por `ORB_OPENAI_MODEL`.
+  Cada consulta online envia a pergunta à OpenAI. A opção **Permitir o envio**
+  inclui as orientações e os dados do quadro selecionado.
+
+### Desenvolvimento local
+
+Use Python 3.14. O exemplo abaixo usa PowerShell e SQLite.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe scripts\montar.py
+.venv\Scripts\python.exe manage.py migrate
+.venv\Scripts\python.exe manage.py criar_primeira_conta
+.venv\Scripts\python.exe -m uvicorn orbita.asgi:application --host 127.0.0.1 --port 8000 --reload
+```
+
+Abra `http://127.0.0.1:8000`. No Linux, use `.venv/bin/python` no lugar do
+executável do Windows. Rode `manage.py test` para testar os fluxos do
+aplicativo. Para incluir o teste de gravações simultâneas, execute os testes
+com PostgreSQL e as variáveis `POSTGRES_HOST`, `POSTGRES_PORT`,
+`POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. O usuário de teste
+precisa poder criar o banco de testes.
+
+### Produção em Linux
+
+Instale Docker com o plugin Compose. Aponte o DNS do domínio para o servidor e
+libere as portas TCP 80 e 443 para o Caddy emitir e renovar o certificado.
+Copie `.env.example` para `.env` e preencha `ORB_DOMAIN` com o nome do
+domínio, `POSTGRES_PASSWORD` com uma senha forte e `DJANGO_SECRET_KEY` com
+um valor aleatório. Gere a chave com
+`python3 -c 'import secrets; print(secrets.token_urlsafe(64))'`.
+
+```bash
+docker compose build
+docker compose run --rm web python manage.py migrate
+docker compose run --rm web python manage.py criar_primeira_conta
+docker compose up -d
+```
+
+Entre pelo domínio configurado e crie a primeira equipe. O dono compartilha o
+link de convite pelo canal que preferir. Se alguém perder a senha, o operador
+pode executar `docker compose exec web python manage.py changepassword EMAIL`.
+Use `docker compose ps` e `docker compose logs web proxy` para acompanhar a
+inicialização.
+
+Antes de uma atualização, faça um backup e depois repita o build, a migração
+e a inicialização. Os volumes do PostgreSQL e do Caddy são persistentes.
+
+```bash
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' > orbita.dump
+```
+
+Guarde a cópia em local protegido. Para validar ou recuperar um backup, crie
+uma instalação separada com um banco vazio, suba apenas o serviço `db` e execute
+a restauração antes das migrações e da inicialização do aplicativo.
+
+```bash
+docker compose up -d db --wait
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error' < orbita.dump
+docker compose run --rm web python manage.py migrate
+docker compose up -d
+```
+
+
+### Sincronização dos quadros
+
+O servidor ASGI envia avisos quando uma edição ou um anexo é confirmado.
+O navegador carrega a nova revisão sem recarregar a página. Em produção,
+o PostgreSQL distribui os avisos aos processos web, inclusive quando a
+publicação vem do serviço de e-mail. O ambiente SQLite local usa um processo
+web. A configuração WSGI continua disponível com consultas periódicas.
+
+O quadro informa quando a gravação está pendente. A sessão do navegador
+guarda alterações ainda sem confirmação para reenviá-las depois de uma
+queda de conexão ou recarga da aba. Edições independentes são conciliadas.
+Quando duas pessoas mudam o mesmo dado para valores diferentes, a interface
+oferece baixar o rascunho antes de carregar a revisão compartilhada.
+
+### Publicar atualizações por e-mail
+
+Use uma caixa dedicada com IMAP sobre TLS e autenticação habilitada pelo
+provedor. Em `.env`, preencha `ORB_EMAIL_ATUALIZACOES` com o endereço que a
+equipe usará para enviar atualizações, `ORB_EMAIL_IMAP_HOST` com o servidor e
+`ORB_EMAIL_IMAP_SENHA` com a credencial de IMAP fornecida pelo provedor.
+`ORB_EMAIL_IMAP_USUARIO` usa o endereço da caixa por padrão. A porta padrão é
+`993` e a pasta padrão é `INBOX`. Preserve a autenticação de remetentes
+aplicada pelo provedor à caixa.
+
+```bash
+docker compose build web email
+docker compose run --rm web python manage.py migrate
+docker compose run --rm email python manage.py receber_email_tarefa --verificar
+docker compose --profile email up -d
+docker compose logs -f email
+```
+
+No ambiente local, defina as mesmas variáveis no processo e use
+`python manage.py receber_email_tarefa --verificar` para conferir o acesso.
+Execute `python manage.py receber_email_tarefa --intervalo 60` para acompanhar
+a caixa. Defina `ORB_EMAIL_ATUALIZACOES` também no processo web.
+
+Em uma tarefa, clique em **Publicar por e-mail** para abrir o rascunho. Envie
+da conta cadastrada no Órbita e mantenha o código no assunto. O código vale
+por 24 horas e permite uma publicação. Envie o corpo em texto simples.
+A consulta preserva as mensagens e seus estados na caixa. O trabalhador
+registra seu progresso no banco e confirma a gravação antes de avançar.
+
+Para um transporte que entrega mensagens RFC 822 diretamente, encaminhe cada
+mensagem autenticada à entrada padrão de
+`python manage.py publicar_email_tarefa`. Com a caixa desativada, o painel
+abre um rascunho para compartilhar o link da tarefa.

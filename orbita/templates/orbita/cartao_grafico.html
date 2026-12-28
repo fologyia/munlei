@@ -1,0 +1,84 @@
+{% load l10n %}
+<section class="orb-card orb-grafico orb-grafico--{{ grafico.formato }}" id="grafico-{{ grafico.id }}"
+         aria-labelledby="titulo-{{ grafico.id }}" data-grafico="{{ grafico.formato }}">
+  <header class="orb-grafico__cabecalho">
+    <div class="orb-grafico__identidade">
+      <span class="orb-icone-caixa">{% include "orbita/icone.html" with nome=grafico.formato only %}</span>
+      <div>
+        <h3 id="titulo-{{ grafico.id }}">{{ grafico.titulo }}</h3>
+        <p class="orb-nota">{{ grafico.nome_formato }}</p>
+      </div>
+    </div>
+    <details class="orb-graficos__menu" name="controles-graficos">
+      <summary class="orb-grafico__opcoes" aria-label="Opções de {{ grafico.titulo }} em {{ grafico.nome_formato|lower }}" title="Opções do gráfico">
+        {% include "orbita/icone.html" with nome="opcoes" only %}
+      </summary>
+      <form method="post" action="{{ url_graficos }}" class="orb-form orb-graficos__popover orb-graficos__popover--cartao">
+        {% csrf_token %}
+        <input type="hidden" name="grafico" value="{{ grafico.id }}">
+        <div class="orb-graficos__campo">
+          <label for="formato-{{ grafico.id }}">Formato</label>
+          <select id="formato-{{ grafico.id }}" name="formato">
+            {% for valor, rotulo in grafico.opcoes %}
+              <option value="{{ valor }}"{% if valor == grafico.formato %} selected{% endif %}>{{ rotulo }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <button class="orb-botao orb-botao--secundario" type="submit" name="acao" value="formato">Aplicar formato</button>
+        {% if not primeiro or not ultimo %}
+          <div class="orb-graficos__ordem">
+            {% if not primeiro %}<button type="submit" name="acao" value="anterior" class="orb-link">Mover para posição anterior</button>{% endif %}
+            {% if not ultimo %}<button type="submit" name="acao" value="proximo" class="orb-link">Mover para próxima posição</button>{% endif %}
+          </div>
+        {% endif %}
+        <button class="orb-link orb-link--perigo" type="submit" name="acao" value="remover">Remover gráfico</button>
+      </form>
+    </details>
+  </header>
+  {% if not grafico.total %}
+    <p class="orb-grafico__sem-dados orb-nota">Nenhum dado para estes filtros.</p>
+  {% elif grafico.formato == "rosca" or grafico.formato == "pizza" %}
+    <div class="orb-grafico__circular">
+      <div class="orb-grafico__disco" style="--segmentos: {{ grafico.segmentos }}" aria-hidden="true">
+        {% if grafico.formato == "rosca" %}<div class="orb-grafico__centro"><strong>{{ grafico.total }}</strong><span>Total</span></div>{% endif %}
+      </div>
+      <ul class="orb-grafico__legenda" aria-label="Legenda">
+        {% for linha in grafico.linhas %}
+          <li><span><i style="--cor: {{ linha.cor }}" aria-hidden="true"></i>{{ linha.rotulo }}</span><strong>{{ linha.valor }}</strong></li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% elif grafico.formato == "barras" %}
+    <div class="orb-grafico__rolagem orb-grafico__rolagem--barras" tabindex="0" aria-label="Barras de {{ grafico.titulo|lower }}">
+      <ul class="orb-grafico__barras">
+        {% for linha in grafico.linhas %}
+          <li>
+            <span title="{{ linha.rotulo }}">{{ linha.rotulo }}</span>
+            <div aria-hidden="true"><i style="--largura: {{ linha.largura }}%; --cor: {{ linha.cor }}"></i></div>
+            <strong>{{ linha.valor }}</strong>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% else %}
+    <div class="orb-grafico__rolagem orb-grafico__rolagem--canvas" tabindex="0" aria-label="Área do gráfico de {{ grafico.titulo|lower }}">
+      <canvas aria-hidden="true"></canvas>
+      <span class="orb-grafico__tooltip" hidden aria-hidden="true"></span>
+    </div>
+  {% endif %}
+  {% if grafico.total %}
+    <details class="orb-grafico__dados">
+      <summary>Ver dados</summary>
+      <div class="orb-grafico__dados-rolagem" tabindex="0" aria-label="Tabela de {{ grafico.titulo|lower }}">
+        <table class="orb-tabela">
+          <thead><tr><th scope="col">Categoria</th><th scope="col">Tarefas</th></tr></thead>
+          <tbody>
+            {% for linha in grafico.linhas %}
+              <tr data-valor="{{ linha.valor|unlocalize }}" data-cor="{{ linha.cor }}"><th scope="row">{{ linha.rotulo }}</th><td>{{ linha.valor }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% endif %}
+</section>

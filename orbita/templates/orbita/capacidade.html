@@ -1,0 +1,60 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}Capacidade · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--capacidade{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/calendario.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/capacidade.css' %}">
+{% endblock %}
+{% block conteudo %}
+<section class="td" data-capacidade="{% url 'api_capacidade' equipe.id %}" data-pessoas="{% url 'api_pessoas' equipe.id %}" data-calendario="{% url 'calendario' equipe.id %}"
+         data-planejamento="{% url 'planejar_tarefas' equipe.id %}" data-carga="{% url 'capacidade' equipe.id %}" data-ausencias="{% url 'configurar_capacidade' equipe.id %}" aria-label="Capacidade da equipe">
+  <div class="orb-titulo">
+    <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+    <h1>Capacidade</h1>
+    <p>Quem tem espaço, quem passou do limite e quem está de folga.</p>
+  </div>
+  <div class="orb-abas" role="tablist" aria-label="Visualizações">
+    <button type="button" role="tab" data-visao="carga" aria-selected="false">{% include "orbita/icone.html" with nome="capacidade" only %}Carga</button>
+    <button type="button" role="tab" data-visao="ausencias" aria-selected="false">{% include "orbita/icone.html" with nome="calendario" only %}Feriados e folgas</button>
+  </div>
+  <div class="orb-barra" role="toolbar" aria-label="Filtros">
+    <button type="button" class="orb-botao" data-cp="criar" aria-haspopup="dialog" aria-expanded="false">Adicionar folga</button>
+    <label class="orb-barra__busca">{% include "orbita/icone.html" with nome="buscar" only %}<input type="search" placeholder="Pesquisar" aria-label="Pesquisar pessoas, tarefas e folgas" autocomplete="off" spellcheck="false"></label>
+    <button type="button" class="orb-filtro" data-cp="disciplina" data-so="carga" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="equipes" only %}<span>Disciplina</span></button>
+    <button type="button" class="orb-filtro" data-cp="situacao" data-so="carga" aria-haspopup="dialog" aria-expanded="false">{% include "orbita/icone.html" with nome="filtro" only %}<span>Situação</span></button>
+    <button type="button" class="orb-link" data-cp="limpar" hidden>Limpar filtros</button>
+  </div>
+  <div class="qc cp-periodo" data-so="carga">
+    <div class="qc-nav">
+      <button type="button" class="qc-seta" data-cp="antes" aria-label="Período anterior">‹</button>
+      <button type="button" data-cp="hoje">Hoje</button>
+      <button type="button" class="qc-seta" data-cp="depois" aria-label="Período seguinte">›</button>
+    </div>
+    <strong data-periodo aria-live="polite"></strong>
+    <div class="qc-segmentos" role="group" aria-label="Detalhe">
+      <button type="button" data-cp="semanas" data-valor="1" aria-pressed="false">Dias</button>
+      <button type="button" data-cp="semanas" data-valor="8" aria-pressed="false">Semanas</button>
+    </div>
+    <div class="qc-segmentos" role="group" aria-label="Medir a carga por">
+      <button type="button" data-cp="medida" data-valor="horas" aria-pressed="false" title="Compara as horas planejadas com a jornada">Horas</button>
+      <button type="button" data-cp="medida" data-valor="tarefas" aria-pressed="false" title="Conta as tarefas ao mesmo tempo, sem precisar de estimativas">Tarefas</button>
+    </div>
+  </div>
+  <div data-palco></div>
+  <noscript><p class="orb-nota">Esta tela precisa do JavaScript ligado no navegador.</p></noscript>
+  <details class="orb-metodologia" data-so="carga">
+    <summary>Como a carga é calculada</summary>
+    <p>Em <strong>Horas</strong>, valem as horas planejadas da tarefa, divididas por igual entre os responsáveis e distribuídas pelos dias úteis do cronograma. Sem horas planejadas, são 8 horas por dia útil estimado, para o primeiro responsável. Sem estimativa nenhuma, cada dia do cronograma conta 8 horas.</p>
+    <p>Em <strong>Tarefas</strong>, a bolha mostra quantas tarefas a pessoa tem ao mesmo tempo. Tarefas concluídas, canceladas e marcos não contam, e feriados e folgas diminuem as horas disponíveis.</p>
+  </details>
+</section>
+{{ dados|json_script:"capacidade-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/capacidade.js' %}" defer></script>
+{% endblock %}

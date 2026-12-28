@@ -1,0 +1,13 @@
+{% extends "orbita/base.html" %}
+{% block titulo %}Minha senha · Órbita{% endblock %}
+{% block corpo %}orb-app--acesso{% endblock %}
+{% block conteudo %}
+<section class="orb-card orb-card--form">
+  <h1>Minha senha</h1>
+  <form method="post" class="orb-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="orb-botao" type="submit">Alterar senha</button>
+  </form>
+</section>
+{% endblock %}

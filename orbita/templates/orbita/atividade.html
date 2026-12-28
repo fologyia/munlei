@@ -1,0 +1,31 @@
+{% extends "orbita/base.html" %}
+{% load estaticos %}
+{% block titulo %}{{ completo|yesno:"Histórico de alterações,Atividade" }} · {{ equipe.nome }} · Órbita{% endblock %}
+{% block largura %}container--xl{% endblock %}
+{% block corpo %}orb-app--atividade{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{% estatico 'css/tabela.css' %}">
+<link rel="stylesheet" href="{% estatico 'css/atividade.css' %}">
+{% endblock %}
+{% block conteudo %}
+<div class="orb-titulo">
+  <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
+  <h1>{{ completo|yesno:"Histórico de alterações,Atividade da equipe" }}</h1>
+  <p>{% if completo %}Tudo o que mudou, incluindo pessoas, convites e configurações.{% else %}O que mudou nos quadros, com o antes e o depois.{% endif %}</p>
+</div>
+{% if administrador %}
+<nav class="orb-abas" aria-label="Atividade e histórico">
+  {% url 'atividade' equipe.id as url_atividade %}{% url 'auditoria' equipe.id as url_historico %}
+  <a href="{{ url_atividade }}" data-base="{{ url_atividade }}"{% if not completo %} aria-current="page"{% endif %}>Quadros e tarefas</a>
+  <a href="{{ url_historico }}" data-base="{{ url_historico }}"{% if completo %} aria-current="page"{% endif %}>Histórico completo</a>
+</nav>
+{% endif %}
+{% include "orbita/atividade_lista.html" %}
+<noscript><p class="orb-nota">Esta tela precisa do JavaScript ligado no navegador.</p></noscript>
+{{ dados|json_script:"atividade-dados" }}
+{% endblock %}
+{% block scripts %}
+<script src="{% estatico 'js/calendario.js' %}" defer></script>
+<script src="{% estatico 'js/tela.js' %}" defer></script>
+<script src="{% estatico 'js/atividade.js' %}" defer></script>
+{% endblock %}

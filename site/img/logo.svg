@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 132 32" role="img" aria-label="Órbita">
-  <circle cx="16" cy="16" r="7" fill="#6161ff"/>
-  <ellipse cx="16" cy="16" rx="14" ry="6" fill="none" stroke="#ff5ac4" stroke-width="2.4" transform="rotate(-28 16 16)"/>
-  <circle cx="28.3" cy="9.5" r="2.6" fill="#fdab3d"/>
-  <text x="38" y="23" font-family="Poppins, Arial, sans-serif" font-size="20" font-weight="600" fill="#000">órbita</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 101 32" role="img" aria-label="Órbita">
+  <circle cx="16" cy="16" r="6.5" fill="#304dd0"/>
+  <ellipse cx="16" cy="16" rx="14" ry="6" fill="none" stroke="#7c71de" stroke-width="2.4" transform="rotate(-28 16 16)"/>
+  <circle cx="28.3" cy="9.5" r="3" fill="#28967d" stroke="#fff" stroke-width="1"/>
+  <text x="38" y="23" font-family="system-ui, Segoe UI, sans-serif" font-size="21" font-weight="750" fill="#182036">órbita</text>
 </svg>

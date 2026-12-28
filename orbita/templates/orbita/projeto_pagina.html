@@ -1,0 +1,12 @@
+{% extends "orbita/base_operacao.html" %}
+{% load estaticos %}
+{% block titulo %}{% if projeto %}{{ projeto.titulo }}{% else %}Novo projeto{% endif %} · Órbita{% endblock %}
+{% block head %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'css/carteira.css' %}">{% endblock %}
+{% block largura %}container--m{% endblock %}
+{% block conteudo %}
+<div class="cx">
+  <a class="orb-voltar" href="{% url 'carteira' equipe.id %}">Carteira</a>
+  <h1>{% if projeto %}{% if projeto.codigo %}{{ projeto.codigo }} · {% endif %}{{ projeto.titulo }}{% else %}Novo projeto{% endif %}</h1>
+  {% include "orbita/projeto_painel.html" %}
+</div>
+{% endblock %}

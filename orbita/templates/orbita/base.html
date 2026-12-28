@@ -1,0 +1,83 @@
+{% load static estaticos %}
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>{% block titulo %}Órbita{% endblock %}</title>
+  <link rel="icon" href="{% static 'img/logo.svg' %}">
+  <link rel="preload" href="{% estatico 'css/fonts/manrope-latin.woff2' %}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{% estatico 'css/base.css' %}">
+  <link rel="stylesheet" href="{% estatico 'css/app.css' %}">
+  <link rel="stylesheet" href="{% estatico 'css/interface.css' %}">
+  {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% estatico 'css/resumo-dia.css' %}">{% endif %}
+  {% block head %}{% endblock %}
+  {% if equipe or areas_pagina %}
+    <link rel="stylesheet" href="{% estatico 'css/gestao-quadros.css' %}">
+    <link rel="stylesheet" href="{% estatico 'css/areas.css' %}">
+  {% endif %}
+</head>
+<body class="orb-app {% block corpo %}{% endblock %}">
+  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+  <header class="orb-topo">
+    <div class="container container--xl orb-topo__inner">
+      <a href="{% url 'inicio' %}" aria-label="Órbita, início">
+        <img src="{% static 'img/logo.svg' %}" width="101" height="32" alt="">
+      </a>
+      {% if request.user.is_authenticated %}
+        <div class="orb-busca" role="search" data-busca-geral="{% url 'api_busca' %}"{% if quadro %} data-quadro="{{ quadro.id }}"{% endif %}>
+          <svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+          <input type="search" role="combobox" aria-expanded="false" aria-controls="orb-busca-lista" aria-autocomplete="list" aria-label="Pesquisar em todos os quadros" placeholder="Pesquisar em tudo" autocomplete="off" spellcheck="false">
+          <kbd aria-hidden="true">Ctrl K</kbd>
+          <div class="orb-busca__painel" hidden><div id="orb-busca-lista" role="listbox" aria-label="Resultados da pesquisa"></div><footer hidden></footer></div>
+        </div>
+      {% endif %}
+      <nav aria-label="Conta">
+        {% if request.user.is_authenticated %}
+          <button type="button" class="orb-sino" data-sino="{% url 'api_avisos' %}"{% if equipe and administrador %} data-regras="{% url 'automacoes' equipe.id %}"{% endif %} aria-haspopup="dialog" aria-expanded="false" aria-label="Notificações" title="Notificações">
+            {% include "orbita/icone.html" with nome="notificacoes" only %}
+            <span class="orb-aviso-contador" data-contador-avisos aria-hidden="true"{% if not avisos_pendentes %} hidden{% endif %}>{{ avisos_pendentes }}</span>
+          </button>
+          <details class="orb-conta">
+            <summary aria-label="Conta de {{ request.user.first_name }}">
+              <span class="orb-conta__avatar" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}</span>
+              <span class="orb-conta__nome">{{ request.user.first_name }}</span>
+              {% include "orbita/icone.html" with nome="baixar" only %}
+            </summary>
+            <div class="orb-conta__menu">
+              <a href="{% url 'app' %}">Áreas de trabalho</a>
+              <a href="{% url 'trocar_senha' %}">Minha senha</a>
+              <form action="{% url 'sair' %}" method="post">
+                {% csrf_token %}
+                <button type="submit">Sair</button>
+              </form>
+            </div>
+          </details>
+        {% else %}
+          {% if request.resolver_match.url_name != 'entrar' %}
+            <a class="orb-link" href="{% url 'entrar' %}">Entrar</a>
+          {% endif %}
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <div class="orb-shell{% if request.user.is_authenticated %} orb-shell--com-menu{% endif %}">
+    {% if request.user.is_authenticated %}<button type="button" class="orb-menu-mobile" aria-expanded="false" aria-controls="orb-menu-lateral">☰ Área de trabalho</button>{% endif %}
+    {% if request.user.is_authenticated %}{% include "orbita/navegacao.html" %}{% endif %}
+    <main id="conteudo" class="container {% block largura %}container--m{% endblock %} orb-conteudo" tabindex="-1">
+      {% block conteudo %}{% endblock %}
+    </main>
+  </div>
+  {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/lista-quadros.js' %}" defer></script>{% endif %}
+  <script src="{% estatico 'js/interface.js' %}" defer></script>
+  {% if request.user.is_authenticated %}
+  <script src="{% estatico 'js/topo.js' %}" defer></script>
+  <script src="{% estatico 'js/resumo-dia.js' %}" data-api="{% url 'api_afazeres' %}" data-pagina="{% url 'afazeres' %}" data-pessoa="{{ request.user.id }}" data-aviso="{% estatico 'js/aviso-navegador.js' %}" data-icone="{% estatico 'img/aviso.png' %}" defer></script>
+  {% endif %}
+  <script src="{% estatico 'js/app.js' %}" defer></script>
+  {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/gestao-quadros.js' %}" defer></script>{% endif %}
+  {% if equipe or areas_pagina %}<script src="{% estatico 'js/areas.js' %}" defer></script>{% endif %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,12 @@
+<button type="button" data-gerir="renomear">{% include "orbita/icone.html" with nome="editar" only %}Renomear</button>
+<button type="button" data-gerir="config">{% include "orbita/icone.html" with nome="configurar" only %}Configurar tabela</button>
+{% if planejador %}
+  <button type="button" data-gerir="mover">{% include "orbita/icone.html" with nome="mover" only %}Mover para projeto</button>
+  <button type="button" data-gerir="tipo">{% include "orbita/icone.html" with nome="etiqueta" only %}Alterar tipo</button>
+  <button type="button" data-gerir="duplicar">{% include "orbita/icone.html" with nome="duplicar" only %}Duplicar quadro</button>
+  <button type="button" data-gerir="modelo">{% include "orbita/icone.html" with nome="molde" only %}Salvar como modelo</button>
+  <hr>
+  <button type="button" data-gerir="arquivar">{% include "orbita/icone.html" with nome="arquivar" only %}Arquivar quadro</button>
+  <button type="button" data-gerir="excluir">{% include "orbita/icone.html" with nome="lixeira" only %}Excluir quadro</button>
+  <a href="{% url 'biblioteca_quadros' equipe.id %}?aba=lixeira">{% include "orbita/icone.html" with nome="historico" only %}Ver arquivo e lixeira</a>
+{% endif %}
