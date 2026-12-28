@@ -260,7 +260,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
           if (filtro) a.filtros[c.id] = filtro; else delete a.filtros[c.id];
         }
         if (principal && trocas.has(ui.status)) ui.status = trocas.get(ui.status);
-        for (const regra of ui.avancado?.regras || []) if (regra.campo === c.id && trocas.has(regra.valor)) regra.valor = trocas.get(regra.valor);
+        funcoes.regras().trocarValor(c.id, (v) => (trocas.has(v) ? trocas.get(v) : v));
         concluir(b.dataset.k);
       }, 'cfg-etiquetas');
     const lista = form.querySelector('.cfg-itens'), adicionar = form.querySelector('[data-adicionar]');
@@ -348,9 +348,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
         for (const [t, v] of alteracoes) {
           if (v) t.campos[c.id] = v; else delete t.campos[c.id];
         }
-        for (const r of ui.avancado?.regras || []) {
-          if (r.campo === c.id && r.valor) r.valor = mudar(r.valor);
-        }
+        funcoes.regras().trocarValor(c.id, mudar);
         for (const a of layout().abas) if (a.filtros?.[c.id]) {
           const filtro = escolhasDe(a.filtros[c.id]).map(v => v.startsWith('valor:') ? 'valor:' + mudar(v.slice(6)) : v)
             .filter(v => v !== 'valor:').join('\n');
@@ -487,7 +485,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
             if (a.data?.split(':')[0] === c.id) delete a.data;
             for (const w of a.widgets || []) if (w.coluna === c.id) delete w.coluna;
           }
-          if (ui.avancado?.regras.some(r => r.campo === c.id)) ui.avancado = null;
+          funcoes.regras().tirarColuna(c.id);
         }
         if (!manter && c.id === 'status') {
           for (const t of dados().tarefas) if (t.campos) delete t.campos.status;

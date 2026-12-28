@@ -1,7 +1,7 @@
 # Plano do Órbita: requisito × estado atual × o que falta
 
 Referência: `Orbita_Especificacao_Produto_e_Implementacao.pdf`, rev. 01.
-Atualizado em 23/12/2026. "Feito" quer dizer utilizável na tela, gravado, validado
+Atualizado em 28/12/2026. "Feito" quer dizer utilizável na tela, gravado, validado
 no servidor, com permissão e coberto por teste.
 
 ## Roteiro (seção 14 do plano)
@@ -12,9 +12,9 @@ no servidor, com permissão e coberto por teste.
 | 1 Núcleo | Projetos opcionais | Feito | |
 | 1 | Carteira e Minhas atividades | Parcial | Carteiras com nome próprio (um projeto em várias), filtro por área e empresa |
 | 1 | Hierarquia (EAP) em vários níveis | Feito | |
-| 1 | Campos configuráveis | Parcial | Moeda, percentual, período, múltipla seleção, campo obrigatório, intervalo |
-| 1 | Status configurável com categorias internas | Parcial | Há oito status com nome editável por quadro; faltam cores e transições configuráveis |
-| 1 | Modelos | Parcial | Salvar um quadro como modelo; hoje há o molde (etapa, cargo e duração) e o tipo Carteira de OS |
+| 1 | Campos configuráveis | Parcial | Campo obrigatório e intervalo de valores aceitos |
+| 1 | Status configurável com categorias internas | Parcial | Nomes, cores e etiquetas são editáveis; faltam transições configuráveis |
+| 1 | Modelos | Feito | Salvar um quadro como modelo já existe no menu do quadro |
 | 2 Planejamento | Dias úteis e feriados | Feito | Jornada em horas e calendário por projeto ou tarefa |
 | 2 | Linha de base versionada | Feito | |
 | 2 | Avanço ponderado e data de status | Feito | |
@@ -28,7 +28,7 @@ no servidor, com permissão e coberto por teste.
 | 4 | Pendências, interfaces e engenharia externa | Falta | Módulo novo, vinculado a tarefas |
 | 4 | Permissões específicas | Parcial | Há dono, administrador, planejador e membro; faltam leitor e convidado externo |
 | 5 Gestão | Painéis, avisos e automações | Parcial | Relatório exportável com data de referência; pesos de carteira |
-| 5 | Desempenho | Falta | Medir com 1.000 tarefas e 100 projetos |
+| 5 | Desempenho | Parcial | Quadro com 1.000 tarefas e 20 colunas abre em cerca de 4 s e redesenha em 1,2 s (medido em 28/12/2026, sem produção); faltam 100 projetos e desenhar só as linhas visíveis |
 
 ## Além do plano: a gestão que era feita em planilha
 
@@ -52,7 +52,25 @@ no servidor, com permissão e coberto por teste.
 | Uso no celular | Feito | Arrastar com o dedo só foi simulado, não testado num aparelho |
 | Busca em todos os quadros da pessoa, pelo nome e pelas colunas | Feito | Não procura em atualizações nem em arquivos |
 | Sino de avisos em todas as páginas, que abre a tarefa | Feito | |
-| Meu To Do: lista pessoal por dia, com prioridades, e resumo na primeira visita do dia | Feito | Reunião que se repete e lembrete minutos antes; a notificação real do sistema ainda não foi vista num aparelho |
+| Meu To Do: lista pessoal por dia, com prioridades e repetição, e resumo na primeira visita do dia | Feito | Lembrete minutos antes; a notificação real do sistema ainda não foi vista num aparelho |
+
+## Comparação com o monday (28/12/2026)
+
+| Requisito | Estado | O que falta |
+|---|---|---|
+| Painel com vários quadros | Feito | Gantt e galeria do painel ainda leem só o quadro aberto |
+| Conectar tarefas e espelhar colunas | Feito | O espelho é só para leitura |
+| Fórmulas com condições, datas e textos | Feito | O resultado não entra na busca nem nos relatórios |
+| Conversas: responder, editar, reagir e fixar | Feito | Texto sem formatação |
+| Colunas de contato, valor, tempo, votação e botão | Feito | |
+| Tarefas que se repetem | Feito | A próxima nasce ao concluir, não por calendário |
+| Mover ou copiar para outro quadro | Feito | Sem Desfazer |
+| Cores por condição e filtro avançado salvo | Feito | |
+| Automações criadas pela pessoa | Falta | Hoje há só os avisos prontos |
+| Convidado, leitor e quadro privado | Falta | |
+| E-mail de saída e recuperação de senha | Falta | |
+| Formulário com campos, link público e anexos | Falta | O atual pede nome e grupo |
+| Integrações, API pública e webhooks | Falta | |
 
 ## Testes de aceite (seção 15)
 

@@ -26,9 +26,11 @@
   const semAcento = (s) => String(s).normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
   // ---------------------------------------------------------------- números
+  const formatos = new Map(); // criar um formatador por célula pesava em quadros grandes
   function formatarNumero(c, n) {
     const casas = Number.isInteger(c?.casas) ? c.casas : null;
-    const texto = Number(n).toLocaleString('pt-BR', casas === null ? { maximumFractionDigits: 10 } : { minimumFractionDigits: casas, maximumFractionDigits: casas });
+    if (!formatos.has(casas)) formatos.set(casas, new Intl.NumberFormat('pt-BR', casas === null ? { maximumFractionDigits: 10 } : { minimumFractionDigits: casas, maximumFractionDigits: casas }));
+    const texto = formatos.get(casas).format(Number(n));
     if (!c?.unidade) return texto;
     if (c.lado === 'antes') return texto.startsWith('-') ? `-${c.unidade} ${texto.slice(1)}` : `${c.unidade} ${texto}`;
     return /^[%°]/.test(c.unidade) ? texto + c.unidade : `${texto} ${c.unidade}`;

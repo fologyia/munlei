@@ -243,6 +243,54 @@ teclado**, no menu `⋯` do quadro:
 No celular, a tabela, o Kanban, o Gantt e o painel da tarefa se ajustam à
 largura da tela.
 
+### Colunas, fórmulas e cores por condição
+
+**+ Coluna** traz também valor (moeda ou outra unidade), cronômetro, avaliação, telefone, e-mail,
+hora, local, votação, país, fuso, cor e botão.
+
+- **Números:** em **Configurar**, escolha a unidade, as casas decimais e o que o rodapé do grupo
+  mostra (soma, média, mediana, mínimo, máximo, contagem ou nada).
+- **Botão:** muda o status, a data, o grupo, o responsável ou outra coluna da tarefa com um clique.
+- **Votação:** cada pessoa só muda o próprio voto. O servidor repõe os votos dos outros.
+- **Fórmula:** aceita condições, datas, números e textos, com `{Nome da coluna}` entre chaves e `;`
+  entre os argumentos: `SE({Status} = "Feito"; "ok"; DIAS(HOJE(); {Prazo}))`. A janela lista as funções e
+  mostra o resultado enquanto se escreve. `DIASÚTEIS` e `SOMADIASÚTEIS` seguem os feriados da equipe.
+  Renomear uma coluna não quebra a fórmula. As fórmulas antigas, de duas colunas, continuam valendo.
+- **Cores por condição** (balde de tinta na barra ou menu da coluna): pinta a linha, a célula ou o
+  cartão quando a tarefa atende à regra. A primeira regra que combina vale. Todos veem as cores.
+- **Avançado:** o filtro pode valer **só para mim**, em todas as visualizações (fica neste navegador), ou
+  para **todos** em uma visualização. Quem limpa um filtro salvo limpa só para si, até recarregar.
+
+A fórmula é calculada na página: busca, relatórios e importação não usam o resultado.
+
+### Ligar quadros da mesma área
+
+- **Conectar tarefas** liga cada tarefa a uma ou mais tarefas de outro quadro, e **Espelhar coluna** mostra uma
+  coluna delas. O valor vem sempre do outro quadro e é só para leitura.
+- **Painel com vários quadros:** em **Reunir outros quadros**, escolha até 20. Contagens, status, números, atrasos e
+  a **Situação por quadro** somam todos; Gantt e galeria continuam só com o quadro aberto. Status e
+  colunas se encontram pelo nome, e colunas com unidades diferentes não são somadas.
+- **Mover ou copiar para outro quadro** (menu da tarefa ou seleção múltipla, só para quem planeja): os subitens
+  vão junto, até 500 por vez. Mover leva também conversa, arquivos, horas e reprogramações; copiar leva só
+  os dados. A prévia mostra as colunas sem par, que podem ser criadas no destino. **Não há Desfazer:**
+  para voltar, mova de novo. Uma tarefa com o avanço ligado a outro quadro só pode ser copiada.
+
+Tudo respeita a área de trabalho: um quadro de outra área nunca aparece nem é lido.
+
+### Conversas
+
+Em cada atualização dá para **responder**, **reagir**, **fixar**, **editar** e **excluir**. Só quem
+escreveu edita; quem planeja também pode excluir. A nota excluída some do texto, mas o registro de que
+existiu permanece. Mencionar alguém numa resposta ou numa edição avisa essa pessoa uma vez.
+
+### Tarefas que se repetem
+
+No menu da tarefa, **Repetir tarefa…** define o intervalo (dias, dias úteis, semanas, meses ou anos) e, se
+quiser, a data final. **Ao concluir** a tarefa, a próxima nasce com as datas adiante, os mesmos subitens e o
+status inicial. Reabrir a tarefa retira a próxima, se ninguém mexeu nela. No **Meu To Do**, use o campo
+**Repetir** do item. A próxima só aparece quando a atual é concluída: não há criação por calendário.
+Só quem planeja define a repetição de uma tarefa do quadro.
+
 ### Busca e avisos na barra do topo
 
 A barra aparece em todas as páginas:
@@ -584,8 +632,8 @@ e ligar a **notificação do navegador**, que leva o mesmo resumo. Ela depende d
 permissão da pessoa e de HTTPS (ou `localhost`), e vale para cada navegador.
 
 Limites: o aviso só sai com o Órbita aberto; não há lembrete minutos antes de uma
-reunião nem repetição automática (cada reunião é criada à parte; **Duplicar** ajuda).
-Aplique `python manage.py migrate` (`0021_afazeres`, que só acrescenta tabelas).
+reunião. Um item que se repete cria o próximo quando é concluído.
+Aplique `python manage.py migrate` (`0021_afazeres` e `0025_afazer_repete`, que só acrescentam).
 
 ### Todos os projetos
 
@@ -729,7 +777,8 @@ executável do Windows. Rode `manage.py test` para testar os fluxos do
 aplicativo. Para incluir o teste de gravações simultâneas, execute os testes
 com PostgreSQL e as variáveis `POSTGRES_HOST`, `POSTGRES_PORT`,
 `POSTGRES_DB`, `POSTGRES_USER` e `POSTGRES_PASSWORD`. O usuário de teste
-precisa poder criar o banco de testes.
+precisa poder criar o banco de testes. As fórmulas e as colunas têm testes próprios, que pedem o
+Node 22: `node --test testes_js/*.test.js`.
 
 ### Produção em Linux
 

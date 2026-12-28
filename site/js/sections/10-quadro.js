@@ -341,9 +341,9 @@
   };
   const atrasada = (t) => !!t.prazo && !encerrada(t) && t.prazo < hoje();
 
-  const filtrando = () => !!(ui.avancado || ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
+  const filtrando = () => !!(modulos.regras.atual() || ui.busca.trim() || ui.pessoa || ui.status || Object.keys(modulos.aba().filtros || {}).length);
   function passa(t) {
-    return passaSimples(t) && (!ui.avancado || ui.avancado.testa(t));
+    return passaSimples(t) && modulos.regras.passa(t);
   }
   function passaSimples(t) {
     if (ui.pessoa === '-' && t.pessoa) return false;
@@ -580,11 +580,13 @@
   }
 
   function htmlLinha(t, colunas, totalFilhos = 0, nivel = 0) {
-    const nome = esc(t.nome);
-    return `<tr data-id="${t.id}"${atrasada(t) ? ' data-atrasada' : ''} class="${t.pai ? 'qd-subitem' : ''}"${nivel ? ` style="--nivel:${nivel}"` : ''} draggable="true">
+    const nome = esc(t.nome), cores = modulos.regras.cores(t);
+    const estilo = [nivel && `--nivel:${nivel}`, cores?.linha && `--realce:${cores.linha}`].filter(Boolean).join(';');
+    const pintada = (id) => (cores?.celulas[id] ? ` data-realce-cel style="--realce-cel:${cores.celulas[id]}"` : '');
+    return `<tr data-id="${t.id}"${atrasada(t) ? ' data-atrasada' : ''}${cores?.linha ? ' data-realce' : ''} class="${t.pai ? 'qd-subitem' : ''}"${estilo ? ` style="${estilo}"` : ''} draggable="true">
       <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button><input type="checkbox" class="qd-sel" data-sel="${t.id}" data-k="sel:${t.id}" aria-label="Selecionar ${nome}"${ui.selecionados.has(t.id) ? ' checked' : ''}></div></td>
-      <th scope="row" class="qd-c-tarefa"><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
-      ${colunas.map((c) => `<td class="qd-c-${c.tipo}">${htmlCelula(c, t)}</td>`).join('')}
+      <th scope="row" class="qd-c-tarefa"${pintada('nome')}><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
+      ${colunas.map((c) => `<td class="qd-c-${c.tipo}"${pintada(c.id)}>${htmlCelula(c, t)}</td>`).join('')}
       <td class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn qd-excluir" data-acao="excluir" data-id="${t.id}" data-k="excluir:${t.id}" aria-label="Excluir ${nome}" title="Excluir tarefa">${ico('lixeira')}</button>` : ''}</td>
     </tr>`;
   }
@@ -1117,8 +1119,8 @@
     const ps = tem.has('pessoa') ? responsaveis(t).map(pessoa).filter(Boolean) : [];
     const pessoas = ps.map(p => p.nome).join(', ');
     const chips = detalhes.map(c => detalheCartao(c, t)).join('');
-    const n = subitens.get(t.id) || 0;
-    return `<li class="qd-card" data-id="${t.id}" draggable="true" style="${estiloGrupo(g)}">
+    const n = subitens.get(t.id) || 0, cores = modulos.regras.cores(t), faixa = cores && Object.values(cores.celulas)[0];
+    return `<li class="qd-card" data-id="${t.id}" draggable="true"${cores?.linha ? ' data-realce' : ''}${faixa ? ' data-realce-cel' : ''} style="${estiloGrupo(g)}${cores?.linha ? `;--realce:${cores.linha}` : ''}${faixa ? `;--realce-cel:${faixa}` : ''}">
       ${tem.has('@grupo') ? `<p class="qd-card__grupo"><span class="qd-card__ponto" aria-hidden="true"></span><span class="sr-only">Grupo: </span><span class="qd-card__gnome" title="${esc(g.nome)}">${esc(g.nome)}</span></p>` : ''}
       <button type="button" class="qd-card__nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span data-txt>${nome}</span></button>
       ${chips ? `<div class="kb-dados">${chips}</div>` : ''}
@@ -1331,8 +1333,15 @@
     const avancado = $('[data-mod="avancado"]');
     if (avancado) {
       avancado.hidden = ['doc', 'formulario'].includes(tipo);
-      avancado.classList.toggle('is-ativo', !!ui.avancado);
-      avancado.querySelector('span').textContent = ui.avancado ? `Avançado · ${ui.avancado.regras.length}` : 'Avançado';
+      const filtro = modulos.regras.atual();
+      avancado.classList.toggle('is-ativo', !!filtro);
+      avancado.title = filtro?.daVisao ? 'Filtro salvo nesta visualização' : 'Filtros avançados';
+      avancado.querySelector('span').textContent = filtro ? `Avançado · ${filtro.regras.length}` : 'Avançado';
+    }
+    const realce = $('[data-mod="realce"]');
+    if (realce) {
+      realce.hidden = !['tabela', 'kanban'].includes(tipo);
+      realce.classList.toggle('is-ativo', !!modulos.aba().realce?.length);
     }
     if (tipo === 'tabela') {
       atualizarTabela();
@@ -2249,7 +2258,7 @@
   // ---------------------------------------------------------------- ações
   function garantirVisivel(t) {
     if (passa(t)) return false;
-    ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = ''; delete modulos.aba().filtros;
+    modulos.regras.limpar(); ui.busca = ''; ui.pessoa = ''; ui.status = ''; delete modulos.aba().filtros;
     sincronizarFiltros();
     return true;
   }
@@ -2432,7 +2441,7 @@
     const cor = nomes.find((c) => !usadas.has(c)) || nomes[dados.grupos.length % nomes.length];
     const g = { id: uid('g'), nome: 'Novo grupo', cor, recolhido: false };
     dados.grupos.push(g);
-    if (filtrando()) { ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = ''; sincronizarFiltros(); }
+    if (filtrando()) { modulos.regras.limpar(); ui.busca = ''; ui.pessoa = ''; ui.status = ''; sincronizarFiltros(); }
     salvar();
     render({ foco: `gnome:${g.id}` });
     anunciar('Grupo criado. Digite o nome e pressione Enter.');
@@ -2494,7 +2503,7 @@
     if (compartilhado) return;
     const snap = clonar(dados);
     dados = exemplo();
-    ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = ''; ui.rascunhos = Object.create(null);
+    modulos.regras.limpar(); ui.busca = ''; ui.pessoa = ''; ui.status = ''; ui.rascunhos = Object.create(null);
     preencherPessoas();
     sincronizarFiltros();
     salvar();
@@ -2509,7 +2518,7 @@
   }
 
   function limparFiltros(foco = 'busca') {
-    ui.avancado = null; ui.busca = ''; ui.pessoa = ''; ui.status = '';
+    modulos.regras.limpar(); ui.busca = ''; ui.pessoa = ''; ui.status = '';
     delete modulos.aba().filtros;
     salvar();
     sincronizarFiltros();

@@ -116,7 +116,7 @@ window.criarPainelQuadros = function (ctx) {
   function origem() {
     if (!disponivel) return '';
     const ids = escolhidos(), faltam = ids.filter((id) => !remoto[id]), nomes = [dados().titulo, ...ids.map((id) => outros.find((q) => q.id === id).documento__titulo)];
-    const aviso = !ids.length ? '' : erro ? 'Não foi possível ler os outros quadros. Nova tentativa automática.' : chave !== ids.join(',') ? 'Carregando os outros quadros…' : faltam.length ? 'Um dos quadros não está mais disponível.' : ui.avancado ? 'O filtro avançado vale só para as tarefas deste quadro.' : '';
+    const aviso = !ids.length ? '' : erro ? 'Não foi possível ler os outros quadros. Nova tentativa automática.' : chave !== ids.join(',') ? 'Carregando os outros quadros…' : faltam.length ? 'Um dos quadros não está mais disponível.' : ctx.filtroAtual() ? 'O filtro avançado vale só para as tarefas deste quadro.' : '';
     return `<button type="button" class="qd-btn qd-btn--contorno pq-escolher" data-mod="painel-quadros" data-k="painel-quadros" aria-haspopup="dialog">${ico('tabela')} ${ids.length ? `${ids.length + 1} quadros` : 'Reunir outros quadros'}</button>
       ${ids.length ? `<p class="qm-nota pq-origem">Dados de ${esc(nomes.join(', '))}.</p>` : ''}${aviso ? `<p class="qm-nota pq-origem" role="status">${esc(aviso)}</p>` : ''}`;
   }
