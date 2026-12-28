@@ -18,7 +18,7 @@ from django.views.decorators.http import require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
 from .avanco import folhas
-from .models import Quadro, Reprogramacao
+from .models import Pessoa, Quadro, Reprogramacao
 from .status import encerrada
 from .tempo_real import avisar_quadro
 from .views import contexto_equipe, equipe_do_usuario, ler_json
@@ -59,7 +59,7 @@ def registrar_mudancas(quadro, anterior, autor):
                 ultima.para = para
                 ultima.save(update_fields=["para"])
         elif de is not None:
-            novas.append(Reprogramacao(quadro=quadro, tarefa_id=chave, de=de, para=para, autor=autor,
+            novas.append(Reprogramacao(quadro=quadro, tarefa_id=chave, de=de, para=para, autor=autor if isinstance(autor, Pessoa) else None,
                                        autor_nome=(autor.first_name if autor else "Órbita")[:60]))
     Reprogramacao.objects.bulk_create(novas)
 

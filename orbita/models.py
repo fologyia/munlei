@@ -325,6 +325,7 @@ class Notificacao(models.Model):
         BLOQUEIO = "bloqueio", "Tarefa parada"
         PRAZO = "prazo", "Prazo próximo"
         ATRASO = "atraso", "Prazo vencido"
+        AUTOMACAO = "automacao", "Automação"
 
     destinatario = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="notificacoes")
     quadro = models.ForeignKey(Quadro, on_delete=models.SET_NULL, null=True, blank=True)
@@ -344,6 +345,36 @@ class Notificacao(models.Model):
             models.Index(fields=("destinatario", "-criada_em", "-id"), name="orb_notificacao_tempo"),
             models.Index(fields=("destinatario",), condition=models.Q(lida_em__isnull=True), name="orb_notificacao_pendente"),
         ]
+
+
+class Automacao(models.Model):
+    """Uma regra "quando, se, então" de um quadro. O formato de `regra` é conferido em orbita.regras."""
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="automacoes")
+    nome = models.CharField(max_length=80)
+    quando = models.CharField(max_length=12)  # o tipo do gatilho, repetido aqui para achar as de data sem abrir a regra
+    regra = models.JSONField()
+    ativa = models.BooleanField(default=True)
+    ativada_em = models.DateTimeField(default=timezone.now)
+    criada_em = models.DateTimeField(default=timezone.now, editable=False)
+    criada_por = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ("criada_em", "id")
+
+
+class ExecucaoAutomacao(models.Model):
+    automacao = models.ForeignKey(Automacao, on_delete=models.CASCADE, related_name="execucoes")
+    em = models.DateTimeField(default=timezone.now, db_index=True)
+    tarefa = models.CharField(max_length=40, blank=True)
+    tarefa_nome = models.CharField(max_length=120, blank=True)
+    resumo = models.CharField(max_length=400, blank=True)
+    erro = models.CharField(max_length=200, blank=True)
+    chave = models.CharField(max_length=60, null=True)  # nas regras de data e de horário, para não rodar duas vezes
+
+    class Meta:
+        ordering = ("-em", "-id")
+        constraints = [models.UniqueConstraint(fields=("automacao", "chave"), name="orbita_execucao_unica")]
 
 
 class Limite(models.Model):

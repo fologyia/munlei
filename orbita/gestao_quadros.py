@@ -13,6 +13,7 @@ from django.views.decorators.http import require_GET, require_http_methods
 
 from .acesso import filtro
 from .auditoria import Acao, Objeto, registrar
+from .automacoes import copiar_automacoes
 from .documentos import responsaveis_da_tarefa, texto
 from .models import AcessoQuadro, Projeto, Quadro
 from .pessoas import sem_responsavel
@@ -62,6 +63,7 @@ def copiar(q, nome, autor, *, estrutura, modelo):
     if q.privado:
         acessos[autor.pk] = AcessoQuadro.Nivel.EDITAR
     AcessoQuadro.objects.bulk_create(AcessoQuadro(quadro=novo, pessoa_id=p, nivel=n) for p, n in acessos.items())
+    copiar_automacoes(q, novo, autor)
     # Uma cópia não deve disparar avisos de atribuição para a equipe inteira.
     registrar(q.equipe, autor, Acao.CRIACAO, Objeto.QUADRO, novo.id, nome, quadro=novo,
               depois={"titulo": nome, "situacao": "Modelo de quadro" if modelo else "Ativo"},

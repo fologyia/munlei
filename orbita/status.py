@@ -50,6 +50,16 @@ def padroes_tarefa(layout):
     return campos
 
 
+def ao_nascer(documento):
+    """(status, campos) de uma tarefa criada pelo servidor. Um padrão que já conclui vira "não iniciado"."""
+    campos = padroes_tarefa(documento.get("layout"))
+    inicial = campos.pop("status", "nao")
+    status = operacional(coluna_status(documento), inicial)
+    if status == "feito":
+        return "nao", campos
+    return status, campos | ({"status": inicial} if inicial != status else {})
+
+
 def configuracao_status(documento):
     coluna = coluna_status(documento)
     ids = (*ORDEM_ETIQUETAS, *coluna.get("extras", ()))

@@ -90,6 +90,7 @@
 .orb-aviso.is-nova:hover { background: #e5f1ff; }
 .orb-aviso__sinal { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #579bfc; color: #fff; font-size: 17px; font-weight: 600; line-height: 1; }
 .orb-aviso__sinal[data-tipo=mencao] { background: #a25ddc; font-size: 15px; }
+.orb-aviso__sinal[data-tipo=automacao] { background: #7e3b8a; }
 .orb-aviso__sinal[data-tipo=bloqueio], .orb-aviso__sinal[data-tipo=atraso] { background: #df2f4a; }
 .orb-aviso__sinal[data-tipo=prazo] { background: #c27a00; }
 .orb-aviso__texto { min-width: 0; overflow-wrap: anywhere; }

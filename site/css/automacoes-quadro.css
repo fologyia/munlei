@@ -1,0 +1,67 @@
+/* A janela "Automações" do quadro (automacoes-quadro.js). A caixa vem de .gq-dialogo. */
+.gq-dialogo.ar-janela { width: min(760px, 100vw - 28px); overflow: hidden; }
+.ar-palco { display: flex; flex-direction: column; max-height: calc(100dvh - 36px); }
+.ar-janela[aria-busy] .ar-corpo { opacity: .6; }
+.ar-janela h2 { display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.ar-janela h2 .orb-icone { flex: none; width: 20px; height: 20px; color: #7e3b8a; }
+.ar-corpo { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 22px 20px; }
+.ar-corpo ul { margin: 0; padding: 0; list-style: none; }
+.ar-janela .gq-erro { margin: 0; padding: 0 22px; }
+.ar-janela .gq-erro:not(:empty) { padding-bottom: 12px; }
+.ar-abertura { margin: 0 0 14px; color: var(--orb-texto-2); line-height: 1.55; }
+
+.ar-receitas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 10px; }
+.ar-receitas button { display: grid; gap: 3px; width: 100%; height: 100%; align-content: start; padding: 12px 14px; border: 1px solid var(--orb-divisoria); text-align: left; color: inherit; background: #fff; }
+.ar-receitas button:hover { border-color: #0073ea; background: #f7faff; }
+.ar-receitas b { font-weight: 600; }
+.ar-receitas small { color: var(--orb-texto-2); font-size: 13px; line-height: 1.45; }
+
+.ar-lista { display: grid; gap: 10px; }
+.ar-cartao { padding: 12px 14px; border: 1px solid var(--orb-divisoria); border-left: 4px solid #7e3b8a; border-radius: 8px; }
+.ar-cartao.is-desligada { border-left-color: #c5c7d0; }
+.ar-cartao.is-desligada > :is(p, footer > span:first-child) { opacity: .7; }
+.gq-dialogo .ar-cartao header { padding: 0; }
+.ar-cartao h3 { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.gq-dialogo .ar-cartao header button { width: auto; height: auto; font-size: 13px; }
+.ar-cartao p { margin: 6px 0; line-height: 1.5; overflow-wrap: anywhere; }
+.ar-cartao p b { font-weight: 600; }
+.gq-dialogo .ar-cartao footer { flex-wrap: wrap; justify-content: space-between; padding: 0; border: 0; font-size: 13px; color: var(--orb-texto-2); }
+.gq-dialogo .ar-cartao footer button { min-height: 28px; padding: 2px 6px; font-size: 13px; }
+.ar-falhas, .ar-excluir:hover { color: #b3213f; }
+.ar-alerta { color: #a33a00; }
+
+.ar-editor { display: grid; gap: 14px; }
+.ar-editor section { display: grid; gap: 8px; justify-items: start; padding: 12px 14px 14px; border-radius: 8px; background: #f6f7fb; }
+.ar-editor h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.ar-editor h3 small { font-weight: 400; font-size: 13px; color: var(--orb-texto-2); }
+.ar-editor section > ul { display: grid; gap: 8px; width: 100%; }
+.ar-linha { display: flex; align-items: flex-start; gap: 6px; }
+.ar-linha .ar-partes { flex: 1; }
+.ar-partes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; width: 100%; }
+.ar-partes > span { color: var(--orb-texto-2); }
+.ar-janela :is(.ar-partes, .ar-nome) :is(select, input) { min-width: 0; max-width: 100%; height: 36px; padding: 0 10px; border: 1px solid #c3c6d4; border-radius: 5px; background-color: #fff; color: inherit; font: inherit; }
+.ar-partes select { flex: 0 1 auto; max-width: 260px; text-overflow: ellipsis; }
+.ar-janela .ar-partes .ar-numero { width: 76px; }
+.ar-janela .ar-partes .ar-largo { flex: 1 0 100%; }
+.ar-pista { flex: 1 0 100%; color: var(--orb-texto-2); font-size: 12.5px; }
+.ar-quem { display: inline-flex; align-items: center; gap: 2px; min-height: 30px; padding: 0 4px 0 10px; border-radius: 15px; background: #dcebff; }
+.ar-partes .ar-quem { color: inherit; }
+.ar-quem button, .ar-tirar { flex: none; width: 28px; height: 28px; font-size: 17px; color: var(--orb-texto-2); }
+.ar-tirar { height: 36px; }
+.ar-tirar[hidden] { display: none; }
+.ar-tirar:hover, .ar-quem button:hover { color: #b3213f; }
+.ar-nome { display: grid; gap: 6px; font-weight: 600; }
+.ar-nome input { font-weight: 400; }
+
+.ar-historico li { display: grid; grid-template-columns: 110px 1fr; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--orb-divisoria); }
+.ar-historico time { color: var(--orb-texto-2); font-size: 13px; }
+.ar-historico b { display: block; font-weight: 600; }
+.ar-historico span { overflow-wrap: anywhere; }
+.ar-historico .is-falha span { color: #b3213f; }
+
+@media (max-width: 560px) {
+  .ar-corpo { padding-inline: 14px; }
+  .ar-partes select { max-width: 100%; }
+  .ar-historico li { grid-template-columns: 1fr; gap: 2px; }
+  .quadro .aq-abrir[data-automatizar] { font-size: 0; gap: 0; }
+}

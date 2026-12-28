@@ -66,7 +66,7 @@ no servidor, com permissão e coberto por teste.
 | Tarefas que se repetem | Feito | A próxima nasce ao concluir, não por calendário |
 | Mover ou copiar para outro quadro | Feito | Sem Desfazer |
 | Cores por condição e filtro avançado salvo | Feito | |
-| Automações criadas pela pessoa | Falta | Hoje há só os avisos prontos |
+| Automações criadas pela pessoa | Feito | Agem só no próprio quadro; as de data e horário dependem do serviço `avisos` |
 | Convidado, leitor e quadro privado | Feito | Sem acesso por coluna ou por tarefa |
 | E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
 | Formulário com campos, link público e anexos | Falta | O atual pede nome e grupo |

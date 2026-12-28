@@ -1,4 +1,5 @@
 import re
+from uuid import UUID
 
 from django.utils import timezone
 
@@ -77,7 +78,17 @@ CAMPOS = {
     "quadros_projeto": "Quadros do projeto",
     "projeto_quadro": "Projeto do quadro",
     "tipo_quadro": "Tipo de quadro",
+    "automacao": "Automação",
 }
+
+
+class Sistema:
+    """Quem assina o que o Órbita faz sem uma pessoa: uma automação por horário, um formulário."""
+    id = pk = UUID(int=0)
+    email = ""
+
+    def __init__(self, nome):
+        self.first_name = nome
 
 
 def comparar(antes, depois):
@@ -111,7 +122,7 @@ def ordem_com_nomes(itens, registros):
     return [{"id": item, "nome": registros[item]["nome"]} for item in itens]
 
 
-def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False, restauradas=(), arquivando=False, transferidas=None):
+def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False, restauradas=(), arquivando=False, transferidas=None, automacoes=None):
     atual = quadro.documento
     novo = anterior is None
     anterior = anterior or {"grupos": [], "tarefas": []}
@@ -269,6 +280,8 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
             contexto["transferida"] = transferidas[tid]
         if tid in restauradas:
             contexto["restaurada"] = True
+        if automacoes and tid in automacoes:
+            contexto["automacoes"] = automacoes[tid]
         if tarefa and depois["status"] == "feito" and antes.get("status") != "feito":
             contexto["prazo"] = tarefa["prazo"]
         acao = criacao if not antigo else Acao.EXCLUSAO if not tarefa else Acao.ALTERACAO

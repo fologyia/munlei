@@ -33,17 +33,22 @@ def datar_conclusoes(anterior, tarefas):
     ]
 
 
-def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False, arquivar=None, transferidas=None):
+def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importacao=False, arquivar=None, transferidas=None, automacoes=None):
     """Grava uma nova revisão e registra seus efeitos na mesma transação.
 
     `transferidas`: {id: frase} das tarefas que vieram de outro quadro ou foram para ele (ver orbita.transferir).
+    `automacoes`: {id: [nomes]} das tarefas que uma automação por horário mudou; as de evento rodam aqui.
     Na importação a data de conclusão vem só da planilha: sem ela, a tarefa fica sem data.
     """
-    from .planejamento_api import avanco_mudou, registrar_medicao  # evita import circular
+    from .automacoes import gravar, rodar  # evita import circular
+    from .planejamento_api import avanco_mudou, registrar_medicao
     from .reprogramacoes import registrar_mudancas
     from .vinculos_avanco import aplicar_vinculos, propagar_avanco
 
-    anterior = quadro.documento
+    anterior, transferidas, motor = quadro.documento, transferidas or {}, None
+    voltaram = que_voltam(quadro, documento)
+    if not importacao and documento != anterior and (motor := rodar(quadro, anterior, documento, {*voltaram, *transferidas})):
+        documento, nomes = documento | {"tarefas": motor.tarefas}, motor.pessoas | nomes
     tarefas = documento["tarefas"] if importacao else datar_conclusoes(anterior, documento["tarefas"])
     if not importacao:
         tarefas = repetir(quadro, anterior, documento | {"tarefas": tarefas}, timezone.localdate())
@@ -51,7 +56,7 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
     if documento == anterior:
         return
 
-    voltaram, transferidas = que_voltam(quadro, documento), transferidas or {}
+    automacoes = (automacoes or {}) | (motor.tocadas if motor else {})
     campos = {
         "documento": documento,
         "excluidas": [i for i in guardar(quadro, documento, arquivar) if i["tarefa"]["id"] not in transferidas],
@@ -64,7 +69,10 @@ def salvar_documento(quadro, documento, autor, nomes, *, operacao=None, importac
             raise RevisaoDesatualizada
         for campo, valor in campos.items():
             setattr(quadro, campo, valor)
-        registrar_quadro(quadro, autor, anterior, nomes, restauradas=voltaram, arquivando=bool(arquivar), transferidas=transferidas)
+        registrar_quadro(quadro, autor, anterior, nomes, restauradas=voltaram, arquivando=bool(arquivar), transferidas=transferidas,
+                         automacoes=automacoes)
+        if motor:
+            gravar(motor, quadro)
         if avanco_mudou(anterior, documento):
             registrar_medicao(quadro, nomes.get(str(autor.id), autor.first_name) if autor else "Órbita")
         registrar_mudancas(quadro, anterior, autor)

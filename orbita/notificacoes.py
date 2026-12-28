@@ -16,6 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
 
 from .auditoria import Acao, Objeto, registrar
+from .automacoes import resumo_da_equipe
 from .models import Equipe, Membro, Notificacao, Quadro
 from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoa_para_quadro
 
@@ -126,7 +127,7 @@ def retrato_automacoes(equipe):
         if m.pessoa_id == equipe.dono_id or m.papel in PAPEIS_PLANEJAMENTO
     ]
     return {
-        "regras": {campo: getattr(equipe, campo) for campo in REGRAS}, "planejam": planejam,
+        "regras": {campo: getattr(equipe, campo) for campo in REGRAS}, "planejam": planejam, "quadros": resumo_da_equipe(equipe),
         "usos": {tipo: {"total": total, "ultimo": ultimo} for tipo, total, ultimo in usos},
     }
 

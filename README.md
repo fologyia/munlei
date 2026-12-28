@@ -283,6 +283,33 @@ Em cada atualização dá para **responder**, **reagir**, **fixar**, **editar** 
 escreveu edita; quem planeja também pode excluir. A nota excluída some do texto, mas o registro de que
 existiu permanece. Mencionar alguém numa resposta ou numa edição avisa essa pessoa uma vez.
 
+### Automações
+
+Em **Automações**, no topo do quadro, quem planeja cria regras “quando isto acontecer, se a tarefa for assim, faça aquilo”.
+Há modelos prontos para começar.
+
+- **Quando:** uma coluna mudar, uma tarefa for criada, alguém receber a tarefa, todos os subitens terminarem, uma data
+  chegar (até 60 dias antes ou depois) ou for um dia e horário (todo dia, dia útil, semana ou mês).
+- **Se:** até cinco condições sobre as colunas da tarefa.
+- **Então:** até cinco ações: mudar uma coluna, mover de grupo, mudar os responsáveis, definir uma data em dias corridos ou
+  úteis, criar um subitem ou uma tarefa e avisar pessoas no sino.
+
+Como funciona:
+
+- As mudanças entram na mesma gravação de quem editou e aparecem no Registro do quadro com o nome da automação. Quem não
+  planeja também dispara as regras.
+- Uma automação pode disparar outra, mas cada uma roda uma vez por tarefa em cada gravação, e tarefas criadas por automação
+  não disparam nada na mesma gravação. Assim não há ciclo.
+- Se uma ação não couber (limite do Kanban, níveis de subitens), nada daquela regra é aplicado e a falha fica no histórico
+  dela. A edição da pessoa é gravada do mesmo jeito.
+- Uma regra que usa coluna, grupo ou pessoa que não existe mais para de rodar, e a lista mostra o que ajustar.
+- Importar planilha, trazer tarefa de outro quadro e desfazer uma exclusão não disparam automações. Desfazer uma edição não
+  desfaz o que a automação fez.
+- As de data e de horário rodam no serviço `avisos` (`notificar_prazos --intervalo`), a cada cinco minutos.
+
+As regras são conferidas e aplicadas por funções sem banco em `orbita/regras.py`; `orbita/automacoes.py` guarda, agenda e
+responde à tela.
+
 ### Tarefas que se repetem
 
 No menu da tarefa, **Repetir tarefa…** define o intervalo (dias, dias úteis, semanas, meses ou anos) e, se

@@ -30,6 +30,7 @@ window.criarAtividade = function (raiz, dados) {
     vinculo: '<path d="M10.5 13.5a3.8 3.8 0 0 0 5.6.3l2.8-2.8a3.9 3.9 0 0 0-5.5-5.5l-1 1m1.1 4a3.8 3.8 0 0 0-5.6-.3l-2.8 2.8a3.9 3.9 0 0 0 5.5 5.5l1-1"/>',
     conversa: '<path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-7l-4 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
     ordem: '<path d="M8 19V5m0 0L4.5 8.5M8 5l3.5 3.5M16 5v14m0 0-3.5-3.5M16 19l3.5-3.5"/>',
+    raio: '<path d="m13 3-8 11h6l-1 7 9-11h-6l1-7Z"/>',
     etiqueta: '<path d="M4 5v6.6l8.4 8.4 7.6-7.6L11.6 4H5a1 1 0 0 0-1 1Z"/><circle cx="8.3" cy="8.3" r="1.2"/>',
     arquivo: '<path d="M8 4h7l4 4v11a1 1 0 0 1-1 1H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm7 0v4h4"/>',
     pessoa: DESENHOS.pessoa, quadro: DESENHOS.quadro,
@@ -244,7 +245,7 @@ window.criarAtividade = function (raiz, dados) {
   function item(e, sub) {
     const nome = e.url ? `<a href="${esc(e.url)}" data-k="item:${e.id}"${e.tarefa ? ` data-tarefa="${esc(e.tarefa)}"` : ''}>${esc(e.nome)}</a>` : `<span>${esc(e.nome)}</span>`;
     const quadro = QUADRO || sub || !e.quadro_nome ? '' : e.url_quadro ? `<a href="${esc(e.url_quadro)}" data-k="quadro:${e.id}">${esc(e.quadro_nome)}</a>` : esc(e.quadro_nome);
-    const onde = [e.tipo !== 'Tarefa' && esc(e.tipo), quadro, e.responsavel && `Responsável: ${esc(e.responsavel)}`].filter(Boolean).join(' · ');
+    const onde = [e.tipo !== 'Tarefa' && esc(e.tipo), quadro, e.responsavel && `Responsável: ${esc(e.responsavel)}`, e.automacoes?.length && `${icone(DESENHO.raio)}${e.automacoes.length === 1 ? 'Automação' : 'Automações'}: ${esc(e.automacoes.join(', '))}`].filter(Boolean).join(' · ');
     return `<span class="at-item"><span>${e.etiqueta ? `<b class="orb-tag orb-tag--${e.acao}">${esc(e.etiqueta)}</b>` : ''}${nome}</span>${onde ? `<small>${onde}</small>` : ''}</span>`;
   }
   function linha(l, { chave, classe = '', o_que, mudou, sub = false }) {

@@ -11,7 +11,7 @@ from uuid import uuid4
 from django.core.exceptions import ValidationError
 
 from .avanco import descendentes
-from .status import operacional, padroes_tarefa, coluna_status
+from .status import ao_nascer
 from .validacao import data_opcional
 
 UNIDADES = ("dia", "util", "semana", "mes", "ano")
@@ -111,13 +111,7 @@ def repetir(quadro, anterior, documento, hoje):
             sair |= {proxima} | {t["id"] for t in descendentes(tarefas, proxima)}
 
     layout, calendario = documento.get("layout") or {}, None
-    padroes = padroes_tarefa(layout)
-    inicial = padroes.pop("status", "nao")
-    status = operacional(coluna_status(documento), inicial)
-    if status == "feito":  # um padrão que já conclui faria a repetição não ter fim
-        inicial = status = "nao"
-    if inicial != status:
-        padroes["status"] = inicial
+    status, padroes = ao_nascer(documento)
     resultado, nascem = [], []
     for t in tarefas:
         if t["id"] in sair:

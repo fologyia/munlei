@@ -32,7 +32,7 @@
     // superior: ela fica fora do quadro, que é bloqueado (inert) quando há conflito.
     const lado = document.createElement('div');
     lado.className = 'qd-topo__lado';
-    lado.append(...[$('#qd-equipe'), document.querySelector('[data-compartilhar]'), document.querySelector('.orb-acoes-quadro')].filter(Boolean));
+    lado.append(...[$('#qd-equipe'), document.querySelector('[data-automatizar]'), document.querySelector('[data-compartilhar]'), document.querySelector('.orb-acoes-quadro')].filter(Boolean));
     $('.qd-topo').append(lado);
     const sincronia = document.getElementById('qd-compartilhado');
     const conta = document.querySelector('.orb-topo__inner > nav');

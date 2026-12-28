@@ -43,7 +43,12 @@
       <p>${r.frase(E.regras)}</p>${r.quem?.().length ? pilha(r.quem()) : ''}
       <footer>${uso(r.tipos)}</footer></li>`;
   }
-  function desenhar() { tela.pintar(`<ul class="au-cartoes">${RECEITAS.map(cartao).join('')}</ul>`); }
+  const doQuadro = (q) => `<li><a href="/app/quadros/${q.id}/?automacoes=1" data-k="quadro:${q.id}"><span>${esc(q.titulo)}</span><small>${q.total ? `${plural(q.ativas, 'ligada', 'ligadas')}${q.total > q.ativas ? ` de ${q.total}` : ''}` : 'Criar a primeira'}</small></a></li>`;
+  function desenhar() {
+    tela.pintar(`<ul class="au-cartoes">${RECEITAS.map(cartao).join('')}</ul>
+      <h2 class="au-titulo">Automações dos quadros</h2><p class="orb-nota">Regras que você cria: “quando isto acontecer, faça aquilo”. Cada quadro tem as suas.</p>
+      ${E.quadros.length ? `<ul class="au-quadros">${E.quadros.map(doQuadro).join('')}</ul>` : '<p class="orb-nota">Crie um quadro para começar.</p>'}`);
+  }
 
   /** Muda na tela sem refazer os cartões, para a chave deslizar, e grava. */
   function mudar(campo, valor, volta = true) {

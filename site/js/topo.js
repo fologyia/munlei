@@ -156,7 +156,7 @@
   const contador = sino.querySelector('[data-contador-avisos]'), API = sino.dataset.sino;
   const FILTROS = [['', 'Todas'], ['pendentes', 'Não lidas'], ['mencao', 'Menções']];
   const VAZIO = { '': ['Tudo em dia', 'Tarefas novas, menções e prazos seus aparecem aqui.'], pendentes: ['Nenhum aviso por ler', 'Você já viu tudo o que chegou.'], mencao: ['Nenhuma menção', 'Quando alguém escrever @ e o seu nome numa tarefa, o aviso chega aqui.'] };
-  const SINAIS = { mencao: '@', atribuicao: '+', bloqueio: '!', prazo: '◷', atraso: '◷' };
+  const SINAIS = { automacao: '⚡', mencao: '@', atribuicao: '+', bloqueio: '!', prazo: '◷', atraso: '◷' };
   let janela = null, filtro = '', avisos = [], mais = false, pendentes = Number(contador.textContent) || 0;
 
   function contar(n) {
