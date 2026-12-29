@@ -43,7 +43,7 @@ window.orbita = (() => {
       aviso.className = 'orb-toast';
       aviso.setAttribute('role', 'status');
     }
-    const dono = [...document.querySelectorAll('dialog[open]')].at(-1) || document.body; // com uma janela aberta, só dentro dela ele aparece e recebe cliques
+    const dono = [...document.querySelectorAll('dialog:modal')].at(-1) || document.body; // com uma janela aberta, só dentro dela ele aparece e recebe cliques
     if (aviso.parentNode !== dono) dono.append(aviso);
     clearTimeout(aviso.relogio);
     aviso.replaceChildren(Object.assign(document.createElement('span'), { textContent: texto }));

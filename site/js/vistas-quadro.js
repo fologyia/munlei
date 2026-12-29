@@ -816,5 +816,5 @@ window.criarVistasQuadro = function (ctx) {
       }
     }
   }
-  return { html, acao, padrao, dataInicial, desenhada: linhaDoTempo.desenhado };
+  return { html, acao, padrao, dataInicial, desenhada: linhaDoTempo.desenhado, graficos: { pizza, barras } };
 };

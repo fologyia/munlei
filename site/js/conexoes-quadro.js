@@ -227,7 +227,7 @@ window.criarConexoes = function (ctx, api) {
   const configurar = (b, c) => (c.tipo === 'itens' ? configurarItens(b, c) : configurarReflexo(b, c));
   const editar = (b, c, t) => (c.tipo === 'itens' ? editarItens(b, c, t) : configurarReflexo(b, c));
 
-  return { TIPOS, tem: (c) => Object.hasOwn(TIPOS, c?.tipo || ''), celula, texto, numero, resumo, editar, configurar, idsDe,
+  return { TIPOS, tem: (c) => Object.hasOwn(TIPOS, c?.tipo || ''), celula, texto, numero, resumo, editar, configurar, idsDe, ligadas,
     /** Lê uma tarefa de outro quadro sem passar pelo documento deste. */
     fora: { tem: (c) => ESPELHAVEIS.includes(c.tipo), valor: valorDeFora, numero: numeroDeFora, texto: textoDeFora } };
 };

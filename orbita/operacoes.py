@@ -15,7 +15,8 @@ from .status import STATUS, coluna_status, etiqueta, operacional
 from .documentos import IDENTIFICADOR, responsaveis_da_tarefa
 from .votacao import colunas_de_votacao, com_voto
 
-CAMPOS = {"nome", "status", "etiqueta", "inicio", "fim", "prazo", "pessoas", "cargo", "dias", "referencias", "avanco", "peso", "hh", "marco", "conclusao", "recorrencia"}
+CAMPOS = {"nome", "status", "etiqueta", "inicio", "fim", "prazo", "pessoas", "cargo", "dias", "referencias", "avanco", "peso", "hh", "marco", "conclusao", "recorrencia",
+          "inscritos", "elementos"}
 OPCIONAIS = {"dias", "avanco", "peso", "hh", "marco", "conclusao", "recorrencia"}  # vazio remove o campo
 MAX_OPERACOES = 2000
 AUSENTE = object()
@@ -40,6 +41,10 @@ def _ler(tarefa, campo):
         return tarefa.get("campos", {}).get(campo[7:], "")
     if campo == "referencias":
         return tarefa.get("referencias", [])
+    if campo == "inscritos":
+        return tarefa.get("inscritos", [])
+    if campo == "elementos":
+        return tarefa.get("elementos", {})
     return tarefa.get(campo, "")
 
 
@@ -59,6 +64,13 @@ def _gravar(tarefa, campo, valor):
         tarefa[campo] = None  # nulo explícito: a validação remove (ausente manteria o valor anterior)
     else:
         tarefa[campo] = valor
+
+
+def _somar_inscritos(atual, antes, valor):
+    """Duas pessoas podem começar a acompanhar ao mesmo tempo: vale o que cada uma pôs e tirou, e não a lista inteira."""
+    if not all(isinstance(lista, list) and all(isinstance(p, str) for p in lista) for lista in (antes, valor)):
+        raise ValidationError("Lista de inscritos inválida.")
+    return [p for p in atual if p in valor or p not in antes] + [p for p in valor if p not in atual and p not in antes]
 
 
 def _posicionar(tarefas, tarefa, depois):
@@ -99,9 +111,11 @@ def aplicar_operacoes(documento, operacoes, autor_id=None):
             atual, valor = _ler(tarefa, campo), op.get("valor")
             if campo in votacoes:  # dois votos ao mesmo tempo não conflitam: cada pessoa só muda o seu
                 valor = com_voto(atual, valor, str(autor_id))
+            elif campo == "inscritos":
+                valor = _somar_inscritos(atual, op.get("antes"), valor)
             if atual == valor:
                 continue
-            if campo not in votacoes and atual != op.get("antes"):
+            if campo not in votacoes and campo != "inscritos" and atual != op.get("antes"):
                 raise ConflitoOperacao
             if campo == "etiqueta":
                 # A escolha e a categoria formam uma única edição concorrente.

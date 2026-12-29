@@ -76,6 +76,9 @@ no servidor, com permissão e coberto por teste.
 | Formulário com campos, link público e anexos | Feito | Com perguntas condicionais e código para incorporar em outro site; sem páginas nem cores próprias |
 | IA que executa pedidos no quadro | Feito | Barra no rodapé, `agente.py`; usa a OpenAI e precisa da chave no servidor. Testada com respostas simuladas |
 | Janela da tarefa no meio da tela, fechando com um clique fora | Feito | `janelas.js` e `janelas.css`, em todas as janelas |
+| Janela da tarefa ao lado do quadro e setas para a próxima | Feito | Preferência de cada pessoa, guardada no navegador; no celular a janela ocupa a tela |
+| Visualizações e ferramentas dentro da tarefa | Feito | `visoes-item.js`; as abas valem para o quadro, a ordem e as ocultas são de cada pessoa. Sem aplicativos de terceiros (App Vibe) |
+| Inscritos na tarefa | Feito | Aviso no sino a cada atualização nova; o responsável não é inscrito sozinho |
 | Integrações, API pública e webhooks | Falta | |
 
 ## Testes de aceite (seção 15)

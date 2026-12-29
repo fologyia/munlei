@@ -143,7 +143,7 @@
     document.addEventListener('pointerdown', (e) => { if (!caixa.contains(e.target)) mostrar(false); });
     caixa.addEventListener('focusout', (e) => { if (e.relatedTarget && !caixa.contains(e.relatedTarget)) mostrar(false); });
     document.addEventListener('keydown', (e) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k' || document.querySelector('dialog[open]')) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k' || document.querySelector('dialog:modal')) return;
       e.preventDefault();
       campo.focus();
       campo.select();

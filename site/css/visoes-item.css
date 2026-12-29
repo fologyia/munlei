@@ -1,0 +1,129 @@
+/* Janela da tarefa: abas criadas pela equipe e as ferramentas delas (visoes-item.js), quem acompanha, e a janela ao lado do quadro (painel-item.js).
+   A moldura das janelas está em janelas.css. */
+
+/* ---------- cabeçalho ---------- */
+dialog.qi-drawer { width: min(1240px, calc(100vw - 96px)); }
+.qi-drawer > header .qi-vizinhas { display: flex; flex: none; margin-top: 3px; }
+.qi-vizinhas button { display: grid; place-items: center; width: 28px; height: 32px; border-radius: 6px; color: #676879; }
+.qi-vizinhas button:hover:not(:disabled) { background: #eceef5; color: #323338; }
+.qi-vizinhas button:disabled { color: #c5c7d0; cursor: default; }
+.qi-vizinhas svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.qi-quem { flex: none; margin-top: 3px; }
+.qi-inscritos { display: flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 3px; border-radius: 16px; color: #676879; }
+.qi-inscritos:is(:hover, [aria-expanded=true]) { background: #eceef5; color: #323338; }
+.qi-inscritos .avatar + .avatar { margin-left: -8px; box-shadow: 0 0 0 2px #fff; }
+.qi-inscritos > span:last-child:not(.avatar) { padding-inline: 4px; font-size: 12px; }
+.qi-drawer > header > .qi-notas { position: relative; }
+.qi-notas b { position: absolute; top: -2px; right: -3px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: #0073ea; color: #fff; font-size: 11px; font-weight: 600; line-height: 16px; text-align: center; }
+
+/* ---------- ao lado do quadro ---------- */
+dialog.qi-drawer.is-lado {
+  --lado: min(760px, calc(100vw - 340px));
+  z-index: 70; inset: var(--orb-topo-altura, 48px) 0 0 auto; width: var(--lado); max-width: none; height: auto; max-height: none; margin: 0; border-radius: 12px 0 0 0;
+  box-shadow: -8px 0 32px rgb(20 24 60 / .18);
+}
+.is-lado .qi-corpo { border-radius: 0; }
+.qi-drawer.is-lado > header > [data-fechar] { order: -2; }
+.is-lado .qi-vizinhas { order: -1; }
+body:has(.qi-drawer.is-lado[open]) .ia-barra { right: calc(min(760px, 100vw - 340px) + 20px); }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.qi-drawer.is-lado[open] { animation-name: lado-entrar; }
+  @keyframes lado-entrar { from { opacity: 0; transform: translateX(32px); } }
+}
+
+/* ---------- as abas ---------- */
+.qi-aba { position: relative; display: flex; flex: none; align-items: center; }
+.qi-drawer > nav .qi-aba__menu { width: 26px; height: 26px; margin-left: -6px; padding: 0; border-radius: 4px; color: #676879; }
+.qi-aba:not(.is-atual, :hover, :focus-within) .qi-aba__menu { opacity: 0; }
+.qi-drawer > nav .qi-aba__menu:is(:hover, [aria-expanded=true]) { background: #dcdfec; color: #323338; }
+.qi-drawer > nav .qi-mais-abas { position: sticky; right: 0; align-self: center; width: 32px; height: 32px; padding: 0; border-radius: 6px; background: #fff; color: #676879; font-size: 21px; font-weight: 300; line-height: 1; }
+.quadro .qi-drawer > .qd-pop.qi-mais { width: min(340px, calc(100vw - 16px)); max-height: min(640px, calc(100dvh - 32px)); overflow: auto; }
+.qi-criada { display: flex; align-items: center; gap: 10px; padding: 8px; font-size: 14px; }
+.qi-criada small { display: block; color: #676879; font-size: 12px; }
+.quadro .qi-vira-esq { transform: rotate(-90deg); }
+.quadro .qi-vira-dir { transform: rotate(90deg); }
+/* listas para marcar: tarefas, campos, pessoas e abas */
+.quadro .qd-pop.qi-escolha { display: grid; gap: 8px; width: min(320px, calc(100vw - 16px)); padding: 16px; font-size: 14px; }
+.quadro .qd-pop.qi-escolha--larga { width: min(420px, calc(100vw - 16px)); }
+.qi-escolha > form { display: grid; gap: 10px; }
+.qi-escolha strong { font-size: 16px; font-weight: 600; }
+.qi-escolha [type=search] { width: 100%; height: 36px; padding: 0 10px; border: 1px solid #c3c6d4; border-radius: 4px; }
+.qi-escolha [type=search]:focus { border-color: #0073ea; outline: none; }
+.qi-escolha__lista { max-height: min(340px, 45dvh); overflow: auto; overscroll-behavior: contain; }
+.qi-escolha__lista label { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 5px 8px; border-radius: 4px; cursor: pointer; }
+.qi-escolha__lista label[hidden], .qi-escolha__lista > p[hidden] { display: none; }
+.qi-escolha__lista label:hover { background: #f5f6f8; }
+.qi-escolha__lista input { flex: none; width: 16px; height: 16px; accent-color: #0073ea; }
+.qi-escolha__lista label > span:not(.avatar) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.qi-escolha__lista small { display: block; color: #676879; font-size: 12px; }
+.qi-escolha .qd-btn { justify-self: start; }
+
+/* ---------- as ferramentas ---------- */
+.qi-add-ferramenta { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 16px; }
+.quadro .qi-add-ferramenta .qd-ico { width: 18px; height: 18px; color: inherit; }
+.qi-widgets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.qi-widget { grid-column: 1 / -1; min-width: 0; border: 1px solid #d0d4e4; border-radius: 8px; background: #fff; }
+.qi-widget.is-meia { grid-column: auto; }
+.qi-widget > header { display: flex; align-items: center; gap: 2px; padding: 10px 10px 6px 16px; }
+.qi-widget h3 { flex: 1; min-width: 0; overflow: hidden; font-size: 16px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.qi-wbtn { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: #676879; }
+.qi-wbtn:is(:hover, [aria-expanded=true]) { background: #dcdfec; color: #323338; }
+.qi-wbtn.is-ligado { background: #cce5ff; color: #0060b9; }
+.quadro .qi-wbtn .qd-ico { color: inherit; }
+.qi-widget__corpo { padding: 6px 16px 16px; }
+.qi-widget .qi-vazio { min-height: 0; padding: 14px 8px; }
+.qi-widget .qi-vazio > strong { font-size: 16px; }
+.qi-centro { padding-top: 10px; text-align: center; }
+.qi-linhas { overflow: auto; }
+.qi-linhas table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.qi-linhas :is(th, td) { height: 36px; padding: 0 4px; border: 1px solid #e3e6f0; font-weight: 400; text-align: center; vertical-align: middle; }
+.qi-linhas thead :is(th, td) { color: #676879; font-size: 13px; white-space: nowrap; }
+.qi-linhas tbody th { min-width: 180px; padding: 0 4px 0 10px; text-align: left; }
+.qi-linhas tbody th button { max-width: 340px; padding: 4px 0; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.qi-linhas tbody th button:hover { color: #0060b9; text-decoration: underline; }
+.qi-linhas tbody tr:hover { background: #f5f6f8; }
+.qi-linhas td:has(.qd-c-status) { padding: 0; }
+.quadro .qi-linhas .qi-campo__valor { min-width: 110px; margin-inline: auto; }
+.qi-tira { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; color: #676879; }
+.qi-tira:hover { background: #dcdfec; }
+.qi-novo-sub { display: flex; gap: 8px; margin-top: 8px; }
+.qi-novo-sub input { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border: 1px solid transparent; border-radius: 4px; background: #f5f6f8; }
+.qi-novo-sub input:is(:hover, :focus) { border-color: #c3c6d4; outline: none; }
+.qi-novo-sub:not(:focus-within) .qd-btn { visibility: hidden; }
+.qi-texto { width: 100%; min-height: 120px; padding: 10px 12px; border: 1px solid #d0d4e4; border-radius: 4px; font: inherit; line-height: 1.55; resize: vertical; field-sizing: content; }
+.qi-texto:focus { border-color: #0073ea; outline: none; }
+.qi-texto-lido { line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.qi-ligadas + .qi-ligadas { margin-top: 16px; }
+.qi-ligadas h4 { margin-bottom: 4px; color: #676879; font-size: 13px; font-weight: 400; }
+.qi-ligadas p { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 34px; }
+.qi-ligadas a { color: #0060b9; overflow-wrap: anywhere; }
+.qi-chip { flex: none; padding: 3px 10px; border-radius: 4px; background: color-mix(in srgb, var(--chip) 24%, #fff); color: #323338; font-size: 12px; }
+.qi-email { padding: 10px 0; border-bottom: 1px solid #e3e6f0; }
+.qi-email header { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.qi-email time, .qi-mudou time { color: #676879; font-size: 12px; white-space: nowrap; }
+.qi-email p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.qi-mudou { display: flex; gap: 12px; padding: 6px 0; font-size: 14px; }
+.qi-mudou time { flex: none; width: 82px; padding-top: 2px; }
+.qi-mudou span { min-width: 0; overflow-wrap: anywhere; }
+.qi-gantt { min-width: 0; font-size: 13px; }
+.qi-gantt__meses { position: relative; height: 24px; margin-inline: 170px 110px; color: #676879; font-size: 12px; }
+.qi-gantt__meses span { position: absolute; padding-left: 4px; border-left: 1px solid #d0d4e4; white-space: nowrap; }
+.qi-gantt__linha { display: grid; grid-template-columns: 160px minmax(0, 1fr) 100px; align-items: center; gap: 10px; min-height: 34px; border-top: 1px solid #eceef5; }
+.qi-gantt__linha > button { overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
+.qi-gantt__linha > button:hover { color: #0060b9; text-decoration: underline; }
+.qi-gantt__linha > div { position: relative; height: 34px; }
+.qi-gantt__linha b { position: absolute; top: 8px; height: 18px; min-width: 6px; border-radius: 4px; background: var(--chip); }
+.qi-gantt__linha .is-hoje { position: absolute; inset-block: 0; width: 2px; background: #0073ea; opacity: .5; }
+.qi-gantt__linha small { color: #676879; font-size: 12px; white-space: nowrap; }
+
+.is-lado .qi-widget.is-meia { grid-column: 1 / -1; }
+@media (max-width: 900px) { .qi-widget.is-meia { grid-column: 1 / -1; } .qi-drawer > header > [data-modo] { display: none; } }
+@media (max-width: 640px) {
+  dialog.qi-drawer { width: 100vw; }
+  .qi-drawer > header .qi-vizinhas, .qi-drawer > header > .qi-notas { display: none; }
+  .qi-widget > header { padding-left: 12px; }
+  .qi-widget__corpo { padding-inline: 12px; }
+  .qi-gantt__meses { margin-inline: 100px 0; }
+  .qi-gantt__linha { grid-template-columns: 90px minmax(0, 1fr); }
+  .qi-gantt__linha small { display: none; }
+}

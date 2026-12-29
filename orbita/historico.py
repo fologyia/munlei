@@ -71,7 +71,7 @@ CAMPOS_FILTRO = {
     "grupo": ("Grupo", ("grupo",)),
     "vinculos": ("Vínculos", ("predecessoras", "tipos_vinculo")),
     "conversa": ("Conversa", ("atualizacoes", "conversa_editada")),
-    "estrutura": ("Colunas e visualizações", ("colunas", "abas")),
+    "estrutura": ("Colunas e visualizações", ("colunas", "abas", "visoes")),
 }
 
 # ---------------------------------------------------------------- valores
@@ -85,7 +85,7 @@ NOMES = CAMPOS | {
 }
 RUIDO = {"posicao", "ordem_planejada"}  # acompanham outra mudança e não dizem nada sozinhos
 DATAS = {"inicio", "fim", "prazo", "conclusao", "proxima", "inicio_planejado", "data_apontamento"}
-LISTAS = {"pessoas": ", ", "referencias": ", ", "tipos_vinculo": "; ", "colunas": " → ", "abas": " → "}  # guardadas em um texto só
+LISTAS = {"pessoas": ", ", "inscritos": ", ", "referencias": ", ", "tipos_vinculo": "; ", "colunas": " → ", "abas": " → ", "visoes": " → "}  # guardadas em um texto só
 UNIDADES = {"avanco": "%", "hh": " h", "horas": " h", "horas_semanais": " h"}
 PRIORIDADES = {"Urgente": "#333333", "Alta": "#482098", "Média": "#565bce", "Baixa": "#377bc9"}  # as cores do quadro
 CORES_PROJETO = {"baixa": "#377bc9", "media": "#565bce", "alta": "#482098", "critica": "#333333"}
@@ -214,7 +214,7 @@ def diferenca(antes, depois):
 
 def itens_json(campo, antes, depois):
     """Um campo que guarda vários itens: o que entrou, o que saiu e, em colunas e visualizações, o que foi ajustado."""
-    if campo in ("colunas", "abas"):  # "Nome · ajustes → Nome · ajustes"
+    if campo in ("colunas", "abas", "visoes"):  # "Nome · ajustes → Nome · ajustes"
         antes, depois = ({parte.partition(" · ")[0]: parte for parte in (texto or "").split(" → ") if parte} for texto in (antes, depois))
         linha = diferenca(antes, depois)
         ajustados = [nome for nome in depois if nome in antes and antes[nome] != depois[nome]]
@@ -499,7 +499,7 @@ def filtrar(equipe, filtros, completo):
         eventos = eventos.filter(Q(alvo_nome__iregex=padrao) | Q(quadro_nome__iregex=padrao) | Q(autor_nome__iregex=padrao))
     # mover, criar ou excluir uma tarefa também muda a ordem do quadro: isso só interessa quando é tudo o que mudou
     outros = eventos.filter(ocorrido_em=OuterRef("ocorrido_em"), autor_id=OuterRef("autor_id")).exclude(id=OuterRef("id"))
-    so_a_ordem = Q(objeto=Objeto.QUADRO, acao=Acao.ALTERACAO) & ~Q(mudancas__has_any_keys=["titulo", "inicio_planejado", "molde", "colunas", "abas"])
+    so_a_ordem = Q(objeto=Objeto.QUADRO, acao=Acao.ALTERACAO) & ~Q(mudancas__has_any_keys=["titulo", "inicio_planejado", "molde", "colunas", "abas", "visoes"])
     return eventos.exclude(so_a_ordem & Exists(outros))
 
 

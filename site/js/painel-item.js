@@ -47,17 +47,18 @@ window.editarCelulaItem = function (botao, valor, coluna, salvar) {
   };
 };
 
-window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, arquivos, render, colunas, celula, vazia, caminho, estilo, aoFechar, nomeStatus, conversar, podePlanejar, repeticao, menu }) {
+window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, arquivos, render, colunas, celula, vazia, caminho, estilo, aoFechar, nomeStatus, conversar, podePlanejar, repeticao, menu, vizinhas, visoes: ctxVisoes }) {
   const dlg = document.createElement('dialog');
   dlg.className = 'qi-drawer';
   dlg.setAttribute('aria-labelledby', 'qi-titulo');
   dlg.innerHTML =
-    '<header><button type="button" data-fechar aria-label="Fechar tarefa" title="Fechar (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button><div class="qi-cab"><h2 id="qi-titulo"></h2><p class="qi-caminho"></p></div>' +
+    '<header><div class="qi-vizinhas"><button type="button" data-vizinha="-1" aria-label="Tarefa anterior" title="Tarefa anterior"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9"/></svg></button><button type="button" data-vizinha="1" aria-label="Próxima tarefa" title="Próxima tarefa"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4.5v11M5.5 11l4.5 4.5 4.5-4.5"/></svg></button></div>' +
+    '<div class="qi-cab"><h2 id="qi-titulo"></h2><p class="qi-caminho"></p></div><span class="qi-quem" data-lugar-inscritos></span>' +
+    '<button type="button" class="qi-notas" data-ir-conversa aria-label="Atualizações" title="Atualizações"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9A1.5 1.5 0 0 1 16 5.5v6a1.5 1.5 0 0 1-1.5 1.5H9l-3.5 3v-3A1.5 1.5 0 0 1 4 11.5z"/></svg><b hidden></b></button>' +
     (document.querySelector('.ia-barra') ? '<button type="button" class="qi-ia" data-ia-tarefa aria-label="Perguntar à IA sobre esta tarefa" title="Perguntar à IA sobre esta tarefa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5c.7 4.9 2.6 6.8 7.5 7.5-4.9.7-6.8 2.6-7.5 7.5-.7-4.9-2.6-6.8-7.5-7.5 4.9-.7 6.8-2.6 7.5-7.5Z"/><path d="M18.5 15c.3 2.1 1.1 2.9 3 3.2-1.9.3-2.7 1.1-3 3.2-.3-2.1-1.1-2.9-3-3.2 1.9-.3 2.7-1.1 3-3.2Z"/></svg></button>' : '') +
-    '<button type="button" data-menu-tarefa data-k="menu-item" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações da tarefa" title="Mais ações"><svg viewBox="0 0 20 20" aria-hidden="true"><path stroke-width="2.6" d="M4.5 10h.01M10 10h.01M15.5 10h.01"/></svg></button></header><nav aria-label="Detalhes da tarefa"></nav><section class="qi-corpo"></section>';
+    '<button type="button" data-menu-tarefa data-k="menu-item" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações da tarefa" title="Mais ações"><svg viewBox="0 0 20 20" aria-hidden="true"><path stroke-width="2.6" d="M4.5 10h.01M10 10h.01M15.5 10h.01"/></svg></button><button type="button" data-modo></button><button type="button" data-fechar autofocus aria-label="Fechar tarefa" title="Fechar (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></header><nav aria-label="Detalhes da tarefa"></nav><section class="qi-corpo"></section>';
   raiz.append(dlg);
   const corpo = dlg.querySelector('section'),
-    abas = ['Atualizações', 'Arquivos', 'Log de atividade', 'Campos'],
     CAMPOS = 3;
   let id,
     aba,
@@ -74,16 +75,15 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   } catch {
     /* sem armazenamento: mostra todos os campos */
   }
+  const htmlCampo = (c, t) =>
+    `<div class="qi-campo" data-campo-coluna="${esc(c.id)}"><span class="qi-campo__nome" title="${esc(c.nome)}">${esc(c.nome)}</span><div class="qi-campo__valor qd-c-${esc(c.tipo)}">${celula(c, t)}</div></div>`;
   /** As células são as mesmas da tabela: editar aqui ou lá é a mesma coisa. */
   function htmlCampos(t) {
     const mostradas = colunas().filter((c) => !soCheios || !vazia(c, t));
     return (
       `<div class="qi-campos" data-campos-de="${esc(t.id)}" style="${estilo(t)}">` +
       mostradas
-        .map(
-          (c) =>
-            `<div class="qi-campo" data-campo-coluna="${esc(c.id)}"><span class="qi-campo__nome" title="${esc(c.nome)}">${esc(c.nome)}</span><div class="qi-campo__valor qd-c-${esc(c.tipo)}">${celula(c, t)}</div></div>`,
-        )
+        .map((c) => htmlCampo(c, t))
         .join('') +
       `</div>${mostradas.length ? '' : '<p class="qi-vazio">Nenhum campo preenchido.</p>'}` +
       `<label class="qi-so-cheios"><input type="checkbox" data-so-cheios${soCheios ? ' checked' : ''}> Mostrar só os campos preenchidos</label>`
@@ -96,18 +96,44 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     if (h2.querySelector('.qd-edit') || (html === tituloHtml && h2.firstChild)) return;
     h2.innerHTML = tituloHtml = html;
   }
+  let navHtml = '';
   function pintarAbas() {
-    const t = tarefa(id), notas = t ? conversa.contar(t) : 0;
-    dlg.querySelector('nav').innerHTML = [CAMPOS, 0, 1, 2]
-      .map((i) => `<button type="button" aria-pressed="${i === aba}" data-aba="${i}">${abas[i]}${i === 0 && notas ? ` / ${notas}` : ''}</button>`)
-      .join('');
+    const t = tarefa(id), notas = t ? conversa.contar(t) : 0, atual = String(aba);
+    const html = visoes.abas(atual).map(({ chave, nome, visao }) => {
+      const botao = `<button type="button" aria-pressed="${chave === atual}" data-aba="${esc(chave)}">${esc(nome)}${chave === '0' && notas ? ` / ${notas}` : ''}</button>`;
+      return visao ? `<span class="qi-aba${chave === atual ? ' is-atual' : ''}">${botao}<button type="button" class="qi-aba__menu" data-menu-aba="${esc(chave)}" data-k="menu-aba:${esc(chave)}" aria-haspopup="menu" aria-label="Opções de ${esc(nome)}" title="Opções da visualização">⋯</button></span>` : botao;
+    }).join('') + '<button type="button" class="qi-mais-abas" data-mais-abas data-k="mais-abas" aria-haspopup="menu" aria-label="Adicionar ou gerenciar visualizações" title="Adicionar visualização">+</button>';
+    const nav = dlg.querySelector('nav');
+    if (html !== navHtml) {
+      nav.innerHTML = navHtml = html;
+      nav.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // no celular a aba aberta pode estar fora da faixa
+    }
+    const aviso = dlg.querySelector('[data-ir-conversa] b');
+    aviso.hidden = !notas;
+    aviso.textContent = notas > 99 ? '99+' : notas;
+  }
+  /** Quem acompanha e se há tarefa antes e depois desta. */
+  let quemHtml = '';
+  function pintarCabecalho(t) {
+    pintarTitulo(t);
+    const quem = visoes.htmlInscritos(t), perto = vizinhas(id);
+    if (quem !== quemHtml) dlg.querySelector('[data-lugar-inscritos]').innerHTML = quemHtml = quem;
+    dlg.querySelectorAll('[data-vizinha]').forEach((b, i) => { b.disabled = !perto[i]; });
   }
   /** Chamado a cada desenho do quadro, para o painel acompanhar o que mudou. */
   function repintar() {
     if (!dlg.open) return;
     const t = tarefa(id);
     if (!t) return dlg.close();
-    pintarTitulo(t);
+    pintarCabecalho(t);
+    pintarAbas();
+    if (typeof aba === 'string') {
+      const v = visoes.visao(aba);
+      if (v) return visoes.repintar(corpo, t, v);
+      aba = CAMPOS; // outra pessoa excluiu a visualização
+      endereco(id);
+      return pintar();
+    }
     if (aba !== CAMPOS || corpo.querySelector('.qd-edit')) return;
     const html = htmlCampos(t);
     if (html !== camposHtml) corpo.innerHTML = camposHtml = html;
@@ -132,6 +158,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       envio = null;
       if (dlg.open && id === tarefaId) {
         if (aba === 1) pintar();
+        else visoes.invalidar('arquivos', tarefa(id), visoes.visao(aba));
         mensagem('Arquivo enviado.');
       }
     } catch (erro) {
@@ -149,16 +176,17 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     url.searchParams.delete('aba');
     if (chave) url.searchParams.set('tarefa', chave);
     else url.searchParams.delete('tarefa');
-    if (chave && aba === CAMPOS) url.searchParams.set('aba', 'campos');
+    if (chave && aba !== 0) url.searchParams.set('aba', { 1: 'arquivos', 2: 'log', 3: 'campos' }[aba] || aba);
     history.replaceState(history.state, '', url);
   }
-  function linkTarefa() {
+  function linkTarefa(visao) {
     const url = new URL(location.href);
     url.searchParams.set('tarefa', id);
+    if (visao) url.searchParams.set('aba', visao);
     return url.href;
   }
-  async function copiarLink() {
-    try { await navigator.clipboard.writeText(linkTarefa()); return true; } catch { return false; }
+  async function copiarLink(visao) {
+    try { await navigator.clipboard.writeText(linkTarefa(visao)); return true; } catch { return false; }
   }
   const rascunhos = new Map();
   const autor = () => document.querySelector('#qd-compartilhado')?.dataset.autor || 'Você';
@@ -176,6 +204,12 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       campos[dados().layout?.colunas.find((c) => c.id === k)?.nome || k] = v;
     return campos;
   }
+  const visoes = window.criarVisoesItem({
+    ...ctxVisoes, raiz, dados, tarefa, esc, salvar, render, modulos, celula, estilo, caminho, autor, campo: htmlCampo,
+    montarArquivos: (lugar) => montarArquivos(lugar), lerAtividade, copiarLink, pintarAbas,
+    ir: (destino) => ir(destino), abrir: (chave) => abrir(chave, CAMPOS),
+    botaoAba: (chave) => dlg.querySelector(`[data-menu-aba="${CSS.escape(chave)}"]`) || dlg.querySelector('[data-mais-abas]'),
+  });
   const conversa = window.criarConversa({
     esc, dados, tarefa, salvar, mensagem, autor, podePlanejar, enviar: conversar,
     eu: document.querySelector('#qd-compartilhado')?.dataset.pessoa,
@@ -203,7 +237,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       if (!dlg.open) return;
       const t=tarefa(id);
       if (!t) {dlg.close();return;}
-      pintarTitulo(t);
+      pintarCabecalho(t);
       pintarConversa();
       return;
     }
@@ -226,6 +260,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   function registrar() {
     if (arquivos) {
       if (dlg.open && aba === 1) queueMicrotask(pintar);
+      else if (dlg.open && tarefa(id)) visoes.invalidar('arquivos', tarefa(id), visoes.visao(aba));
       return;
     }
     for (const t of dados().tarefas) {
@@ -259,7 +294,8 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         if (dlg.open && aba === 1) pintar();
       });
   }
-  async function arquivosDaTarefa(t, seq) {
+  /** Os arquivos da tarefa em `lugar` (a aba ou uma ferramenta); `vale` diz se quem pediu ainda está na tela. */
+  async function arquivosDaTarefa(t, lugar, vale) {
     const itens = (t.referencias || []).map((r, i) => ({
       nome: r.nome,
       html: '<button data-ref="' + i + '">' + esc(r.nome) + '</button>',
@@ -275,7 +311,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         });
         if (!res.ok) throw Error();
         const dados = await res.json();
-        if (seq !== versao) return;
+        if (!vale()) return;
         for (const ar of dados.arquivos)
           itens.push({
             nome: ar.nome,
@@ -289,9 +325,9 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         if (pagina >= dados.paginas) break;
       }
     }
-    if (seq !== versao) return;
-    const filtro = corpo.querySelector('[type=search]'),
-      lista = corpo.querySelector('.qi-files');
+    if (!vale()) return;
+    const filtro = lugar.querySelector('[type=search]'),
+      lista = lugar.querySelector('.qi-files');
     const filtrar = () => {
       const matches = itens.filter((x) => x.nome.toLowerCase().includes(filtro.value.toLowerCase()));
       lista.innerHTML =
@@ -406,16 +442,45 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     input.focus();
     input.dispatchEvent(new Event('input', { bubbles: true }));
   }
+  function montarArquivos(lugar, vale = () => lugar.isConnected) {
+    const t = tarefa(id);
+    lugar.innerHTML =
+      '<div class="qi-tools"><button type="button" data-add>＋ Adicionar arquivo</button><input type="search" aria-label="Pesquisar arquivos" placeholder="Pesquisar arquivos"><button type="button" data-grade aria-label="Alternar grade e lista">' +
+      (grade ? 'Lista' : 'Grade') +
+      '</button></div><p role="status" data-nota-status></p><div class="qi-files ' + (grade ? 'grade' : '') + '">Carregando…</div>';
+    if (envio?.id === id && !envio.ocupado) {
+      const tentar = document.createElement('button');
+      tentar.type = 'button';
+      tentar.textContent = 'Reenviar ' + envio.arquivo.name;
+      tentar.onclick = () => void subir(envio.arquivo);
+      lugar.querySelector('.qi-tools').append(tentar);
+    }
+    arquivosDaTarefa(t, lugar, vale).catch(() => {
+      if (vale()) lugar.querySelector('.qi-files').textContent = 'Não foi possível carregar os anexos.';
+    });
+  }
+  /** O que mudou na tarefa, do mais novo para o mais antigo. */
+  async function lerAtividade(t) {
+    if (!arquivos) return (t.conversa || []).filter((m) => m.tipo === 'atividade').reverse();
+    const url = document.querySelector('#qd-arquivos-tarefa').dataset.tarefaUrl.replace('__tarefa__', encodeURIComponent(t.id));
+    const r = await fetch(url + '?atividade=1', { cache: 'no-store' });
+    if (!r.ok) throw Error();
+    return (await r.json()).atividade;
+  }
   function pintar() {
+    visoes.guardarTexto();
     const seq = ++versao,
       t = tarefa(id);
     if (!t) {
       dlg.close();
       return;
     }
-    pintarTitulo(t);
+    if (typeof aba === 'string' && !visoes.visao(aba)) aba = CAMPOS;
+    pintarCabecalho(t);
     pintarAbas();
-    if (aba === CAMPOS) {
+    if (typeof aba === 'string') {
+      visoes.pintar(corpo, t, visoes.visao(aba));
+    } else if (aba === CAMPOS) {
       corpo.innerHTML = camposHtml = htmlCampos(t);
     } else if (aba === 0) {
       corpo.innerHTML =
@@ -451,48 +516,18 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         pintar();
       };
     } else if (aba === 1) {
-      corpo.innerHTML =
-        '<div class="qi-tools"><button data-add>＋ Adicionar arquivo</button><input type="search" aria-label="Pesquisar arquivos" placeholder="Pesquisar arquivos"><button data-grade aria-label="Alternar grade e lista">' +
-        (grade ? 'Lista' : 'Grade') +
-        '</button></div><p role="status" data-nota-status></p><div class="qi-files ' +
-        (grade ? 'grade' : '') +
-        '">Carregando…</div>';
-      if (envio?.id === id && !envio.ocupado) {
-        const tentar = document.createElement('button');
-        tentar.type = 'button';
-        tentar.textContent = 'Reenviar ' + envio.arquivo.name;
-        tentar.onclick = () => void subir(envio.arquivo);
-        corpo.querySelector('.qi-tools').append(tentar);
-      }
-      arquivosDaTarefa(t, seq).catch(() => {
-        if (seq === versao)
-          corpo.querySelector('.qi-files').textContent = 'Não foi possível carregar os anexos.';
-      });
-    } else if (arquivos) {
+      montarArquivos(corpo, () => seq === versao);
+    } else {
       corpo.textContent = 'Carregando atividade…';
-      const url = document
-        .querySelector('#qd-arquivos-tarefa')
-        .dataset.tarefaUrl.replace('__tarefa__', encodeURIComponent(id));
-      fetch(url + '?atividade=1', { cache: 'no-store' })
-        .then((r) => {
-          if (!r.ok) throw Error();
-          return r.json();
-        })
-        .then((d) => {
-          if (seq === versao) mostrarHistorico(d.atividade);
-        })
-        .catch(() => {
-          if (seq === versao) corpo.textContent = 'Não foi possível carregar o registro.';
-        });
-    } else
-      mostrarHistorico(
-        (t.conversa || [])
-          .filter((m) => m.tipo === 'atividade')
-          .slice()
-          .reverse(),
-      );
+      lerAtividade(t).then((eventos) => {
+        if (seq === versao) mostrarHistorico(eventos);
+      }).catch(() => {
+        if (seq === versao) corpo.textContent = 'Não foi possível carregar o registro.';
+      });
+    }
   }
   corpo.addEventListener('change', (e) => {
+    if (e.target.matches('[data-texto]')) return visoes.guardarTexto();
     if (!e.target.matches('[data-so-cheios]')) return;
     soCheios = e.target.checked;
     try {
@@ -504,11 +539,13 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     corpo.querySelector('[data-so-cheios]').focus();
   });
   corpo.addEventListener('submit', (e) => {
+    if (visoes.enviar(id, e.target)) return e.preventDefault();
     if (!e.target.matches('[data-conversa-form]')) return;
     e.preventDefault();
     conversa.submeter(id, e.target);
   });
   corpo.addEventListener('input', (e) => {
+    visoes.digitou(id, e.target);
     if (e.target.id === 'qi-resposta-texto') conversa.guardarTexto(e.target);
     if (e.target.matches('#qi-texto, #qi-resposta-texto')) sugerirPessoas(e.target);
   });
@@ -583,7 +620,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       return;
     }
     if (b.hasAttribute('data-email')) {
-      const texto = corpo.querySelector('textarea').value;
+      const texto = corpo.querySelector('#qi-texto')?.value || '';
       const base = document.querySelector('#qd-compartilhado')?.dataset.emailUrl;
       const abrirEmail = (destino, assunto, body) => {
         location.href =
@@ -619,7 +656,18 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       } else mensagem('A alteração não está mais disponível para desfazer.');
       return;
     }
-    if (b.hasAttribute('data-menu-tarefa')) return menu(b, id, { copiarLink, exportarNotas });
+    if (b.hasAttribute('data-menu-tarefa')) return menu(b, id, { copiarLink: () => copiarLink(), exportarNotas, inscritos: () => visoes.gerenciarInscritos(dlg.querySelector('[data-inscritos]'), id) });
+    if (b.hasAttribute('data-inscritos')) return visoes.gerenciarInscritos(b, id);
+    if (b.hasAttribute('data-mais-abas')) return visoes.menuNova(b);
+    if (b.dataset.menuAba) return visoes.menuAba(b, b.dataset.menuAba);
+    if (b.hasAttribute('data-ir-conversa')) return ir(0);
+    if (b.dataset.vizinha) {
+      const chave = vizinhas(id)[b.dataset.vizinha === '1' ? 1 : 0];
+      if (chave) abrir(chave, aba);
+      return;
+    }
+    if (b.hasAttribute('data-modo')) return trocarModo();
+    if (typeof aba === 'string' && visoes.clique(id, aba, b)) return;
     if (b.hasAttribute('data-ia-tarefa')) {
       const t = tarefa(id);
       dlg.close();
@@ -628,22 +676,21 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     }
     if (b.hasAttribute('data-fechar')) dlg.close();
     else if (b.hasAttribute('data-aba')) {
-      aba = Number(b.dataset.aba);
-      pintar();
+      ir(b.dataset.aba);
     } else if (b.hasAttribute('data-anexos')) {
-      aba = 1;
-      pintar();
+      ir(1);
     } else if (b.hasAttribute('data-add')) seletor.click();
     else if (b.hasAttribute('data-grade')) {
       grade = !grade;
       pintar();
     } else if (b.hasAttribute('data-ref')) modulos.abrirReferencia(b, tarefa(id), Number(b.dataset.ref));
   });
+  const recebeArquivos = () => aba === 1 || visoes.tem(aba, 'arquivos');
   dlg.addEventListener('dragover', (e) => {
-    if (aba === 1 && e.dataTransfer.types.includes('Files')) e.preventDefault();
+    if (recebeArquivos() && e.dataTransfer.types.includes('Files')) e.preventDefault();
   });
   dlg.addEventListener('drop', (e) => {
-    if (aba === 1 && e.dataTransfer.files.length) {
+    if (recebeArquivos() && e.dataTransfer.files.length) {
       e.preventDefault();
       if(e.dataTransfer.files.length>1){mensagem('Arraste um arquivo de cada vez.');return;}
       void subir(e.dataTransfer.files[0]);
@@ -651,28 +698,87 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
   });
   document.querySelector('#qd-arquivos-tarefa')?.addEventListener('close', () => {
     if (dlg.open && aba === 1) pintar();
+    else if (dlg.open) visoes.invalidar('arquivos', tarefa(id), visoes.visao(aba));
   });
   raiz.addEventListener('qd-salvo', () => {
     if (dlg.open && aba === 2) pintar();
+    else if (dlg.open && tarefa(id)) visoes.invalidar('atividade', tarefa(id), visoes.visao(aba));
+  });
+
+  // ------------------------------------------------------------ no meio da tela ou ao lado do quadro
+  const CHAVE_MODO = 'orbita-painel-modo', estreita = matchMedia('(max-width: 900px)');
+  let aoLado = false;
+  try { aoLado = localStorage.getItem(CHAVE_MODO) === 'lado'; } catch { /* sem armazenamento: no meio da tela */ }
+  const lateral = () => dlg.open && dlg.classList.contains('is-lado');
+  function mostrar() {
+    const lado = aoLado && !estreita.matches, b = dlg.querySelector('[data-modo]');
+    dlg.classList.toggle('is-lado', lado);
+    b.setAttribute('aria-label', lado ? 'Abrir no meio da tela' : 'Abrir ao lado do quadro');
+    b.title = b.getAttribute('aria-label');
+    b.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4" width="14" height="12" rx="1.8"/>${lado ? '<rect x="6.5" y="7" width="7" height="6" rx="1" fill="currentColor"/>' : '<path d="M12 4v12"/><path d="M12.6 4.6h3.2a.6.6 0 0 1 .6.6v9.6a.6.6 0 0 1-.6.6h-3.2z" fill="currentColor" stroke="none"/>'}</svg>`;
+    if (lado) dlg.show(); // sem escurecer a tela: o quadro continua valendo
+    else dlg.showModal();
+  }
+  function trocarModo() {
+    aoLado = !lateral();
+    try { localStorage.setItem(CHAVE_MODO, aoLado ? 'lado' : 'meio'); } catch { /* vale só enquanto a página estiver aberta */ }
+    dlg.close();
+    mostrar();
+    dlg.querySelector('[data-modo]').focus();
+  }
+  // ao lado, a janela não é modal: fechar com Esc e com um clique fora fica por conta daqui (no meio da tela, é janelas.js)
+  const DE_CASA = '.qd-pop, .orb-pop, .orb-toast, .qd-toast, .ia-barra, .ia-painel, dialog';
+  let fora = false;
+  window.addEventListener('pointerdown', (e) => {
+    fora = lateral() && e.button === 0 && e.target instanceof Element && !dlg.contains(e.target) && !e.target.closest(DE_CASA) && !document.querySelector('.qd-pop, .orb-pop, dialog:modal');
+  }, true);
+  window.addEventListener('click', (e) => {
+    if (!fora || !lateral()) return;
+    fora = false;
+    if (e.target instanceof Element && e.target.closest('[data-acao="editar-nome"], [data-acao="conversa"]')) return; // outra tarefa: troca a que está aberta
+    dlg.close();
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !lateral() || document.querySelector('.qd-pop, .orb-pop, dialog:modal')) return;
+    if (e.target !== document.body && !dlg.contains(e.target)) return;
+    dlg.close();
   });
   dlg.onclose = () => {
+    if (dlg.open) return; // só trocou de lugar
+    visoes.guardarTexto();
     versao++;
     endereco(null);
     aoFechar(id);
   };
+  const ABAS = { campos: CAMPOS, arquivos: 1, log: 2, conversa: 0 };
+  /** Número: aba do Órbita; texto: a visualização criada pela equipe. */
+  const paraAba = (v) => (typeof v === 'string' && /^\d$/.test(v) ? Number(v) : v);
+  function ir(destino) {
+    aba = paraAba(destino);
+    endereco(id);
+    pintar();
+    corpo.scrollTop = 0;
+  }
+  function abrir(chave, destino = 0) {
+    visoes.guardarTexto();
+    if (chave !== id) conversa.fechar();
+    id = chave;
+    aba = paraAba(destino);
+    pintar();
+    endereco(id);
+    if (!dlg.open) mostrar();
+  }
   return {
     registrar,
     sincronizar,
     repintar,
     CAMPOS,
     endereco,
-    abrir(chave, abaInicial = 0) {
-      if (chave !== id) conversa.fechar();
-      id = chave;
-      aba = abaInicial;
-      endereco(id);
-      pintar();
-      if (!dlg.open) dlg.showModal();
-    },
+    /** A aba do endereço (?aba=): o nome de uma das fixas ou o id de uma visualização da equipe. */
+    abaDoEndereco: (nome) => (Object.hasOwn(ABAS, nome || '') ? ABAS[nome] : visoes.visao(nome) ? nome : 0),
+    /** O nome da tarefa abre a visualização fixada, se houver uma, ou os campos. */
+    abrirInicial: (chave) => abrir(chave, visoes.inicial() ?? CAMPOS),
+    aberta: () => (dlg.open ? id : null),
+    abrir,
   };
 };

@@ -250,6 +250,8 @@
           ref_externa: typeof t.ref_externa === 'string' ? t.ref_externa : undefined,
           recorrencia: window.orbitaRepeticao.valida(t.recorrencia) ? { ...t.recorrencia } : undefined,
           proxima: idOk(t.proxima) ? t.proxima : undefined,
+          inscritos: Array.isArray(t.inscritos) && t.inscritos.length ? [...t.inscritos] : undefined,
+          elementos: t.elementos && typeof t.elementos === 'object' ? clonar(t.elementos) : undefined,
         };
       });
     const titulo = typeof d.titulo === 'string' && d.titulo.trim() ? d.titulo.slice(0, MAX_TITULO) : TITULO_EXEMPLO;
@@ -520,6 +522,16 @@
     e.stopImmediatePropagation();
     if (evento === 'click') avisar(`A coluna “${nome}” só pode ser alterada por pessoas escolhidas pelo planejamento.`);
   }, true);
+  /** A tarefa de cima e a de baixo, na ordem em que o quadro as mostra; fora dele (um subitem recolhido), entre as irmãs. */
+  function vizinhas(id) {
+    let ids = [...new Set($$('.qd-vista :is(tr, .qd-card)[data-id]').map((el) => el.dataset.id))].filter(tarefa);
+    if (!ids.includes(id)) {
+      const t = tarefa(id);
+      ids = t ? dados.tarefas.filter((x) => (x.pai || '') === (t.pai || '') && x.grupo === t.grupo).map((x) => x.id) : [];
+    }
+    const i = ids.indexOf(id);
+    return [ids[i - 1], ids[i + 1]];
+  }
   /** No painel aparecem todas as colunas, inclusive as que a visualização esconde. */
   const colunasDoPainel = () => [...modulos.layout().colunas, ...colunasPlano()];
   const painelItem = window.criarPainelItem({
@@ -529,6 +541,12 @@
     celula: htmlCelula,
     vazia: (c, t) => !edicao.textoCelula(c, t),
     menu: (b, id, op) => menuPainel(b, id, op),
+    vizinhas,
+    visoes: {
+      ico, itemMenu: (...a) => itemMenu(...a), avisar, uid, pessoa, responsaveis, filhos, plural, normalizar, hoje, intervalo, podeSubitem, criarSubitem, maxNome: MAX_NOME,
+      avatar: htmlAvatar, abrirPop: (...a) => abrirPop(...a), fecharPop: (...a) => fecharPop(...a), registrarDesfazer: (...a) => registrarDesfazer(...a),
+      status: () => STATUS.map((s) => [s.id, s.rotulo]), etiqueta: (t) => ST[etiquetaStatus(t)],
+    },
     caminho: (t) => [grupo(t.grupo)?.nome, ...ancestrais(t).reverse().map((p) => p.nome)].filter(Boolean),
     repeticao: (t) => window.orbitaRepeticao.descrever(t.recorrencia),
     estilo: (t) => estiloGrupo(grupo(t.grupo)),
@@ -592,16 +610,21 @@
     e.preventDefault();
     const pai = tarefa(form.dataset.subform);
     const nome = form.elements.nome.value.trim();
-    if (!podePlanejar || !pai || !nome || ancestrais(pai).length + 2 > MAX_NIVEIS) return;
+    if (!criarSubitem(pai, nome)) return;
+    const campo = $(`[data-subform="${CSS.escape(pai.id)}"] input`);
+    if (campo) { campo.value = ''; campo.focus(); }
+  });
+  function podeSubitem(pai) { return podePlanejar && ancestrais(pai).length + 2 <= MAX_NIVEIS; }
+  function criarSubitem(pai, nome) {
+    if (!pai || !nome || !podeSubitem(pai)) return false;
     const novo = novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:''});
     dados.tarefas.push(novo);
     ui.novos.add(novo.id);
     salvar();
     render();
-    const campo = $(`[data-subform="${CSS.escape(pai.id)}"] input`);
-    if (campo) { campo.value = ''; campo.focus(); }
     anunciar('Subitem criado.');
-  });
+    return true;
+  }
   /** Balão de atualizações: abre o painel da tarefa; mostra quantas notas há. */
   function htmlConversa(t) {
     const n = (t.conversa || []).filter((m) => m.tipo === 'nota' && !m.excluida).length;
@@ -1214,17 +1237,18 @@
   }
 
   /** O menu "…" da janela da tarefa. */
-  function menuPainel(b, id, { copiarLink, exportarNotas }) {
+  function menuPainel(b, id, { copiarLink, exportarNotas, inscritos }) {
     const t = tarefa(id);
     if (!t) return;
     const grupos = podePlanejar && !t.pai ? dados.grupos.filter((g) => g.id !== t.grupo) : [];
-    const html = itemMenu('link', 'Copiar link da tarefa', 'elo') + itemMenu('exportar', 'Exportar atualizações para o Excel', 'exportar')
+    const html = (raiz.classList.contains('is-leitura') ? '' : itemMenu('inscritos', 'Gerenciar inscritos', 'usuario')) + itemMenu('link', 'Copiar link da tarefa', 'elo') + itemMenu('exportar', 'Exportar atualizações para o Excel', 'exportar')
       + (grupos.length ? itemMenu('mover', 'Mover para o grupo…', 'trocar') : '')
       + (acoesTarefa.podeTransferir ? itemMenu('transferir', 'Mover ou copiar para outro quadro…', 'trocar') : '')
       + (acoesTarefa.podeRepetir ? itemMenu('repetir', t.recorrencia ? 'Mudar a repetição…' : 'Repetir tarefa…', 'calendario') : '')
       + (podePlanejar ? itemMenu('duplicar', 'Duplicar', 'copiar') + SEP + itemMenu('arquivar', 'Arquivar', 'arquivar') + itemMenu('excluir', 'Excluir', 'lixeira', { perigo: true }) : '');
     abrirPop(b, { classe: 'qd-pop--menu', rotulo: `Ações de “${t.nome}”`, html, aoAcao: async (op) => {
       fecharPop(op === 'link' || op === 'exportar');
+      if (op === 'inscritos') inscritos();
       if (op === 'link') avisar((await copiarLink()) ? 'Link copiado.' : 'O navegador não deixou copiar. Copie o endereço da página: ele já é o desta tarefa.');
       if (op === 'exportar' && !exportarNotas(tarefa(id))) avisar('Esta tarefa ainda não tem atualizações.');
       if (op === 'transferir') acoesTarefa.transferir(b, [id]);
@@ -2748,7 +2772,7 @@
       case 'editar-nome':
         // clicar no texto renomeia ali mesmo; "Abrir", o resto da célula, o toque e o Enter abrem a tarefa
         if (e.detail && b.matches('.qd-nome') && e.target.closest('[data-txt]') && mqMouse.matches) editarNome(b, id);
-        else painelItem.abrir(id, painelItem.CAMPOS);
+        else painelItem.abrirInicial(id);
         break;
       case 'renomear': editarNome(b, id); break;
       case 'atalhos': edicao.abrirAtalhos(); break;
@@ -3231,6 +3255,7 @@
         delete c.conclusao;
         delete c.recorrencia; // duas cópias se repetindo dobrariam a cada volta
         delete c.proxima;
+        delete c.inscritos; // quem acompanha escolheu a original
         c.id = ids.get(x.id);
         if (x === t) c.nome = `${t.nome.slice(0, MAX_NOME - 8)} (cópia)`;
         else c.pai = ids.get(x.pai);
@@ -3441,7 +3466,7 @@
   render({ foco: null });
   // ?tarefa=id abre o painel dela; &aba=campos ou &aba=arquivos vai direto a eles
   const pedido = new URLSearchParams(location.search), itemDaUrl = pedido.get('tarefa');
-  if (tarefa(itemDaUrl)) painelItem.abrir(itemDaUrl, { campos: painelItem.CAMPOS, arquivos: 1 }[pedido.get('aba')] || 0);
+  if (tarefa(itemDaUrl)) painelItem.abrir(itemDaUrl, painelItem.abaDoEndereco(pedido.get('aba')));
   else if (itemDaUrl) {
     painelItem.endereco(null);
     avisar('Essa tarefa não está mais neste quadro.');

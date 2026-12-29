@@ -2327,6 +2327,8 @@ window.criarModulosQuadro = function (ctx) {
     navegacaoDemo,
     vista: vis.html,
     vistaDesenhada: vis.desenhada,
+    graficos: vis.graficos,
+    ligadas: (c, t) => conexoes.ligadas(c, t),
     abrirTipo,
     avancoDe,
     pedirMotivo,

@@ -74,7 +74,8 @@ def avisar_mencoes(quadro, anterior, autor):
         for posicao, nota in enumerate(notas[len(notas_anteriores):], len(notas_anteriores)):
             mencionados = set(re.findall(r"@\[[^\]\n]+\]\{([a-zA-Z0-9_-]+)\}", nota["texto"]))
             respondido = next((n.get("autor_id") for n in notas if nota.get("resposta") and n.get("id") == nota["resposta"]), None)
-            if not mencionados and not respondido:
+            inscritos = tarefa.get("inscritos", ())
+            if not mencionados and not respondido and not inscritos:
                 continue
             if membros is None:
                 membros = {
@@ -89,6 +90,10 @@ def avisar_mencoes(quadro, anterior, autor):
             if respondido in membros and respondido not in mencionados:
                 avisos.append(aviso(membros[respondido], quadro.pk, tarefa["id"], Tipo.MENCAO, chave,
                                     f"{autor.first_name} respondeu à sua atualização na tarefa «{tarefa['nome']}»."))
+            for pessoa in inscritos:  # quem foi mencionado ou respondido já recebeu o aviso mais específico
+                if pessoa in membros and pessoa not in mencionados and pessoa != respondido:
+                    avisos.append(aviso(membros[pessoa], quadro.pk, tarefa["id"], Tipo.INSCRICAO, chave,
+                                        f"{autor.first_name} publicou em «{tarefa['nome']}», que você acompanha."))
     if avisos:
         Notificacao.objects.bulk_create(avisos, ignore_conflicts=True)
 

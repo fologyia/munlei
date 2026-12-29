@@ -15,10 +15,24 @@
       if (!Object.keys(a.filtros || {}).length) delete a.filtros;
       if (!a.conteudo) delete a.conteudo;
     }
+    // as abas da janela da tarefa vão sempre, mesmo sem nenhuma: não enviar quer dizer "não mexi"
+    const tipos = new Map(copia.colunas.map((c) => [c.id, c.tipo]));
+    copia.visoes ||= [];
+    for (const f of copia.visoes.flatMap((v) => v.ferramentas)) {
+      if (f.colunas) f.colunas = f.colunas.filter((id) => tipos.has(id));
+      if (!['texto', 'longo'].includes(tipos.get(f.coluna))) delete f.coluna;
+    }
     return copia;
+  }
+  /** As tarefas escolhidas nas tabelas de cada tarefa, sem as que saíram do quadro (é o que o servidor também tira). */
+  function escolhidas(dados) {
+    const ferramentas = new Set((dados.layout?.visoes || []).flatMap((v) => v.ferramentas.map((f) => f.id))), existem = new Set(dados.tarefas.map((t) => t.id));
+    return ({ id, elementos }) => Object.fromEntries(Object.entries(elementos || {}).filter(([f]) => ferramentas.has(f))
+      .map(([f, lista]) => [f, lista.filter((x) => x !== id && existem.has(x))]).filter(([, lista]) => lista.length));
   }
 
   function documentoCompartilhado(dados) {
+    const elementosDe = escolhidas(dados);
     return {
       titulo: dados.titulo,
       inicio_planejado: dados.inicio_planejado,
@@ -51,6 +65,8 @@
           campos,
           referencias,
           conversa,
+          inscritos,
+          elementos,
         }) => ({
           id,
           grupo,
@@ -78,6 +94,8 @@
           campos: Object.fromEntries(Object.entries(campos || {}).filter(([, v]) => v !== '')),
           referencias: referencias?.length ? structuredClone(referencias) : undefined,
           conversa: conversa?.length ? structuredClone(conversa) : undefined,
+          inscritos: [...(inscritos || [])], // vazio, e não ausente: ausente manteria o valor anterior
+          elementos: elementosDe({ id, elementos }),
         }),
       ),
     };
@@ -143,6 +161,9 @@
       if (!igual(a.referencias || [], t.referencias || [])) {
         ops.push({ tipo: 'campo', tarefa: t.id, campo: 'referencias', antes: a.referencias || [], valor: t.referencias || [] });
       }
+      for (const campo of ['inscritos', 'elementos']) {
+        if (!igual(a[campo], t[campo])) ops.push({ tipo: 'campo', tarefa: t.id, campo, antes: a[campo], valor: t[campo] });
+      }
       const conversaA = a.conversa || [], conversaT = t.conversa || [];
       if (!igual(conversaA, conversaT)) {
         if (!igual(conversaT.slice(0, conversaA.length), conversaA)) return null;
@@ -198,8 +219,11 @@
   function mesclar(base, local, remoto, campo) {
     if (igual(local, base)) return remoto;
     if (igual(remoto, base) || igual(local, remoto)) return local;
-    if (['grupos', 'tarefas'].includes(campo) && [base, local, remoto].every(Array.isArray)) {
+    if (['grupos', 'tarefas', 'visoes', 'ferramentas'].includes(campo) && [base, local, remoto].every(Array.isArray)) {
       return mesclarColecao(base, local, remoto);
+    }
+    if (campo === 'inscritos' && [base, local, remoto].every(Array.isArray)) { // cada um põe e tira só a si: soma os dois lados
+      return [...remoto.filter((p) => local.includes(p) || !base.includes(p)), ...local.filter((p) => !remoto.includes(p) && !base.includes(p))];
     }
     if (campo === 'conversa' && [local, remoto].every(Array.isArray)) {
       const anteriores = base || [];

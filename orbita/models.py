@@ -329,6 +329,7 @@ class Notificacao(models.Model):
         ATRASO = "atraso", "Prazo vencido"
         AUTOMACAO = "automacao", "Automação"
         FORMULARIO = "formulario", "Resposta de formulário"
+        INSCRICAO = "inscricao", "Tarefa que você acompanha"
 
     destinatario = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="notificacoes")
     quadro = models.ForeignKey(Quadro, on_delete=models.SET_NULL, null=True, blank=True)

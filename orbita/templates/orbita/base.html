@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="{% estatico 'css/areas.css' %}">
   {% endif %}
   <link rel="stylesheet" href="{% estatico 'css/janelas.css' %}">
+  {% block estilos_finais %}{% endblock %}
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
   {% if not incorporado %}<a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>

@@ -58,6 +58,8 @@ CAMPOS = {
     "arquivo_tarefa": "Tarefa vinculada",
     "colunas": "Colunas do quadro",
     "abas": "Visualizações",
+    "visoes": "Visualizações da tarefa",
+    "inscritos": "Inscritos",
     "referencias": "Anexos vinculados",
     "avanco": "Avanço físico (%)",
     "peso": "Peso",
@@ -158,7 +160,7 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
 
     quadro_antes = {campo: anterior.get(campo) for campo in ("titulo", "inicio_planejado", "molde")}
     quadro_depois = {campo: atual.get(campo) for campo in ("titulo", "inicio_planejado", "molde")}
-    for campo in ("colunas", "abas"):
+    for campo in ("colunas", "abas", "visoes"):
         antes = anterior.get("layout", {}).get(campo, [])
         depois = atual.get("layout", {}).get(campo, [])
         if antes != depois:
@@ -170,6 +172,7 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
                         detalhes.append("oculta")
                     detalhes.extend(item.get("opcoes", []))
                     detalhes.extend(widget["nome"] for widget in item.get("widgets", []))
+                    detalhes.extend(ferramenta["nome"] for ferramenta in item.get("ferramentas", []))
                     for config in ("ordenar", "agrupar", "unidade", "casas", "agregar", "rotulo"):
                         if item.get(config) is not None:
                             detalhes.append(f"{config} {item[config]}")
@@ -234,6 +237,8 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
                     valores["atualizacoes"] = notas
                 if registro.get("recorrencia"):
                     valores["recorrencia"] = descrever_recorrencia(registro["recorrencia"])
+                if registro.get("inscritos"):
+                    valores["inscritos"] = ", ".join(nomes_pessoas.get(p, "Ex-membro") for p in registro["inscritos"])
                 if registro.get("referencias"):
                     valores["referencias"] = ", ".join(item["nome"] for item in registro["referencias"])
         if antigo and tarefa:

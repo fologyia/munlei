@@ -11,6 +11,7 @@ from .kanban import validar_limites, verificar_limites
 from .recorrencia import validar_recorrencia
 from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, coluna_status, etiqueta, operacional, padroes_tarefa
 from .validacao import IDENTIFICADOR, data_opcional, ident, texto  # noqa: F401 (IDENTIFICADOR e texto também saem daqui)
+from .visoes_item import podar_elementos, validar_elementos, validar_inscritos, validar_visoes
 from .votacao import conferir_votos
 
 CORES = {"azul", "roxo", "verde", "laranja", "rosa", "grafite"}
@@ -283,7 +284,12 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
     anterior = preservar_vinculos_de or {}
     layout = documento.get("layout", anterior.get("layout"))
     if layout is not None:
+        # páginas abertas antes das abas da tarefa não as enviam: ficam as que o quadro já tem
+        antes = (anterior.get("layout") or {}).get("visoes", [])
+        visoes = layout.get("visoes", antes) if isinstance(layout, dict) else []
         layout = validar_modulos(layout)
+        if visoes:
+            layout["visoes"] = validar_visoes(visoes, {c["id"]: c["tipo"] for c in layout["colunas"]}, antes, autor_atual)
     colunas = {col["id"] for col in layout["colunas"]} if layout else set()
     principal = coluna_status({"layout": layout})
     padroes = padroes_tarefa(layout)
@@ -467,6 +473,10 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         # qual ocorrência nasceu desta: quem escreve é o servidor (ver orbita.recorrencia)
         if proxima := (tarefa if preservar_vinculos_de is None and not importacao else antiga).get("proxima"):
             registro["proxima"] = ident(proxima, set())
+        if not importacao and (inscritos := validar_inscritos(tarefa.get("inscritos", antiga.get("inscritos")), membros)):
+            registro["inscritos"] = inscritos
+        if elementos := validar_elementos(tarefa.get("elementos", antiga.get("elementos"))):
+            registro["elementos"] = elementos
         if vinculos_existentes is None:
             predecessoras = tarefa.get("predecessoras", [])
             if not isinstance(predecessoras, list):
@@ -492,6 +502,7 @@ def validar_documento(documento, membros, importacao=False, *, preservar_vinculo
         if registro["id"] in pais:
             registro.pop("marco", None)  # com subitens a tarefa é um pacote
     ordenar_dependencias(tarefas_validas)
+    podar_elementos(tarefas_validas, (layout or {}).get("visoes", ()))
     resultado = {"titulo": titulo, "grupos": grupos_validos, "tarefas": tarefas_validas}
     if layout is not None:
         # A sequência da tabela e os vínculos de subitens não dependem do Kanban.

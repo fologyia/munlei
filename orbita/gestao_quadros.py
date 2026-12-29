@@ -56,7 +56,7 @@ def copiar(q, nome, autor, *, estrutura, modelo):
             aba.pop("ordem_cartoes", None)
     else:
         for t in doc["tarefas"]:
-            for chave in ("conversa", "referencias", "ref_externa"):
+            for chave in ("conversa", "referencias", "ref_externa", "inscritos"):
                 t.pop(chave, None)
     novo = Quadro.todos.create(equipe=q.equipe, documento=doc, modelo_quadro=modelo, tipo=q.tipo, privado=q.privado, dependencias=q.dependencias)
     # a cópia de um quadro privado continua privada, com as mesmas pessoas

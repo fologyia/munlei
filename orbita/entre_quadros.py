@@ -10,7 +10,7 @@ from .planilhas import normalizar
 from .status import ORDEM_ETIQUETAS, ORDEM_PRIORIDADES, STATUS, coluna_status, etiqueta, operacional, rotulos
 
 COLUNAS_PADRAO = (("pessoa", "Responsável"), ("crono", "Cronograma"), ("status", "Status"), ("prazo", "Prazo"), ("arquivos", "Arquivos"))
-CONVERSA_FICA = ("conversa", "referencias", "ref_externa", "recorrencia", "proxima", "ordem_planejada")
+CONVERSA_FICA = ("conversa", "referencias", "ref_externa", "recorrencia", "proxima", "ordem_planejada", "inscritos")
 
 
 def colunas_de(documento):

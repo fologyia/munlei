@@ -72,8 +72,8 @@ def endereco(aviso):
     quadro = reverse("quadro", args=[aviso["quadro_id"]])
     if not aviso["tarefa"]:
         return quadro
-    # a menção leva à conversa; os demais avisos, aos campos da tarefa
-    aba = "conversa" if aviso["tipo"] == Notificacao.Tipo.MENCAO else "campos"
+    # a menção e a atualização de quem acompanha levam à conversa; os demais avisos, aos campos da tarefa
+    aba = "conversa" if aviso["tipo"] in (Notificacao.Tipo.MENCAO, Notificacao.Tipo.INSCRICAO) else "campos"
     return f"{quadro}?{urlencode({'tarefa': aviso['tarefa'], 'aba': aba})}"
 
 

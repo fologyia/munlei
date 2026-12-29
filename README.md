@@ -942,8 +942,25 @@ O código está em [agente.py](orbita/agente.py) (a conversa) e [agente_acoes.py
 Toda janela abre no meio da tela e fecha com **Esc** ou com **um clique fora dela**. Com um menu
 aberto, o primeiro clique fecha só o menu. Se houver algo ainda não salvo (uma automação, um
 formulário ou uma planilha para importar), o Órbita pergunta antes. O link de um convite, que só
-aparece uma vez, fecha só pelo botão. No menu **…** da tarefa ficam copiar o link, exportar as
-atualizações, mover, repetir, duplicar, arquivar e excluir.
+aparece uma vez, fecha só pelo botão.
+
+### Janela da tarefa
+
+- **No meio ou ao lado:** o botão ao lado do **×** troca entre a janela no meio da tela e o painel à direita, com o
+  quadro à vista. Cada pessoa fica com a última escolha. As setas **↑** e **↓** passam para a tarefa de cima ou de
+  baixo, na ordem em que o quadro as mostra.
+- **Visualizações:** o **+** depois das abas cria uma aba para todas as tarefas do quadro, a partir de um modelo:
+  cartão, descrição, tabela, gráfico, Gantt, galeria de arquivos, painel ou e-mails e atividades. O **⋯** da aba fixa (é a
+  que abre ao clicar no nome da tarefa), renomeia, duplica, copia o link e exclui. Mover e ocultar valem só para quem fez.
+- **Adicionar ferramenta:** cada aba aceita até 20 cartões: informações, galeria, campo de texto, tarefas conectadas,
+  subitens, tabela, gráfico, Gantt, e-mails e atividade. Dá para renomear, reordenar, usar meia largura e escolher as
+  tarefas mostradas. As tarefas marcadas numa **Tabela** são próprias de cada tarefa.
+- **Quem acompanha:** em **⋯ → Gerenciar inscritos**, ou no ícone de pessoa. Os inscritos recebem no sino cada
+  atualização nova. Ser responsável não inscreve ninguém sozinho.
+- **Quem pode:** criar abas e ferramentas segue a mesma regra das colunas, e quem só vê o quadro não altera nada.
+
+O menu **⋯** da tarefa também copia o link, exporta as atualizações, move, repete, duplica, arquiva e exclui. O código
+está em [visoes-item.js](site/js/visoes-item.js) e, no servidor, em [visoes_item.py](orbita/visoes_item.py).
 
 ### Assistente local e online
 
