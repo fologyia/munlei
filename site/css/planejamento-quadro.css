@@ -320,8 +320,12 @@ dialog.qm-registro.imp-importar > header > button { justify-self:end; }
 .qm-avanco-pop__marcos { display:flex; flex-wrap:wrap; gap:6px; }
 .qm-avanco-pop__marcos button { padding:3px 9px; border:1px solid var(--qd-linha); border-radius:12px; font-size:12px; background:#fff; }
 .qm-avanco-pop__marcos button:hover { border-color:var(--c-primary); color:var(--c-primary); }
-.quadro .qm-etapas { width:min(460px,calc(100vw - 16px)); max-height:min(640px,calc(100vh - 16px)); overflow:auto; }
-.qm-etapas form > footer { position:sticky; bottom:-16px; display:flex; justify-content:flex-end; gap:8px; padding:10px 0; background:#fff; }
+@media (min-width:641px) { dialog.qm-registro.qm-etapas { width:600px; } }
+.quadro dialog.qm-etapas { padding-bottom:0; overflow:auto; }
+.qm-etapas form > footer { position:sticky; bottom:0; display:flex; justify-content:flex-end; gap:8px; padding:14px 0; background:#fff; }
+.quadro .qm-form .qm-etapas__juntar { display:flex; align-items:center; gap:10px; font-size:14px; }
+.quadro .qm-etapas__juntar input[type=checkbox] { flex:none; width:17px; height:17px; accent-color:#0073ea; }
+.qm-etapas p:empty { display:none; }
 .qm-etapas [data-corpo] { display:grid; gap:12px; }
 .qm-etapas__quem { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; }
 .qm-etapas__lista { margin:0; padding:0; list-style:none; }

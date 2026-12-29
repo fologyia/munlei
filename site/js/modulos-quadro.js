@@ -872,7 +872,7 @@ window.criarModulosQuadro = function (ctx) {
     if (n?.violada) dica += '. As datas atuais violam um vínculo.';
     return `<button class="qm-cel qm-folga ${classe}${n?.violada ? ' is-violada' : ''}" ${base} title="${esc(dica)}" aria-label="Caminho crítico de ${esc(t.nome)}: ${esc(texto)}">${esc(texto)}${n?.violada ? ` ${ico('alerta')}` : ''}</button>`;
   }
-  const etapas = window.criarEtapasQuadro?.(ctx);
+  const etapas = window.criarEtapasQuadro?.({ ...ctx, temSubitens: (t) => subitens(t).length > 0, folhasDe });
   const podeEtapas = (t) => !!etapas && ctx.podePlanejar && plano.disponivel && !['feito', 'cancelado'].includes(t.status) && !ligadoDe(t);
   const andamento = window.criarAndamentoQuadro(ctx, {
     coluna, colunas: () => layout().colunas, travada, etiquetas, categoria, subitens, folhasDe, avancoDe, pacoteDe, previstoDe, ligadoDe, podeEtapas, etapas,

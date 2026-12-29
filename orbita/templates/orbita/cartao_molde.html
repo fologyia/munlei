@@ -7,7 +7,8 @@
     </ol>
   </details>
   {% if planejador %}<div class="orb-projeto__acoes">
-    <a class="orb-botao" href="{% url 'criar_projeto' equipe.id molde.chave %}" aria-label="Usar molde {{ molde.nome }}">Usar molde</a>
+    <button type="button" class="orb-botao" data-levar="{{ molde.chave }}" data-nome="{{ molde.nome }}" data-tarefas="{{ molde.passos|length }}" aria-label="Adicionar {{ molde.nome }} a um projeto">Adicionar a um projeto</button>
+    <a class="orb-link" href="{% url 'criar_projeto' equipe.id molde.chave %}" aria-label="Criar um quadro com o molde {{ molde.nome }}">Criar quadro</a>
     {% if administrador %}
       <a class="orb-link" href="{% url 'editar_molde' equipe.id molde.chave %}">
         {% if editavel %}Editar{% else %}Personalizar{% endif %}

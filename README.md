@@ -205,11 +205,17 @@ projeto. Sem peso em todas, conta a duração.
 #### Etapas dentro de um projeto
 
 Numa carteira, o avanço de cada linha pode ser informado à mão ou vir das etapas
-dela. Clique na célula do avanço e escolha **Medir por etapas**, ou use **Criar
-etapas de um molde…** no menu da linha. Escolha o molde, quem faz cada cargo e, se
-quiser, a data em que as etapas começam; marque as que já foram feitas ou que não se
+dela. Há três caminhos: a célula do avanço (**Medir por etapas**), o menu da linha
+(**Adicionar etapas de um molde…**) ou, em **Moldes de projeto**, o botão
+**Adicionar a um projeto**, que procura o projeto e abre o quadro dele com o molde
+pronto. Escolha quem faz cada cargo e, se quiser, a data em que as etapas começam; marque as que já foram feitas ou que não se
 aplicam. As etapas entram como subitens e o avanço da linha passa a ser a soma das
 concluídas. Etapa em andamento sem % informado conta como 0%.
+
+Um projeto pode receber vários moldes. Com **Juntar em um subitem**, cada um entra
+dentro de um subitem com o nome dele (Projeto mecânico, Projeto elétrico). A opção já
+vem marcada para quem chega pela tela de moldes ou quando o projeto já tem subitens. O
+peso só conta no projeto se todas as etapas dele tiverem peso.
 
 - **Marcos de medição** traz sete marcos com peso, de 10% a 100%.
 - **Projeto de engenharia** traz o levantamento e as fases conceitual e detalhada,

@@ -53,6 +53,7 @@ urlpatterns = [
     path("app/equipes/<uuid:equipe_id>/calendario/", agenda.calendario, name="calendario"),
     path("app/equipes/<uuid:equipe_id>/planejamento/", agenda.planejar_tarefas, name="planejar_tarefas"),
     path("app/equipes/<uuid:equipe_id>/moldes/", planejamento.catalogo, name="moldes"),
+    path("api/v1/equipes/<uuid:equipe_id>/moldes/destinos/", etapas.api_destinos, name="api_destinos_molde"),
     path("app/equipes/<uuid:equipe_id>/moldes/novo/", planejamento.editar_molde, name="novo_molde"),
     path("app/equipes/<uuid:equipe_id>/moldes/<slug:chave>/editar/", planejamento.editar_molde, name="editar_molde"),
     path("app/equipes/<uuid:equipe_id>/moldes/<slug:chave>/usar/", planejamento.criar_projeto, name="criar_projeto"),

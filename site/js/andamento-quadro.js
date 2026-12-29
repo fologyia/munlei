@@ -287,7 +287,7 @@ window.criarAndamentoQuadro = function (ctx, api) {
         if (op === 'todas') { aberto.todas = !(aberto.todas ?? ctx.podePlanejar); return repintar(); }
         if (op === 'limpar') { delete atual.avanco; return gravar(`${atual.nome}: sem % informado.`); }
         if (op === 'ligar') return api.ligarAvanco(gatilho(atual, b), atual);
-        if (op === 'etapas') return api.etapas.criar(gatilho(atual, b), atual);
+        if (op === 'etapas') return api.etapas.criar(atual);
         fecharPop(false);
         if (op === 'contar') return raiz.querySelector(`[data-acao="conversa"][data-id="${CSS.escape(atual.id)}"]`)?.click();
         ctx.ui.expandidos.add(atual.id);

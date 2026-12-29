@@ -1,7 +1,9 @@
 """Etapas de um projeto dentro da linha dele no quadro.
 
-Aplicar um molde a uma tarefa cria as etapas como subitens. Daí em diante o % real dela vem das etapas (pelo peso ou
-pela duração, ver orbita.avanco); quem não quer esse detalhe segue informando o % à mão.
+Aplicar um molde a uma tarefa cria as etapas como subitens, soltas ou juntas num subitem com o nome do molde: um projeto
+pode receber vários (mecânico, elétrico, civil). Pela tela de moldes se escolhe antes o projeto (api_destinos). Daí em
+diante o % real dela vem das etapas (pelo peso ou pela duração, ver orbita.avanco); quem não quer esse detalhe segue
+informando o % à mão.
 """
 from datetime import date
 from uuid import uuid4
@@ -11,21 +13,24 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
 from .avanco import descendentes
+from .busca import MAX_TERMO, colunas_procuradas, procurar, simplificar
 from .cronogramas import MOLDES_INICIAIS, distribuir_datas, molde_inicial
 from .documentos import CARGOS, MAX_NIVEIS
 from .feriados import calendario_da_equipe
 from .kanban import verificar_limites
-from .models import Quadro
+from .models import Quadro, VinculoAvanco
 from .planejamento import obter_molde
 from .quadros import RevisaoDesatualizada, salvar_documento
-from .status import ao_nascer, coluna_status, encerrada, operacional
+from .status import ao_nascer, coluna_status, encerrada, etiqueta, operacional, rotulos
 from .views import contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
 
 FEITA, FORA = "feita", "fora"
+MAX_NOME, MAX_DESTINOS = 120, 30
 # os mais usados para medir um projeto vêm primeiro na lista
 PRIMEIROS = ("projeto-engenharia", "marcos-medicao")
 
@@ -37,10 +42,11 @@ def nivel_de(tarefa, por_id):
     return nivel
 
 
-def montar_etapas(documento, tarefa, passos, situacoes, pessoas, inicio, calendario):
+def montar_etapas(documento, tarefa, passos, situacoes, pessoas, inicio, calendario, pacote=""):
     """As tarefas novas, na ordem: fase com mais de uma etapa vira um subitem que agrupa as dela.
 
     `situacoes`: uma por passo ("" a fazer, "feita" ou "fora"); `pessoas`: {cargo: id}; sem `inicio`, ficam sem datas.
+    `pacote`: nome do subitem que junta tudo; vazio, as etapas ficam direto na tarefa.
     """
     usados = [(p, s) for p, s in zip(passos, situacoes, strict=True) if s != FORA]
     if not usados:
@@ -50,7 +56,7 @@ def montar_etapas(documento, tarefa, passos, situacoes, pessoas, inicio, calenda
         fases[passo["fase"]] = fases.get(passo["fase"], 0) + 1
     agrupa = {fase for fase, n in fases.items() if n > 1 and len(fases) > 1}
     por_id = {t["id"]: t for t in documento["tarefas"]}
-    if nivel_de(tarefa, por_id) + (2 if agrupa else 1) > MAX_NIVEIS:
+    if nivel_de(tarefa, por_id) + (2 if agrupa else 1) + bool(pacote) > MAX_NIVEIS:
         raise ValidationError(f"Esta tarefa já está fundo demais: o quadro aceita até {MAX_NIVEIS} níveis.")
 
     status, valores = ao_nascer(documento)
@@ -62,9 +68,10 @@ def montar_etapas(documento, tarefa, passos, situacoes, pessoas, inicio, calenda
                 "inicio": "", "fim": "", "prazo": ""}
         return base | ({"campos": dict(valores)} if valores else {}) | extras
 
-    novas, pacotes, etapas = [], {}, []
+    raiz = nova(pacote, tarefa["id"]) if pacote else tarefa
+    novas, pacotes, etapas = [raiz] if pacote else [], {}, []
     for passo, situacao in usados:
-        pai = tarefa["id"]
+        pai = raiz["id"]
         if passo["fase"] in agrupa:
             if passo["fase"] not in pacotes:
                 pacotes[passo["fase"]] = nova(passo["fase"], pai)
@@ -123,7 +130,10 @@ def ler_pedido(dados, passos, membros):
         raise ValidationError("Data de início inválida.") from None
     if inicio and inicio.year < 1900:
         raise ValidationError("Data de início inválida.")
-    return situacoes, pessoas, inicio
+    pacote = dados.get("pacote", "")
+    if not isinstance(pacote, str) or len(pacote.strip()) > MAX_NOME:
+        raise ValidationError(f"O nome do subitem pode ter até {MAX_NOME} caracteres.")
+    return situacoes, pessoas, inicio, " ".join(pacote.split())
 
 
 def erro(mensagem, status=400):
@@ -134,7 +144,7 @@ def erro(mensagem, status=400):
 @login_required
 @require_http_methods(["GET", "POST"])
 def api_etapas(request, quadro_id, tarefa_id):
-    """GET lista os moldes; POST {molde, situacoes, pessoas, inicio} cria as etapas dentro da tarefa."""
+    """GET lista os moldes; POST {molde, situacoes, pessoas, inicio, pacote} cria as etapas dentro da tarefa."""
     enviando = request.method == "POST"
     base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
@@ -159,9 +169,9 @@ def api_etapas(request, quadro_id, tarefa_id):
             except Http404:
                 raise ValidationError("Escolha um molde.") from None
             nomes = {p["id"]: p["nome"] for p in pessoas_da_equipe(equipe)}
-            situacoes, pessoas, inicio = ler_pedido(dados, molde["passos"], set(nomes))
+            situacoes, pessoas, inicio, pacote = ler_pedido(dados, molde["passos"], set(nomes))
             try:
-                novas = montar_etapas(quadro.documento, tarefa, molde["passos"], situacoes, pessoas, inicio, calendario_da_equipe(equipe))
+                novas = montar_etapas(quadro.documento, tarefa, molde["passos"], situacoes, pessoas, inicio, calendario_da_equipe(equipe), pacote)
             except OverflowError:
                 raise ValidationError("Escolha uma data de início que comporte todas as etapas.") from None
             novo = com_etapas(quadro.documento, tarefa, novas)
@@ -172,3 +182,44 @@ def api_etapas(request, quadro_id, tarefa_id):
     except RevisaoDesatualizada:
         return erro("O quadro mudou enquanto as etapas eram criadas. Tente de novo.", 409)
     return JsonResponse({"criadas": [t["id"] for t in novas]})
+
+
+@never_cache
+@login_required
+@require_GET
+def api_destinos(request, equipe_id):
+    """Projetos que podem receber um molde: sem `q`, as tarefas principais dos quadros mexidos por último; com `q`, também subitens."""
+    equipe = equipe_do_usuario(request.user, equipe_id)
+    if not contexto_equipe(request, equipe)["planejador"]:
+        return erro("Só o planejamento pode criar as etapas do projeto.", 403)
+    termo = " ".join(simplificar(request.GET.get("q", "")[:MAX_TERMO]).split())
+    palavras = termo.split()
+    # quem recebe o avanço de outro quadro não pode ter etapas próprias
+    ligadas = set(VinculoAvanco.objects.filter(quadro__equipe=equipe).values_list("quadro_id", "tarefa_id"))
+    achadas = []
+    quadros = Quadro.objects.para(request.user).filter(equipe=equipe).order_by("-modificado_em", "id")
+    for ordem, (quadro_id, documento) in enumerate(quadros.values_list("id", "documento").iterator(chunk_size=16)):
+        titulo, colunas = simplificar(documento["titulo"]), colunas_procuradas(documento)
+        codigo = next((c["id"] for c in (documento.get("layout") or {}).get("colunas", ()) if c.get("chave")), None)
+        por_id, nomes = {t["id"]: t for t in documento["tarefas"]}, rotulos(documento)
+        for posicao, tarefa in enumerate(documento["tarefas"]):
+            if encerrada(tarefa) or (quadro_id, tarefa["id"]) in ligadas or nivel_de(tarefa, por_id) >= MAX_NIVEIS:
+                continue
+            if palavras:
+                achado = procurar(tarefa, colunas, titulo, termo, palavras)
+                if achado is None and all(p in titulo for p in palavras) and not tarefa.get("pai"):
+                    achado = 6, None  # o nome do quadro traz os projetos dele, depois dos outros
+                if achado is None:
+                    continue
+                nota = achado[0]
+            elif tarefa.get("pai"):
+                continue
+            else:
+                nota = 0
+            achadas.append(((nota, bool(tarefa.get("pai")), ordem, posicao), {
+                "id": tarefa["id"], "nome": tarefa["nome"], "quadro": documento["titulo"], "url": reverse("quadro", args=[quadro_id]),
+                "dentro_de": por_id[tarefa["pai"]]["nome"] if tarefa.get("pai") else "",
+                "codigo": tarefa.get("campos", {}).get(codigo, "") if codigo else "", "status": nomes[etiqueta(tarefa)],
+            }))
+    achadas.sort(key=lambda item: item[0])
+    return JsonResponse({"tarefas": [linha for _, linha in achadas[:MAX_DESTINOS]], "total": len(achadas)})

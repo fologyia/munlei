@@ -507,7 +507,7 @@
     edicao: () => edicao, etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     corDeGrupo: (g) => g?.tom || corGrupo(g).cor,
-    abrirArquivos: id => painelItem.abrir(id, 1), exportar: () => exportador.abrir(), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
+    mostrarLinha: (id) => linhaDe(id)?.scrollIntoView({ block: 'center' }), abrirArquivos: id => painelItem.abrir(id, 1), exportar: () => exportador.abrir(), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
   });
   // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
   $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
@@ -598,7 +598,7 @@
       colunas.map(c => `<td>${esc(c.nome)}</td>`).join('') + '<td></td></tr>']);
     for (const item of modulos.ordenar(visiveis)) linhas.push(...linhasDaTarefa(item, subitens, colunas, temFiltro, nivel + 1));
     if (podePlanejar) {
-      linhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd" style="--nivel:${nivel + 1}"><td></td><td colspan="${colunas.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem de ${esc(t.nome)}" placeholder="${nivel ? `Adicionar em ${esc(t.nome)}` : 'Adicionar subitem'}"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button></form></td></tr>`]);
+      linhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd" style="--nivel:${nivel + 1}"><td></td><td colspan="${colunas.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem de ${esc(t.nome)}" placeholder="${nivel ? `Adicionar em ${esc(t.nome)}` : 'Adicionar subitem'}"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button>${modulos.podeEtapas(t) ? `<button type="button" class="qd-subadd__molde" data-acao="usar-molde" data-id="${t.id}" data-k="molde:${t.id}" aria-label="Usar um molde em ${esc(t.nome)}">Usar um molde</button>` : ''}</form></td></tr>`]);
     }
     return linhas;
   }
@@ -2278,7 +2278,7 @@
     }
     const nivel = ancestrais(t).length + 1;
     if (podePlanejar && nivel < MAX_NIVEIS) html += itemMenu('subitem', 'Adicionar subitem', 'mais');
-    if (nivel < MAX_NIVEIS && modulos.podeEtapas(t)) html += itemMenu('etapas', 'Criar etapas de um molde…', 'grupo');
+    if (nivel < MAX_NIVEIS && modulos.podeEtapas(t)) html += itemMenu('etapas', 'Adicionar etapas de um molde…', 'grupo');
     if (podePlanejar && i > 0) html += itemMenu('rebaixar', `Colocar dentro de “${irmas[i - 1].nome}”`, 'seta', { desativado: nivel + altura(id) > MAX_NIVEIS });
     if (podePlanejar && t.pai) html += itemMenu('promover', 'Subir um nível', 'subir');
     if (podePlanejar && !modulos.temSubitens(t)) html += itemMenu('marco', t.marco ? 'Converter em tarefa' : 'Converter em marco', 'calendario');
@@ -2293,7 +2293,7 @@
       aoAcao: (op) => {
         fecharPop(false);
         if (op === 'subitem') abrirSubitens(id, true);
-        else if (op === 'etapas') modulos.etapas.criar(gatilho, t);
+        else if (op === 'etapas') modulos.etapas.criar(t);
         else if (op === 'renomear') { const b = porChave(`nome:${id}`); if (b) editarNome(b, id); }
         else if (op === 'cima' || op === 'baixo') moverRelativo(id, op === 'cima' ? -1 : 1);
         else if (op.startsWith('grupo:')) moverTarefa(id, op.slice(6), {}, `alca:${id}`);
@@ -2846,6 +2846,7 @@
         break;
       case 'renomear': editarNome(b, id); break;
       case 'atalhos': edicao.abrirAtalhos(); break;
+      case 'usar-molde': modulos.etapas.criar(tarefa(id)); break;
       case 'exportar-excel': fecharOpcoes(b); exportador.abrir(); break;
       case 'importar-arquivo': fecharOpcoes(b); importador?.abrir(); break;
       case 'editar-grupo': editarGrupo(b, id); break;
@@ -3681,6 +3682,15 @@
     fecharPop(false);
     painelItem.abrir(id, conversa ? 0 : painelItem.CAMPOS);
   });
+  // ?receber=tarefa&molde=chave vem da tela de moldes: abre as etapas dele, para conferir antes de criar
+  if (pedido.get('receber')) {
+    const url = new URL(location.href), destino = tarefa(pedido.get('receber'));
+    ['receber', 'molde'].forEach((p) => url.searchParams.delete(p));
+    history.replaceState(null, '', url);
+    if (!destino) avisar('Esse projeto não está mais neste quadro.');
+    else if (!modulos.podeEtapas(destino) || ancestrais(destino).length + 1 >= MAX_NIVEIS) avisar(`“${destino.nome}” não pode receber etapas agora.`);
+    else modulos.etapas.criar(destino, { molde: pedido.get('molde'), juntar: true });
+  }
   // Abre a visualização pedida mesmo quando o navegador guardou outra aba.
   const visaoDaUrl = new URLSearchParams(location.search).get('visao');
   if (compartilhado && ['saude', 'curva', 'gantt', 'painel'].includes(visaoDaUrl)) {

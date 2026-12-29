@@ -199,6 +199,7 @@ th.qm-destino .qm-cab { background:transparent; }
 .qd-subadd input:hover { border-color:var(--qd-linha-2); }
 .qd-subadd input:focus { outline:none; border-color:var(--c-primary); background:#fff; }
 .qd-subadd button { display:grid; place-items:center; width:28px; height:28px; border-radius:4px; color:var(--c-primary); }
+.quadro .qd-subadd .qd-subadd__molde { width:auto; padding:0 10px; font-size:13px; white-space:nowrap; }
 .qd-subadd button:hover { background:var(--qd-destaque); }
 .quadro .qm-ajustes { width:min(610px,calc(100vw - 16px)); padding:20px; }
 .qm-ajustes h3 { font-size:1rem; font-weight:500; }

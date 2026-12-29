@@ -5,7 +5,7 @@ from django.apps import apps
 from django.test import TestCase
 from django.urls import reverse
 
-from .avanco import pacotes
+from .avanco import descendentes, pacotes
 from .documentos import minhas_tarefas, quadro_vazio, validar_documento
 from .models import Equipe, Membro, Pessoa, Quadro, VinculoAvanco
 from .ordens_servico import carteira_vazia
@@ -77,6 +77,44 @@ class EtapasTest(TestCase):
         self.assertIn("dias", tabela["ocultas"])
         self.assertIn("complexidade", tabela["ocultas"])
         validar_documento(quadro.documento, {str(self.lia.id), str(self.rui.id)})
+
+    def test_varios_moldes_no_mesmo_projeto_cada_um_no_seu_subitem(self):
+        quadro = self.quadro(tarefa("p"), tarefa("outra"))
+        for molde, nome in (("projeto-mecanico", "Projeto  mecânico "), ("projeto-eletrico", "Projeto elétrico")):
+            self.assertEqual(self.criar(quadro, molde=molde, pacote=nome, inicio="2027-01-04").status_code, 200)
+        lidas = self.lidas(quadro)
+        self.assertEqual([t["nome"] for t in lidas.values() if t.get("pai") == "p"], ["Projeto mecânico", "Projeto elétrico"])
+        for pacote in [t["id"] for t in lidas.values() if t.get("pai") == "p"]:
+            self.assertGreater(len(descendentes(quadro.documento["tarefas"], pacote)), 3)
+        self.assertEqual(quadro.documento["tarefas"][-1]["id"], "outra")
+        validar_documento(quadro.documento, {str(self.lia.id), str(self.rui.id)})
+        self.assertEqual(self.criar(quadro, molde="projeto-civil", pacote="x" * 121).status_code, 400)
+        self.assertEqual(self.criar(quadro, molde="projeto-civil", pacote=["x"]).status_code, 400)
+
+    def test_destinos_do_molde(self):
+        origem = self.quadro(tarefa("x", nome="Origem"))
+        documento = carteira_vazia("Carteira")
+        documento["titulo"] = "Obras do pátio"
+        codigo = next(c["id"] for c in documento["layout"]["colunas"] if c.get("chave"))
+        fundo = [tarefa("n1"), *(tarefa(f"n{i}", pai=f"n{i - 1}") for i in range(2, 7))]
+        quadro = self.quadro(tarefa("p", nome="Suporte da bomba", campos={codigo: "T0042"}), tarefa("s", nome="Bomba reserva", pai="p"),
+                             tarefa("fim", nome="Bomba antiga", status="feito"), tarefa("ligada", nome="Bomba ligada"), *fundo, documento=documento)
+        VinculoAvanco.objects.create(quadro=quadro, tarefa_id="ligada", origem=origem, origem_tarefa_id="x")
+        url = reverse("api_destinos_molde", args=[self.equipe.id])
+        ler = lambda q="": [t["id"] for t in self.client.get(url, {"q": q}).json()["tarefas"]]
+        self.assertEqual(set(ler()), {"p", "n1", "x"})  # só as principais, em aberto e com % próprio
+        self.assertEqual(ler("bomba"), ["s", "p"])
+        self.assertEqual(ler("t0042"), ["p"])
+        self.assertEqual(set(ler("obras")), {"p", "n1"})
+        self.assertNotIn("n6", ler("n"))  # no último nível não cabe mais nada
+        linha = self.client.get(url, {"q": "reserva"}).json()["tarefas"][0]
+        self.assertEqual((linha["dentro_de"], linha["quadro"], linha["url"]), ("Suporte da bomba", "Obras do pátio", reverse("quadro", args=[quadro.id])))
+        self.assertContains(self.client.get(reverse("moldes", args=[self.equipe.id])), "Adicionar a um projeto")
+        self.client.force_login(self.rui)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("moldes", args=[self.equipe.id])), "Adicionar a um projeto")
+        self.client.force_login(Pessoa.objects.create_user("fora@example.com", "senha-de-teste-1", first_name="Fora"))
+        self.assertEqual(self.client.get(url).status_code, 404)
 
     def test_etapa_feita_usa_a_etiqueta_que_conclui_no_quadro(self):
         documento = carteira_vazia("Carteira")
