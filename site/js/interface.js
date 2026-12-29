@@ -71,7 +71,6 @@ window.orbita = (() => {
     document.body.append(janela);
     janela.showModal();
     janela.querySelector(perigo ? '[value=nao]' : '[value=sim]').focus();
-    janela.addEventListener('pointerdown', (e) => { if (e.target === janela) janela.close('nao'); });
     return new Promise((resolver) => {
       janela.addEventListener('close', () => {
         janela.remove();
@@ -87,6 +86,7 @@ window.orbita = (() => {
     const janela = document.createElement('dialog');
     const assunto = encodeURIComponent('Convite para o Órbita'), corpo = encodeURIComponent(`Olá! Use este link para entrar n${para} no Órbita:\n\n${link}\n\nEle vale por 7 dias.`);
     janela.className = 'orb-dialogo orb-convite';
+    janela.dataset.fixa = '';
     janela.setAttribute('aria-labelledby', 'orb-convite-titulo');
     janela.innerHTML = `<form method="dialog"><h2 id="orb-convite-titulo">${enviado ? 'Convite enviado' : 'Convite pronto'}</h2>
       <p>${enviado ? `O Órbita enviou o link para <strong>${esc(email)}</strong>. Se o e-mail não chegar, copie e envie você.` : `Envie este link para <strong>${esc(email)}</strong>. O Órbita não enviou o convite por e-mail.`} Ele vale por 7 dias, serve só para esse e-mail e não aparece de novo aqui.</p>

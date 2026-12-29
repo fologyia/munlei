@@ -111,8 +111,9 @@ window.criarFormularioQuadro = function (ctx) {
     Object.assign(F, { publico: D.publico, aberto: D.existe ? D.aberto : true });
     // enquanto se edita, a condição aponta para a própria pergunta: mudar a ordem não troca de quem ela depende
     for (const p of F.perguntas) if (p.quando) p.quando = { de: F.perguntas.find((x) => x.campo === p.quando.campo), valores: new Set(p.quando.valores) };
-    let ocupado = false;
+    let ocupado = false, mexeu = false;
     const dlg = document.createElement('dialog');
+    dlg.temRascunho = () => mexeu;
     dlg.className = 'gq-dialogo ar-janela fq-janela';
     dlg.setAttribute('aria-labelledby', 'fq-titulo');
     dlg.innerHTML = '<div class="ar-palco"></div>';
@@ -178,6 +179,7 @@ window.criarFormularioQuadro = function (ctx) {
     }
     /** Leva o que foi escrito para F. */
     function levar(alvo) {
+      mexeu = true;
       const [parte, i, nome] = alvo.dataset.c.split('.'), valor = alvo.type === 'checkbox' ? alvo.checked : alvo.value, p = F.perguntas[i];
       if (parte === 'publico') { F.publico = alvo.value === 'sim'; pintar(); }
       else if (parte !== 'perguntas') F[parte] = valor;
@@ -189,6 +191,7 @@ window.criarFormularioQuadro = function (ctx) {
       else { p[nome] = valor; if (nome === 'rotulo') atualizarCondicoes(); }
     }
     function acrescentar(escolha) {
+      mexeu = true;
       const [de, qual] = escolha.split(':');
       const c = D.campos.find((x) => x.id === qual);
       F.perguntas.push(de === 'nova' ? { campo: '', nova: { tipo: qual, opcoes: '' }, rotulo: '', ajuda: '', obrigatoria: false } : { campo: qual, rotulo: c.nome, ajuda: '', obrigatoria: false });
@@ -196,6 +199,7 @@ window.criarFormularioQuadro = function (ctx) {
     }
     const mover = (i, d) => { const [p] = F.perguntas.splice(i, 1); F.perguntas.splice(i + d, 0, p); refazer(`perguntas.${i + d}.rotulo`); };
     function refazer(foco) {
+      mexeu = true;
       const aviso = soltarCondicoes();
       pintar(foco);
       dlg.querySelector('.gq-erro').textContent = aviso;

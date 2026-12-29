@@ -125,7 +125,6 @@ window.orbitaDia = (() => {
     document.body.append(vez);
     vez.showModal();
     vez.addEventListener('close', () => { vez.remove(); if (janela === vez) janela = null; });
-    vez.addEventListener('pointerdown', (e) => { if (e.target === vez) vez.close(); });
     vez.addEventListener('click', async (e) => {
       const link = e.target.closest('a[data-tarefa]');
       if (link && !(e.ctrlKey || e.metaKey || e.shiftKey)) {

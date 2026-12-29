@@ -11,12 +11,14 @@
   <link rel="stylesheet" href="{% estatico 'css/base.css' %}">
   <link rel="stylesheet" href="{% estatico 'css/app.css' %}">
   <link rel="stylesheet" href="{% estatico 'css/interface.css' %}">
-  {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% estatico 'css/resumo-dia.css' %}">{% endif %}
+  {% if request.user.is_authenticated %}<link rel="stylesheet" href="{% estatico 'css/resumo-dia.css' %}">
+  <link rel="stylesheet" href="{% estatico 'css/ia.css' %}">{% endif %}
   {% block head %}{% endblock %}
   {% if equipe or areas_pagina %}
     <link rel="stylesheet" href="{% estatico 'css/gestao-quadros.css' %}">
     <link rel="stylesheet" href="{% estatico 'css/areas.css' %}">
   {% endif %}
+  <link rel="stylesheet" href="{% estatico 'css/janelas.css' %}">
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
   {% if not incorporado %}<a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
@@ -72,9 +74,12 @@
   </div>
   {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/lista-quadros.js' %}" defer></script>{% endif %}
   <script src="{% estatico 'js/interface.js' %}" defer></script>
+  <script src="{% estatico 'js/janelas.js' %}" defer></script>
   {% if request.user.is_authenticated %}
   <script src="{% estatico 'js/topo.js' %}" defer></script>
   <script src="{% estatico 'js/resumo-dia.js' %}" data-api="{% url 'api_afazeres' %}" data-pagina="{% url 'afazeres' %}" data-pessoa="{{ request.user.id }}" data-aviso="{% estatico 'js/aviso-navegador.js' %}" data-icone="{% estatico 'img/aviso.png' %}" defer></script>
+  {% if not incorporado and request.resolver_match.url_name != 'responder' %}<script src="{% estatico 'js/ia-texto.js' %}" defer></script>
+  <script src="{% estatico 'js/ia.js' %}" data-api="{% url 'api_ia' %}" data-pessoa="{{ request.user.id }}" data-nome="{{ request.user.first_name }}" data-onde="{{ equipe.nome|default:'Órbita' }}" defer></script>{% endif %}
   {% endif %}
   <script src="{% estatico 'js/app.js' %}" defer></script>
   {% if equipe and request.user.is_authenticated %}<script src="{% estatico 'js/gestao-quadros.js' %}" defer></script>{% endif %}

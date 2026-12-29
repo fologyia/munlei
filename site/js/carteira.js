@@ -155,7 +155,7 @@
   }
   const avisar = (texto, erro = false) => window.orbita.avisar(texto, { erro });
 
-  // ------------------------------------------------------------ painel lateral do projeto
+  // ------------------------------------------------------------ janela do projeto
   const dialogo = document.querySelector('[data-painel-lateral]');
   let origem = null;
   async function abrirPainel(url, gatilho) {
@@ -175,7 +175,7 @@
     (corpo.querySelector('[aria-invalid=true],.errorlist + * input, input:not([type=hidden])') || dialogo.querySelector('[data-fechar]')).focus();
   }
   dialogo?.addEventListener('click', (e) => {
-    if (e.target === dialogo || e.target.closest('[data-fechar]')) dialogo.close();
+    if (e.target.closest('[data-fechar]')) dialogo.close();
   });
   dialogo?.addEventListener('close', () => { origem?.focus?.(); });
   dialogo?.addEventListener('submit', async (e) => {

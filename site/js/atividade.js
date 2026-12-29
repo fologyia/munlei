@@ -245,7 +245,7 @@ window.criarAtividade = function (raiz, dados) {
   function item(e, sub) {
     const nome = e.url ? `<a href="${esc(e.url)}" data-k="item:${e.id}"${e.tarefa ? ` data-tarefa="${esc(e.tarefa)}"` : ''}>${esc(e.nome)}</a>` : `<span>${esc(e.nome)}</span>`;
     const quadro = QUADRO || sub || !e.quadro_nome ? '' : e.url_quadro ? `<a href="${esc(e.url_quadro)}" data-k="quadro:${e.id}">${esc(e.quadro_nome)}</a>` : esc(e.quadro_nome);
-    const onde = [e.tipo !== 'Tarefa' && esc(e.tipo), quadro, e.responsavel && `Responsável: ${esc(e.responsavel)}`, e.automacoes?.length && `${icone(DESENHO.raio)}${e.automacoes.length === 1 ? 'Automação' : 'Automações'}: ${esc(e.automacoes.join(', '))}`].filter(Boolean).join(' · ');
+    const onde = [e.tipo !== 'Tarefa' && esc(e.tipo), quadro, e.responsavel && `Responsável: ${esc(e.responsavel)}`, e.automacoes?.length && `${icone(DESENHO.raio)}${e.automacoes.length === 1 ? 'Automação' : 'Automações'}: ${esc(e.automacoes.join(', '))}`, e.ia && 'Pela IA'].filter(Boolean).join(' · ');
     return `<span class="at-item"><span>${e.etiqueta ? `<b class="orb-tag orb-tag--${e.acao}">${esc(e.etiqueta)}</b>` : ''}${nome}</span>${onde ? `<small>${onde}</small>` : ''}</span>`;
   }
   function linha(l, { chave, classe = '', o_que, mudou, sub = false }) {

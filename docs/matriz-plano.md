@@ -74,6 +74,8 @@ no servidor, com permissão e coberto por teste.
 | Convidado, leitor e quadro privado | Feito | Por coluna, só a edição é restrita; sem acesso por tarefa |
 | E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
 | Formulário com campos, link público e anexos | Feito | Com perguntas condicionais e código para incorporar em outro site; sem páginas nem cores próprias |
+| IA que executa pedidos no quadro | Feito | Barra no rodapé, `agente.py`; usa a OpenAI e precisa da chave no servidor. Testada com respostas simuladas |
+| Janela da tarefa no meio da tela, fechando com um clique fora | Feito | `janelas.js` e `janelas.css`, em todas as janelas |
 | Integrações, API pública e webhooks | Falta | |
 
 ## Testes de aceite (seção 15)

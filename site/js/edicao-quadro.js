@@ -469,7 +469,6 @@
         dialogo.setAttribute('aria-labelledby', 'qd-atalhos-titulo');
         dialogo.innerHTML = `<header><h2 id="qd-atalhos-titulo">Atalhos do quadro</h2><form method="dialog"><button aria-label="Fechar atalhos">×</button></form></header><div>${ATALHOS.map(([titulo, itens]) =>
           `<section><h3>${titulo}</h3><dl>${itens.map(([teclas, efeito]) => `<div><dt>${teclas.map((k) => `<kbd>${k}</kbd>`).join('')}</dt><dd>${efeito}</dd></div>`).join('')}</dl></section>`).join('')}</div>`;
-        dialogo.addEventListener('click', (e) => { if (e.target === dialogo) dialogo.close(); });
         raiz.append(dialogo);
       }
       dialogo.showModal();

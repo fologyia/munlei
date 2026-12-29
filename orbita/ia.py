@@ -26,6 +26,10 @@ GUIA = (
 )
 
 
+MAX_RESPOSTA = 2_000_000
+SEM_CHAVE = "A IA ainda não foi ligada neste servidor: falta a chave da OpenAI."
+
+
 class ErroAssistente(Exception):
     pass
 
@@ -35,18 +39,38 @@ class SemRedirecionamento(HTTPRedirectHandler):
         return None
 
 
-def solicitar_json(url, corpo, *, cabecalhos=None, local=False):
+def solicitar_json(url, corpo, *, cabecalhos=None, local=False, espera=25):
     req = Request(url, data=json.dumps(corpo, ensure_ascii=False).encode(), method="POST",
                   headers={"Content-Type": "application/json", **(cabecalhos or {})})
     handlers = [SemRedirecionamento()]
     if local:
         handlers.append(ProxyHandler({}))
-    with build_opener(*handlers).open(req, timeout=55 if local else 25) as resposta:
-        return json.loads(resposta.read(1_000_001))
+    with build_opener(*handlers).open(req, timeout=55 if local else espera) as resposta:
+        return json.loads(resposta.read(MAX_RESPOSTA + 1))
+
+
+def online_ligado():
+    return bool(settings.OPENAI_API_KEY and settings.ORB_OPENAI_MODEL)
+
+
+def pedir_openai(instrucoes, entrada, *, maximo, ferramentas=(), espera=25):
+    """Um pedido à API Responses. `store: False`: a conversa não fica guardada na conta da OpenAI para consulta depois."""
+    corpo = {"model": settings.ORB_OPENAI_MODEL, "instructions": instrucoes, "input": entrada, "max_output_tokens": maximo, "store": False}
+    if settings.ORB_OPENAI_ESFORCO:
+        corpo["reasoning"] = {"effort": settings.ORB_OPENAI_ESFORCO}
+    if ferramentas:
+        corpo["tools"] = list(ferramentas)
+    return solicitar_json("https://api.openai.com/v1/responses", corpo,
+                          cabecalhos={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"}, espera=espera)
+
+
+def texto_da_resposta(dados):
+    return "\n".join(parte["text"] for item in dados["output"] if item["type"] == "message"
+                     for parte in item["content"] if parte["type"] == "output_text")
 
 
 def responder(pergunta, modo, contexto=""):
-    if modo == "online" and not (settings.OPENAI_API_KEY and settings.ORB_OPENAI_MODEL):
+    if modo == "online" and not online_ligado():
         raise ErroAssistente("O modo online precisa de uma chave da OpenAI configurada no servidor.")
     if modo == "local":
         endereco = urlsplit(settings.ORB_OLLAMA_URL)
@@ -59,14 +83,8 @@ def responder(pergunta, modo, contexto=""):
     mensagem += f"\n\nPergunta do usuário:\n{pergunta}"
     try:
         if modo == "online":
-            dados = solicitar_json("https://api.openai.com/v1/responses", {
-                "model": settings.ORB_OPENAI_MODEL, "instructions": INSTRUCOES, "input": mensagem,
-                "max_output_tokens": 1000, "store": False,
-            }, cabecalhos={"Authorization": f"Bearer {settings.OPENAI_API_KEY}"})
-            texto = "\n".join(
-                parte["text"] for item in dados["output"] if item["type"] == "message"
-                for parte in item["content"] if parte["type"] == "output_text"
-            )
+            # o limite conta também o raciocínio do modelo, que não aparece na resposta
+            texto = texto_da_resposta(pedir_openai(INSTRUCOES, mensagem, maximo=6000, espera=55))
         else:
             dados = solicitar_json(settings.ORB_OLLAMA_URL + "/api/chat", {
                 "model": settings.ORB_OLLAMA_MODEL,

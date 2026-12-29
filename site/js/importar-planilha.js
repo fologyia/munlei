@@ -22,6 +22,7 @@ window.criarImportador = function (ctx) {
       <div data-previa aria-live="polite"></div>
       <footer><button type="button" class="qd-btn qd-btn--primario" data-gravar disabled>Importar</button></footer>`;
     raiz.append(dialogo);
+    dialogo.temRascunho = () => !!arquivo;
     dialogo.addEventListener('change', (e) => {
       if (e.target.matches('[data-arquivo]')) {
         arquivo = e.target.files[0] || null;

@@ -49,11 +49,8 @@
 }
 
 .gq-dialogo {
-  position: fixed; inset: 0; width: min(468px, 100vw - 28px); max-height: calc(100dvh - 36px);
-  overflow: auto; margin: auto; padding: 0; border: none; border-radius: 12px;
-  box-shadow: 0 14px 48px rgb(0 13 56 / 20%); background: white; color: var(--orb-texto); font-size: 14px;
+  width: min(468px, 100vw - 28px); padding: 0; font-size: 14px;
 }
-.gq-dialogo::backdrop { background: rgb(22 27 54 / 35%); }
 .gq-dialogo header, .gq-dialogo footer, .gq-biblioteca footer { display: flex; align-items: center; gap: 10px; }
 .gq-dialogo header { padding: 18px 22px 0; justify-content: space-between; }
 .gq-dialogo h2 { font-weight: 650; font-size: 21px; letter-spacing: -.4px; }

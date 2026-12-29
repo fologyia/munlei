@@ -1,0 +1,77 @@
+/* Toda janela abre no meio da tela, com o mesmo contorno, a mesma sombra e o mesmo fundo escurecido. Fechar com um clique fora: janelas.js.
+   Aqui fica só a moldura; o conteúdo de cada janela está no arquivo dela. No celular ela ocupa a tela, menos a pergunta curta de confirmação. */
+dialog:is(.qi-drawer, .qm-registro, .cx-painel, .orb-anexos-tarefa, .gq-dialogo, .orb-dialogo, .qd-atalhos, .orb-dia) {
+  position: fixed; inset: 0; margin: auto; max-width: calc(100vw - 32px); max-height: calc(100dvh - 48px); border: 0; border-radius: 12px;
+  background: #fff; color: #323338; box-shadow: 0 20px 64px rgb(20 24 60 / .32);
+}
+dialog:is(.qi-drawer, .qm-registro, .cx-painel, .orb-anexos-tarefa, .gq-dialogo, .orb-dialogo, .qd-atalhos, .orb-dia)::backdrop { background: rgb(41 47 76 / .5); }
+dialog:is(.qm-registro, .cx-painel, .orb-anexos-tarefa, .gq-dialogo, .qd-atalhos) { overflow: auto; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open]:is(.qi-drawer, .qm-registro, .cx-painel, .orb-anexos-tarefa, .gq-dialogo, .orb-dialogo, .qd-atalhos, .orb-dia) { animation: janela-entrar .18s cubic-bezier(.2, .8, .3, 1); }
+  dialog[open]:is(.qi-drawer, .qm-registro, .cx-painel, .orb-anexos-tarefa, .gq-dialogo, .orb-dialogo, .qd-atalhos, .orb-dia)::backdrop { animation: janela-fundo .18s ease-out; }
+  @keyframes janela-entrar { from { opacity: 0; transform: translateY(10px) scale(.985); } }
+  @keyframes janela-fundo { from { opacity: 0; } }
+}
+
+/* ---------- a tarefa ---------- */
+dialog.qi-drawer { width: 960px; height: min(880px, calc(100dvh - 48px)); padding: 0; overflow: visible; /* os menus podem passar da borda */ }
+dialog.qi-drawer[open] { display: flex; flex-direction: column; }
+.qi-drawer > header { display: flex; flex: none; align-items: flex-start; gap: 8px; padding: 18px 20px 10px 16px; }
+.qi-drawer > header > button { display: grid; flex: none; place-items: center; width: 32px; height: 32px; margin-top: 3px; border-radius: 6px; color: #676879; }
+.qi-drawer > header > button:is(:hover, [aria-expanded=true]) { background: #eceef5; color: #323338; }
+.qi-drawer > header > button svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.qi-drawer > header > .qi-ia svg { fill: #6161ff; stroke: none; }
+.qi-drawer > header > .qi-ia svg path + path { fill: #00a86b; }
+.qi-cab { flex: 1; min-width: 0; }
+.qi-drawer h2 { overflow: hidden; font-size: 26px; font-weight: 600; letter-spacing: -.015em; line-height: 1.25; }
+.qi-drawer h2 .qi-titulo-btn {
+  display: block; max-width: 100%; padding: 2px 8px; overflow: hidden; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; text-overflow: ellipsis; white-space: nowrap;
+}
+.qi-drawer h2 .qi-titulo-btn:hover { border-color: #c3c6d4; cursor: text; }
+.quadro .qi-drawer h2 .qd-edit { width: 100%; height: 40px; font-size: 24px; }
+.qi-caminho { overflow: hidden; margin: 2px 0 0; padding-left: 9px; color: #676879; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.qi-drawer > nav { display: flex; flex: none; gap: 4px; padding-inline: 20px; border-bottom: 1px solid #d0d4e4; overflow-x: auto; scrollbar-width: none; }
+.qi-drawer > nav button { position: relative; flex: none; height: 40px; padding: 0 10px; border-radius: 6px 6px 0 0; font-size: 14px; white-space: nowrap; }
+.qi-drawer > nav button:hover { background: #f0f1f5; }
+.qi-drawer > nav [aria-pressed=true] { font-weight: 600; }
+.qi-drawer > nav [aria-pressed=true]::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: #0073ea; }
+.qi-corpo { flex: 1; min-height: 0; padding: 20px 28px 28px; overflow: auto; border-radius: 0 0 12px 12px; overscroll-behavior: contain; }
+.qi-corpo > :is(form, [data-feed-notas]) { max-width: 760px; margin-inline: auto; }
+@media (max-width: 640px) {
+  .qi-drawer > header { padding: 12px 10px 8px 8px; }
+  .qi-drawer h2 { font-size: 21px; }
+  .qi-drawer > nav { padding-inline: 8px; }
+  .qi-corpo { padding: 14px; border-radius: 0; }
+}
+
+.quadro .qi-drawer > .qd-pop--menu { width: min(310px, calc(100vw - 16px)); max-width: none; }
+
+/* escrever uma atualização: uma linha só, que cresce quando se clica nela */
+.qi-nota:not(.is-aberta) > :not(textarea, label) { display: none; }
+.qi-nota label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.qi-nota textarea { width: 100%; min-height: 120px; padding: 6px 8px; border: 0; background: transparent; font: inherit; line-height: 1.5; resize: vertical; }
+.qi-nota:not(.is-aberta) textarea { min-height: 0; height: 32px; overflow: hidden; resize: none; cursor: text; }
+.qi-nota textarea::placeholder { color: #676879; opacity: 1; }
+.qi-nota:not(.is-aberta):hover { border-color: #676879; }
+.qi-drawer :is(.qi-nota, .qi-resposta) [data-pessoas] { display: grid; justify-items: start; max-height: 200px; padding: 4px; overflow: auto; border: 1px solid #d0d4e4; border-radius: 8px; }
+.qi-drawer [data-pessoas][hidden] { display: none; }
+.qi-drawer [data-pessoas] button { width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; }
+.qi-drawer [data-pessoas] button.is-primeira { background: #e5f0ff; }
+/* o desenho de "nada por aqui ainda" */
+.qi-vazio { display: grid; grid-column: 1 / -1; justify-items: center; align-content: center; gap: 6px; min-height: 260px; padding: 32px 16px; color: #676879; text-align: center; }
+.qi-vazio > svg { width: 190px; height: 130px; margin-bottom: 14px; }
+.qi-vazio > strong { color: #323338; font-size: 18px; font-weight: 600; }
+.qi-vazio > p { max-width: 420px; line-height: 1.5; }
+
+/* ---------- as outras ---------- */
+dialog.qm-registro { width: 720px; padding: 20px 24px; }
+.qm-registro > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.qm-registro > header h2 { font-size: 21px; font-weight: 600; }
+.qm-registro > header button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 6px; color: #676879; font-size: 24px; line-height: 1; }
+.qm-registro > header button:hover { background: #eceef5; color: #323338; }
+dialog.cx-painel { width: 640px; padding: 0; }
+dialog.orb-anexos-tarefa { width: 560px; height: min(640px, calc(100dvh - 48px)); padding: 0; }
+dialog.orb-anexos-tarefa[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+@media (max-width: 640px) {
+  dialog:is(.qi-drawer, .qm-registro, .cx-painel, .orb-anexos-tarefa) { width: 100vw; max-width: none; height: 100dvh; max-height: none; border-radius: 0; }
+}

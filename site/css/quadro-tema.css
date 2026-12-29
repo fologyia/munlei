@@ -661,14 +661,8 @@
 .quadro .is-copiada { outline: 2px dashed var(--c-primary); outline-offset: -2px; }
 
 /* ---------- painel da tarefa: todos os campos, editáveis ---------- */
-.qi-cab { min-width: 0; flex: 1; }
-.qi-caminho { overflow: hidden; margin: 0; padding-left: 7px; color: var(--qd-mudo); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
-.quadro .qi-drawer > header .qi-titulo-btn { display: block; width: auto; max-width: 100%; height: auto; padding: 2px 6px; overflow: hidden; border: 1px solid transparent; color: var(--qd-texto); font: inherit; font-size: 24px; line-height: 1.25; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
-.quadro .qi-drawer > header .qi-titulo-btn:hover { border-color: var(--qd-linha-2); background: #fff; cursor: text; }
-.quadro .qi-drawer h2 .qd-edit { width: 100%; height: 36px; font-size: 22px; }
-.quadro .qi-corpo { height: calc(100% - 128px); }
-.qi-campos { display: grid; gap: 2px; }
-.qi-campo { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; }
+.qi-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 2px 36px; }
+.qi-campo { display: grid; grid-template-columns: 164px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; }
 .qi-campo__nome { overflow: hidden; color: var(--qd-mudo); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .quadro .qi-campo__valor { position: relative; max-width: 360px; height: 36px; overflow: hidden; border: 1px solid transparent; border-radius: 4px; }
 .quadro .qi-campo__valor:hover,
@@ -681,12 +675,10 @@
 .qi-so-cheios { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--qd-mudo); font-size: 13px; cursor: pointer; }
 @media (max-width: 600px) {
   .qi-campo { grid-template-columns: 116px minmax(0, 1fr); }
-  .quadro .qi-corpo { padding-inline: 14px; }
 }
 
 /* ---------- lista de atalhos ---------- */
-.quadro .qd-atalhos { width: min(920px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); margin: auto; padding: 20px 24px 24px; overflow: auto; border: 0; border-radius: 8px; background: #fff; color: var(--qd-texto); box-shadow: 0 15px 50px rgb(0 0 0 / .3); }
-.quadro .qd-atalhos::backdrop { background: rgb(41 47 76 / .5); }
+.quadro .qd-atalhos { width: min(920px, calc(100vw - 32px)); padding: 20px 24px 24px; }
 .quadro .qd-atalhos header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .quadro .qd-atalhos h2 { font-size: 22px; font-weight: 500; }
 .quadro .qd-atalhos header button { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; font-size: 24px; line-height: 1; }

@@ -114,11 +114,6 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .cx-menu [data-status=nao] { --cor:#c4c4c4; } .cx-menu [data-status=andamento] { --cor:#fdab3d; }
 .cx-menu [data-status=parado] { --cor:#df2f4a; } .cx-menu [data-status=feito] { --cor:#00c875; }
 
-/* painel lateral (drawer) */
-.cx-painel { position:fixed; inset:0 0 0 auto; width:min(560px,100vw); height:100vh; max-height:none; margin:0; padding:0; border:0; background:#fff; box-shadow:-8px 0 30px rgb(0 0 0 / .18); overflow:auto; }
-.cx-painel[open] { animation:cx-entrar .22s ease-out; }
-.cx-painel::backdrop { background:rgb(41 47 76 / .35); }
-@keyframes cx-entrar { from { transform:translateX(40px); opacity:0; } }
 .cx-painel__cab { position:sticky; top:0; z-index:2; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:18px 22px; border-bottom:1px solid #e6e9ef; background:#fff; }
 .cx-painel__cab h2 { margin:0; font-size:20px; }
 .cx-fechar { width:34px; height:34px; border:0; border-radius:4px; background:none; font-size:24px; line-height:1; cursor:pointer; }

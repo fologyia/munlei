@@ -528,6 +528,7 @@
     colunas: colunasDoPainel, nomeStatus: t => ST[etiquetaStatus(t)].rotulo,
     celula: htmlCelula,
     vazia: (c, t) => !edicao.textoCelula(c, t),
+    menu: (b, id, op) => menuPainel(b, id, op),
     caminho: (t) => [grupo(t.grupo)?.nome, ...ancestrais(t).reverse().map((p) => p.nome)].filter(Boolean),
     repeticao: (t) => window.orbitaRepeticao.descrever(t.recorrencia),
     estilo: (t) => estiloGrupo(grupo(t.grupo)),
@@ -1176,10 +1177,10 @@
   function confirmarSaida(b, t, arquivar) {
     const n = descendentes(t.id).length;
     const acao = arquivar ? 'Arquivar' : 'Excluir';
-    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: acao + ' cartão', focar: '[data-cancelar]',
-      html: `<form><strong>${acao} cartão?</strong>
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: acao + ' tarefa', focar: '[data-cancelar]',
+      html: `<form><strong>${acao} tarefa?</strong>
         <p>“${esc(t.nome)}”${n ? ` e ${plural(n, 'subitem', 'subitens')}` : ''} ${n ? 'sairão' : 'sairá'} do quadro em todas as visualizações.</p>
-        <p>${arquivar ? 'Você poderá restaurar pelo botão Arquivados do Kanban.' : 'O cartão não vai para Arquivados. Para recuperar, use Desfazer logo após a exclusão.'}</p>
+        <p>${arquivar ? 'Você poderá restaurar pelo botão Arquivados do Kanban.' : 'Ela não vai para Arquivados. Para recuperar, use Desfazer logo após a exclusão.'}</p>
         <footer><button type="button" data-cancelar class="qd-btn qd-btn--sutil">Cancelar</button>
         <button type="submit" class="qd-btn qd-btn--primario${arquivar ? '' : ' kb-perigo'}">${acao}</button></footer></form>` });
     el.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
@@ -1209,6 +1210,29 @@
       if (op === 'repetir') acoesTarefa.repetir(b, id);
       if (op === 'transferir') acoesTarefa.transferir(b, [id]);
       if (op === 'arquivar' || op === 'excluir') confirmarSaida(b, t, op === 'arquivar');
+    } });
+  }
+
+  /** O menu "…" da janela da tarefa. */
+  function menuPainel(b, id, { copiarLink, exportarNotas }) {
+    const t = tarefa(id);
+    if (!t) return;
+    const grupos = podePlanejar && !t.pai ? dados.grupos.filter((g) => g.id !== t.grupo) : [];
+    const html = itemMenu('link', 'Copiar link da tarefa', 'elo') + itemMenu('exportar', 'Exportar atualizações para o Excel', 'exportar')
+      + (grupos.length ? itemMenu('mover', 'Mover para o grupo…', 'trocar') : '')
+      + (acoesTarefa.podeTransferir ? itemMenu('transferir', 'Mover ou copiar para outro quadro…', 'trocar') : '')
+      + (acoesTarefa.podeRepetir ? itemMenu('repetir', t.recorrencia ? 'Mudar a repetição…' : 'Repetir tarefa…', 'calendario') : '')
+      + (podePlanejar ? itemMenu('duplicar', 'Duplicar', 'copiar') + SEP + itemMenu('arquivar', 'Arquivar', 'arquivar') + itemMenu('excluir', 'Excluir', 'lixeira', { perigo: true }) : '');
+    abrirPop(b, { classe: 'qd-pop--menu', rotulo: `Ações de “${t.nome}”`, html, aoAcao: async (op) => {
+      fecharPop(op === 'link' || op === 'exportar');
+      if (op === 'link') avisar((await copiarLink()) ? 'Link copiado.' : 'O navegador não deixou copiar. Copie o endereço da página: ele já é o desta tarefa.');
+      if (op === 'exportar' && !exportarNotas(tarefa(id))) avisar('Esta tarefa ainda não tem atualizações.');
+      if (op === 'transferir') acoesTarefa.transferir(b, [id]);
+      if (op === 'repetir') acoesTarefa.repetir(b, id);
+      if (op === 'duplicar') duplicarEmLote([t], true);
+      if (op === 'arquivar' || op === 'excluir') confirmarSaida(b, t, op === 'arquivar');
+      if (op === 'mover') abrirPop(b, { classe: 'qd-pop--menu', rotulo: 'Mover para o grupo', aoAcao: (gid) => { fecharPop(true); moverTarefa(id, gid, {}, b.dataset.k); },
+        html: `<p class="qd-menu-rotulo" aria-hidden="true">Mover para o grupo</p>${grupos.map((g) => `<button type="button" role="menuitem" tabindex="-1" class="qd-menu-item" data-op="${esc(g.id)}" style="${estiloGrupo(g)}"><span class="qd-ponto" aria-hidden="true"></span><span>${esc(g.nome)}</span></button>`).join('')}` });
     } });
   }
 

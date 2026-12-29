@@ -767,6 +767,8 @@
           if (data > confirmado.revisao) marcarAtualizacao();
         };
       }
+      // a IA mudou este quadro: mostra já, sem esperar a próxima consulta
+      document.addEventListener('orbita:quadro-mudou', ({ detail }) => { if (detail.includes(painel.dataset.quadro)) marcarAtualizacao(0); });
       if (painel.dataset.eventos && typeof EventSource === 'function') {
         navegador = new EventSource(painel.dataset.eventos);
         navegador.addEventListener('quadro', ({ data }) => {

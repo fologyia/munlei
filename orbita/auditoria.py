@@ -1,4 +1,5 @@
 import re
+from contextvars import ContextVar
 from uuid import UUID
 
 from django.utils import timezone
@@ -100,13 +101,20 @@ def comparar(antes, depois):
     }
 
 
+PELA_IA = ContextVar("pela_ia", default=False)  # ligado enquanto a IA age a pedido da pessoa (orbita.agente_acoes)
+
+
+def com_origem(contexto):
+    return (contexto or {}) | ({"ia": True} if PELA_IA.get() else {})
+
+
 def registrar(equipe, autor, acao, objeto, alvo_id, alvo_nome, *, antes=None, depois=None, quadro=None, contexto=None, quando=None):
     """`quando`: o mesmo instante para tudo o que foi mudado de uma vez, que o histórico mostra junto."""
     return equipe.eventos.create(
         ocorrido_em=quando or timezone.now(),
         autor_id=autor.id, autor_nome=autor.first_name, autor_email=autor.email, acao=acao, objeto=objeto,
         alvo_id=str(alvo_id), alvo_nome=alvo_nome, mudancas=comparar(antes or {}, depois or {}),
-        contexto=contexto or {}, quadro_id=quadro.id if quadro else None, quadro_nome=quadro.documento["titulo"] if quadro else "",
+        contexto=com_origem(contexto), quadro_id=quadro.id if quadro else None, quadro_nome=quadro.documento["titulo"] if quadro else "",
     )
 
 
@@ -138,7 +146,7 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
                 equipe_id=quadro.equipe_id, quadro_id=quadro.id, quadro_nome=atual["titulo"],
                 autor_id=autor.id, autor_nome=autor.first_name, autor_email=autor.email, ocorrido_em=instante,
                 acao=acao, objeto=objeto, alvo_id=str(alvo_id), alvo_nome=alvo_nome,
-                mudancas=mudancas, contexto=contexto or {},
+                mudancas=mudancas, contexto=com_origem(contexto),
             ))
 
     grupos_antigos = {grupo["id"]: grupo for grupo in anterior["grupos"]}

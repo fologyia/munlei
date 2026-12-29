@@ -755,7 +755,7 @@ Um **projeto** agrupa quadros da equipe com código opcional (único na equipe
 quando informado), título, descrição, responsável, prioridade (baixa a crítica)
 e estado (ativo, pausado, concluído, arquivado). Planejadores, administradores e
 o dono criam e editam em **Carteira → Novo projeto**; qualquer membro consulta.
-O projeto abre num **painel lateral** sobre a Carteira (clique no nome), onde se
+O projeto abre numa **janela** sobre a Carteira (clique no nome), onde se
 edita, vincula e desvincula quadros sem sair da tela. Quadros continuam
 funcionando sem projeto, e cada quadro pertence a no máximo um projeto (sempre
 da mesma equipe). O painel mostra os indicadores consolidados, com a mesma regra de pesos
@@ -903,6 +903,47 @@ confere prazos a cada cinco minutos. Em desenvolvimento local, rode
 O serviço confirma a revisão de cada quadro antes de gravar os lembretes
 em lotes. Avisos já entregues são identificados pela tarefa, pelo prazo e
 pelo destinatário.
+
+### A IA que faz pelo Órbita
+
+A barra **Pergunte, crie, analise**, no canto de baixo de todas as páginas, abre uma conversa com a
+IA. Escreva o que precisa, como "crie o projeto da passarela com memorial, 3D e desenhos" ou
+"o que está atrasado aqui e com quem?". Dentro de uma tarefa, o botão ✦ abre a conversa já sobre ela.
+
+| A IA faz | A IA não faz |
+|---|---|
+| Ler quadros, tarefas, prazos, automações e as suas atividades | Convidar ou remover pessoas e mudar acessos |
+| Criar e mudar tarefas, subitens, etapas de um molde e atualizações | Mexer em senhas e contas |
+| Criar quadros, grupos, colunas, visualizações e automações | Excluir áreas de trabalho |
+| Mover, ligar, arquivar e excluir tarefas | |
+
+- **Vale o acesso de quem pede.** Cada ação passa pelas mesmas regras das telas. Quem só pode ver um
+  quadro não consegue mudá-lo pela IA.
+- **O que é difícil de voltar atrás espera confirmação**, como excluir. O que ela já fez aparece na
+  conversa com **Abrir** e, quando dá, **Desfazer**. No registro do quadro fica marcado **Pela IA**.
+- **Parar** interrompe o pedido: o que já aparece na conversa foi feito, o resto não.
+- **Limites:** 60 pedidos por hora e 600 passos por dia por pessoa. As conversas ficam guardadas por
+  7 dias, só para quem as escreveu.
+
+Ela usa a OpenAI, paga por uso. O que a IA lê para responder (nomes de tarefas, pessoas, prazos e
+textos) é enviado para lá. No servidor, defina:
+
+| Variável | Para que serve |
+|---|---|
+| `OPENAI_API_KEY` | A chave da conta na OpenAI. Sem ela, a barra abre e avisa que a IA não foi ligada |
+| `ORB_OPENAI_MODEL` | O modelo. O padrão é `gpt-6.2-sol` |
+| `ORB_OPENAI_ESFORCO` | Quanto ela pensa antes de agir. O padrão é `low`; deixe vazio se o modelo não aceitar |
+
+O código está em [agente.py](orbita/agente.py) (a conversa) e [agente_acoes.py](orbita/agente_acoes.py)
+(o que ela pode fazer).
+
+### Janelas
+
+Toda janela abre no meio da tela e fecha com **Esc** ou com **um clique fora dela**. Com um menu
+aberto, o primeiro clique fecha só o menu. Se houver algo ainda não salvo (uma automação, um
+formulário ou uma planilha para importar), o Órbita pergunta antes. O link de um convite, que só
+aparece uma vez, fecha só pelo botão. No menu **…** da tarefa ficam copiar o link, exportar as
+atualizações, mover, repetir, duplicar, arquivar e excluir.
 
 ### Assistente local e online
 

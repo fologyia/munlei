@@ -1,14 +1,8 @@
 /* Resumo do dia (resumo-dia.js): a janela da primeira visita, com uma coluna para cada período. */
 .orb-dia {
-  width: min(1040px, calc(100vw - 32px)); max-width: none; max-height: min(720px, calc(100dvh - 32px)); margin: auto; padding: 0; border: 0; border-radius: 16px;
-  background: #fff; color: #323338; font-size: 14px; line-height: 1.4; box-shadow: 0 24px 64px rgb(20 24 60 / .35); overflow: hidden;
+  width: min(1040px, calc(100vw - 32px)); height: fit-content; padding: 0; font-size: 14px; line-height: 1.4; overflow: hidden;
 }
 .orb-dia[open] { display: flex; flex-direction: column; }
-.orb-dia::backdrop { background: rgb(41 47 76 / .5); }
-@media (prefers-reduced-motion: no-preference) {
-  .orb-dia[open] { animation: orb-dia-entrar .22s cubic-bezier(.2, .9, .3, 1.1); }
-  @keyframes orb-dia-entrar { from { opacity: 0; transform: translateY(14px) scale(.985); } }
-}
 .orb-dia > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 20px 18px 28px; background: linear-gradient(115deg, #dcebff, #ece4ff 55%, #ffe7ef); }
 .orb-dia > header p { color: #4c4f5c; }
 .orb-dia > header p:first-child::first-letter { text-transform: uppercase; }

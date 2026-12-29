@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import acesso, afazeres, agenda, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, feriados, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
+from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, feriados, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -74,6 +74,7 @@ urlpatterns = [
     path("app/quadros/<uuid:quadro_id>/arquivos/<uuid:arquivo_id>/remover/", arquivos.excluir_arquivo, name="excluir_arquivo"),
     path("api/v1/afazeres/", afazeres.api_afazeres, name="api_afazeres"),
     path("api/v1/busca/", busca.api_busca, name="api_busca"),
+    path("api/v1/ia/", agente.api_ia, name="api_ia"),
     path("api/v1/avisos/", notificacoes.api_avisos, name="api_avisos"),
     path("api/v1/equipes/<uuid:equipe_id>/agenda/", agenda.api_agenda, name="api_agenda"),
     path("api/v1/quadros/<uuid:quadro_id>/colunas/", colunas.dados_colunas, name="dados_colunas"),

@@ -108,8 +108,7 @@
 .orb-avisos__vazio strong { color: var(--orb-texto); font-size: 15px; font-weight: 600; }
 
 /* ---------- janela de confirmação ---------- */
-.orb-dialogo { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 24px; border: 0; border-radius: 12px; background: #fff; color: var(--orb-texto, #323338); box-shadow: 0 15px 50px rgb(0 0 0 / .3); }
-.orb-dialogo::backdrop { background: rgb(41 47 76 / .45); }
+.orb-dialogo { width: min(440px, calc(100vw - 32px)); padding: 24px; }
 .orb-dialogo form { display: grid; gap: 8px; }
 .orb-dialogo h2 { font-size: 20px; font-weight: 600; line-height: 1.3; }
 .orb-dialogo p { color: var(--orb-texto-2, #676879); font-size: 14px; line-height: 1.5; }

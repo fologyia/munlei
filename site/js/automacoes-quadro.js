@@ -50,7 +50,7 @@
   const DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
   const QUALQUER = '*'; // "qualquer valor": no servidor, a regra sem a chave "valor"
   const MAXIMO = 5;
-  let E = null, dlg = null, tela = null, vista = 'lista', R = null, H = null, ocupado = false;
+  let E = null, dlg = null, tela = null, vista = 'lista', R = null, inicial = '', H = null, ocupado = false;
   const filtro = { texto: '', estado: '' };
 
   // ------------------------------------------------------------ o que há no quadro
@@ -327,6 +327,7 @@
   }
   const abrirEditor = (regra, extra = {}) => {
     R = { id: '', nome: '', se: [], ...structuredClone(regra), ...extra };
+    inicial = JSON.stringify(R);
     mostrar('editor', 'escolher:quando');
   };
 
@@ -390,7 +391,8 @@
     document.body.append(dlg);
     tela = window.orbitaTela.criarTela(dlg.firstElementChild);
     dlg.addEventListener('close', () => { dlg.remove(); dlg = null; botao.focus(); });
-    dlg.addEventListener('cancel', (e) => { if (vista === 'editor') { e.preventDefault(); OPS.voltar(); } });
+    dlg.temRascunho = () => vista === 'editor' && JSON.stringify(R) !== inicial;
+    dlg.addEventListener('cancel', (e) => { if (vista === 'editor' && !e.detail?.tudo) { e.preventDefault(); OPS.voltar(); } }); // o Esc volta à lista; o clique fora fecha tudo
     dlg.addEventListener('click', (e) => {
       const b = e.target.closest('[data-op]');
       if (b && !ocupado && dlg.firstElementChild.contains(b)) void OPS[b.dataset.op](b.dataset.valor, b); // os menus respondem sozinhos

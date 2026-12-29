@@ -77,14 +77,6 @@
 .orb-arquivos__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 13px; margin-top: 6px; font-size: .81rem; }
 .orb-arquivos__vazio { padding: 24px 16px; border-radius: 8px; background: var(--orb-superficie); text-align: center; }
 
-.orb-anexos-tarefa {
-  position: fixed; inset: 0 0 0 auto; margin: 0;
-  width: min(100%, 464px); max-width: none; height: 100dvh; max-height: none;
-  padding: 0; border: 0; border-left: 1px solid var(--orb-line);
-  color: var(--c-ink); background: #fff; box-shadow: var(--shadow-float);
-}
-.orb-anexos-tarefa[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
-.orb-anexos-tarefa::backdrop { background: rgb(24 40 68 / 35%); }
 .orb-anexos-tarefa__cabecalho {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 12px;
   padding: 20px; border-bottom: 1px solid var(--orb-line); overflow-wrap: anywhere;
@@ -116,7 +108,6 @@
 .orb-anexos-tarefa__salvos button:disabled { opacity: .55; cursor: default; }
 .orb-anexos-tarefa__rodape { padding: 14px 20px; border-top: 1px solid var(--orb-line); font-size: .88rem; }
 @media (max-width: 520px) {
-  .orb-anexos-tarefa { border-left: 0; }
   .orb-anexos-tarefa :is(.orb-anexos-tarefa__cabecalho, .orb-anexos-tarefa__corpo, .orb-anexos-tarefa__rodape) { padding-inline: 14px; }
 }
 @media (max-width: 720px) {

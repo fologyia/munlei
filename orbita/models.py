@@ -616,3 +616,18 @@ class Afazer(models.Model):
         ]
         indexes = [models.Index(fields=("pessoa", "concluido_em"), name="orb_afazer_pessoa")]
         ordering = ("criado_em", "id")
+
+
+class ConversaIA(models.Model):
+    """Uma conversa com a IA (orbita.agente). Só quem conversou a lê, e ela some depois de alguns dias sem uso."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="conversas_ia")
+    itens = models.JSONField(default=list)  # o que vai e volta do modelo, no formato da API
+    mensagens = models.JSONField(default=list)  # o que a tela mostra
+    pendentes = models.JSONField(default=list)  # ações que esperam a confirmação da pessoa
+    passos = models.PositiveSmallIntegerField(default=0)  # quantas vezes o modelo já foi chamado neste pedido
+    continua = models.BooleanField(default=False)  # o modelo pediu ações e ainda precisa ver o resultado
+    parar = models.BooleanField(default=False)  # a pessoa pediu para parar no meio de um passo
+    ocupada_ate = models.DateTimeField(null=True)
+    usada_em = models.DateTimeField(default=timezone.now, db_index=True)

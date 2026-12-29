@@ -336,7 +336,7 @@ def evento_json(evento, contexto):
         "etiqueta": "" if acao == Acao.ALTERACAO else ETIQUETAS.get((evento.objeto, acao)) or f"{FEITO[acao]}{terminacao}".capitalize(),
         "quadro": str(evento.quadro_id or ""), "quadro_nome": evento.quadro_nome if evento.objeto != Objeto.QUADRO else "",
         "responsavel": responsavel["nome"] if responsavel and "pessoa" not in evento.mudancas else "",
-        "automacoes": evento.contexto.get("automacoes", []), "mudancas": mudancas_json(evento, contexto),
+        "automacoes": evento.contexto.get("automacoes", []), "ia": evento.contexto.get("ia") is True, "mudancas": mudancas_json(evento, contexto),
     } | endereco(evento, contexto)
 
 

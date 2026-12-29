@@ -48,13 +48,13 @@
 .at-mais:hover { background: #f0f7ff; }
 .at-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 
-/* o registro do quadro, numa janela ao lado */
-.qm-registro.at-janela { width: min(1040px, 94vw); padding: 0 24px 24px; font-size: 14px; }
+/* o registro do quadro */
+.qm-registro.at-janela { width: 1040px; height: min(880px, calc(100dvh - 48px)); padding: 0 24px 24px; font-size: 14px; }
 .qm-registro.at-janela > header { position: sticky; z-index: 5; top: 0; height: 60px; margin: 0; background: #fff; }
 .at-janela > header > .orb-link { margin: 0 auto 0 14px; font-size: 13px; }
 .at-janela .td-grupo > header { top: 60px; }
 @media (max-width: 600px) {
-  .qm-registro.at-janela { width: 100vw; max-width: none; padding-inline: 16px; border: 0; }
+  .qm-registro.at-janela { width: 100vw; height: 100dvh; padding-inline: 16px; }
 }
 
 /* no celular e em janelas estreitas, cada linha vira um cartão: quem e quando, o quê e a mudança */

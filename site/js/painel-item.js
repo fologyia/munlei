@@ -47,12 +47,14 @@ window.editarCelulaItem = function (botao, valor, coluna, salvar) {
   };
 };
 
-window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, arquivos, render, colunas, celula, vazia, caminho, estilo, aoFechar, nomeStatus, conversar, podePlanejar, repeticao }) {
+window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, arquivos, render, colunas, celula, vazia, caminho, estilo, aoFechar, nomeStatus, conversar, podePlanejar, repeticao, menu }) {
   const dlg = document.createElement('dialog');
   dlg.className = 'qi-drawer';
   dlg.setAttribute('aria-labelledby', 'qi-titulo');
   dlg.innerHTML =
-    '<header><button data-fechar aria-label="Fechar tarefa" title="Fechar (Esc)">×</button><div class="qi-cab"><h2 id="qi-titulo"></h2><p class="qi-caminho"></p></div></header><nav aria-label="Detalhes da tarefa"></nav><section class="qi-corpo"></section>';
+    '<header><button type="button" data-fechar aria-label="Fechar tarefa" title="Fechar (Esc)"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button><div class="qi-cab"><h2 id="qi-titulo"></h2><p class="qi-caminho"></p></div>' +
+    (document.querySelector('.ia-barra') ? '<button type="button" class="qi-ia" data-ia-tarefa aria-label="Perguntar à IA sobre esta tarefa" title="Perguntar à IA sobre esta tarefa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5c.7 4.9 2.6 6.8 7.5 7.5-4.9.7-6.8 2.6-7.5 7.5-.7-4.9-2.6-6.8-7.5-7.5 4.9-.7 6.8-2.6 7.5-7.5Z"/><path d="M18.5 15c.3 2.1 1.1 2.9 3 3.2-1.9.3-2.7 1.1-3 3.2-.3-2.1-1.1-2.9-3-3.2 1.9-.3 2.7-1.1 3-3.2Z"/></svg></button>' : '') +
+    '<button type="button" data-menu-tarefa data-k="menu-item" aria-haspopup="menu" aria-expanded="false" aria-label="Mais ações da tarefa" title="Mais ações"><svg viewBox="0 0 20 20" aria-hidden="true"><path stroke-width="2.6" d="M4.5 10h.01M10 10h.01M15.5 10h.01"/></svg></button></header><nav aria-label="Detalhes da tarefa"></nav><section class="qi-corpo"></section>';
   raiz.append(dlg);
   const corpo = dlg.querySelector('section'),
     abas = ['Atualizações', 'Arquivos', 'Log de atividade', 'Campos'],
@@ -93,6 +95,12 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     dlg.querySelector('.qi-caminho').textContent = caminho(t).join(' › ') + (repeticao(t) ? ` · ↻ ${repeticao(t)}` : '');
     if (h2.querySelector('.qd-edit') || (html === tituloHtml && h2.firstChild)) return;
     h2.innerHTML = tituloHtml = html;
+  }
+  function pintarAbas() {
+    const t = tarefa(id), notas = t ? conversa.contar(t) : 0;
+    dlg.querySelector('nav').innerHTML = [CAMPOS, 0, 1, 2]
+      .map((i) => `<button type="button" aria-pressed="${i === aba}" data-aba="${i}">${abas[i]}${i === 0 && notas ? ` / ${notas}` : ''}</button>`)
+      .join('');
   }
   /** Chamado a cada desenho do quadro, para o painel acompanhar o que mudou. */
   function repintar() {
@@ -149,6 +157,9 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     url.searchParams.set('tarefa', id);
     return url.href;
   }
+  async function copiarLink() {
+    try { await navigator.clipboard.writeText(linkTarefa()); return true; } catch { return false; }
+  }
   const rascunhos = new Map();
   const autor = () => document.querySelector('#qd-compartilhado')?.dataset.autor || 'Você';
   function valores(t) {
@@ -177,8 +188,8 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     if (!lugar) return;
     const escrevendo = lugar.contains(document.activeElement) && document.activeElement.matches('textarea') ? document.activeElement : null;
     const selecao = escrevendo && [escrevendo.selectionStart, escrevendo.selectionEnd];
-    const html = conversa.html(id);
-    lugar.innerHTML = html;
+    lugar.innerHTML = conversa.html(id);
+    pintarAbas();
     if (!focar && !escrevendo) return;
     const campo = conversa.foco() && lugar.querySelector(conversa.foco());
     if (!campo) return;
@@ -285,9 +296,7 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       const matches = itens.filter((x) => x.nome.toLowerCase().includes(filtro.value.toLowerCase()));
       lista.innerHTML =
         matches.map((x) => x.html).join('') ||
-        '<div class="qi-vazio"><i>▤</i><strong>' +
-          (itens.length ? 'Nenhum arquivo encontrado' : 'Arraste e solte ou adicione arquivos aqui') +
-          '</strong></div>';
+        `<div class="qi-vazio"><strong>${itens.length ? 'Nenhum arquivo encontrado' : 'Nenhum arquivo ainda'}</strong>${itens.length ? '' : '<p>Arraste e solte um arquivo aqui, ou use “Adicionar arquivo”.</p>'}</div>`;
     };
     filtro.oninput = filtrar;
     filtrar();
@@ -296,18 +305,24 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     const s = String(valor ?? '');
     return '"' + (/^[\s]*[=+@-]/.test(s) ? "'" : '') + s.replaceAll('"', '""') + '"';
   };
-  function exportarLog(linhas) {
-    const conteudo = [
-      ['Data', 'Pessoa', 'Campo', 'Antes', 'Depois'],
-      ...linhas.map((m) => [m.data, m.autor, m.campo, m.antes, m.depois]),
-    ]
+  function baixarCSV(nome, linhas) {
+    const conteudo = linhas
       .map((linha) => linha.map(formatarCSV).join(';'))
       .join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob(['\ufeff', conteudo], { type: 'text/csv;charset=utf-8' }));
-    link.download = 'atividade-tarefa.csv';
+    link.download = nome;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  const exportarLog = (linhas) => baixarCSV('atividade-tarefa.csv', [['Data', 'Pessoa', 'Campo', 'Antes', 'Depois'], ...linhas.map((m) => [m.data, m.autor, m.campo, m.antes, m.depois])]);
+  /** As atualizações da tarefa numa planilha: as respostas dizem a quem respondem. */
+  function exportarNotas(t) {
+    const notas = (t.conversa || []).filter((m) => m.tipo === 'nota' && !m.excluida), autores = new Map(notas.map((m) => [m.id, m.autor]));
+    if (!notas.length) return false;
+    baixarCSV('atualizacoes-tarefa.csv', [['Tarefa', 'Data', 'Pessoa', 'Em resposta a', 'Atualização'],
+      ...notas.map((m) => [t.nome, new Date(m.data).toLocaleString('pt-BR'), m.autor, m.resposta ? autores.get(m.resposta) || 'Atualização excluída' : '', m.texto.replace(/@\[([^\]]*)\]\{[^}]*\}/g, '@$1')])]);
+    return true;
   }
   function compativel(m, t) {
     return m?.coluna
@@ -371,6 +386,15 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     corpo.querySelector('[data-log-csv]').onclick = () => exportarLog(filtrados());
     listar();
   }
+  /** Escrever @ e o começo do nome abre a lista de colegas; Enter escolhe o primeiro. */
+  const MENCAO = /(^|\s)@([\p{L}\p{N}.'-]{0,40})$/u;
+  const igual = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  function sugerirPessoas(campo) {
+    const lista = campo.form.querySelector('[data-pessoas]'), m = MENCAO.exec(campo.value.slice(0, campo.selectionStart));
+    const achadas = m ? dados().pessoas.filter((p) => igual(p.nome).split(/\s+/).some((parte) => parte.startsWith(igual(m[2])))).slice(0, 8) : [];
+    lista.hidden = !achadas.length;
+    lista.innerHTML = achadas.map((p, i) => `<button type="button" data-mention="${esc(p.id)}"${i ? '' : ' class="is-primeira"'}>${esc(p.nome)}</button>`).join('');
+  }
   function inserirTexto(texto, form) {
     const input = (form || corpo).querySelector('textarea');
     const max = input.maxLength - input.value.length + input.selectionEnd - input.selectionStart;
@@ -390,14 +414,12 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       return;
     }
     pintarTitulo(t);
-    dlg.querySelector('nav').innerHTML = [CAMPOS, 0, 1, 2]
-      .map((i) => '<button aria-pressed="' + (i === aba) + '" data-aba="' + i + '">' + abas[i] + '</button>')
-      .join('');
+    pintarAbas();
     if (aba === CAMPOS) {
       corpo.innerHTML = camposHtml = htmlCampos(t);
     } else if (aba === 0) {
       corpo.innerHTML =
-        '<form class="qi-nota"><label for="qi-texto">Escrever atualização</label>' + window.orbitaTexto.barra() + '<textarea id="qi-texto" maxlength="4000" placeholder="Compartilhe o progresso desta tarefa…" required></textarea><footer><div><button type="button" data-mencionar aria-label="Mencionar colega">@</button><button type="button" data-add>＋ Arquivo</button><button type="button" data-email>' +
+        '<form class="qi-nota"><label for="qi-texto">Escrever atualização</label>' + window.orbitaTexto.barra() + '<textarea id="qi-texto" maxlength="4000" placeholder="Escreva uma atualização e mencione outros com @" required></textarea><footer><div><button type="button" data-mencionar aria-label="Mencionar colega">@</button><button type="button" data-add>＋ Arquivo</button><button type="button" data-email>' +
         (document.querySelector('#qd-compartilhado')?.dataset.emailUrl
           ? 'Publicar por e-mail'
           : 'Compartilhar por e-mail') +
@@ -405,6 +427,9 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         '<div data-feed-notas>' + conversa.html(id) + '</div>';
       const input = corpo.querySelector('textarea');
       input.value = rascunhos.get(id) || '';
+      const abrirCampo = () => input.form.classList.add('is-aberta');
+      if (input.value || envio?.id === id) abrirCampo();
+      input.addEventListener('focus', abrirCampo);
       input.oninput = () => {
         input.setCustomValidity('');
         rascunhos.set(id, input.value);
@@ -478,24 +503,26 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
     pintar();
     corpo.querySelector('[data-so-cheios]').focus();
   });
-  // clicar fora fecha o painel; com um seletor aberto, o primeiro clique fecha só o seletor
-  let haviaSeletor = false;
-  window.addEventListener('pointerdown', () => { haviaSeletor = !!dlg.querySelector('.qd-pop'); }, true);
-  dlg.addEventListener('pointerdown', (e) => {
-    const r = dlg.getBoundingClientRect();
-    if (e.target === dlg && !haviaSeletor && (e.clientX < r.left || e.clientX > r.right)) dlg.close();
-  });
   corpo.addEventListener('submit', (e) => {
     if (!e.target.matches('[data-conversa-form]')) return;
     e.preventDefault();
     conversa.submeter(id, e.target);
   });
-  corpo.addEventListener('input', (e) => { if (e.target.id === 'qi-resposta-texto') conversa.guardarTexto(e.target); });
+  corpo.addEventListener('input', (e) => {
+    if (e.target.id === 'qi-resposta-texto') conversa.guardarTexto(e.target);
+    if (e.target.matches('#qi-texto, #qi-resposta-texto')) sugerirPessoas(e.target);
+  });
   corpo.addEventListener('keydown', (e) => {
     const marca = e.target.matches('#qi-texto, #qi-resposta-texto') && window.orbitaTexto.atalho(e);
     if (marca) {
       e.preventDefault();
       if (!window.orbitaTexto.aplicar(e.target, { marca })) mensagem('Limite de caracteres atingido.');
+      return;
+    }
+    const primeira = e.target.matches('#qi-texto, #qi-resposta-texto') && e.target.form.querySelector('[data-pessoas]:not([hidden]) .is-primeira');
+    if (primeira && ['Enter', 'Escape'].includes(e.key) && !e.shiftKey) {
+      e.preventDefault();
+      if (e.key === 'Enter') primeira.click(); else primeira.parentElement.hidden = true;
       return;
     }
     if (e.key === 'Enter' && e.target.matches('[data-link-editor] input')) { // não publica a atualização: insere o link
@@ -530,7 +557,9 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
       const pessoa = dados().pessoas.find((p) => p.id === b.dataset.mention);
       const form = b.closest('form');
       form.querySelector('[data-pessoas]').hidden = true;
-      const campo = form.querySelector('textarea'), junto = /\S$/.test(campo.value.slice(0, campo.selectionStart));
+      const campo = form.querySelector('textarea'), escrita = MENCAO.exec(campo.value.slice(0, campo.selectionStart));
+      if (escrita) campo.setSelectionRange(campo.selectionStart - escrita[2].length - 1, campo.selectionEnd); // troca o "@fu" que estava sendo escrito
+      const junto = /\S$/.test(campo.value.slice(0, campo.selectionStart));
       if (pessoa) inserirTexto((junto ? ' ' : '') + '@[' + pessoa.nome.replaceAll(']', '') + ']{' + pessoa.id + '} ', form);
       return;
     }
@@ -588,6 +617,13 @@ window.criarPainelItem = function ({ raiz, dados, tarefa, esc, salvar, modulos, 
         if (!arquivos) pintar();
         else mensagem('Salvando a reversão…');
       } else mensagem('A alteração não está mais disponível para desfazer.');
+      return;
+    }
+    if (b.hasAttribute('data-menu-tarefa')) return menu(b, id, { copiarLink, exportarNotas });
+    if (b.hasAttribute('data-ia-tarefa')) {
+      const t = tarefa(id);
+      dlg.close();
+      document.dispatchEvent(new CustomEvent('orbita:ia', { detail: { tarefa: { id: t.id, nome: t.nome } } }));
       return;
     }
     if (b.hasAttribute('data-fechar')) dlg.close();

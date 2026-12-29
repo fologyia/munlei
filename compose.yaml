@@ -39,7 +39,8 @@ services:
     environment:
       <<: *orbita-config
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      ORB_OPENAI_MODEL: ${ORB_OPENAI_MODEL:-gpt-4.1-mini}
+      ORB_OPENAI_MODEL: ${ORB_OPENAI_MODEL:-gpt-6.2-sol}
+      ORB_OPENAI_ESFORCO: ${ORB_OPENAI_ESFORCO-low}
       ORB_OLLAMA_URL: ${ORB_OLLAMA_URL:-http://ollama:11434}
       ORB_OLLAMA_MODEL: ${ORB_OLLAMA_MODEL:-qwen2.5:1.5b}
       ORB_EMAIL_ATUALIZACOES: ${ORB_EMAIL_ATUALIZACOES:-}

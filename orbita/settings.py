@@ -101,7 +101,9 @@ FILE_UPLOAD_HANDLERS = [
 ]
 
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "").strip()
-ORB_OPENAI_MODEL = os.environ.get("ORB_OPENAI_MODEL", "gpt-4.1-mini").strip()
+ORB_OPENAI_MODEL = os.environ.get("ORB_OPENAI_MODEL", "gpt-6.2-sol").strip()
+# quanto o modelo raciocina antes de responder: low, medium ou high; vazio para modelos que não aceitam o ajuste
+ORB_OPENAI_ESFORCO = os.environ.get("ORB_OPENAI_ESFORCO", "low").strip().lower()
 ORB_OLLAMA_URL = os.environ.get("ORB_OLLAMA_URL", "http://127.0.0.1:11434").strip().rstrip("/")
 ORB_OLLAMA_MODEL = os.environ.get("ORB_OLLAMA_MODEL", "qwen2.5:1.5b").strip()
 

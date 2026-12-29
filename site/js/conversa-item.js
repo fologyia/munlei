@@ -8,6 +8,11 @@ window.criarConversa = function (ctx) {
   const REACOES = ['👍', '❤️', '🎉', '😄', '👀', '✅'];
   const EXCLUIDA = 'Atualização excluída';
   const EU = eu || 'eu';
+  const VAZIO = `<div class="qi-vazio"><svg viewBox="0 0 190 130" aria-hidden="true"><ellipse cx="95" cy="119" rx="70" ry="7" fill="#eef0f6"/>
+    <rect x="26" y="22" width="104" height="62" rx="12" fill="#e3e9ff"/><path d="M48 82v18l19-18z" fill="#e3e9ff"/><path d="M42 42h60M42 54h72M42 66h38" stroke="#9aaaf0" stroke-width="5" stroke-linecap="round"/>
+    <rect x="84" y="52" width="84" height="48" rx="12" fill="#fff" stroke="#6161ff" stroke-width="2.5"/><path d="M146 99v15l-16-15" fill="#fff" stroke="#6161ff" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="106" cy="76" r="5" fill="#ff5a7a"/><circle cx="126" cy="76" r="5" fill="#fdab3d"/><circle cx="146" cy="76" r="5" fill="#00c875"/></svg>
+    <strong>Nenhuma atualização ainda</strong><p>Compartilhe o progresso, mencione um colega ou envie um arquivo para dar andamento às coisas.</p></div>`;
   let aberto = null; // { acao: 'responder' | 'editar' | 'excluir' | 'reagir', nota, texto }
   let ocupado = false;
 
@@ -46,7 +51,7 @@ window.criarConversa = function (ctx) {
       return false;
     }).filter((m) => !m.excluida || respostas.get(chave(m))?.length).reverse();
     principais.sort((a, b) => !!b.fixada - !!a.fixada);
-    if (!principais.length) return '<div class="qi-vazio"><i>☰</i><strong>Nenhuma atualização ainda</strong></div>';
+    if (!principais.length) return VAZIO;
     return principais.map((m) => {
       const fio = respostas.get(chave(m)) || [], alvo = aberto?.acao === 'responder' && (aberto.nota === chave(m) || fio.some((r) => chave(r) === aberto.nota));
       return `<article${m.fixada ? ' class="is-fixada"' : ''} data-nota-id="${esc(chave(m))}">${htmlNota(m, false)}${fio.length || alvo ? `<div class="qi-fio">${fio.map((r) => `<div data-nota-id="${esc(chave(r))}">${htmlNota(r, true)}</div>`).join('')}${alvo ? editor('Escreva uma resposta', aberto.texto, 'Responder') : ''}</div>` : ''}</article>`;
