@@ -579,18 +579,41 @@ falta de cronograma é avisada pelo nome da tarefa.
 Limites: a semana é sempre de segunda a sexta; não há restrições de data fixa;
 a defasagem é sempre em dias úteis.
 
+### Exportar para Excel
+
+**Exportar para Excel** fica no **⋯** do quadro, no menu da visualização, no menu do grupo (só aquele grupo) e na barra
+das tarefas selecionadas (só elas). Quem só visualiza também exporta. A planilha é montada no navegador
+(`site/js/exportar-planilha.js` e `site/js/excel.js`), porque é lá que as fórmulas e os filtros são calculados.
+
+- **O que sai:** as colunas visíveis, na ordem da tela, com os filtros, a pesquisa e a ordenação da visualização. Números,
+  datas e porcentagens vão como valores do Excel, e os status com a cor. Os subitens ficam agrupados abaixo da
+  tarefa. O grupo é uma coluna, para o filtro do Excel funcionar na lista inteira.
+- **Opcional:** as atualizações das tarefas, em outra aba, e as colunas ocultas.
+- **Editar e trazer de volta:** a última coluna é o **ID da tarefa**. Com ela, importar a planilha editada atualiza as
+  mesmas tarefas. Sem mudanças, nada é gravado.
+- **Cópia por e-mail:** a opção só aparece quando o servidor envia e-mails (`ORB_SMTP_*`). A planilha vai anexada, só
+  para o e-mail de quem exporta, até 10 vezes por hora (`orbita/exportacao.py`).
+
+Um texto que começa com `=` continua texto: nada do que foi digitado no quadro vira fórmula no Excel.
+
 ### Importar planilha
 
-Na seta de **Criar tarefa**, o planejamento usa **Importar planilha (CSV ou
-XLSX)**: escolhe o arquivo, confere as colunas reconhecidas (dá para trocar cada
-uma), vê a prévia linha a linha e só então grava. Aceita nome, ID externo,
-código EAP, grupo, responsáveis, status, início, término, prazo, duração,
-avanço, horas, peso, predecessoras (`10TI+2d; 12II`) e datas da linha de base.
-Datas e decimais seguem o padrão brasileiro.
+Na seta de **Criar tarefa** e no **⋯** do quadro, quem planeja usa **Importar arquivo**, em três passos. Nada é gravado
+antes do último botão.
 
-- **Reimportar não duplica.** A linha é reconhecida pelo ID externo, senão pelo
-  código EAP, senão por grupo e nome. Prefira o ID: o EAP muda quando o
-  cronograma é renumerado. Célula vazia não apaga o valor atual, e tarefa que
+1. **Enviar** um `.xlsx` ou `.csv`, escolhendo ou arrastando o arquivo.
+2. **Mapear colunas.** O Órbita reconhece as que consegue, e cada uma pode ser trocada, deixada de fora ou virar uma
+   coluna nova do tipo escolhido. Também se escolhe a aba da planilha e o grupo que recebe as tarefas.
+3. **Tratar correspondências.** As tarefas que já existem são atualizadas, puladas ou importadas de novo, reconhecidas
+   pela coluna escolhida (ID da tarefa, ID externo, EAP, nome ou uma coluna de texto, número, e-mail ou telefone). A
+   prévia mostra o resultado de cada linha.
+
+Aceita nome, ID da tarefa, ID externo, código EAP, grupo, responsáveis, status, início, término, prazo, duração,
+avanço, horas, peso, predecessoras (`10TI+2d; 12II`) e datas da linha de base. Datas e decimais seguem o padrão
+brasileiro.
+
+- **Reimportar não duplica.** Prefira reconhecer pelo ID: o EAP muda quando o
+  cronograma é renumerado, e um nome repetido não identifica a linha. Célula vazia não apaga o valor atual, e tarefa que
   saiu da planilha não é excluída do quadro.
 - **Linha com erro fica de fora** (data inválida, chave repetida, sem nome) e as
   demais entram. Predecessora, pessoa ou nível não encontrados viram aviso;

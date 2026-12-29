@@ -24,6 +24,8 @@
     <strong>Opções do quadro</strong>
     <button type="button" data-mod="registro">{% include "orbita/icone.html" with nome="historico" only %}Registro do quadro</button>
     {% if not convidado %}<a href="{% url 'equipe' equipe.id %}">{% include "orbita/icone.html" with nome="equipes" only %}Pessoas e permissões</a>{% endif %}
+    <button type="button" data-acao="exportar-excel">{% include "orbita/icone.html" with nome="baixar" only %}Exportar para Excel</button>
+    {% if planeja_aqui %}<button type="button" data-acao="importar-arquivo">{% include "orbita/icone.html" with nome="arquivo" only %}Importar arquivo</button>{% endif %}
     {% if not convidado %}<details class="gq-atalhos"><summary>{% include "orbita/icone.html" with nome="opcoes" only %}Mais ferramentas</summary>
       <a href="{% url 'equipe' quadro.equipe_id %}" class="orb-voltar orb-quadro__voltar">Quadros de {{ quadro.equipe.nome }}</a>
       {% if planeja_aqui %}
@@ -40,7 +42,7 @@
     <hr>
     {% include "orbita/_menu_quadro.html" with muda=edita planejador=planeja_aqui %}
   </div></details>
-  <div id="qd-compartilhado" data-colunas="{% url 'dados_colunas' quadro.id %}" data-conectar="{% url 'tarefas_para_conectar' quadro.id '00000000-0000-0000-0000-000000000000' %}" data-painel-quadros="{% url 'dados_painel' quadro.id %}"{% if planeja_aqui %} data-transferir="{% url 'transferir' quadro.id %}"{% endif %} data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-formularios="{% url 'api_formulario' quadro.id '_' %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}" data-formula="{% url 'api_formula' quadro.id %}"{% if planeja_aqui %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"{% if planeja_aqui %} data-dependencias="{% url 'api_dependencias' quadro.id %}" data-etapas="{% url 'api_etapas' quadro.id '_' %}" data-moldes="{% url 'moldes' equipe.id %}"{% endif %}
+  <div id="qd-compartilhado" data-colunas="{% url 'dados_colunas' quadro.id %}" data-conectar="{% url 'tarefas_para_conectar' quadro.id '00000000-0000-0000-0000-000000000000' %}" data-painel-quadros="{% url 'dados_painel' quadro.id %}"{% if planeja_aqui %} data-transferir="{% url 'transferir' quadro.id %}"{% endif %} data-api="{% url 'api_quadro' quadro.id %}" data-operacoes="{% url 'api_operacoes' quadro.id %}" data-presenca="{% url 'api_presenca' quadro.id %}" data-formularios="{% url 'api_formulario' quadro.id '_' %}" data-planejamento="{% url 'api_planejamento' quadro.id %}" data-linha-base="{% url 'api_linha_base' quadro.id %}" data-feriados="{% url 'api_feriados' quadro.id %}" data-formula="{% url 'api_formula' quadro.id %}"{% if email_ativo %} data-planilha-email="{% url 'api_enviar_planilha' quadro.id %}"{% endif %}{% if planeja_aqui %} data-planilha="{% url 'api_importar' quadro.id %}"{% endif %} data-horas="{% url 'api_apontamentos' quadro.id '_' %}" data-reprogramacoes="{% url 'api_reprogramacoes' quadro.id '_' %}" data-avanco-ligado="{% url 'api_vinculo_avanco' quadro.id '_' %}" data-vinculos="{% url 'api_vinculos' quadro.id '_' %}"{% if planeja_aqui %} data-dependencias="{% url 'api_dependencias' quadro.id %}" data-etapas="{% url 'api_etapas' quadro.id '_' %}" data-moldes="{% url 'moldes' equipe.id %}"{% endif %}
        {% if eventos_ativos %}data-eventos="{% url 'eventos_quadro' quadro.id %}"{% endif %}
        data-quadro="{{ quadro.id }}" data-pessoa="{{ request.user.id }}" data-autor="{{ request.user.first_name|default:'Membro' }}" data-etag="{{ etag }}"
        {% if email_atualizacoes %}data-email-url="{% url 'link_email_tarefa' quadro.id '__tarefa__' %}"{% endif %}
@@ -94,6 +96,8 @@
 <script src="{% estatico 'js/visoes-item.js' %}" defer></script>
 <script src="{% estatico 'js/painel-item.js' %}" defer></script>
 <script src="{% estatico 'js/importar-planilha.js' %}" defer></script>
+<script src="{% estatico 'js/excel.js' %}" defer></script>
+<script src="{% estatico 'js/exportar-planilha.js' %}" defer></script>
 <script src="{% estatico 'js/edicao-quadro.js' %}" defer></script>
 <script src="{% estatico 'js/sections/10-quadro.js' %}" defer></script>
 {% endblock %}

@@ -35,7 +35,10 @@ def operacional(coluna, chave):
 
 def rotulos(documento):
     """O nome de cada status neste quadro, com as etiquetas que a equipe renomeou."""
-    coluna = coluna_status(documento)
+    return rotulos_da_coluna(coluna_status(documento))
+
+
+def rotulos_da_coluna(coluna):
     ids = (*ORDEM_ETIQUETAS, *coluna.get("extras", ()))
     nomes = STATUS | dict(zip(ids, coluna.get("opcoes") or ()))
     return {k: nomes[k] for k in coluna.get("ordem", nomes)}

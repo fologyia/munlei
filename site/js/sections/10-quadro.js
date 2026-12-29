@@ -507,7 +507,7 @@
     edicao: () => edicao, etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     corDeGrupo: (g) => g?.tom || corGrupo(g).cor,
-    abrirArquivos: id => painelItem.abrir(id, 1), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
+    abrirArquivos: id => painelItem.abrir(id, 1), exportar: () => exportador.abrir(), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
   });
   // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
   $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
@@ -2324,11 +2324,17 @@
   }
 
   // ---- seta ao lado de "Criar tarefa": as outras formas de criar
-  const importador = window.criarImportador?.({ raiz, esc, anunciar });
+  const importador = window.criarImportador?.({ raiz, esc, ico, dados: () => dados, modulos, anunciar, normalizar, plural });
+  const exportador = window.criarExportador({
+    raiz, esc, ico, dados: () => dados, modulos, edicao: () => edicao, tarefa, anunciar, avisar, plural, dataValida: (s) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s),
+    filtrando, passaRamo, ordemColunas, todasColunas: colunasDoPainel, corDeGrupo: (g) => g.tom || corGrupo(g).cor,
+    corDoStatus: (t) => modulos.estiloOpcao(modulos.coluna('status') || { id: 'status', tipo: 'status' }, etiquetaStatus(t)),
+  });
+  const fecharOpcoes = (b) => b.closest('.orb-acoes-quadro')?.removeAttribute('open');
   function abrirMenuCriar(gatilho) {
     const html = itemMenu('tarefa', 'Nova tarefa', 'mais')
       + itemMenu('grupo', 'Novo grupo de tarefas', 'grupo')
-      + (importador ? itemMenu('importar', 'Importar planilha (CSV ou XLSX)', 'subir') : '');
+      + (importador ? itemMenu('importar', 'Importar arquivo (Excel ou CSV)', 'subir') : '');
     abrirPop(gatilho, {
       html,
       rotulo: 'Criar',
@@ -2355,6 +2361,7 @@
       + itemMenu('recolher', g.recolhido ? 'Expandir grupo' : 'Recolher grupo', 'seta')
       + (gruposNaTela.size > 1 ? itemMenu('recolher-todos', recolher ? 'Recolher todos os grupos' : 'Expandir todos os grupos', 'seta') : '');
     if (podePlanejar && !virtual) html += itemMenu('adicionar', 'Adicionar tarefa', 'mais');
+    if (!virtual) html += itemMenu('exportar', 'Exportar grupo para Excel', 'exportar');
     if (!virtual && (podePlanejar || !tarefasDo(gid).length)) {
       html += SEP + itemMenu('excluir', unico ? 'Excluir grupo (é o único)' : 'Excluir grupo…', 'lixeira', { desativado: unico, perigo: true });
     }
@@ -2373,6 +2380,7 @@
           render({ foco: `gmenu:${gid}` });
           anunciar(recolher ? 'Todos os grupos recolhidos' : 'Todos os grupos expandidos');
         }
+        else if (op === 'exportar') exportador.abrir({ grupo: gid, voltar: () => porChave(`gmenu:${gid}`)?.focus() });
         else if (op === 'adicionar') { g.recolhido = false; salvar(); render({ foco: `add:${gid}` }); }
       },
     });
@@ -2838,6 +2846,8 @@
         break;
       case 'renomear': editarNome(b, id); break;
       case 'atalhos': edicao.abrirAtalhos(); break;
+      case 'exportar-excel': fecharOpcoes(b); exportador.abrir(); break;
+      case 'importar-arquivo': fecharOpcoes(b); importador?.abrir(); break;
       case 'editar-grupo': editarGrupo(b, id); break;
       case 'recolher': alternarGrupo(id); break;
       case 'status': abrirStatus(b, id, false); break;
@@ -3365,7 +3375,7 @@
       });
     } else if (op === 'duplicar') duplicarEmLote(lista);
     else if (op === 'excluir') excluirEmLote(lista);
-    else if (op === 'exportar') exportarEmLote(lista);
+    else if (op === 'exportar') exportador.abrir({ selecionadas: lista.map((t) => t.id), voltar: () => porChave('lote:exportar')?.focus() });
   }
 
   function statusEmLote(lista, st) {
@@ -3464,29 +3474,6 @@
         return { msg: `${plural(removidas.length, 'tarefa restaurada', 'tarefas restauradas')}` };
       },
     });
-  }
-
-  /** Planilha CSV (separada por ponto e vírgula, como o Excel em português espera). */
-  function exportarEmLote(lista) {
-    // o apóstrofo impede que um texto como "=SOMA(...)" vire fórmula ao abrir na planilha
-    const celula = (v) => `"${String(v ?? '').replace(/^(?=[=+@]|-(?!\d))/, "'").replace(/"/g, '""')}"`;
-    const br = (s) => (s ? s.split('-').reverse().join('/') : '');
-    const colunas = ordemColunas().filter((c) => c.id !== 'eap');
-    // o cronograma sai em duas colunas, como a importação de planilhas espera
-    const cabecalho = ['EAP', 'Tarefa', 'Grupo', ...colunas.flatMap((c) => (c.id === 'crono' ? ['Início', 'Término'] : [c.nome])), 'Atualizações'];
-    const linhas = lista.map((t) => [
-      modulos.eap(t), t.nome, grupo(t.grupo)?.nome,
-      ...colunas.flatMap((c) => (c.id === 'crono' ? [br(t.inicio), br(t.fim)] : [edicao.textoCelula(c, t)])),
-      (t.conversa || []).filter((m) => m.tipo === 'nota' && !m.excluida).length,
-    ]);
-    const csv = '﻿' + [cabecalho, ...linhas].map((l) => l.map(celula).join(';')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${dados.titulo.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'quadro'} - tarefas.csv`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    anunciar(`${plural(lista.length, 'tarefa exportada', 'tarefas exportadas')} em planilha CSV`);
   }
 
   // ---------------------------------------------------------------- largura das colunas

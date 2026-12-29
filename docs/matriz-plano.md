@@ -18,7 +18,7 @@ no servidor, com permissão e coberto por teste.
 | 2 Planejamento | Dias úteis e feriados | Feito | Jornada em horas e calendário por projeto ou tarefa |
 | 2 | Linha de base versionada | Feito | |
 | 2 | Avanço ponderado e data de status | Feito | |
-| 2 | Importação CSV/XLSX | Feito | |
+| 2 | Importação CSV/XLSX e exportação para Excel | Feito | `.xls` antigo não é lido |
 | 2 | Marcos (duração zero) | Feito | |
 | 2 | Medição por critérios configuráveis | Parcial | Os marcos de 0 a 100% são fixos; faltam checklist, quantidade e motivo no retrocesso |
 | 3 Avançado | II, TT, IT, defasagens, CPM, curva S | Feito | Os vínculos são editados no quadro (coluna Depende de e Gantt) |

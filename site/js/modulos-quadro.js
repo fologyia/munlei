@@ -2104,10 +2104,12 @@ window.criarModulosQuadro = function (ctx) {
         op('nome', 'Renomear', 'lapis'),
         op('antes', 'Mover para a esquerda', 'subir'),
         op('depois', 'Mover para a direita', 'descer'),
+        op('exportar', 'Exportar visualização para Excel', 'exportar'),
       ];
     if (a.id !== 'tabela') itens.push(op('excluir', 'Excluir visualização', 'lixeira'));
     menu(b, a.nome, itens, (acao) => {
       if (acao === 'nome') return renomear(b, a);
+      if (acao === 'exportar') { fecharPop(false); return ctx.exportar(); }
       if (acao === 'excluir')
         return remover(() => layout().abas, a, 'Visualização excluída.', () => (ui.visao = 'tabela'));
       deslocar(layout().abas, a, acao === 'antes' ? -1 : 1);
@@ -2318,6 +2320,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   return {
     layout,
+    tipos,
     aba,
     abas,
     ordenar,

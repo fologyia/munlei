@@ -279,6 +279,7 @@ def quadro(request, quadro_id):
         "resumo_arquivos": resumo_arquivos(quadro),
         "eventos_ativos": isinstance(request, ASGIRequest),
         "email_atualizacoes": bool(settings.ORB_EMAIL_ATUALIZACOES),
+        "email_ativo": settings.EMAIL_ATIVO and bool(request.user.email),
         "quadros_equipe": quadros_da_equipe(quadro.equipe),
         "limite_arquivo_mb": settings.LIMITE_ARQUIVO_BYTES // (1024 * 1024),
         "etag": etag_quadro(quadro, pessoas),

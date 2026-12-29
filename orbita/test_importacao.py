@@ -1,5 +1,6 @@
 import json
 from io import BytesIO
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from django.core.exceptions import ValidationError
@@ -79,6 +80,7 @@ class ImportacaoTestes(TestCase):
             Membro.objects.create(equipe=self.equipe, pessoa=pessoa)
         self.quadro = Quadro.objects.create(equipe=self.equipe, documento=quadro_vazio("Q"))
         self.client.force_login(self.dono)
+        self.url = reverse("api_importar", args=[self.quadro.id])
 
     def enviar(self, conteudo, cliente=None, **dados):
         if isinstance(conteudo, str):
@@ -173,3 +175,101 @@ class ImportacaoTestes(TestCase):
         tarefas, _ = self.importar(planilha.replace("04/12/2026;;0;", "04/12/2026;;2;"))
         self.assertNotIn("marco", tarefas["Entrega"])
         self.assertEqual(tarefas["Entrega"]["fim"], "2026-12-07")
+
+    # ------------------------------------------------------------ mapear colunas e tratar as que já existem
+    def enviar_opcoes(self, texto, nome="Lista de obras.csv", confirmar=False, **opcoes):
+        dados = {k: json.dumps(v) if isinstance(v, dict) else v for k, v in opcoes.items()}
+        dados["arquivo"] = SimpleUploadedFile(nome, texto.encode())
+        if confirmar:
+            self.quadro.refresh_from_db()
+            dados |= {"confirmar": "1", "revisao": self.quadro.revisao}
+        resposta = self.client.post(self.url, dados)
+        self.quadro.refresh_from_db()
+        return resposta.status_code, resposta.json()
+
+    def tarefas(self):
+        return self.quadro.documento["tarefas"]
+
+    def test_analise_sugere_tipos_e_destino(self):
+        _, r = self.enviar_opcoes("Tarefa;Custo;Entrega;Setor;Código;Pronto\n" + "\n".join(
+            f"T{i};{i},5;0{i}/03/2027;{'Norte' if i % 2 else 'Sul'};00{i};Sim" for i in range(1, 9)), analisar="1")
+        self.assertEqual(r["tipos"], ["texto", "numero", "prazo", "lista", "texto", "check"])
+        self.assertEqual((r["linhas"], r["novo_grupo"], r["amostras"][1]), ([], "Lista de obras", ["1,5", "2,5", "3,5"]))
+
+    def test_cria_colunas_novas_no_grupo_novo(self):
+        texto = "Tarefa;Custo;Setor\nCorte;47%;Norte\nSolda;12%;Sul\n"
+        novas = {"1": "numero", "2": "lista"}
+        self.assertEqual(self.enviar_opcoes(texto, novas=novas, destino="novo")[1]["totais"]["nova"], 2)
+        self.assertNotIn("layout", self.quadro.documento)  # a prévia não grava
+        status, r = self.enviar_opcoes(texto, novas=novas, destino="novo", chave="auto", confirmar=True)
+        self.assertEqual((status, r["chave"]), (201, "nome"), r)
+        custo, setor = self.quadro.documento["layout"]["colunas"][-2:]
+        self.assertEqual((custo["nome"], custo["unidade"], setor["opcoes"]), ("Custo", "%", ["Norte", "Sul"]))
+        grupo = self.quadro.documento["grupos"][-1]
+        self.assertEqual((grupo["nome"], {t["grupo"] for t in self.tarefas()[-2:]}), ("Lista de obras", {grupo["id"]}))
+        self.assertEqual(self.tarefas()[-2]["campos"][custo["id"]], "47")
+        for ruim in ({"9": "texto"}, {"1": "formula"}, {"0": "texto"}):
+            self.assertEqual(self.enviar_opcoes(texto, novas=ruim)[0], 400)
+
+    def test_pular_atualizar_e_adicionar_pelo_nome(self):
+        gravou, _ = self.enviar_opcoes("Tarefa;Prazo\nCorte;01/03/2027\n", confirmar=True, chave="nome")
+        self.assertEqual(gravou, 201)
+        total, texto = len(self.tarefas()), "Tarefa;Prazo\ncorte;05/03/2027\nPintura;06/03/2027\n"
+        self.assertEqual(self.enviar_opcoes(texto, chave="nome", modo="pular")[1]["totais"], {"nova": 1, "atualizar": 0, "igual": 0, "erro": 0, "pular": 1})
+        self.assertEqual(self.enviar_opcoes(texto, chave="nome", modo="novas")[1]["totais"]["nova"], 2)
+        # destino "novo": a tarefa que já existe é achada em qualquer grupo e continua no dela
+        _, r = self.enviar_opcoes(texto, chave="nome", modo="atualizar", destino="novo", confirmar=True)
+        self.assertEqual((r["totais"]["atualizar"], r["totais"]["nova"], len(self.tarefas())), (1, 1, total + 1))
+        corte = next(t for t in self.tarefas() if t["nome"].lower() == "corte")
+        self.assertEqual((corte["prazo"], corte["grupo"]), ("2027-03-05", self.quadro.documento["grupos"][0]["id"]))
+        self.enviar_opcoes(texto, chave="nome", modo="novas", confirmar=True)
+        self.assertEqual(sum(t["nome"].lower() == "corte" for t in self.tarefas()), 2)
+        _, r = self.enviar_opcoes(texto, chave="nome", modo="atualizar")
+        self.assertIn("2 tarefas do quadro têm este nome", r["linhas"][0]["erros"][0])
+
+    def test_reconhece_por_coluna_do_quadro_e_sem_o_nome(self):
+        texto = "Tarefa;Custo;Lote\nCorte;12,5;A-1\nSolda;30;A-2\n"
+        self.enviar_opcoes(texto, novas={"1": "numero", "2": "texto"}, chave="nome", confirmar=True)
+        custo, lote = (c["id"] for c in self.quadro.documento["layout"]["colunas"][-2:])
+        _, r = self.enviar_opcoes("Custo;Lote\n99;a-1\n5;A-9\n", chave=f"col:{lote}", modo="atualizar", confirmar=True)
+        self.assertEqual((r["totais"]["atualizar"], r["totais"]["erro"]), (1, 1))  # sem nome, a que não existe fica de fora
+        self.assertEqual(next(t for t in self.tarefas() if t["nome"] == "Corte")["campos"][custo], "99")
+        _, r = self.enviar_opcoes("Tarefa;Custo\nOutro nome;99,0\n", chave=f"col:{custo}")
+        self.assertEqual(r["totais"]["atualizar"], 1)
+
+    def test_planilha_exportada_volta_pelo_id_da_tarefa(self):
+        self.enviar_opcoes("EAP;Tarefa;Início;Término;Avanço\n1;Projeto;;;\n1.1;Corte;01/03/2027;05/03/2027;50%\n", chave="eap", confirmar=True)
+        pai, filha = self.tarefas()[-2:]
+        # só a filha saiu no filtro: continua dentro da principal, e a principal não ganha datas próprias
+        exportada = f"EAP;Tarefa;Avanço;ID da tarefa\n1.1;Corte novo;50%;{filha['id']}\n"
+        _, r = self.enviar_opcoes(exportada, confirmar=True, chave="tarefa")
+        self.assertEqual((r["chave"], r["totais"]["atualizar"]), ("tarefa", 1))
+        nova = next(t for t in self.tarefas() if t["id"] == filha["id"])
+        self.assertEqual((nova["nome"], nova["pai"], nova["ref_externa"]), ("Corte novo", pai["id"], "eap:1.1"))
+        inteira = f"EAP;Tarefa;Início;Término;Avanço;ID da tarefa\n1;Projeto;01/03/2027;05/03/2027;50%;{pai['id']}\n1.1;Corte novo;01/03/2027;05/03/2027;50%;{filha['id']}\n"
+        self.assertEqual(self.enviar_opcoes(inteira, chave="tarefa")[1]["totais"]["igual"], 2)
+
+    def test_avanco_que_vem_da_situacao_nao_conta_como_mudanca(self):
+        self.enviar_opcoes("Tarefa;Status\nPronta;Feito\nNova;Não iniciado\n", chave="nome", confirmar=True)
+        r = self.enviar_opcoes("Tarefa;Status;% real\nPronta;Feito;100%\nNova;Não iniciado;0%\n", chave="nome")[1]
+        self.assertEqual(r["totais"]["igual"], 2)
+        r = self.enviar_opcoes("Tarefa;Status;% real\nNova;Em andamento;40%\n", chave="nome", confirmar=True)[1]
+        self.assertEqual((r["totais"]["atualizar"], self.tarefas()[-1]["avanco"]), (1, 40))
+
+    def test_opcoes_invalidas(self):
+        for opcoes in ({"modo": "apagar"}, {"chave": "col:x"}, {"destino": "outro"}):
+            self.assertEqual(self.enviar_opcoes("Tarefa\nA\n", **opcoes)[0], 400, opcoes)
+        self.assertEqual(self.enviar_opcoes("Tarefa\nA\n", destino="grupo:nada")[0], 409)
+
+    def test_copia_por_email_vai_so_para_a_propria_pessoa(self):
+        url, planilha = reverse("api_enviar_planilha", args=[self.quadro.id]), xlsx([["Tarefa"], ["A"]])
+        enviar = lambda conteudo: self.client.post(url, {"arquivo": SimpleUploadedFile("a.xlsx", conteudo), "para": "outra@exemplo.com"})
+        with override_settings(EMAIL_ATIVO=False):
+            self.assertEqual(enviar(planilha).status_code, 503)
+        with override_settings(EMAIL_ATIVO=True), patch("orbita.correio.em_segundo_plano") as envio:
+            self.assertEqual(enviar(b"texto").status_code, 400)
+            self.assertEqual(enviar(planilha).status_code, 202)
+            mensagem = envio.call_args.args[0]
+            self.assertEqual((mensagem.to, mensagem.attachments[0][1]), ([self.dono.email], planilha))
+            self.client.logout()
+            self.assertEqual(enviar(planilha).status_code, 401)

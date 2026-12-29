@@ -35,7 +35,9 @@ def ler_planilha(conteudo, aba=None):
             return ler_xlsx(conteudo, aba)
         except (BadZipFile, ElementTree.ParseError, KeyError, ValueError, IndexError, OverflowError, NotImplementedError, RuntimeError):
             raise ValidationError(ILEGIVEL) from None
-    if conteudo[:4] == b"\xd0\xcf\x11\xe0" or b"\x00" in conteudo[:4096]:
+    if conteudo[:4] == b"\xd0\xcf\x11\xe0":  # .xls do Excel 97-2003, ou .xlsx com senha
+        raise ValidationError("Este arquivo é do formato antigo do Excel (.xls) ou tem senha. No Excel, use Salvar como → Pasta de Trabalho do Excel (.xlsx), sem senha.")
+    if b"\x00" in conteudo[:4096]:
         raise ValidationError(ILEGIVEL)
     try:
         texto = conteudo.decode("utf-8-sig")
