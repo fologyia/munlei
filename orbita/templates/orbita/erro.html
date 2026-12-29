@@ -1,6 +1,6 @@
 {% extends "orbita/base.html" %}
 {% block titulo %}Página indisponível · Órbita{% endblock %}
-{% block corpo %}orb-app--acesso{% endblock %}
+{% block corpo %}orb-app--acesso{% if incorporado %} orb-app--incorporado{% endif %}{% endblock %}
 {% block conteudo %}
 <section class="orb-card orb-card--form">
   <h1>Página indisponível</h1>

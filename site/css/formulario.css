@@ -8,6 +8,8 @@
 .fr-erro { padding: 11px 14px; border-radius: 6px; background: #fdecee; color: #a3232f; font-weight: 600; }
 .fr-form { display: grid; gap: 24px; }
 .fr-pergunta { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.fr-pergunta[hidden], .fr-condicao[hidden] { display: none; }
+.fr-condicao { font-style: italic; }
 .fr-pergunta > label:not(.fr-opcao), .fr-pergunta > legend { padding: 0; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .fr-pergunta > legend { margin-bottom: 7px; }
 .fr-pergunta small { color: #5b5f70; font-size: .87rem; line-height: 1.45; }

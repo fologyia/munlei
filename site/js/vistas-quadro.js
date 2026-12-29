@@ -105,7 +105,7 @@ window.criarVistasQuadro = function (ctx) {
   const quadroAtual = document.querySelector('[data-quadro][data-pessoa]')?.dataset;
   const chaveVisual = id => `orbita:gantt:${quadroAtual?.pessoa}:${quadroAtual?.quadro}:${id}`;
   const visuais = {
-    agrupar: ['grupo','pessoa','status','nenhum'], cor: ['grupo','status'],
+    agrupar: ['quadro','grupo','pessoa','status','nenhum'], cor: ['grupo','status'],
     etiqueta: ['nome','pessoa','status','nenhuma'], setas: [true,false], folgas: [true,false],
   };
   function preferenciasGantt(chave) {
@@ -134,18 +134,23 @@ window.criarVistasQuadro = function (ctx) {
       const fechados = ganttUi.get(chave).fechados;
       if (fechados.has(id)) fechados.delete(id); else fechados.add(id);
     },
-    abrir: (id) => ctx.abrirItem(id),
+    abrir: (id) => (deFora.has(id) ? location.assign(deFora.get(id)) : ctx.abrirItem(id)),
     avisar: ctx.avisar || anunciar,
     mudar: (id, datas, foco) => ctx.mudarDatas(id, datas, foco),
     ligar: (de, para) => ctx.ligarTarefas(ctx.tarefa(de), ctx.tarefa(para)),
   });
-  function gantt(ts, chave = aba().id) {
-    const carteira = ctx.layout().colunas.some(c => c.id === 'nti');
+  const deFora = new Map(); // linha de outro quadro → endereço da tarefa
+  const DE_FORA = 'Esta tarefa é de outro quadro. Clique nela para abrir e mudar as datas lá.';
+  const MUITAS = 400, MAX_SEM_GRUPO = 1000; // um painel pode reunir 20 quadros: acima disto os grupos começam fechados
+  /** `fora`: o que veio dos outros quadros do painel, como em pq.fontes(). Essas linhas são só para leitura. */
+  function gantt(ts, chave = aba().id, fora = []) {
+    const carteira = ctx.layout().colunas.some(c => c.id === 'nti'), varios = aba().tipo === 'painel' && pq.varios();
     const cfg = ganttUi.get(chave) || {
-      base: true, criticas: false, agrupar: carteira ? 'pessoa' : 'grupo', cor: carteira ? 'status' : 'grupo', etiqueta: 'nome',
+      base: true, criticas: false, cor: carteira ? 'status' : 'grupo', etiqueta: 'nome',
       setas: true, folgas: true, fechados: new Set(), ...preferenciasGantt(chave),
     };
     ganttUi.set(chave, cfg);
+    const agrupar = cfg.agrupar && (varios || cfg.agrupar !== 'quadro') ? cfg.agrupar : varios ? 'quadro' : carteira ? 'pessoa' : 'grupo';
     const d = P(), base = (cfg.base && d?.linha_base?.itens) || {}, nos = d?.cpm?.tarefas || {};
     const podeLigar = Boolean(d && ctx.podePlanejar);
     const elo = (t, vs) => {
@@ -169,29 +174,31 @@ window.criarVistasQuadro = function (ctx) {
       }];
     });
     const caminhos = d?.cpm?.caminhos.length;
+    if (!cfg.criticas) linhas.push(...linhasDeFora(fora, cfg));
+    const cheio = varios && linhas.length > MUITAS, sobra = varios && agrupar === 'nenhum' ? Math.max(0, linhas.length - MAX_SEM_GRUPO) : 0;
     const grupos = new Map();
     const inserir = (valor, nome) => {
-      const id = cfg.agrupar + '-' + valor;
-      grupos.set(valor, { id, nome, aberto: !cfg.fechados.has(id), linhas: [] });
+      const id = `${cheio ? 'cheio-' : ''}${agrupar}-${valor}`; // cheio: a lista guarda os que a pessoa abriu, e não os que fechou
+      grupos.set(valor, { id, nome, aberto: cfg.fechados.has(id) === cheio, linhas: [] });
     };
-    if (cfg.agrupar === 'grupo') dados().grupos.forEach(g => inserir(g.id, g.nome));
-    for (const l of linhas) {
-      const valor = l[cfg.agrupar] || '';
+    if (agrupar === 'grupo') dados().grupos.forEach(g => inserir(g.id, g.nome));
+    for (const l of sobra ? linhas.slice(0, MAX_SEM_GRUPO) : linhas) {
+      const valor = l[agrupar] || '';
       if (!grupos.has(valor)) {
-        const nome = cfg.agrupar === 'pessoa' ? ctx.pessoa(valor)?.nome || 'Sem responsável'
-          : cfg.agrupar === 'status' ? ST[valor].rotulo : '';
+        const nome = agrupar === 'pessoa' ? ctx.pessoa(valor)?.nome || 'Sem responsável'
+          : agrupar === 'quadro' ? l.titulo || dados().titulo : agrupar === 'nenhum' ? '' : agrupar === 'status' ? ST[valor]?.rotulo || l.detalhe : l.nomeGrupo;
         inserir(valor, nome);
       }
       const grupo = grupos.get(valor);
-      grupo.cor = cfg.agrupar === 'status' ? ST[valor].cor : cfg.agrupar === 'grupo' ? ctx.corDoGrupo(l) : '#0073ea';
+      grupo.cor = agrupar === 'status' ? ST[valor]?.cor || l.corStatus : agrupar === 'grupo' ? l.corGrupo || ctx.corDoGrupo(l) : '#0073ea';
       grupo.linhas.push(l);
     }
     const selecionar = (campo, nome, valores) => `<label>${nome}<select data-g-config="${campo}" data-k="gantt-${campo}:${esc(chave)}">
-      ${Object.entries(valores).map(([id, texto]) => `<option value="${id}"${id === cfg[campo] ? ' selected' : ''}>${texto}</option>`).join('')}</select></label>`;
+      ${Object.entries(valores).map(([id, texto]) => `<option value="${id}"${id === (campo === 'agrupar' ? agrupar : cfg[campo]) ? ' selected' : ''}>${texto}</option>`).join('')}</select></label>`;
     const marcar = (campo, nome) => `<label><input type="checkbox" data-g-config="${campo}" data-k="gantt-${campo}:${esc(chave)}"${cfg[campo] ? ' checked' : ''}>${nome}</label>`;
     return linhaDoTempo.html(chave, {
       grupos: [...grupos.values()].filter(g => g.linhas.length), ligar: podeLigar, setasVisiveis: cfg.setas, folgas: cfg.folgas,
-      ajustes: `${selecionar('agrupar', 'Agrupar por', { grupo: 'Grupo', pessoa: 'Responsável', status: 'Status', nenhum: 'Sem grupos' })}
+      ajustes: `${selecionar('agrupar', 'Agrupar por', { ...(varios ? { quadro: 'Quadro' } : {}), grupo: 'Grupo', pessoa: 'Responsável', status: 'Status', nenhum: 'Sem grupos' })}
         ${selecionar('cor', 'Colorir por', { grupo: 'Grupo', status: 'Status' })}
         ${selecionar('etiqueta', 'Etiquetar por', { nome: 'Tarefa', pessoa: 'Responsável', status: 'Status', nenhuma: 'Sem etiqueta' })}
         ${marcar('abertas', 'Só abertas')}${marcar('setas', 'Vínculos')}${marcar('folgas', 'Dias não úteis')}`,
@@ -201,7 +208,27 @@ window.criarVistasQuadro = function (ctx) {
       info: (plano.disponivel ? `<button type="button" class="qc-chip" data-mod="feriados" data-k="gantt-feriados" aria-haspopup="dialog" aria-expanded="false"${d ? '' : ' disabled'}><i class="qg-e-feriado" aria-hidden="true"></i>Feriados${d?.feriados.length ? ` (${d.feriados.length})` : ''}</button>` : '') +
         (d?.cpm?.fim ? `<span class="qg-info">Término calculado <strong>${dataBR(d.cpm.fim)}</strong> · ${caminhos} caminho${caminhos === 1 ? '' : 's'} crítico${caminhos === 1 ? '' : 's'}</span>` : '') +
         (d?.cpm?.erro ? `<span class="qg-info is-erro" role="alert">${esc(d.cpm.erro)}</span>` : ''),
+      nota: (varios ? ' As tarefas dos outros quadros são só para leitura: clique para abrir. Vínculos, linha de base e caminho crítico valem para este quadro.' : '') +
+        (sobra ? ` Mostrando ${MAX_SEM_GRUPO.toLocaleString('pt-BR')} de ${linhas.length.toLocaleString('pt-BR')} tarefas; agrupe por quadro para ver todas.` : ''),
       legenda: `<span><i style="background:var(--s-working)"></i>Atual (preenchimento = avanço)</span>${cfg.base && d?.linha_base ? '<span><i class="qg-e-base"></i>Linha de base</span>' : ''}<span><i class="qg-e-critica"></i>Caminho crítico</span>${linhas.some((l) => l.marco) ? '<span><i class="qg-e-marco"></i>Marco</span>' : ''}${d?.feriados.length ? '<span><i class="qg-e-feriado"></i>Feriado</span>' : ''}<span><i class="qg-e-hoje"></i>Hoje</span>`,
+    });
+  }
+  /** As linhas do Gantt para as tarefas dos outros quadros. */
+  function linhasDeFora(fora, cfg) {
+    const porRotulo = new Map(Object.entries(ST).map(([id, s]) => [ctx.normalizar(s.rotulo), id]));
+    const cores = new Map(fora.map(({ f }) => [f, new Map(f.grupos.map((g) => [g.id, g]))]));
+    return fora.flatMap(({ t, nome, cor, f }) => {
+      const inicio = t.inicio || t.prazo, pacote = f.pais.has(t.id), id = `${f.id}:${t.id}`;
+      if (cfg.abertas && encerrada(t) || !inicio && (encerrada(t) || pacote)) return [];
+      const g = cores.get(f).get(t.grupo), corGrupo = ctx.corDeGrupo(g), pessoa = ctx.pessoa(t.pessoa)?.nome || 'Sem responsável';
+      const url = pq.enderecoDe(f, t);
+      deFora.set(id, url);
+      return [{
+        quadro: f.id, titulo: f.titulo, grupo: `${f.id}:${t.grupo}`, nomeGrupo: `${g?.nome || 'Grupo'} · ${f.titulo}`, corGrupo, pessoa: t.pessoa || '',
+        status: porRotulo.get(ctx.normalizar(nome)) || `fora:${ctx.normalizar(nome)}`, corStatus: cor, etiqueta: { nome: t.nome, pessoa, status: nome, nenhuma: '' }[cfg.etiqueta],
+        id, url, nome: t.nome, inicio, fim: t.fim || t.prazo, soPrazo: !t.inicio, cor: cfg.cor === 'grupo' ? corGrupo : cor, detalhe: `${nome}, ${f.titulo}`,
+        avanco: pq.avancoFora(f, t), marco: t.marco && !pacote, pacote, fixo: DE_FORA, riscado: t.status === 'cancelado', critica: false, vinculos: [],
+      }];
     });
   }
   /* ------------------------------------------------------------ curva S */
@@ -442,7 +469,8 @@ window.criarVistasQuadro = function (ctx) {
         escolher('Cor', 'cor', [['status', 'Status'], ['grupo', 'Grupo']], porGrupo ? 'grupo' : 'status'),
     });
   }
-  function galeria(ts) {
+  const contaArquivos = (n) => `${n} arquivo${n === 1 ? '' : 's'}`;
+  function galeria(ts, fora = []) {
     const links = ts.flatMap((t) =>
       (t.referencias || []).map(
         (r, i) =>
@@ -454,10 +482,15 @@ window.criarVistasQuadro = function (ctx) {
         const n = arquivos.rotulo(t.id, t.nome).quantidade;
         if (n)
           links.push(
-            `<button data-mod="enviados" data-tarefa="${esc(t.id)}"><i>▤</i><span><strong>${n} arquivo${n === 1 ? '' : 's'}</strong><small>${esc(t.nome)}</small></span></button>`,
+            `<button data-mod="enviados" data-tarefa="${esc(t.id)}"><i>▤</i><span><strong>${contaArquivos(n)}</strong><small>${esc(t.nome)}</small></span></button>`,
           );
       }
-    const biblioteca = document.querySelector('[data-biblioteca]');
+    // os dos outros quadros abrem na tarefa, onde a pessoa vê, baixa e envia
+    for (const { t, f } of fora) {
+      const n = f.arquivos[t.id], nomes = [...(n ? [contaArquivos(n)] : []), ...(f.anexos[t.id] || [])];
+      links.push(...nomes.map((nome) => `<a href="${esc(pq.enderecoDe(f, t, 'arquivos'))}"><i aria-hidden="true">▤</i><span><strong>${esc(nome)}</strong><small>${esc(`${t.nome} · ${f.titulo}`)}</small></span></a>`));
+    }
+    const biblioteca = document.querySelector('a[data-biblioteca]');
     return `<div class="qm-galeria">${links.join('') || '<p class="qm-vazio">Os anexos das tarefas aparecem aqui.</p>'}</div>${biblioteca ? `<a class="qd-link" href="${esc(biblioteca.getAttribute('href').split('?')[0])}">Abrir biblioteca do quadro</a>` : ''}`;
   }
   let panoramaAberto = true;
@@ -492,13 +525,13 @@ window.criarVistasQuadro = function (ctx) {
 
   function widget(w, ts, config, fontes) {
     if (w.status) ts = ts.filter((t) => ctx.etiquetaStatus(t) === w.status);
-    // com outros quadros no painel, as contagens somam todos; Gantt e galeria continuam só com este
-    const itens = pq.tarefasDe(fontes, w), todas = itens.map((x) => x.t);
+    // com outros quadros no painel, todas as ferramentas somam os escolhidos
+    const itens = pq.tarefasDe(fontes, w), todas = itens.map((x) => x.t), fora = itens.filter((x) => x.f.url);
     const contagem = ['total', 'andamento', 'feito', 'parado', 'numero'].includes(w.tipo);
     let conteudo;
     if (w.tipo === 'numero') {
       const n = pq.numero(fontes, w);
-      const nota = n && fontes.length > 1 ? ` · ${n.usados} de ${fontes.length} quadros${n.outraUnidade ? ' (há outra unidade)' : ''}` : '';
+      const nota = n && fontes.length > 1 ? ` · ${n.usados} de ${fontes.length} quadros${n.outraUnidade ? ' (há outra unidade)' : ''}${n.falhou ? ' · há fórmula que só calcula no próprio quadro' : ''}` : '';
       conteudo = n
         ? `<div class="qm-contagem">${esc(pq.formatar(n.modelo, Number.isInteger(n.modelo.casas) ? n.total : Math.round(n.total * 100) / 100))}</div><small>${esc(n.modelo.nome + nota)}</small>`
         : '<p class="qm-vazio">Adicione uma coluna de números para calcular a soma.</p>';
@@ -513,8 +546,8 @@ window.criarVistasQuadro = function (ctx) {
         ? Math.round((100 * todas.filter((t) => t.status === 'feito').length) / escopo)
         : 0;
       conteudo = `<div class="qm-progresso"><strong>${pct}% concluído</strong><progress max="100" value="${pct}"></progress></div>`;
-    } else if (w.tipo === 'gantt') conteudo = gantt(ts, w.id);
-    else if (w.tipo === 'galeria') conteudo = galeria(ts);
+    } else if (w.tipo === 'gantt') conteudo = gantt(ts, w.id, fora);
+    else if (w.tipo === 'galeria') conteudo = galeria(ts, fora);
     else conteudo = barras(todas, w.tipo);
     return `<section class="qm-widget ${contagem ? 'qm-curto' : ''}" ${config ? `data-arrastar="widget" data-chave="${esc(w.id)}"` : ''}><header ${config ? 'draggable="true"' : ''}><h4>${esc(w.nome)}</h4>${config ? `<button data-mod="widget" data-id="${esc(w.id)}" aria-label="Opções de ${esc(w.nome)}">···</button>` : ''}</header><div class="qm-conteudo-widget">${conteudo}</div></section>`;
   }

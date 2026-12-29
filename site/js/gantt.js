@@ -6,7 +6,7 @@
           mudar(id, { inicio, fim } ou { prazo }, foco), ligar(origem, destino), recolher(grupo) }
     Linha: { id, nome, inicio, fim (vazios: a linha fica livre para desenhar o período), cor, detalhe, avanco, marco, pacote,
              fixo (motivo), soPrazo, riscado, critica, folga, base: { inicio, fim }, vinculos: [{ id, conflito }],
-             depois (HTML pronto, ao lado do nome) } */
+             depois (HTML pronto, ao lado do nome), url (tarefa de outro quadro: só leitura, abre por este endereço) } */
 window.criarGantt = function (op) {
   'use strict';
   const { raiz, esc } = op;
@@ -86,7 +86,7 @@ window.criarGantt = function (op) {
       return `${abrir}<p class="qg-vazio">${semData ? 'Nenhuma tarefa tem data. Ligue “Sem data” para definir as datas aqui mesmo.' : esc(vazio)}</p></div>`;
 
     const x = (dia) => (100 * D.entre(primeiro, dia)) / n, larg = (i, f) => (100 * (D.entre(i, f) + 1)) / n;
-    const nomeDe = (l) => `<button type="button" class="qm-tarefa" title="${esc(l.nome)}" data-g-abrir="${esc(l.id)}">${esc(l.nome)}</button>`;
+    const nomeDe = (l) => l.url ? `<a class="qm-tarefa" title="${esc(l.nome)}" href="${esc(l.url)}">${esc(l.nome)}</a>` : `<button type="button" class="qm-tarefa" title="${esc(l.nome)}" data-g-abrir="${esc(l.id)}">${esc(l.nome)}</button>`;
     function linha(l) {
       const id = esc(l.id), alvo = `data-g-abrir="${id}" data-barra="${id}" data-k="gantt:${id}"`, critica = l.critica ? ' is-critica' : '';
       const folga = l.folga == null ? '' : ` · folga ${l.folga} d`, fala = l.critica ? ', no caminho crítico' : '';
@@ -96,12 +96,12 @@ window.criarGantt = function (op) {
         : `<button type="button" class="qm-g-barra${l.pacote ? ' is-pacote' : ''}${l.fixo ? ' is-fixa' : ''}${l.riscado ? ' is-cancelada' : ''}${critica}" ${alvo} style="left:${x(l.inicio)}%;width:${larg(l.inicio, l.fim)}%;--cor:${l.cor}"
             title="${esc(l.nome)} · ${esc(D.periodo(l.inicio, l.fim))} · ${esc(l.detalhe)}${folga}${l.critica ? ' · crítica' : ''}" aria-label="${esc(l.nome)}, ${esc(l.detalhe)}, de ${dataBR(l.inicio)} a ${dataBR(l.fim)}${fala}">
             <span class="qm-g-avanco" style="width:${l.avanco ?? 0}%"></span><span class="qm-g-rotulo">${esc(l.etiqueta ?? l.nome)}</span>${l.fixo ? '' : '<i class="qm-g-alca is-inicio" data-alca="inicio" aria-hidden="true"></i><i class="qm-g-alca is-fim" data-alca="fim" aria-hidden="true"></i>'}</button>`;
-      const ponto = ligar ? `<i class="qm-g-ponto" data-ligar="${id}" style="left:${x(l.fim) + larg(l.fim, l.fim) / (l.marco ? 2 : 1)}%" title="Arraste até outra tarefa para vincular" aria-hidden="true"></i>` : '';
+      const ponto = ligar && !l.url ? `<i class="qm-g-ponto" data-ligar="${id}" style="left:${x(l.fim) + larg(l.fim, l.fim) / (l.marco ? 2 : 1)}%" title="Arraste até outra tarefa para vincular" aria-hidden="true"></i>` : '';
       const base = l.base ? `<span class="qm-g-base" style="left:${x(l.base.inicio)}%;width:${larg(l.base.inicio, l.base.fim)}%" title="Linha de base: ${esc(D.periodo(l.base.inicio, l.base.fim))}"></span><span class="sr-only">Linha de base de ${dataBR(l.base.inicio)} a ${dataBR(l.base.fim)}.</span>` : '';
       const atraso = l.base && !l.soPrazo && l.fim > l.base.fim ? `<small class="qm-g-atraso" title="Término depois da linha de base">+${D.entre(l.base.fim, l.fim)} d</small>` : '';
       return `<div class="qm-g-linha" data-tarefa="${id}"><div class="qm-g-nome">${nomeDe(l)}<small class="qg-datas" title="${dataBR(l.inicio)} – ${dataBR(l.fim)}">${l.inicio === l.fim ? D.curto(l.fim) : D.curto(l.inicio) + ' – ' + D.curto(l.fim)}</small>${l.critica ? '<span class="qm-g-critica">Crítica</span>' : ''}${atraso}${l.depois || ''}</div><div class="qm-g-trilho">${base}${barraDela}${ponto}</div></div>`;
     }
-    const solta = (l) => `<div class="qm-g-linha is-solta" data-tarefa="${esc(l.id)}"><div class="qm-g-nome">${nomeDe(l)}${l.depois || ''}</div><div class="qm-g-trilho" data-desenhar="${esc(l.id)}"><span class="qm-g-dica">Clique no dia ou arraste para definir o período</span></div></div>`;
+    const solta = (l) => `<div class="qm-g-linha is-solta" data-tarefa="${esc(l.id)}"><div class="qm-g-nome">${nomeDe(l)}${l.depois || ''}</div>${l.url ? '<div class="qm-g-trilho"></div>' : `<div class="qm-g-trilho" data-desenhar="${esc(l.id)}"><span class="qm-g-dica">Clique no dia ou arraste para definir o período</span></div>`}</div>`;
     function cabecalho(g, comData) {
       const pontas = comData.flatMap((l) => [l.inicio, l.fim]).sort();
       const dias = pontas.length && D.entre(pontas[0], pontas.at(-1)) + 1;
@@ -262,7 +262,7 @@ window.criarGantt = function (op) {
         const x1 = p.left + p.width / 2 - base.left, y1 = p.top + p.height / 2 - base.top;
         a.fio.firstElementChild.setAttribute('d', `M${x1} ${y1} L${a.x - base.left} ${a.y - base.top}`);
         const linha = document.elementsFromPoint(a.x, a.y).find((el) => el.matches('.qm-g-linha[data-tarefa]') && a.area.contains(el));
-        const destino = linha && linha !== a.linha ? a.e.linhas.get(linha.dataset.tarefa) : null;
+        const outra = linha && linha !== a.linha ? a.e.linhas.get(linha.dataset.tarefa) : null, destino = outra?.url ? null : outra;
         if (a.destino !== destino) {
           a.area.querySelector('.qm-g-linha.is-alvo')?.classList.remove('is-alvo');
           if (destino) linha.classList.add('is-alvo');

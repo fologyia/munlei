@@ -59,7 +59,7 @@ window.criarPainelQuadros = function (ctx) {
       const q = remoto[id];
       if (!q) continue;
       const e = etiquetasDe(q);
-      lista.push({ id, titulo: q.titulo, url: q.url, colunas: q.colunas, tarefas: q.tarefas.map((t) => ({ t, nome: e.nome(t), cor: e.cor(t) })).filter((x) => passaFora(x.t, x.nome)) });
+      lista.push({ id, titulo: q.titulo, url: q.url, colunas: q.colunas, grupos: q.grupos, pais: new Set(q.tarefas.map((t) => t.pai).filter(Boolean)), avancos: q.avancos, arquivos: q.arquivos, anexos: q.anexos, tarefas: q.tarefas.map((t) => ({ t, nome: e.nome(t), cor: e.cor(t) })).filter((x) => passaFora(x.t, x.nome)) });
     }
     return lista;
   }
@@ -73,10 +73,48 @@ window.criarPainelQuadros = function (ctx) {
     }
     return [...mapa.values()].sort((a, b) => b.n - a.n);
   }
+  // ---------------------------------------------------------------- valores das tarefas de outro quadro
+  const F = window.orbitaFormulas, SO_LA = 'Esta coluna só é calculada no próprio quadro.';
+  const enderecoDe = (f, t, onde = 'campos') => `${f.url}?tarefa=${encodeURIComponent(t.id)}&aba=${onde}`;
+  /** Quem tem subitens traz a conta pronta do servidor; a mesma regra do quadro dela. */
+  const avancoFora = (f, t) => f.avancos[t.id] ?? (f.pais.has(t.id) ? null : ctx.fora.numero({ id: 'avanco', tipo: 'avanco' }, t));
+  const dia = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(d || '') ? { data: d } : null);
+  function valorFora(f, id, t, caminho) {
+    if (id === 'nome') return t.nome;
+    if (id === 'grupo') return f.grupos.find((g) => g.id === t.grupo)?.nome || null;
+    const c = f.colunas.find((x) => x.id === id);
+    if (!c) throw new F.ErroFormula('A fórmula usa uma coluna que não existe mais.');
+    const v = ctx.fora.valor(c, t);
+    switch (c.tipo) {
+      case 'avanco': return avancoFora(f, t);
+      case 'arquivos': return (f.arquivos[t.id] || 0) + (f.anexos[t.id]?.length || 0);
+      case 'prazo': case 'semana': case 'conclusao': return dia(v);
+      case 'crono': { const [inicio, fim] = v.split('/'); return dia(inicio) ? { inicio, fim: dia(fim) ? fim : inicio } : null; }
+      case 'check': return Boolean(v);
+      case 'formula': {
+        if (caminho.includes(id)) throw new F.ErroFormula('A fórmula depende dela mesma.');
+        const r = contaFora(f, c, t, [...caminho, id]);
+        if (r.erro) throw new F.ErroFormula(r.erro);
+        return r.v;
+      }
+      default:
+        // vínculos, folga, horas apontadas e espelhos dependem do quadro inteiro, que não vem para cá
+        if (!ctx.fora.tem(c)) throw new F.ErroFormula(SO_LA);
+        return ctx.fora.numero(c, t) ?? (ctx.fora.texto(c, t) || null);
+    }
+  }
+  const contaFora = (f, c, t, caminho = [c.id]) => ctx.calcular(c, t, caminho, (id) => valorFora(f, id, t, caminho));
+  function numeroFora(f, c, t) {
+    if (c.tipo !== 'formula') return Number(t.campos?.[c.id]) || 0;
+    const { v, erro } = contaFora(f, c, t);
+    if (erro === SO_LA) f.falhou = true;
+    return typeof v === 'number' ? v : 0;
+  }
+
   /** Soma pelo nome da coluna: a escolhida aqui e as de mesmo nome nos outros quadros. */
   function numero(fs, w) {
-    const numerica = (c) => c.tipo === 'numero', propria = ctx.layout().colunas;
-    const modelo = propria.find((c) => c.id === w.coluna && (numerica(c) || c.tipo === 'formula')) || propria.find(numerica) || fs.flatMap((f) => f.colunas).find(numerica);
+    const numerica = (c) => c.tipo === 'numero' || c.tipo === 'formula', simples = (c) => c.tipo === 'numero', propria = ctx.layout().colunas;
+    const modelo = propria.find((c) => c.id === w.coluna && numerica(c)) || propria.find(simples) || fs.flatMap((f) => f.colunas).find(simples);
     if (!modelo) return null;
     let total = 0, usados = 0, outraUnidade = false;
     for (const f of fs) {
@@ -84,9 +122,9 @@ window.criarPainelQuadros = function (ctx) {
       if (!c) continue;
       if ((c.unidade || '') !== (modelo.unidade || '')) { outraUnidade = true; continue; }
       usados++;
-      for (const { t } of tarefasDe([f], w)) total += (f.url ? Number(t.campos?.[c.id]) : ctx.numeroDe(c, t)) || 0;
+      for (const { t } of tarefasDe([f], w)) total += (f.url ? numeroFora(f, c, t) : ctx.numeroDe(c, t)) || 0;
     }
-    return { modelo, total, usados, outraUnidade };
+    return { modelo, total, usados, outraUnidade, falhou: fs.some((f) => f.falhou) };
   }
   const abertaE = (t, hoje) => !['feito', 'cancelado'].includes(t.status) && !!t.prazo && t.prazo < hoje;
   const nomeDono = (t) => (t.pessoas?.length ? t.pessoas : [t.pessoa]).filter(Boolean).map((id) => ctx.pessoa(id)?.nome).filter(Boolean).join(', ') || 'Sem responsável';
@@ -96,7 +134,7 @@ window.criarPainelQuadros = function (ctx) {
     const muitos = varios();
     return `<ul class="pq-atrasadas">${lista.slice(0, MAX_LISTA).map(({ t, f }) => {
       const dias = Math.round((new Date(hoje + 'T12:00') - new Date(t.prazo + 'T12:00')) / 864e5);
-      const nome = f.url ? `<a href="${esc(f.url)}?tarefa=${encodeURIComponent(t.id)}&aba=campos">${esc(t.nome)}</a>` : `<button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}" data-k="atrasada:${esc(t.id)}">${esc(t.nome)}</button>`;
+      const nome = f.url ? `<a href="${esc(enderecoDe(f, t))}">${esc(t.nome)}</a>` : `<button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}" data-k="atrasada:${esc(t.id)}">${esc(t.nome)}</button>`;
       return `<li><span>${nome}<small>${esc([muitos ? f.titulo : '', nomeDono(t)].filter(Boolean).join(' · '))}</small></span><b>${dias} ${dias === 1 ? 'dia' : 'dias'}</b></li>`;
     }).join('')}</ul>${lista.length > MAX_LISTA ? `<p class="qm-nota">E mais ${lista.length - MAX_LISTA}.</p>` : ''}`;
   }
@@ -140,5 +178,5 @@ window.criarPainelQuadros = function (ctx) {
       ctx.concluir(b.dataset.k);
     };
   }
-  return { disponivel, varios, fontes, tarefasDe, porStatus, numero, atrasadas, tabela, origem, escolher, conferir, formatar: X.formatarNumero };
+  return { disponivel, varios, enderecoDe, avancoFora, fontes, tarefasDe, porStatus, numero, atrasadas, tabela, origem, escolher, conferir, formatar: X.formatarNumero };
 };

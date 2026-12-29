@@ -120,6 +120,10 @@
 }
 .orb-app--acesso .orb-card--form h1 { color:#323338; font-weight:600; letter-spacing:-.01em; }
 .orb-app--acesso .orb-card--form :is(.orb-botao,input) { border-radius:4px; }
+/* dentro da página de outro site: sem topo, e o fundo é o de lá */
+.orb-app--incorporado { background:transparent; }
+.orb-app--incorporado .orb-conteudo { align-content:start; min-height:0; padding-block:4px; }
+.orb-app--incorporado .orb-card--form { border-radius:8px; box-shadow:none; }
 .orb-lista li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .orb-lista li + li { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--orb-linha-fina, var(--orb-line)); }
 .orb-form, .orb-form p { display: grid; gap: 6px; }

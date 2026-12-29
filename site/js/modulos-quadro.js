@@ -307,6 +307,8 @@ window.criarModulosQuadro = function (ctx) {
     quadros,
     avisar,
     numeroDe: (...args) => numeroDe(...args),
+    calcular: (...args) => resultado(...args),
+    get fora() { return conexoes.fora; }, // as conexões nascem depois das visualizações
     nomeStatus: (c, id) => textoValor(c, id) || id,
     corStatus: (c, id) => cfg.estiloOpcao(c, id).cor,
     filtroAtual: () => regras.atual(),
@@ -723,7 +725,7 @@ window.criarModulosQuadro = function (ctx) {
     }
   }
   /** { v } ou { erro }. As fórmulas antigas ("idA + idB") continuam pedindo as duas colunas preenchidas. */
-  function resultado(c, t, caminho = [c.id]) {
+  function resultado(c, t, caminho = [c.id], ler = (id) => valorNaFormula(id, t, caminho)) {
     const fonte = c.formula || '';
     if (!fonte) return { v: null };
     if (!fonte.startsWith('=')) {
@@ -736,7 +738,7 @@ window.criarModulosQuadro = function (ctx) {
     const arvore = arvoreDaFormula(fonte);
     if (arvore.erro) return { erro: arvore.erro };
     const feriado = (dia) => (plano.estado.dados?.feriados || []).some((f) => f.inicio <= dia && dia <= f.fim);
-    return F.calcular(arvore, { valor: (id) => valorNaFormula(id, t, caminho), hoje: ctx.hoje(), feriado });
+    return F.calcular(arvore, { valor: ler, hoje: ctx.hoje(), feriado });
   }
   const textoResultado = (c, r) => (r.erro || r.v == null ? '' : typeof r.v === 'number' ? X.formatarNumero(c, r.v) : F.texto(r.v));
   /** Número da célula, para somar e ordenar; null quando está vazia ou não é número. */
@@ -1504,6 +1506,14 @@ window.criarModulosQuadro = function (ctx) {
     const cols = [...layout().colunas, ...(ctx.colunasPlano?.() || [])];
     const ocultas = new Set(a.ocultas ?? cols.filter((c) => c.oculta).map((c) => c.id));
     return cols.filter((c) => ocultas.has(c.id)).length;
+  }
+  /** A busca acha o que a pessoa vê na célula: rótulos, datas em português e resultados de fórmulas. */
+  const TOTALIZA = ['formula', 'reflexo', 'numero'];
+  const achaNaTela = (t, acha) => layout().colunas.some((c) => acha(ctx.edicao().textoCelula(c, t)) || (TOTALIZA.includes(c.tipo) && acha(formatada(c, t))));
+  function formatada(c, t) {
+    if (c.tipo === 'formula') return textoResultado(c, resultado(c, t));
+    const n = numeroDe(c, t);
+    return n == null ? '' : X.formatarNumero(c, n);
   }
   /** Valor em texto simples, para copiar, exportar e saber se a célula está vazia. */
   function textoCelula(c, t) {
@@ -2325,7 +2335,7 @@ window.criarModulosQuadro = function (ctx) {
     folhasDe,
     resumo,
     ajustes,
-    textoCelula,
+    textoCelula, achaNaTela,
     linkValido, tagsDe, segunda, coluna, numeroDe,
     ligadoDe,
     quadros: quadros.map((q) => [q.id, q.documento__titulo]),

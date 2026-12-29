@@ -28,7 +28,7 @@ no servidor, com permissão e coberto por teste.
 | 4 | Pendências, interfaces e engenharia externa | Falta | Módulo novo, vinculado a tarefas |
 | 4 | Permissões específicas | Feito | Dono, administrador, planejador, membro, leitor e convidado; quadro privado com lista de acesso |
 | 5 Gestão | Painéis, avisos e automações | Parcial | Relatório exportável com data de referência; pesos de carteira |
-| 5 | Desempenho | Parcial | Quadro com 1.000 tarefas e 20 colunas abre em cerca de 4 s e redesenha em 1,2 s (medido em 28/12/2026, sem produção); faltam 100 projetos e desenhar só as linhas visíveis |
+| 5 | Desempenho | Parcial | Só as linhas e os cartões à vista são montados por inteiro. Quadro com 1.000 tarefas: 0,4 s para abrir e 0,15 s para redesenhar, contra 4,1 s e 1,1 s antes (medido em 28/12/2026, sem produção); faltam 100 projetos e o Gantt com 1.000 tarefas (0,55 s) |
 
 ## Além do plano: a gestão que era feita em planilha
 
@@ -58,9 +58,9 @@ no servidor, com permissão e coberto por teste.
 
 | Requisito | Estado | O que falta |
 |---|---|---|
-| Painel com vários quadros | Feito | Gantt e galeria do painel ainda leem só o quadro aberto |
+| Painel com vários quadros | Feito | No Gantt, as tarefas dos outros quadros são só para leitura; vínculos, linha de base e caminho crítico valem para o quadro aberto |
 | Conectar tarefas e espelhar colunas | Feito | O espelho é só para leitura |
-| Fórmulas com condições, datas e textos | Feito | O resultado não entra na busca nem nos relatórios |
+| Fórmulas com condições, datas e textos | Feito | O resultado entra na busca do quadro e nos painéis; a busca do topo não o enxerga |
 | Conversas: responder, editar, reagir e fixar | Feito | Formatação por marcas, sem tabelas nem imagens no texto |
 | Colunas de contato, valor, tempo, votação e botão | Feito | |
 | Tarefas atribuídas a mim | Feito | Visualização com a regra “Eu”; cada pessoa vê as próprias tarefas |
@@ -73,7 +73,7 @@ no servidor, com permissão e coberto por teste.
 | Datas que andam com a predecessora (flexível ou restrito) | Feito | Desligado por padrão, escolhido por quadro; Desfazer no flexível não traz de volta as que andaram |
 | Convidado, leitor e quadro privado | Feito | Por coluna, só a edição é restrita; sem acesso por tarefa |
 | E-mail de saída e recuperação de senha | Feito | Depende de um servidor SMTP no `.env` |
-| Formulário com campos, link público e anexos | Feito | Sem perguntas condicionais e sem incorporar em outro site |
+| Formulário com campos, link público e anexos | Feito | Com perguntas condicionais e código para incorporar em outro site; sem páginas nem cores próprias |
 | Integrações, API pública e webhooks | Falta | |
 
 ## Testes de aceite (seção 15)
@@ -107,7 +107,8 @@ no servidor, com permissão e coberto por teste.
 ## Riscos
 
 - **Quadro em um único documento JSON, com limite de 2 MB.** Serve para o uso atual;
-  1.000 tarefas com muito histórico podem chegar ao limite. Medir antes de mudar.
+  1.000 tarefas com muito histórico podem chegar ao limite. Medido em 28/12/2026: uma
+  carteira com 1.000 tarefas, sem conversas, ocupa cerca de 242 KB.
 - **Novos valores de status** atingem métricas, avisos, Kanban e importação. As regras
   usam as categorias de `orbita/status.py`. Voltar a uma versão anterior a elas exige
   antes trocar os status novos, que ela não reconhece.

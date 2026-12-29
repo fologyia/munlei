@@ -66,7 +66,14 @@ window.criarGesto = function (raiz, acoes) {
     soltar(x, valeu);
   }
   function ativar() {
-    if (comecar(a) === false) { clearTimeout(a.espera); a = null; return; }
+    if (comecar(a) === false) {
+      clearTimeout(a.espera);
+      a = null;
+      // quem tentou arrastar já leu o motivo: soltar não pode também abrir a tarefa
+      engolir = true;
+      for (const fim of ['pointerup', 'pointercancel']) window.addEventListener(fim, () => setTimeout(() => { engolir = false; }, 0), { once: true });
+      return;
+    }
     a.ativo = true;
     a.rotulo = document.createElement('div');
     a.rotulo.className = 'qc-rotulo';

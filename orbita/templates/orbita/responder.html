@@ -1,7 +1,7 @@
 {% extends "orbita/base.html" %}
 {% load estaticos %}
 {% block titulo %}{{ config.titulo }}{% endblock %}
-{% block corpo %}orb-app--acesso fr-pagina{% endblock %}
+{% block corpo %}orb-app--acesso fr-pagina{% if incorporado %} orb-app--incorporado{% endif %}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% estatico 'css/formulario.css' %}">{% endblock %}
 {% block scripts %}<script src="{% estatico 'js/responder.js' %}" defer></script>{% endblock %}
 {% block conteudo %}
@@ -14,11 +14,12 @@
     {% if config.descricao %}<p class="fr-descricao">{{ config.descricao|linebreaksbr }}</p>{% endif %}
     {% if erro %}<p class="fr-erro" role="alert" tabindex="-1" autofocus>{{ erro }}{% if form.files %} Os arquivos precisam ser escolhidos de novo.{% endif %}</p>{% endif %}
     <form method="post" enctype="multipart/form-data" class="fr-form" data-limite-mb="{{ limite_mb }}" data-max-arquivos="{{ max_anexos }}">
-      {% csrf_token %}
+      {% if not incorporado %}{% csrf_token %}{% endif %}
       {{ form.operacao }}
       <p class="fr-site" aria-hidden="true"><label for="site">Não preencha este campo</label>{{ form.site }}</p>
       {% for p in form.em_ordem %}{% with campo=p.campo %}
-        <{% if p.varios %}fieldset{% else %}div{% endif %} class="fr-pergunta fr-pergunta--{{ p.tipo }}"{% if p.varios and campo.aria_describedby %} aria-describedby="{{ campo.aria_describedby }}"{% endif %}>
+        <{% if p.varios %}fieldset{% else %}div{% endif %} class="fr-pergunta fr-pergunta--{{ p.tipo }}"{% if p.varios and campo.aria_describedby %} aria-describedby="{{ campo.aria_describedby }}"{% endif %}{% if p.quando %} data-quando="{{ p.quando.de }}" data-valores="{{ p.quando.valores|join:"&#10;" }}"{% if p.quando.exige %} data-exige{% endif %}{% endif %}>
+          {% if p.quando %}<small class="fr-condicao">Responda só se “{{ p.quando.pergunta }}” for {{ p.quando.respostas }}.</small>{% endif %}
           {% if p.tipo == "check" %}
             <label class="fr-opcao">{{ campo }}<span>{{ campo.label }}{% include "orbita/_obrigatoria.html" %}</span></label>
           {% elif p.varios %}

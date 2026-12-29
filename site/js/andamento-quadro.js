@@ -15,7 +15,7 @@ window.criarAndamentoQuadro = function (ctx, api) {
     certo: [5, 'Dentro do previsto', 'var(--s-done)', true],
     adiantado: [Infinity, 'Adiantado', '#0073ea'],
   };
-  const numero = (n) => n.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+  const { format: numero } = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
   const sinal = (d) => (d ? `${d > 0 ? '+' : '−'}${numero(Math.abs(d))}%` : '0%');
   const faixa = (d) => (d <= -10 ? 'atrasado' : d <= -5 ? 'atencao' : d < 5 ? 'certo' : 'adiantado');
   const dia = (iso) => (iso ? iso.split('-').reverse().join('/') : '');

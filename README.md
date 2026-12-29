@@ -287,6 +287,11 @@ teclado**, no menu `⋯` do quadro:
 No celular, a tabela, o Kanban, o Gantt e o painel da tarefa se ajustam à
 largura da tela.
 
+Em quadros com mais de 80 tarefas, só as linhas e os cartões perto da tela são
+montados por inteiro; os outros guardam o nome e se completam ao rolar. Por isso, o
+Ctrl+F do navegador acha só o nome das tarefas distantes. Para procurar nas outras
+colunas, use a pesquisa do quadro. A impressão sai completa.
+
 ### Colunas, fórmulas e cores por condição
 
 **+ Coluna** traz também valor (moeda ou outra unidade), cronômetro, avaliação, telefone, e-mail,
@@ -309,7 +314,8 @@ hora, local, votação, país, fuso, cor e botão.
   marcadas. Os outros continuam vendo os valores, e as automações continuam podendo preenchê-la. O servidor confere cada
   gravação em `orbita/permissao_colunas.py`. Colunas calculadas ou que já têm regra própria não entram.
 
-A fórmula é calculada na página: busca, relatórios e importação não usam o resultado.
+A fórmula é calculada na página. A pesquisa do quadro acha o que aparece nas células, inclusive o resultado das
+fórmulas, e os painéis somam esse resultado. A busca do topo e a importação não o usam.
 
 **Tarefas atribuídas a mim** é uma visualização com o filtro avançado
 “Responsável é Eu”: é a mesma para todos, e cada pessoa vê nela as próprias tarefas.
@@ -325,8 +331,10 @@ pela seta mostra todos os subitens dela.
 - **Conectar tarefas** liga cada tarefa a uma ou mais tarefas de outro quadro, e **Espelhar coluna** mostra uma
   coluna delas. O valor vem sempre do outro quadro e é só para leitura.
 - **Painel com vários quadros:** em **Reunir outros quadros**, escolha até 20. Contagens, status, números, atrasos e
-  a **Situação por quadro** somam todos; Gantt e galeria continuam só com o quadro aberto. Status e
-  colunas se encontram pelo nome, e colunas com unidades diferentes não são somadas.
+  a **Situação por quadro** somam todos, e o Gantt e a galeria também mostram os escolhidos. Status e
+  colunas se encontram pelo nome, e colunas com unidades diferentes não são somadas. No Gantt, as
+  tarefas dos outros quadros são só para leitura: clique para abrir. Com mais de 400 tarefas, os grupos
+  começam fechados. Vínculos, linha de base e caminho crítico valem só para o quadro aberto.
 - **Mover ou copiar para outro quadro** (menu da tarefa ou seleção múltipla, só para quem planeja): os subitens
   vão junto, até 500 por vez. Mover leva também conversa, arquivos, horas e reprogramações; copiar leva só
   os dados. A prévia mostra as colunas sem par, que podem ser criadas no destino. **Desfazer** (no aviso ou
@@ -397,7 +405,13 @@ link; cada resposta entra no grupo escolhido.
 - **Perguntas:** cada uma grava numa coluna do quadro. Dá para usar as colunas que já existem ou escrever uma pergunta nova,
   que cria a coluna: texto, lista, várias opções, número, data, caixa de confirmação, e-mail, telefone e nota. Também há
   arquivos (até 5, com 25 MB no total). Colunas de pessoas não podem ser usadas.
+- **Perguntas condicionais:** em **Aparece**, escolha uma pergunta anterior e as respostas que mostram esta. Servem as
+  perguntas que se respondem escolhendo: lista, várias opções, caixa de confirmação e nota. O que fica oculto não é exigido
+  nem gravado; o servidor confere isso de novo. Se a opção ou a pergunta de que ela depende sair do quadro, ela aparece sempre.
 - **Quem responde:** qualquer pessoa com o link, sem entrar no Órbita, ou só quem vê o quadro.
+- **Dentro de outro site:** marque **Permitir que apareça dentro de outros sites** e cole na sua página o código que a aba
+  mostra. Só vale para formulários abertos a qualquer pessoa. Quem responde por ali é sempre tratado como anônimo, mesmo que
+  tenha entrado no Órbita. As outras páginas do Órbita continuam sem poder ser abertas dentro de outros sites.
 - **O que aparece:** só o título, a apresentação, as perguntas e as opções delas. O nome do quadro, as tarefas e as pessoas
   não aparecem.
 - **Parar:** “Parar de receber” fecha o formulário e “Trocar o link” invalida o endereço antigo. Ele também para se o quadro

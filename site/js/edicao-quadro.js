@@ -60,7 +60,7 @@
       raiz, dados, ui, modulos, ST, CARGOS, tarefa, pessoa, grupo, normalizar, plural, responsaveis, definirResponsaveis,
       aplicarStatus, encerrada, ehMarco, datasDosSubitens, podePlanejar, hoje, porChave, focavelDa, ordemColunas, selecionadas,
       salvar, render, agendarRender, anunciar, avisar, registrarDesfazer, popAberto, editarNome, novaTarefaBase, inserirNoFimDoGrupo,
-      garantirVisivel, MAX_NOME, MAX_RESPONSAVEIS,
+      garantirVisivel, desenharLinha, MAX_NOME, MAX_RESPONSAVEIS,
     } = ctx;
     const NOME = { id: 'nome', tipo: 'nome', nome: 'Tarefa' };
     const MAX_CELULAS = 2000, MAX_NOVAS = 500;
@@ -243,6 +243,7 @@
         if (i < 1 || i > ultima()) {
           l += passo;
           if (!linhas[l]) return null;
+          desenharLinha(linhas[l].dataset.id);
           i = passo > 0 ? 1 : ultima();
         }
         if (controle(linhas[l].children[i], i)) return { id: linhas[l].dataset.id, i };
@@ -251,6 +252,7 @@
     }
     function focarCelula({ id, i }) {
       const tr = raiz.querySelector(`.qd-tabela tbody tr[data-id="${CSS.escape(id)}"]`);
+      desenharLinha(id);
       controle(tr?.children[i], i)?.focus();
     }
 

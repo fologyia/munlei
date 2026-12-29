@@ -330,9 +330,23 @@ class ConexoesTestes(Base):
         r = self.client.get(painel, {"quadros": f"{self.b.id},{self.fora.id},lixo,{self.q.id}"}).json()["quadros"]
         self.assertEqual([*r], [str(self.b.id)])
         self.assertEqual(len(r[str(self.b.id)]["tarefas"]), 2)
+        self.assertEqual((r[str(self.b.id)]["avancos"], r[str(self.b.id)]["arquivos"], r[str(self.b.id)]["anexos"]), ({}, {}, {}))
         visita = Pessoa.objects.create_user("v@example.com", SENHA)
         self.client.force_login(visita)
         self.assertEqual(self.client.get(painel, {"quadros": str(self.b.id)}).status_code, 404)
+
+
+class PainelComOutrosQuadrosTestes(Base):
+    def test_traz_o_avanco_dos_pacotes_e_os_arquivos(self):
+        fora = self.quadro(
+            t("p", inicio="2027-01-04", fim="2027-01-29"), t("a", pai="p", status="feito", peso=3), t("b", pai="p", status="andamento", avanco=20, peso=1),
+            t("s", referencias=[{"tipo": "link", "nome": "Norma", "valor": "https://example.com"}]), titulo="Campo")
+        aqui = self.quadro(t("x"), titulo="Aqui")
+        ArquivoQuadro.objects.create(quadro=fora, tarefa_id="s", autor_nome="Lia", nome="a.pdf", categoria="pdf", extensao="pdf", tamanho=1, conteudo="a.pdf")
+        ArquivoQuadro.objects.create(quadro=aqui, tarefa_id="x", autor_nome="Lia", nome="b.pdf", categoria="pdf", extensao="pdf", tamanho=1, conteudo="b.pdf")
+        r = self.client.get(reverse("dados_painel", args=[aqui.id]), {"quadros": str(fora.id)}).json()["quadros"][str(fora.id)]
+        self.assertEqual((r["avancos"], r["arquivos"], r["anexos"]), ({"p": 80.0}, {"s": 1}, {"s": ["Norma"]}))
+        self.assertNotIn("referencias", next(x for x in r["tarefas"] if x["id"] == "s"))
 
 
 class TransferenciaTestes(Base):

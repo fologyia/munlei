@@ -3,6 +3,7 @@
 Nada é copiado: o quadro guarda só os identificadores, e os valores vêm da versão atual do outro quadro.
 """
 from django.contrib.auth.decorators import login_required
+from django.db.models import Count
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
@@ -10,7 +11,9 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
 from .ajustes import MAX_QUADROS_PAINEL, uuid_ou_nada
-from .models import Quadro
+from .avanco import avanco_da_tarefa, folhas, pacotes, rollup
+from .feriados import calendario_da_equipe
+from .models import ArquivoQuadro, Quadro
 from .status import etiqueta, rotulos
 
 FORA = {"conversa", "referencias", "predecessoras", "tipos_vinculo", "ref_externa", "ordem_planejada", "recorrencia", "proxima"}
@@ -63,6 +66,24 @@ def tarefas_para_conectar(request, quadro_id, outro_id):
     })
 
 
+def avancos_dos_pacotes(documento, calendario):
+    """{id: % de quem tem subitens}, pela mesma conta que o quadro dela mostra. Sem como calcular, fica de fora."""
+    tarefas = documento["tarefas"]
+    if not any(t.get("pai") for t in tarefas):
+        return {}
+    preferida = rollup(folhas(tarefas), {t["id"]: avanco_da_tarefa(t) for t in tarefas}, None, calendario).base
+    return {chave: round(float(r.valor), 1) for chave, r in pacotes(tarefas, None, calendario, preferida).items() if r.valor is not None}
+
+
+def arquivos_por_tarefa(quadros):
+    """{id do quadro: {id da tarefa: quantos arquivos enviados}}."""
+    saida = {}
+    linhas = ArquivoQuadro.objects.filter(quadro_id__in=quadros).exclude(tarefa_id="").order_by().values_list("quadro_id", "tarefa_id")
+    for quadro_id, tarefa_id, total in linhas.annotate(total=Count("id")):
+        saida.setdefault(quadro_id, {})[tarefa_id] = total
+    return saida
+
+
 @never_cache
 @login_required
 @require_GET
@@ -71,4 +92,9 @@ def dados_painel(request, quadro_id):
     quadro = quadro_do_usuario(request, quadro_id)
     ids = {chave for bruto in request.GET.get("quadros", "").split(",")[:MAX_QUADROS_PAINEL] if (chave := uuid_ou_nada(bruto))}
     outros = Quadro.objects.para(request.user).filter(equipe_id=quadro.equipe_id, id__in=ids).exclude(pk=quadro.pk).values_list("id", "documento")
-    return JsonResponse({"quadros": {str(pk): resumir(pk, doc) for pk, doc in outros}})
+    enviados, calendario = arquivos_por_tarefa([pk for pk, _ in outros]), calendario_da_equipe(quadro.equipe)
+    return JsonResponse({"quadros": {
+        str(pk): resumir(pk, doc) | {
+            "avancos": avancos_dos_pacotes(doc, calendario), "arquivos": enviados.get(pk, {}),
+            "anexos": {t["id"]: [r["nome"] for r in t["referencias"]] for t in doc["tarefas"] if t.get("referencias")},
+        } for pk, doc in outros}})

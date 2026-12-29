@@ -84,6 +84,7 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/regras/", automacoes.api_regras, name="api_regras"),
     path("api/v1/quadros/<uuid:quadro_id>/formularios/<slug:aba>/", formularios.api_formulario, name="api_formulario"),
     path("f/<slug:token>/", formularios.responder, name="responder"),
+    path("f/<slug:token>/site/", formularios.responder_incorporado, name="responder_incorporado"),
     path("api/v1/quadros/<uuid:quadro_id>/", views.api_quadro, name="api_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/eventos/", eventos_quadro, name="eventos_quadro"),
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),

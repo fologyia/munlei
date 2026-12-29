@@ -100,8 +100,8 @@
 .qm-pesquisa,.qm-form :is(input,textarea,select) { width:100%; min-width:0; padding:8px 10px; border:1px solid #b8bfd3; border-radius:5px; background:white; color:#303447; font:inherit; }
 .qm-pesquisa:focus { outline:1px solid #0073ea; }
 .qm-opcoes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px; }
-.qm-opcoes button,.qm-galeria button { display:flex; align-items:center; gap:8px; padding:8px 6px; border-radius:4px; text-align:left; }
-.qm-opcoes button:hover,.qm-galeria button:hover { background:#edf4ff; }
+.qm-opcoes button,.qm-galeria :is(button,a) { display:flex; align-items:center; gap:8px; padding:8px 6px; border-radius:4px; text-align:left; }
+.qm-opcoes button:hover,.qm-galeria :is(button,a):hover { background:#edf4ff; }
 .qm-opcoes i,.qm-galeria i { display:grid; place-items:center; width:23px; height:23px; border-radius:4px; color:white; font-weight:bold; font-style:normal; }
 .quadro .qm-editor { width:min(330px,calc(100vw - 16px)); padding:16px; }
 .qm-form { display:grid; gap:12px; }
@@ -136,7 +136,7 @@
 .qm-tarefa:hover { color:#0062b4; text-decoration:underline; }
 .qm-vazio { padding:15px; color:#60667b; font-size:14px; }
 .qm-galeria { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; margin-bottom:12px; }
-.qm-galeria button { border:1px solid var(--qd-linha); }
+.qm-galeria :is(button,a) { border:1px solid var(--qd-linha); }
 .qm-galeria i { flex:none; background:#d95776; }
 .qm-galeria span { display:grid; min-width:0; overflow-wrap:anywhere; }
 .qm-galeria small { color:var(--qd-mudo); }

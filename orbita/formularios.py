@@ -3,6 +3,9 @@
 Cada pergunta grava numa coluna. O link traz um código que não se adivinha e pode ser trocado; aberto a qualquer pessoa ou
 só a quem vê o quadro. A página de resposta mostra apenas o que o formulário pergunta: nunca o nome do quadro, as tarefas
 ou as pessoas da equipe.
+
+Uma pergunta pode aparecer só conforme a resposta de outra que vem antes: {"quando": {"campo", "valores"}}. A página esconde
+as que não valem; quem decide o que é obrigatório e o que se grava é o servidor.
 """
 import json
 import logging
@@ -12,6 +15,7 @@ from uuid import uuid4
 
 from django import forms
 from django.conf import settings
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -21,6 +25,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
+from django.views.decorators.clickjacking import xframe_options_exempt
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
 from .acesso import nivel_no_quadro
@@ -73,6 +79,30 @@ def perguntaveis(documento):
     return saida
 
 
+def respostas_possiveis(campo):
+    """As respostas que podem decidir se outra pergunta aparece; vazio para o que se escreve."""
+    if campo["resposta"] in ("opcao", "opcoes"):
+        return [valor for valor, _ in campo.get("opcoes", ()) if valor]
+    return {"check": ["sim", "nao"], "nota": list("12345")}.get(campo["resposta"], [])
+
+
+def com_condicoes(perguntas, existentes):
+    """As perguntas que ainda têm coluna, na ordem. A condição que perdeu a pergunta ou todas as opções sai: na dúvida, mostra."""
+    prontas, antes = [], set()
+    for pergunta in perguntas:
+        if pergunta["campo"] not in existentes:
+            continue
+        pergunta, quando = pergunta.copy(), pergunta.get("quando")
+        pergunta.pop("quando", None)
+        if quando and quando["campo"] in antes:
+            possiveis = respostas_possiveis(existentes[quando["campo"]])
+            if valores := [v for v in quando["valores"] if v in possiveis]:
+                pergunta["quando"] = {"campo": quando["campo"], "valores": valores}
+        antes.add(pergunta["campo"])
+        prontas.append(pergunta)
+    return prontas
+
+
 def achar_aba(documento, aba):
     return next((a for a in documento.get("layout", {}).get("abas", ()) if a["id"] == aba and a["tipo"] == "formulario"), None)
 
@@ -84,7 +114,7 @@ def inicial(documento, aba):
         "titulo": nome if nome != "Formulário" else "Novo pedido", "descricao": "", "grupo": documento["grupos"][0]["id"],
         "perguntas": [{"campo": "nome", "rotulo": "O que você precisa?", "ajuda": "", "obrigatoria": True},
                       {"campo": "prazo", "rotulo": "Para quando?", "ajuda": "", "obrigatoria": False}],
-        "final": "", "avisar": True,
+        "final": "", "avisar": True, "incorporar": False,
     }
 
 
@@ -119,19 +149,37 @@ def criar_colunas(documento, perguntas):
     return documento, saida
 
 
+def condicao(quando, pergunta, anteriores, existentes):
+    """{"pergunta": posição, "valores"} → {"campo", "valores"}. A posição serve também para a pergunta que acabou de ganhar a coluna."""
+    onde, valores = (quando.get("pergunta"), quando.get("valores")) if isinstance(quando, dict) else (None, None)
+    if pergunta["campo"] == "nome":
+        raise ValidationError("A pergunta que dá nome à tarefa aparece sempre.")
+    if type(onde) is not int or not 0 <= onde < len(anteriores):
+        raise ValidationError(f"“{pergunta['rotulo']}” só pode depender de uma pergunta que vem antes dela.")
+    possiveis = respostas_possiveis(existentes[anteriores[onde]])
+    if not possiveis:
+        raise ValidationError(f"“{pergunta['rotulo']}” precisa depender de uma pergunta com opções para escolher.")
+    if not isinstance(valores, list) or not any(v in possiveis for v in valores):
+        raise ValidationError(f"Marque com qual resposta a pergunta “{pergunta['rotulo']}” aparece.")
+    return {"campo": anteriores[onde], "valores": [v for v in possiveis if v in valores]}
+
+
 def conferir(dados, perguntas, documento):
     if not perguntas or len(perguntas) > MAX_PERGUNTAS:
         raise ValidationError(f"Use de 1 a {MAX_PERGUNTAS} perguntas.")
-    existentes, vistos, prontas = perguntaveis(documento), set(), []
+    existentes, vistos, prontas = perguntaveis(documento), [], []
     for pergunta in perguntas:
         campo = pergunta.get("campo") if isinstance(pergunta, dict) else None
         if not isinstance(campo, str) or campo not in existentes:
             raise ValidationError("Uma pergunta usa uma coluna que não existe mais no quadro.")
         if campo in vistos:
             raise ValidationError(f"Use a coluna {existentes[campo]['nome']} em uma pergunta só.")
-        vistos.add(campo)
-        prontas.append({"campo": campo, "rotulo": texto(pergunta.get("rotulo"), 200, "Pergunta"), "ajuda": livre(pergunta.get("ajuda"), 300, "Explicação"),
-                        "obrigatoria": campo == "nome" or pergunta.get("obrigatoria") is True})
+        pronta = {"campo": campo, "rotulo": texto(pergunta.get("rotulo"), 200, "Pergunta"), "ajuda": livre(pergunta.get("ajuda"), 300, "Explicação"),
+                  "obrigatoria": campo == "nome" or pergunta.get("obrigatoria") is True}
+        if pergunta.get("quando"):
+            pronta["quando"] = condicao(pergunta["quando"], pronta, vistos, existentes)
+        vistos.append(campo)
+        prontas.append(pronta)
     if "nome" not in vistos:
         raise ValidationError("Mantenha a pergunta que dá nome à tarefa.")
     if dados.get("grupo") not in [g["id"] for g in documento["grupos"]]:
@@ -140,8 +188,16 @@ def conferir(dados, perguntas, documento):
             "perguntas": prontas, "final": livre(dados.get("final"), 500, "Mensagem final"), "avisar": dados.get("avisar") is True}
 
 
+def incorpora(formulario):
+    """Outros sites podem mostrar o formulário dentro da página deles."""
+    return formulario.publico and formulario.config.get("incorporar") is True
+
+
 def situacao(formulario):
-    return ("Aberto a qualquer pessoa com o link" if formulario.publico else "Aberto a quem vê o quadro") if formulario.aberto else "Fechado"
+    if not formulario.aberto:
+        return "Fechado"
+    aberto = "Aberto a qualquer pessoa com o link" if formulario.publico else "Aberto a quem vê o quadro"
+    return aberto + (" e dentro de outros sites" if incorpora(formulario) else "")
 
 
 def mudar(quadro, aba, autor, dados):
@@ -153,7 +209,7 @@ def mudar(quadro, aba, autor, dados):
     if acao == "salvar" and isinstance(dados.get("config"), dict) and type(dados.get("publico")) is bool and type(dados.get("aberto")) is bool:
         pedidas = dados["config"].get("perguntas")
         documento, perguntas = criar_colunas(quadro.documento, pedidas if isinstance(pedidas, list) else [])
-        config = conferir(dados["config"], perguntas, documento)
+        config = conferir(dados["config"], perguntas, documento) | {"incorporar": dados["publico"] and dados["config"].get("incorporar") is True}
         if documento is not quadro.documento:
             nomes = nomes_da_equipe(quadro.equipe)
             documento = validar_documento(documento, set(nomes), preservar_vinculos_de=quadro.documento)
@@ -185,10 +241,10 @@ def retrato(quadro, aba, planeja):
     campos = perguntaveis(quadro.documento)
     return {
         "planeja": True, "existe": bool(formulario), "aberto": bool(formulario and formulario.aberto), "publico": formulario.publico if formulario else True,
-        "link": link, "respostas": formulario.respostas if formulario else 0, "ultima": formulario.ultima if formulario else None,
+        "link": link, "incorporado": reverse("responder_incorporado", args=[formulario.token]) if formulario and incorpora(formulario) else "", "respostas": formulario.respostas if formulario else 0, "ultima": formulario.ultima if formulario else None,
         # as perguntas de colunas que saíram do quadro não aparecem para quem responde nem para quem edita
-        "config": config | {"perguntas": [p for p in config["perguntas"] if p["campo"] in campos]},
-        "campos": [{"id": chave} | campo for chave, campo in campos.items()], "grupos": [[g["id"], g["nome"]] for g in quadro.documento["grupos"]],
+        "config": config | {"perguntas": com_condicoes(config["perguntas"], campos)},
+        "campos": [{"id": chave, "decide": respostas_possiveis(campo)} | campo for chave, campo in campos.items()], "grupos": [[g["id"], g["nome"]] for g in quadro.documento["grupos"]],
         "novas": list(NOVAS.items()), "max_anexos": MAX_ANEXOS,
     }
 
@@ -324,25 +380,55 @@ class Resposta(forms.Form):
     def __init__(self, *args, config, documento, **extra):
         super().__init__(*args, label_suffix="", auto_id="%s", **extra)
         existentes = perguntaveis(documento)
-        self.perguntas = {}
-        for pergunta in config["perguntas"]:
-            if existente := existentes.get(pergunta["campo"]):
-                chave = f"p_{pergunta['campo']}"
-                campo = campo_da_resposta(existente["resposta"], existente.get("opcoes"), label=pergunta["rotulo"], help_text=pergunta["ajuda"], required=pergunta["obrigatoria"])
-                campo.error_messages |= {"required": "Responda a esta pergunta.", "invalid_choice": "Escolha uma das opções."}
-                self.fields[chave] = campo
-                self.perguntas[chave] = existente["resposta"]
+        self.perguntas, self.condicoes, self.ocultas = {}, {}, set()
+        for pergunta in com_condicoes(config["perguntas"], existentes):
+            existente, chave = existentes[pergunta["campo"]], f"p_{pergunta['campo']}"
+            campo = campo_da_resposta(existente["resposta"], existente.get("opcoes"), label=pergunta["rotulo"], help_text=pergunta["ajuda"], required=pergunta["obrigatoria"])
+            campo.error_messages |= {"required": "Responda a esta pergunta.", "invalid_choice": "Escolha uma das opções."}
+            self.fields[chave] = campo
+            self.perguntas[chave] = existente["resposta"]
+            if quando := pergunta.get("quando"):
+                nomes = dict(existentes[quando["campo"]].get("opcoes") or ()) | {"sim": "Sim", "nao": "Não"}
+                self.condicoes[chave] = {
+                    "de": f"p_{quando['campo']}", "valores": quando["valores"], "pergunta": self.fields[f"p_{quando['campo']}"].label,
+                    "respostas": " ou ".join(nomes.get(v, v) for v in quando["valores"]), "exige": campo.widget.use_required_attribute("") and campo.required,
+                }
+                # sem o JavaScript a pergunta aparece sempre: o navegador não pode exigir uma resposta que não cabe
+                campo.widget.use_required_attribute = lambda inicial: False
+
+    def quais_ocultas(self):
+        """As perguntas que não valem para o que foi respondido; quem depende de uma oculta também se oculta."""
+        ocultas = set()
+        for chave, quando in self.condicoes.items():
+            de, tipo = quando["de"], self.perguntas[quando["de"]]
+            valor = self.fields[de].widget.value_from_datadict(self.data, self.files, self.add_prefix(de))
+            respostas = ("sim" if valor else "nao",) if tipo == "check" else valor if isinstance(valor, list) else (valor,)
+            if de in ocultas or not any(v in quando["valores"] for v in respostas):
+                ocultas.add(chave)
+        return ocultas
+
+    def full_clean(self):
+        """O que está oculto não é exigido nem conferido, e o que veio nele se perde."""
+        todos = self.fields
+        self.ocultas = self.quais_ocultas() if self.is_bound else set()
+        self.fields = {chave: campo for chave, campo in todos.items() if chave not in self.ocultas}
+        try:
+            super().full_clean()
+        finally:
+            self.fields = todos
 
     @property
     def em_ordem(self):
         for chave, tipo in self.perguntas.items():
             campo = self[chave]
-            yield {"campo": campo, "tipo": tipo, "varios": campo.use_fieldset}
+            yield {"campo": campo, "tipo": tipo, "varios": campo.use_fieldset, "quando": self.condicoes.get(chave)}
 
     def valores(self):
         """({campo: texto da célula}, arquivos)."""
         saida, arquivos = {}, []
         for chave, tipo in self.perguntas.items():
+            if chave in self.ocultas:
+                continue
             valor = self.cleaned_data[chave]
             if tipo == "arquivos":
                 arquivos = valor
@@ -431,13 +517,30 @@ def responder(request, token):
         return redirect_to_login(request.get_full_path(), reverse("entrar"))
     if not formulario or not (formulario.publico or dentro):
         return render(request, "orbita/erro.html", {"mensagem": AUSENTE, "sem_volta": not request.user.is_authenticated}, status=404)
+    return atender(request, formulario, dentro)
+
+
+@never_cache
+@csrf_exempt  # sem sessão nem permissão em jogo: quem responde por aqui é sempre anônimo, e o navegador nem manda os cookies
+@xframe_options_exempt
+@require_http_methods(["GET", "POST"])
+def responder_incorporado(request, token):
+    """O mesmo formulário dentro da página de outro site. Só vale para os abertos a qualquer pessoa em que isso foi permitido."""
+    request.user = AnonymousUser()
+    formulario = Formulario.objects.select_related("quadro__equipe").filter(token=token).first()
+    if not formulario or not incorpora(formulario):
+        return render(request, "orbita/erro.html", {"mensagem": AUSENTE, "sem_volta": True, "incorporado": True}, status=404)
+    return atender(request, formulario, dentro=False, incorporado=True)
+
+
+def atender(request, formulario, dentro, incorporado=False):
     if not recebe(formulario):
-        return render(request, "orbita/erro.html", {"mensagem": FECHADO, "sem_volta": not request.user.is_authenticated}, status=404)
+        return render(request, "orbita/erro.html", {"mensagem": FECHADO, "sem_volta": not request.user.is_authenticated, "incorporado": incorporado}, status=404)
 
     def pagina(form=None, erro="", status=200):
         return render(request, "orbita/responder.html", {
             "config": formulario.config, "form": form, "erro": erro, "enviado": form is None, "limite_mb": settings.LIMITE_ARQUIVO_BYTES // (1024 * 1024),
-            "max_anexos": MAX_ANEXOS,
+            "max_anexos": MAX_ANEXOS, "incorporado": incorporado,
         }, status=status)
 
     dados = {"config": formulario.config, "documento": formulario.quadro.documento}

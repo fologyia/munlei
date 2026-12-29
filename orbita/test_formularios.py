@@ -32,7 +32,7 @@ def png(nome="foto.png"):
 
 
 @override_settings(PASSWORD_HASHERS=HASHERS)
-class FormularioTestes(TestCase):
+class BaseFormulario(TestCase):
     def setUp(self):
         self.lia, self.rui, self.leo, self.fora = (Pessoa.objects.create_user(f"{n}@example.com", SENHA, first_name=n.title()) for n in ("lia", "rui", "leo", "fora"))
         self.equipe = Equipe.objects.create(nome=SEGREDO, dono=self.lia)
@@ -78,6 +78,8 @@ class FormularioTestes(TestCase):
         self.quadro.refresh_from_db()
         return self.quadro.documento["tarefas"]
 
+
+class FormularioTestes(BaseFormulario):
     # ------------------------------------------------------------ montar
     def test_antes_de_publicar_sugere_um_formulario_e_nada_fica_aberto(self):
         dados = self.client.get(self.url).json()
@@ -308,3 +310,110 @@ class FormularioTestes(TestCase):
         self.assertEqual([permitido("x", peso=p, **uso) for p in (6, 5, 4, 1)], [True, False, True, False])
         Limite.objects.update(expira_em=timezone.now() - timedelta(seconds=1))
         self.assertTrue(permitido("x", peso=10, **uso))
+
+
+class CondicoesTestes(BaseFormulario):
+    """Perguntas que só aparecem conforme outra resposta."""
+
+    def com_condicoes(self, **extra):
+        return self.publicar(
+            pergunta("tipo", "Qual tipo?", True), pergunta("fone", "Ramal da elétrica?", True, quando={"pergunta": 1, "valores": ["Elétrica"]}),
+            pergunta("urgente", "É urgente?", quando={"pergunta": 1, "valores": ["Elétrica"]}), pergunta("mail", "Quem autorizou?", True, quando={"pergunta": 3, "valores": ["sim"]}), **extra)
+
+    def test_guarda_a_condicao_pela_coluna(self):
+        perguntas = {p["campo"]: p for p in self.com_condicoes()["config"]["perguntas"]}
+        self.assertEqual(perguntas["fone"]["quando"], {"campo": "tipo", "valores": ["Elétrica"]})
+        self.assertEqual(perguntas["mail"]["quando"], {"campo": "urgente", "valores": ["sim"]})
+        self.assertNotIn("quando", perguntas["tipo"])
+
+    def test_pergunta_nova_pode_decidir(self):
+        dados = self.publicar({"rotulo": "Setor?", "nova": {"tipo": "lista", "opcoes": ["Obra", "Projeto"]}}, pergunta("obs", quando={"pergunta": 1, "valores": ["Obra"]}))
+        nova, obs = dados["config"]["perguntas"][1:]
+        self.assertEqual(obs["quando"], {"campo": nova["campo"], "valores": ["Obra"]})
+
+    def test_oculta_nao_e_exigida_nem_gravada(self):
+        self.com_condicoes()
+        self.assertEqual(self.enviar(tipo="Civil", fone="lixo", urgente="on", mail="x").status_code, 302)
+        self.assertEqual(self.tarefas()[-1]["campos"], {"tipo": "Civil"})
+
+    def test_a_que_aparece_e_exigida_e_a_cadeia_vale(self):
+        self.com_condicoes()
+        r = self.enviar(tipo="Elétrica")
+        self.assertEqual((r.status_code, set(r.context["form"].errors)), (400, {"p_fone"}))
+        r = self.enviar(tipo="Elétrica", fone="11 5555-1234", urgente="on")
+        self.assertEqual((r.status_code, set(r.context["form"].errors)), (400, {"p_mail"}))
+        self.assertContains(r, 'data-quando="p_urgente"', status_code=400)
+        self.assertEqual(self.enviar(tipo="Elétrica", fone="11 5555-1234", urgente="on", mail="a@b.com").status_code, 302)
+        self.assertEqual(self.tarefas()[-1]["campos"], {"tipo": "Elétrica", "fone": "11 5555-1234", "urgente": "sim", "mail": "a@b.com"})
+
+    def test_varias_opcoes_nota_e_nao_marcada(self):
+        self.publicar(pergunta("area", "Áreas?"), pergunta("valor", "Custo?", True, quando={"pergunta": 1, "valores": ["Sul", "Leste"]}),
+                      pergunta("nota", "Nota?"), pergunta("obs", "O que faltou?", True, quando={"pergunta": 3, "valores": ["1", "2"]}),
+                      pergunta("urgente", "Aceita?"), pergunta("site", "Por quê?", True, quando={"pergunta": 5, "valores": ["nao"]}))
+        self.assertEqual(set(self.enviar(area=["Norte", "Sul"], nota="2").context["form"].errors), {"p_valor", "p_obs", "p_site"})
+        self.assertEqual(self.enviar(area=["Norte"], nota="5", urgente="on").status_code, 302)
+
+    def test_recusas(self):
+        casos = [{"pergunta": 2, "valores": ["Civil"]}, {"pergunta": 3, "valores": ["Civil"]}, {"pergunta": -1, "valores": ["Civil"]}, {"pergunta": True, "valores": ["Civil"]},
+                 {"pergunta": 1, "valores": ["Outra"]}, {"pergunta": 1, "valores": []}, {"pergunta": 1}, {"pergunta": 0, "valores": ["x"]}, "x"]
+        for caso in casos:
+            self.assertEqual(self.salvar(pergunta("tipo"), pergunta("fone", quando=caso)).status_code, 400, caso)
+        self.assertEqual(self.salvar(perguntas=[pergunta("tipo"), pergunta("nome", quando={"pergunta": 0, "valores": ["Civil"]})]).status_code, 400)
+
+    def test_condicao_sem_a_pergunta_ou_sem_a_opcao_deixa_de_valer(self):
+        self.com_condicoes()
+        self.quadro.refresh_from_db()
+        colunas = self.quadro.documento["layout"]["colunas"]
+        next(c for c in colunas if c["id"] == "tipo")["opcoes"] = ["Civil", "Mecânica"]
+        self.quadro.save()
+        self.assertEqual(set(self.enviar(tipo="Civil").context["form"].errors), {"p_fone"})
+        self.quadro.documento["layout"]["colunas"] = [c for c in colunas if c["id"] != "tipo"]
+        self.quadro.save()
+        self.assertEqual(self.anonimo.get(self.link).status_code, 200)
+        self.assertNotIn("quando", {p["campo"]: p for p in self.client.get(self.url).json()["config"]["perguntas"]}["fone"])
+
+    def test_pagina_diz_quando_responder_sem_javascript(self):
+        self.com_condicoes()
+        pagina = self.anonimo.get(self.link)
+        self.assertContains(pagina, "Responda só se “Qual tipo?” for Elétrica.")
+        self.assertNotRegex(pagina.content.decode(), r'name="p_fone"[^>]*required')
+
+
+class IncorporadoTestes(BaseFormulario):
+    """O formulário dentro da página de outro site."""
+
+    def incorporar(self, **extra):
+        dados = self.publicar(pergunta("tipo"), incorporar=True, **extra)
+        self.site = reverse("responder_incorporado", args=[self.formulario.token])
+        return dados
+
+    def test_so_quando_permitido_e_publico(self):
+        self.assertEqual(self.incorporar()["incorporado"], self.site)
+        pagina = self.anonimo.get(self.site)
+        self.assertEqual(pagina.status_code, 200)
+        self.assertNotIn("X-Frame-Options", pagina.headers)
+        self.assertNotIn("csrftoken", pagina.cookies)
+        self.assertNotContains(pagina, "orb-topo")
+        self.assertEqual(self.anonimo.get(self.link).headers["X-Frame-Options"], "SAMEORIGIN")
+        for extra in ({"publico": False, "incorporar": True}, {"incorporar": False}):
+            self.assertEqual(self.salvar(pergunta("tipo"), **extra).json()["incorporado"], "")
+            self.assertEqual(self.anonimo.get(self.site).status_code, 404)
+
+    def test_envia_sem_cookies_e_sempre_como_anonimo(self):
+        self.incorporar()
+        fora = Client(enforce_csrf_checks=True, headers={"X-Forwarded-For": "203.0.113.20", "Origin": "https://outro.example"})
+        fora.force_login(self.lia)
+        r = fora.post(self.site, {"p_nome": "Do site", "operacao": str(uuid4())})
+        self.assertRedirects(r, f"{self.site}?enviado=1")
+        self.assertNotIn("X-Frame-Options", r.headers)
+        self.assertEqual(self.tarefas()[-1]["nome"], "Do site")
+        self.assertEqual(EventoAuditoria.objects.order_by("id").last().autor_nome, "Formulário")
+        self.assertEqual(fora.post(self.link, {"p_nome": "x", "operacao": str(uuid4())}).status_code, 403)
+
+    def test_fechar_e_trocar_o_link_param_o_incorporado(self):
+        self.incorporar()
+        self.mandar({"acao": "abrir", "aberto": False})
+        self.assertEqual(self.anonimo.get(self.site).status_code, 404)
+        self.mandar({"acao": "abrir", "aberto": True})
+        novo = self.mandar({"acao": "trocar_link"}).json()["incorporado"]
+        self.assertEqual((self.anonimo.get(self.site).status_code, self.anonimo.get(novo).status_code), (404, 200))

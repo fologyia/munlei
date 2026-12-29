@@ -19,7 +19,7 @@
   {% endif %}
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
-  <a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
+  {% if not incorporado %}<a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
   <header class="orb-topo">
     <div class="container container--xl orb-topo__inner">
       <a href="{% url 'inicio' %}" aria-label="Órbita, início">
@@ -62,7 +62,7 @@
         {% endif %}
       </nav>
     </div>
-  </header>
+  </header>{% endif %}
   <div class="orb-shell{% if request.user.is_authenticated %} orb-shell--com-menu{% endif %}">
     {% if request.user.is_authenticated %}<button type="button" class="orb-menu-mobile" aria-expanded="false" aria-controls="orb-menu-lateral">☰ Área de trabalho</button>{% endif %}
     {% if request.user.is_authenticated %}{% include "orbita/navegacao.html" %}{% endif %}

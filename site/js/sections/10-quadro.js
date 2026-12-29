@@ -21,8 +21,10 @@
   /** O painel da tarefa repete as células da tabela: com ele aberto, o foco volta para dentro dele. */
   const porChave = (k) => {
     if (!k) return null;
-    const alvo = `[data-k="${CSS.escape(k)}"]`;
-    return raiz.querySelector(`.qi-drawer[open] ${alvo}`) || raiz.querySelector(alvo);
+    const alvo = `[data-k="${CSS.escape(k)}"]`, achar = () => raiz.querySelector(`.qi-drawer[open] ${alvo}`) || raiz.querySelector(alvo);
+    if (achar()) return achar();
+    const id = k.slice(k.lastIndexOf(':') + 1);
+    return desenharLinha(id) || desenharCartao(id) ? achar() : null;
   };
   const podePlanejar = !compartilhado || compartilhado.podePlanejar;
   const arquivos = compartilhado && window.criarArquivosTarefa?.(raiz);
@@ -362,7 +364,8 @@
       const valores = [t.nome];
       if (ui.escopoBusca !== 'nome' && modulos.layout().colunas.some((c) => c.tipo === 'identificador')) valores.push(t.id);
       if (ui.escopoBusca !== 'nome') valores.push(...nomes, ...Object.values(t.campos || {}));
-      if (!valores.some(valor => normalizar(valor).includes(q))) return false;
+      const acha = valor => normalizar(valor).includes(q);
+      if (!valores.some(acha) && (ui.escopoBusca === 'nome' || !modulos.achaNaTela(t, acha))) return false;
     }
     return true;
   }
@@ -497,6 +500,7 @@
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens, moverTarefa,
     edicao: () => edicao, etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
+    corDeGrupo: (g) => g?.tom || corGrupo(g).cor,
     abrirArquivos: id => painelItem.abrir(id, 1),
   });
   // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
@@ -556,13 +560,13 @@
     aplicarStatus, encerrada, ehMarco, datasDosSubitens, podePlanejar, hoje, porChave, ordemColunas, colunasDoPainel,
     selecionadas: () => selecionadas(), focavelDa: (c) => focavelDa(c), popAberto: () => !!pop,
     salvar, render, agendarRender, anunciar, avisar, registrarDesfazer, editarNome, novaTarefaBase, inserirNoFimDoGrupo,
-    garantirVisivel, MAX_NOME, MAX_RESPONSAVEIS,
+    garantirVisivel, desenharLinha, MAX_NOME, MAX_RESPONSAVEIS,
   });
   /** Aparece no filtro quem passa ou tem alguém abaixo que passa. */
   const passaRamo = (t, subitens) => passa(t) || (subitens.get(t.id) || []).some((f) => passaRamo(f, subitens));
   function linhasDaTarefa(t, subitens, colunas, temFiltro, nivel = 0) {
     const itens = subitens.get(t.id) || [];
-    const linhas = [[`tarefa:${t.id}`, htmlLinha(t, colunas, itens.length, nivel)]];
+    const linhas = [[`tarefa:${t.id}`, (cheia) => htmlLinha(t, colunas, itens.length, nivel, cheia), t.id]];
     if (nivel >= MAX_NIVEIS - 1) return linhas;
     // aberta pela seta, a tarefa mostra todos os subitens; fechada, só os que o filtro procura
     const aberta = ui.expandidos.has(t.id), visiveis = temFiltro && !aberta ? itens.filter((f) => passaRamo(f, subitens)) : [...itens];
@@ -605,12 +609,16 @@
     return `${repete ? `<span class="qd-repete" role="img" aria-label="Repete: ${repete}" title="Repete: ${repete}">↻</span>` : ''}<button type="button" class="qd-conversa${n ? ' tem-notas' : ''}" data-acao="conversa" data-id="${t.id}" data-k="conversa:${t.id}" aria-label="${esc(rotulo)}" title="${n ? esc(plural(n, 'atualização', 'atualizações')) : 'Adicionar atualização'}">${ico('balao')}${n ? `<span class="qd-conversa__n">${n}</span>` : `<span class="qd-conversa__mais" aria-hidden="true">+</span>`}</button>`;
   }
 
-  function htmlLinha(t, colunas, totalFilhos = 0, nivel = 0) {
+  /** Sem `cheia`, a linha sai só com a seleção e o nome: ver desenharVisiveis. */
+  function htmlLinha(t, colunas, totalFilhos, nivel, cheia) {
     const nome = esc(t.nome), cores = modulos.regras.cores(t);
     const estilo = [nivel && `--nivel:${nivel}`, cores?.linha && `--realce:${cores.linha}`].filter(Boolean).join(';');
     const pintada = (id) => (cores?.celulas[id] ? ` data-realce-cel style="--realce-cel:${cores.celulas[id]}"` : '');
-    return `<tr data-id="${t.id}"${atrasada(t) ? ' data-atrasada' : ''}${cores?.linha ? ' data-realce' : ''} class="${t.pai ? 'qd-subitem' : ''}"${estilo ? ` style="${estilo}"` : ''} draggable="true">
-      <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button><input type="checkbox" class="qd-sel" data-sel="${t.id}" data-k="sel:${t.id}" aria-label="Selecionar ${nome}"${ui.selecionados.has(t.id) ? ' checked' : ''}></div></td>
+    const abre = `<tr data-id="${t.id}"${atrasada(t) ? ' data-atrasada' : ''}${cores?.linha ? ' data-realce' : ''} class="${t.pai ? 'qd-subitem' : ''}"${estilo ? ` style="${estilo}"` : ''} draggable="true">`;
+    const caixa = `<input type="checkbox" class="qd-sel" data-sel="${t.id}" data-k="sel:${t.id}" aria-label="Selecionar ${nome}"${ui.selecionados.has(t.id) ? ' checked' : ''}>`;
+    if (!cheia) return `${abre}<td class="qd-c-alca"><div class="qd-alca-cel">${caixa}</div></td><th scope="row" class="qd-c-tarefa"${pintada('nome')}><button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}">${nome}</button></th><td class="qd-c-espera" colspan="${colunas.length + 1}"></td></tr>`;
+    return `${abre}
+      <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button>${caixa}</div></td>
       <th scope="row" class="qd-c-tarefa"${pintada('nome')}><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
       ${colunas.map((c) => `<td class="qd-c-${c.tipo}"${pintada(c.id)}>${htmlCelula(c, t)}</td>`).join('')}
       <td class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn qd-excluir" data-acao="excluir" data-id="${t.id}" data-k="excluir:${t.id}" aria-label="Excluir ${nome}" title="Excluir tarefa">${ico('lixeira')}</button>` : ''}</td>
@@ -704,6 +712,80 @@
   }
 
   let tabelaAtual = new Map();
+  /* Em quadros grandes, toda linha está na página com a seleção e o nome, mas o resto só é montado perto da
+     área visível: com mil tarefas, montar tudo levava segundos a cada abertura e travava cada clique. */
+  const POUCAS = 80, linhasNaTela = new Map(), cheias = new Set();
+  const moldeLinha = document.createElement('template');
+  /** Monta (ou esvazia) uma linha sem trocar o <tr>, para o arraste e quem guarda a linha continuarem valendo. */
+  function desenharLinha(id, cheia = true) {
+    const item = linhasNaTela.get(id);
+    if (!item || item.cheia === cheia) return false;
+    // se a tarefa mudou desde o último desenho, a própria linha também precisa sair nova no próximo
+    const igual = cheia && item.montar(false) === item.html, foco = item.no.contains(document.activeElement) && document.activeElement.dataset.k;
+    if (cheia) cheias.add(id); else cheias.delete(id);
+    item.cheia = cheia;
+    item.html = item.montar(cheia);
+    moldeLinha.innerHTML = item.html;
+    item.no.replaceChildren(...moldeLinha.content.firstElementChild.children);
+    if (!igual) item.html = '';
+    if (foco) item.no.querySelector(`[data-k="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+    return true;
+  }
+  function desenharVisiveis() {
+    if (!linhasNaTela.size || dados.tarefas.length <= POUCAS) return;
+    const trs = $$('.qd-tabela tbody tr[data-id]', painelTabela), folga = window.innerHeight * 0.7, perto = new Set();
+    let a = 0, b = trs.length;
+    while (a < b) {
+      const meio = (a + b) >> 1;
+      if (trs[meio].getBoundingClientRect().bottom < -folga) a = meio + 1; else b = meio;
+    }
+    for (; a < trs.length && trs[a].getBoundingClientRect().top < window.innerHeight + folga; a++) perto.add(trs[a].dataset.id);
+    let novas = 0;
+    for (const id of perto) if (desenharLinha(id)) novas++;
+    if (cheias.size > perto.size + POUCAS) for (const id of [...cheias]) {
+      const no = linhasNaTela.get(id)?.no;
+      if (!no) cheias.delete(id);
+      else if (!perto.has(id) && !no.contains(document.activeElement) && !no.contains(pop?.gatilho || null) && !no.querySelector('.qd-edit')) desenharLinha(id, false);
+    }
+    if (novas && ui.presenca?.length) aplicarPresenca();
+  }
+  /* No Kanban é igual: longe da área visível, o cartão só tem o nome e a altura do último desenho, para a rolagem não pular. */
+  const alturasCartao = new Map();
+  let cartaoCheio = null;
+  function desenharCartao(id, li = $(`.qd-card[data-espera][data-id="${CSS.escape(id)}"]`, painelKanban)) {
+    if (!li || !cartaoCheio) return false;
+    const foco = li.contains(document.activeElement) && document.activeElement.dataset.k;
+    moldeLinha.innerHTML = cartaoCheio(id);
+    const novo = moldeLinha.content.firstElementChild;
+    li.replaceWith(novo);
+    if (foco) novo.querySelector(`[data-k="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
+    return true;
+  }
+  function desenharCartoes() {
+    if (!cartaoCheio) return;
+    const folga = window.innerHeight * 0.7, perto = [];
+    for (const lista of $$('.qd-coluna__lista', painelKanban)) {
+      const { left, right } = lista.getBoundingClientRect(), cartoes = lista.children;
+      if (right < -folga || left > window.innerWidth + folga) continue;
+      let a = 0, b = cartoes.length;
+      while (a < b) {
+        const meio = (a + b) >> 1;
+        if (cartoes[meio].getBoundingClientRect().bottom < -folga) a = meio + 1; else b = meio;
+      }
+      for (; a < cartoes.length && cartoes[a].getBoundingClientRect().top < window.innerHeight + folga; a++) if ('espera' in cartoes[a].dataset) perto.push(cartoes[a]);
+    }
+    for (const li of perto) desenharCartao(li.dataset.id, li);
+    if (perto.length && ui.presenca?.length) aplicarPresenca();
+  }
+  let quadroPedido = 0;
+  const aoRolar = () => { quadroPedido ||= requestAnimationFrame(() => { quadroPedido = 0; desenharVisiveis(); desenharCartoes(); }); };
+  document.addEventListener('scroll', aoRolar, { capture: true, passive: true });
+  window.addEventListener('resize', aoRolar);
+  window.addEventListener('beforeprint', () => {
+    for (const id of linhasNaTela.keys()) desenharLinha(id);
+    for (const li of $$('.qd-card[data-espera]', painelKanban)) desenharCartao(li.dataset.id, li);
+  });
+
   function atualizarLinhas(tbody, anteriores, linhas) {
     const novas = new Map(linhas);
     for (const [chave, item] of anteriores) {
@@ -712,7 +794,8 @@
     const contexto = document.createRange();
     contexto.selectNodeContents(tbody);
     let cursor = tbody.firstElementChild;
-    for (const [chave, html] of linhas) {
+    for (const [chave, montar, id] of linhas) {
+      const cheia = !id || dados.tarefas.length <= POUCAS || cheias.has(id), html = id ? montar(cheia) : montar;
       let item = anteriores.get(chave);
       if (item?.html !== html) {
         const no = contexto.createContextualFragment(html).firstElementChild;
@@ -721,6 +804,11 @@
         item = {no, html};
         anteriores.set(chave, item);
       }
+      if (id) {
+        Object.assign(item, { montar, cheia });
+        linhasNaTela.set(id, item);
+        if (cheia) cheias.add(id);
+      }
       if (item.no !== cursor) tbody.insertBefore(item.no, cursor);
       cursor = item.no.nextElementSibling;
     }
@@ -728,6 +816,7 @@
 
   function atualizarTabela() {
     modulos.recalcularArvore();
+    linhasNaTela.clear();
     const agrupar = modulos.aba().agrupar;
     const temFiltro = filtrando();
     const colunas = ordemColunas();
@@ -1157,6 +1246,12 @@
     </li>`;
   }
 
+  function htmlCartaoEmEspera(t) {
+    if (!alturasCartao.has(t.id)) alturasCartao.set(t.id, 120);
+    return `<li class="qd-card" data-id="${t.id}" data-espera draggable="true" style="${estiloGrupo(grupo(t.grupo))};height:${alturasCartao.get(t.id)}px">
+      <button type="button" class="qd-card__nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}"><span data-txt>${esc(t.nome)}</span></button></li>`;
+  }
+
   // A ordem manual existe só na aba e no agrupamento atuais. Cada cartão novo
   // conserva seu lugar na tabela até participar de uma ordenação do Kanban.
   function listaKanban() {
@@ -1198,6 +1293,7 @@
   }
 
   function htmlKanban() {
+    cartaoCheio = null;
     const lista = listaKanban().filter(passa), aba = modulos.aba(), c = agrupamentoKanban();
     const campos = camposCartao(), tem = new Set(aba.cartao || padraoCartao(campos));
     const especiais = ['@grupo', 'pessoa', 'prazo', 'arquivos', '@notas', '@sub'];
@@ -1217,6 +1313,8 @@
       <button type="button" class="qd-btn qd-btn--sutil" data-acao="kb-campos" data-k="kb-campos" aria-haspopup="dialog">${ico('ajustes')}Personalizar cartões</button>`;
     if (filtrando() && !lista.length) return htmlVazio();
     if (!exibidas.length) return '<p class="kb-vazio">Crie uma tarefa ou ative “Mostrar colunas vazias” em Personalizar cartões.</p>';
+    cartaoCheio = lista.length > POUCAS ? (id) => htmlCard(tarefa(id), cfg) : null;
+    const htmlCartao = cartaoCheio ? htmlCartaoEmEspera : (t) => htmlCard(t, cfg);
     const editavel = c.tipo !== 'pessoa' && modulos.layout().colunas.includes(c);
     const totais = contarCartoes(dados.tarefas, c.id);
     const colunas = exibidas.map((s, i) => {
@@ -1233,7 +1331,7 @@
           ${podePlanejar ? `<button type="button" class="qd-ibtn" data-acao="nova-tarefa-status" data-status="${esc(s.id)}" title="Criar tarefa em ${esc(s.rotulo)}" aria-label="Criar tarefa em ${esc(s.rotulo)}">${ico('mais')}</button>` : ''}
         </div>
         ${limite ? `<div class="kb-medidor${classe}" title="${esc(dica)}"><i style="width:${Math.min(100, 100 * total / limite)}%"></i></div>` : ''}
-        <ul class="qd-coluna__lista">${cards.map(t => htmlCard(t, cfg)).join('') || `<li class="qd-coluna__vazia">${cfg.mover ? 'Solte um cartão aqui' : 'Sem tarefas'}</li>`}</ul>
+        <ul class="qd-coluna__lista">${cards.map((t) => htmlCartao(t)).join('') || `<li class="qd-coluna__vazia">${cfg.mover ? 'Solte um cartão aqui' : 'Sem tarefas'}</li>`}</ul>
         ${podePlanejar ? `<button type="button" class="qd-coluna__add" data-acao="nova-tarefa-status" data-status="${esc(s.id)}" data-k="kadd:${esc(s.id)}" aria-label="Nova tarefa em ${esc(s.rotulo)}">${ico('mais')}Nova tarefa</button>` : ''}
       </div>`;
     });
@@ -1376,6 +1474,7 @@
       atualizarTabela();
       painelKanban.innerHTML = '';
     } else if (tipo === 'kanban') {
+      for (const li of $$('.qd-card:not([data-espera])', painelKanban)) alturasCartao.set(li.dataset.id, li.offsetHeight);
       painelKanban.innerHTML = htmlKanban();
       painelTabela.replaceChildren();
       tabelaAtual.clear();
@@ -1397,6 +1496,8 @@
       for (const el of $$('.qd-coluna__lista', kan2)) el.scrollTop = alturasKanban.get(el.parentElement.dataset.dropStatus) || 0;
     }
     devolverRolagens(rolagens);
+    if (tipo === 'tabela') desenharVisiveis(); else linhasNaTela.clear();
+    if (tipo === 'kanban') desenharCartoes(); else cartaoCheio = null;
     if (painelModular === painelAtual()) modulos.vistaDesenhada();
     renderInfo();
     painelItem.repintar();
@@ -3242,6 +3343,7 @@
       const linhas = $$('.qd-tabela tbody tr[data-id]');
       const coluna = [...cel.parentElement.children].indexOf(cel);
       const i = linhas.indexOf(cel.parentElement) + (e.key === 'ArrowUp' ? -1 : 1);
+      desenharLinha(linhas[i]?.dataset.id);
       alvo = focavelDa(linhas[i]?.children[coluna]);
     }
     if (!alvo) return;
@@ -3313,9 +3415,9 @@
   renderEquipe();
   raiz.classList.add('quadro--pronto');
   render({ foco: null });
-  // ?tarefa=id abre o painel dela; &aba=campos vai direto aos campos
+  // ?tarefa=id abre o painel dela; &aba=campos ou &aba=arquivos vai direto a eles
   const pedido = new URLSearchParams(location.search), itemDaUrl = pedido.get('tarefa');
-  if (tarefa(itemDaUrl)) painelItem.abrir(itemDaUrl, pedido.get('aba') === 'campos' ? painelItem.CAMPOS : 0);
+  if (tarefa(itemDaUrl)) painelItem.abrir(itemDaUrl, { campos: painelItem.CAMPOS, arquivos: 1 }[pedido.get('aba')] || 0);
   else if (itemDaUrl) {
     painelItem.endereco(null);
     avisar('Essa tarefa não está mais neste quadro.');
