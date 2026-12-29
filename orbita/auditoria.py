@@ -176,6 +176,8 @@ def registrar_quadro(quadro, autor, anterior, nomes_pessoas, *, importado=False,
                     for config in ("ordenar", "agrupar", "unidade", "casas", "agregar", "rotulo"):
                         if item.get(config) is not None:
                             detalhes.append(f"{config} {item[config]}")
+                    if item.get("descricao"):
+                        detalhes.append(f"descrição “{item['descricao'][:120]}”")
                     if item.get("formula"):  # guarda os identificadores; aqui saem os nomes
                         detalhes.append("fórmula " + re.sub(r"\{([^{}]+)\}", lambda m: "{" + nomes.get(m[1], m[1]) + "}", item["formula"]))
                     if item.get("avancado"):

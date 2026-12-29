@@ -2,7 +2,7 @@
   /** Mesma forma que o servidor devolve: um ajuste vazio não vai na gravação, para a resposta não parecer mudança de outra pessoa. */
   function layoutCompartilhado(layout) {
     const copia = structuredClone(layout);
-    for (const c of copia.colunas) for (const k of ['oculta', 'chave', 'formula']) if (!c[k]) delete c[k];
+    for (const c of copia.colunas) for (const k of ['oculta', 'chave', 'formula', 'descricao']) if (!c[k]) delete c[k];
     for (const a of copia.abas) {
       if (a.tipo === 'kanban') {
         if (a.vazios !== false) delete a.vazios;

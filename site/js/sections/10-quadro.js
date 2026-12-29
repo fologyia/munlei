@@ -99,6 +99,10 @@
     usuario: '<circle cx="10" cy="7.2" r="3"/><path d="M4.6 16.5a5.4 5.4 0 0 1 10.8 0"/>',
     calendario: '<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 3v3M13 3v3"/>',
     lixeira: '<path d="M4 6h12M8.2 6V4.2h3.6V6M5.8 6l.7 10.1a1 1 0 0 0 1 .9h5a1 1 0 0 0 1-.9L14.2 6M8.5 9v5M11.5 9v5"/>',
+    filtro: '<path d="M3 4.5h14l-5.4 6.4v4.6l-3.2 1.4v-6z"/>',
+    ordenar: '<path d="M6.5 15.5v-11M3.5 7.5l3-3 3 3M13.5 4.5v11M10.5 12.5l3 3 3-3"/>',
+    largura: '<path d="M3 4v12M17 4v12M6 10h8M8 7.5 5.5 10 8 12.5M12 7.5l2.5 2.5-2.5 2.5"/>',
+    info: '<circle cx="10" cy="10" r="7"/><path d="M10 9.2v4.3M10 6.4v.1"/>',
     lapis: '<path d="m12.5 4.5 3 3L8 15H5v-3zM11 6l3 3"/>',
     subir: '<path d="M10 16V4.5M5.5 9 10 4.5 14.5 9"/>',
     descer: '<path d="M10 4v11.5M5.5 11l4.5 4.5 4.5-4.5"/>',
@@ -503,7 +507,7 @@
     edicao: () => edicao, etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     corDeGrupo: (g) => g?.tom || corGrupo(g).cor,
-    abrirArquivos: id => painelItem.abrir(id, 1),
+    abrirArquivos: id => painelItem.abrir(id, 1), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
   });
   // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
   $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
@@ -601,7 +605,9 @@
   function abrirSubitens(id, criar = false) {
     if (criar || !ui.expandidos.has(id)) ui.expandidos.add(id);
     else ui.expandidos.delete(id);
-    render({foco:`sub:${id}`});
+    arraste.deslizar(linhasAVista(), () => render({foco:`sub:${id}`}));
+    const linha = ui.expandidos.has(id) && linhaDe(id);
+    if (linha) arraste.surgir(blocoDaLinha(linha).slice(1));
     if (criar) $(`[data-subform="${CSS.escape(id)}"] input`)?.focus();
   }
   raiz.addEventListener('submit', e => {
@@ -700,7 +706,7 @@
       <table class="qd-tabela" style="--qd-cols:${cols.length}" aria-labelledby="${idT}" ${g.recolhido ? 'hidden' : ''}>
         <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa" data-col="tarefa"${modulos.aba().largura_tarefa ? ` style="width:${modulos.aba().largura_tarefa}px"` : ''}>${cols.map((c) => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${c.largura ? ` style="width:${c.largura}px"` : ''}>`).join('')}<col class="qd-col-fim"></colgroup>
         <thead><tr>
-            <td class="qd-c-alca"><div class="qd-alca-cel"><input type="checkbox" class="qd-sel" data-sel-grupo="${g.id}" data-k="selg:${g.id}" aria-label="Selecionar as tarefas de ${nome}"></div></td><th scope="col" class="qd-c-tarefa">${modulos.tituloTarefa(g.id)}<span class="qd-redim" data-redim="tarefa" aria-hidden="true"></span></th>
+            <td class="qd-c-alca"><div class="qd-alca-cel"><input type="checkbox" class="qd-sel" data-sel-grupo="${g.id}" data-k="selg:${g.id}" aria-label="Selecionar as tarefas de ${nome}"></div></td><th scope="col" class="qd-c-tarefa">${modulos.tituloTarefa(g.id)}<span class="qd-redim" data-redim="tarefa" title="Arraste para mudar a largura. Dois cliques ajustam ao conteúdo." aria-hidden="true"></span></th>
             ${cols.map((c) => cabecalhoColuna(c, g.id)).join('')}
             <th scope="col" class="qd-c-fim"><button type="button" class="qd-ibtn" data-mod="colunas" data-k="colunas:${g.id}" aria-label="Adicionar coluna" title="Adicionar coluna">${ico('mais')}</button></th>
           </tr>
@@ -757,7 +763,7 @@
   }
   function desenharVisiveis() {
     if (!linhasNaTela.size || dados.tarefas.length <= POUCAS) return;
-    const trs = $$('.qd-tabela tbody tr[data-id]', painelTabela), folga = window.innerHeight * 0.7, perto = new Set();
+    const trs = $$('.qd-tabela tbody tr[data-id]:not(.is-arrastando)', painelTabela), folga = window.innerHeight * 0.7, perto = new Set();
     let a = 0, b = trs.length;
     while (a < b) {
       const meio = (a + b) >> 1;
@@ -1442,7 +1448,7 @@
       (noPainel ? linkQuadro : linkPainel).removeAttribute('aria-current');
       (noPainel ? linkPainel : linkQuadro).setAttribute('aria-current', 'page');
     }
-    $$('[role="tab"]').forEach((a) => {
+    $$('.qd-abas [role="tab"]').forEach((a) => {
       const sel = a.dataset.visao === ui.visao;
       a.setAttribute('aria-selected', String(sel));
       a.tabIndex = sel ? 0 : -1;
@@ -1880,6 +1886,54 @@
   const itemMenu = (op, texto, icone, { desativado = false, perigo = false } = {}) =>
     `<button type="button" role="menuitem" tabindex="-1" class="qd-menu-item${perigo ? ' is-perigo' : ''}" data-op="${esc(op)}"${desativado ? ' aria-disabled="true"' : ''}>${ico(icone)}<span>${esc(texto)}</span></button>`;
 
+  /** Item que abre um submenu ao lado (no celular, logo abaixo dele). */
+  const submenu = (texto, icone, itens) =>
+    `<div class="qd-submenu" role="none"><button type="button" role="menuitem" tabindex="-1" class="qd-menu-item" data-sub aria-haspopup="menu" aria-expanded="false">${ico(icone)}<span>${esc(texto)}</span>${ico('seta', 'qd-submenu__seta')}</button><div class="qd-sub" role="menu" aria-label="${esc(texto)}" hidden>${itens.join('')}</div></div>`;
+  const subEmLinha = window.matchMedia('(max-width: 640px)');
+  function abrirSubmenu(b, focar) {
+    if (!b?.isConnected) return;
+    fecharSubmenus(b.closest('.qd-pop'), b);
+    const sub = b.nextElementSibling;
+    b.setAttribute('aria-expanded', 'true');
+    sub.hidden = false;
+    if (!subEmLinha.matches) {
+      const r = b.getBoundingClientRect(), fora = b.closest('.qd-pop').getBoundingClientRect(), vw = document.documentElement.clientWidth;
+      const x = fora.right + sub.offsetWidth + 4 <= vw ? fora.right - 2 : Math.max(8, fora.left - sub.offsetWidth + 2);
+      sub.style.left = `${Math.round(x)}px`;
+      sub.style.top = `${Math.round(Math.max(8, Math.min(r.top - 8, window.innerHeight - sub.offsetHeight - 8)))}px`;
+    }
+    if (focar) sub.querySelector('[role^="menuitem"]')?.focus({ preventScroll: true });
+  }
+  function fecharSubmenus(el, menos) {
+    for (const b of $$('[data-sub][aria-expanded="true"]', el)) if (b !== menos) {
+      b.setAttribute('aria-expanded', 'false');
+      b.nextElementSibling.hidden = true;
+    }
+  }
+  /** Com o mouse, abre ao passar por cima; a pequena espera deixa cruzar outros itens na diagonal até o submenu. */
+  function ligarSubmenus(el) {
+    let espera = 0;
+    el.addEventListener('pointerover', (e) => {
+      if (e.pointerType !== 'mouse' || subEmLinha.matches) return;
+      const item = e.target.closest('.qd-menu-item');
+      clearTimeout(espera);
+      if (e.target.closest('.qd-sub') || !item) return;
+      const aberto = el.querySelector('[data-sub][aria-expanded="true"]');
+      if (item !== aberto) espera = setTimeout(() => {
+        if (pop?.el !== el) return;
+        if ('sub' in item.dataset) abrirSubmenu(item); else fecharSubmenus(el);
+      }, aberto ? 220 : 90);
+    });
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-sub]');
+      if (!b) return;
+      clearTimeout(espera);
+      const mouse = e.detail > 0 && !subEmLinha.matches && window.matchMedia('(hover: hover)').matches; // já abriu ao passar por cima
+      if (b.getAttribute('aria-expanded') === 'true' && !mouse) fecharSubmenus(el); else abrirSubmenu(b, !e.detail);
+    });
+    el.addEventListener('scroll', () => { if (!subEmLinha.matches) fecharSubmenus(el); });
+  }
+
   function posicionar() {
     if (!pop || !pop.gatilho.isConnected) return;
     const { el, gatilho } = pop;
@@ -1934,6 +1988,7 @@
       if (aoAcao) aoAcao(b.dataset.op, b, el);
     });
     el.addEventListener('keydown', teclaPop);
+    if (el.querySelector('[data-sub]')) ligarSubmenus(el);
     const alvo = (focar && el.querySelector(focar))
       || el.querySelector('[role^="menuitem"][aria-checked="true"]')
       || el.querySelector('[role^="menuitem"]:not([aria-disabled="true"])')
@@ -1969,9 +2024,14 @@
 
   function teclaPop(e) {
     if (!pop) return;
+    const sub = e.target.closest('.qd-sub'), dono = sub?.previousElementSibling;
+    if (sub ? ['Escape', 'ArrowLeft'].includes(e.key) : e.key === 'ArrowLeft' && e.target.matches('[data-sub]')) {
+      e.preventDefault(); e.stopPropagation(); fecharSubmenus(pop.el); dono?.focus(); return;
+    }
+    if (e.key === 'ArrowRight' && e.target.matches('[data-sub]')) { e.preventDefault(); abrirSubmenu(e.target, true); return; }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fecharPop(true); return; }
     if (pop.tipo === 'menu') {
-      const itens = $$('[role^="menuitem"]', pop.el).filter((x) => x.offsetParent !== null); // a busca esconde itens
+      const itens = $$('[role^="menuitem"]', pop.el).filter((x) => x.offsetParent !== null && x.closest('.qd-sub') === sub); // a busca esconde itens
       const i = itens.indexOf(document.activeElement);
       let n = null;
       if (e.key === 'ArrowDown') n = (i + 1) % itens.length;
@@ -2597,7 +2657,8 @@
     dados.tarefas = lista;
     g.recolhido = false;
     salvar();
-    render(foco ? { foco } : {});
+    const pintar = () => render(foco ? { foco } : {});
+    if (pos.solta) pintar(); else arraste.deslizar(linhasAVista(), pintar); // solta com o mouse, as linhas já estão no lugar
     anunciar(origem === gid ? `“${t.nome}” reordenada em ${g.nome}` : `“${t.nome}” movida para ${g.nome}`);
   }
 
@@ -2616,7 +2677,8 @@
     if (!g) return;
     const fechar = !g.recolhido;
     dobrar([g], fechar);
-    render({ foco: foco || `recolher:${gid}` });
+    arraste.deslizar(linhasAVista(), () => render({ foco: foco || `recolher:${gid}` }));
+    if (!fechar) arraste.surgir($$(`.qd-grupo[data-grupo="${CSS.escape(gid)}"] tbody tr`, painelTabela));
     anunciar(`Grupo ${g.nome} ${fechar ? 'recolhido' : 'expandido'}`);
   }
 
@@ -2848,8 +2910,8 @@
     }
 
     // abas: setas, Home, End (ativação automática)
-    if (alvo.matches('[role="tab"]')) {
-      const abas = $$('[role="tab"]');
+    if (alvo.matches('.qd-abas [role="tab"]')) {
+      const abas = $$('.qd-abas [role="tab"]');
       const i = abas.indexOf(alvo);
       let n = null;
       if (e.key === 'ArrowRight') n = (i + 1) % abas.length;
@@ -2943,15 +3005,53 @@
 
   // ---------------------------------------------------------------- arrastar e soltar
   let arrastando = null;
+  const arraste = window.orbitaArraste;
+  // o lugar tracejado onde a linha vai ficar
+  const linhaVaga = document.createElement('tr');
+  linhaVaga.className = 'qd-vaga';
+  linhaVaga.setAttribute('aria-hidden', 'true');
+  linhaVaga.innerHTML = '<td class="qd-c-alca"></td><td><i></i></td>';
 
   function limparMarcas() {
-    $$('.is-drop-antes, .is-drop-depois, .is-drop-alvo').forEach((el) => el.classList.remove('is-drop-antes', 'is-drop-depois', 'is-drop-alvo'));
+    $$('.is-drop-alvo').forEach((el) => el.classList.remove('is-drop-alvo'));
   }
   function encerrarArraste() {
     limparMarcas();
+    linhaVaga.remove();
+    if (arrastando?.tipo === 'card') abrirVagaCartao(null);
     $$('.is-arrastando').forEach((el) => el.classList.remove('is-arrastando'));
     arrastando = null;
     setTimeout(talvezRender, 0); // re-render que esperava o fim do arraste
+  }
+  const linhaDe = (id, onde = painelTabela) => onde.querySelector(`tbody tr[data-id="${CSS.escape(id)}"]`);
+  const descende = (id, pai) => { for (let t = tarefa(id); t; t = tarefa(t.pai)) if (t.id === pai) return true; return false; };
+  /** A linha e tudo o que está aberto embaixo dela: a legenda, os subitens e o campo de novo subitem. */
+  function blocoDaLinha(tr) {
+    const bloco = [tr], id = tr.dataset.id;
+    for (let n = tr.nextElementSibling; n; n = n.nextElementSibling) {
+      const dono = n.dataset.id || n.querySelector('[data-subform]')?.dataset.subform;
+      if (n === linhaVaga || n.classList.contains('qd-sublegenda') || (dono && descende(dono, id))) bloco.push(n);
+      else break;
+    }
+    if (bloco[bloco.length - 1] === linhaVaga) bloco.pop();
+    return bloco;
+  }
+  /** O que está à vista na tabela, para deslizar quando a ordem muda. */
+  function linhasAVista() {
+    const naTela = (el) => { const r = el.getBoundingClientRect(); return r.bottom > -80 && r.top < window.innerHeight + 80; };
+    return $$('.qd-grupo', painelTabela).filter(naTela).flatMap((g) => [...g.querySelectorAll('.qd-grupo__cab, tr')].filter((el) => el !== linhaVaga && naTela(el)));
+  }
+  /** Cópia da linha para voar com o ponteiro: mesma cor de grupo, mesmas larguras e a mesma parte que a rolagem mostra. */
+  function copiaDaLinha(tr) {
+    const tabela = tr.closest('table'), copia = document.createElement('div'), nova = tabela.cloneNode(false), corpo = document.createElement('tbody'), linha = tr.cloneNode(true);
+    copia.className = 'qd-voo__linha';
+    copia.setAttribute('style', tr.closest('.qd-grupo').getAttribute('style') || '');
+    for (const el of [linha, ...linha.querySelectorAll('[data-id], [data-k], [id]')]) for (const nome of ['data-id', 'data-k', 'id']) el.removeAttribute(nome);
+    nova.removeAttribute('aria-labelledby');
+    corpo.append(linha);
+    nova.append(tabela.querySelector('colgroup').cloneNode(true), corpo);
+    copia.append(nova);
+    return copia;
   }
 
   // Tabela: linhas entre/dentro de grupos
@@ -2959,71 +3059,109 @@
     const tr = e.target instanceof Element ? e.target.closest('tr[data-id]') : null;
     if (!tr || tr.querySelector('.qd-edit')) { if (tr) e.preventDefault(); return; }
     fecharPop(false);
-    arrastando = { id: tr.dataset.id, tipo: 'linha' };
+    const a = arrastando = { id: tr.dataset.id, tipo: 'linha', pai: tarefa(tr.dataset.id)?.pai || '', linhas: blocoDaLinha(tr), virtual: tr.closest('.qd-grupo').dataset.agrupado, alvo: null, chave: '', calma: 0 };
     e.dataTransfer.effectAllowed = 'move';
-    try { e.dataTransfer.setData('text/plain', tr.dataset.id); } catch (_) { /* ignora */ }
-    requestAnimationFrame(() => tr.classList.add('is-arrastando'));
+    try { e.dataTransfer.setData('text/plain', a.id); } catch (_) { /* ignora */ }
+    const r = tr.getBoundingClientRect(), moldura = tr.closest('[data-rolagem]').getBoundingClientRect(), esq = Math.max(r.left, moldura.left);
+    const copia = copiaDaLinha(tr);
+    arraste.voar(e, copia, raiz, { left: esq, top: r.top, width: Math.min(r.right, moldura.right, esq + 860) - esq, height: r.height });
+    copia.scrollLeft = esq - r.left;
+    requestAnimationFrame(() => {
+      if (arrastando !== a) return;
+      linhaVaga.lastElementChild.colSpan = tr.closest('table').querySelectorAll('col').length - 1;
+      linhaVaga.style.height = `${r.height}px`;
+      arraste.deslizar(linhasAVista().filter((el) => !a.linhas.includes(el)), () => {
+        tr.before(linhaVaga);
+        a.linhas.forEach((l) => l.classList.add('is-arrastando'));
+      });
+    });
   });
 
+  /** Onde a linha cairia: um alvo, null para ficar onde a vaga está, ou undefined quando ali não se solta. */
   function alvoLinha(e) {
-    if (!(e.target instanceof Element)) return null;
-    const tr = e.target.closest('tr[data-id]');
-    const bloco = e.target.closest('.qd-grupo[data-grupo]');
-    if (!bloco) return null;
-    if (tr) {
-      const r = tr.getBoundingClientRect();
-      return { el: tr, grupo: bloco.dataset.grupo, ref: tr.dataset.id, depois: e.clientY > r.top + r.height / 2 };
+    const a = arrastando, no = e.target;
+    if (!(no instanceof Element)) return undefined;
+    const bloco = no.closest('.qd-grupo[data-grupo]');
+    if (!bloco) return null; // o vão entre dois grupos
+    const grupoId = bloco.dataset.grupo;
+    if (a.virtual !== undefined) { // "Agrupar por": soltar em outro grupo muda o valor; a ordem não é a do quadro
+      const campo = modulos.aba().agrupar, destino = bloco.dataset.agrupado;
+      if (a.pai || !(campo === 'status' ? Object.hasOwn(ST, destino) : campo === 'pessoa' && podePlanejar)) return undefined;
+      return { bloco, grupo: grupoId, casa: destino === a.virtual, valor: destino };
     }
-    return { el: bloco, grupo: bloco.dataset.grupo, ref: null };
+    if (performance.now() < a.calma || no.closest('.qd-vaga')) return null; // as linhas ainda estão deslizando sob o ponteiro
+    const tr = no.closest('tr[data-id]');
+    if (!tr) {
+      if (a.pai) return undefined;
+      const primeira = no.closest('thead, .qd-grupo__cab') && !bloco.classList.contains('is-recolhido') && bloco.querySelector('tbody tr[data-id]:not(.is-arrastando)');
+      return primeira ? { bloco, grupo: grupoId, ref: primeira.dataset.id, depois: false } : { bloco, grupo: grupoId };
+    }
+    // sobre um subitem alheio, vale a tarefa dele que é irmã da arrastada
+    let t = tarefa(tr.dataset.id), subiu = false;
+    while (t && (t.pai || '') !== a.pai) { t = tarefa(t.pai); subiu = true; }
+    if (!t) return undefined;
+    if (t.id === a.id) return null;
+    const r = tr.getBoundingClientRect();
+    return { bloco, grupo: grupoId, ref: t.id, depois: subiu || e.clientY > r.top + r.height / 2 };
+  }
+  /** Leva a vaga até o alvo, com as outras linhas abrindo espaço. */
+  function mirar(alvo) {
+    const a = arrastando, chave = alvo ? [alvo.bloco.dataset.grupo, alvo.ref, alvo.depois, alvo.casa].join('|') : '';
+    if (a.chave === chave) return;
+    Object.assign(a, { chave, alvo });
+    limparMarcas();
+    let corpo = a.linhas[0].parentElement, antes = a.linhas[0];
+    if (alvo?.ref) {
+      const linha = linhaDe(alvo.ref, alvo.bloco);
+      corpo = linha.parentElement;
+      antes = alvo.depois ? blocoDaLinha(linha).pop().nextElementSibling : linha;
+    } else if (alvo && !alvo.casa) {
+      alvo.bloco.classList.add('is-drop-alvo');
+      if (!alvo.bloco.classList.contains('is-recolhido')) { corpo = alvo.bloco.querySelector('tbody'); antes = corpo.querySelector(':scope > .qd-linha-add'); }
+    }
+    if (antes === linhaVaga || (linhaVaga.parentElement === corpo && linhaVaga.nextElementSibling === antes)) return;
+    arraste.deslizar(linhasAVista(), () => corpo.insertBefore(linhaVaga, antes));
+    a.calma = arraste.calmo() ? 0 : performance.now() + 150;
   }
 
   painelTabela.addEventListener('dragover', (e) => {
-    if (!arrastando || arrastando.tipo !== 'linha') return;
+    if (arrastando?.tipo !== 'linha') return;
     const alvo = alvoLinha(e);
-    if (!alvo || tarefa(arrastando.id)?.pai !== tarefa(alvo.ref)?.pai) return;
+    if (alvo === undefined) { mirar(null); return; }
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    limparMarcas();
-    if (alvo.ref === arrastando.id) return;
-    if (alvo.ref) alvo.el.classList.add(alvo.depois ? 'is-drop-depois' : 'is-drop-antes');
-    else alvo.el.classList.add('is-drop-alvo');
+    if (alvo) mirar(alvo);
   });
+  // ao entrar em outro elemento (até na vaga que acabou de abrir) o navegador só deixa soltar se este evento também for aceito
+  painelTabela.addEventListener('dragenter', (e) => { if (arrastando?.tipo === 'linha' && alvoLinha(e) !== undefined) e.preventDefault(); });
   painelTabela.addEventListener('dragleave', (e) => {
-    if (!e.relatedTarget || !painelTabela.contains(e.relatedTarget)) limparMarcas();
+    if (arrastando?.tipo === 'linha' && (!e.relatedTarget || !painelTabela.contains(e.relatedTarget))) mirar(null);
   });
   painelTabela.addEventListener('drop', (e) => {
-    if (!arrastando || arrastando.tipo !== 'linha') return;
-    const alvo = alvoLinha(e);
+    if (arrastando?.tipo !== 'linha') return;
     e.preventDefault();
-    const id = arrastando.id;
+    const { id, alvo, virtual } = arrastando, vaga = linhaVaga.getBoundingClientRect();
     encerrarArraste();
-    if (!alvo || alvo.ref === id || tarefa(id)?.pai !== tarefa(alvo.ref)?.pai) return;
-    const agrupar = modulos.aba().agrupar;
-    if (agrupar) {
-      const destino = alvo.el.closest('[data-agrupado]').dataset.agrupado;
-      if (agrupar === 'status' && Object.hasOwn(ST,destino)) definirStatus(id, destino);
-      if (agrupar === 'pessoa' && podePlanejar) definirPessoas(id, destino ? [destino] : []);
-      return;
+    if (alvo && !alvo.casa) {
+      if (virtual !== undefined) {
+        if (modulos.aba().agrupar === 'status') definirStatus(id, alvo.valor);
+        else definirPessoas(id, alvo.valor ? [alvo.valor] : []);
+      } else {
+        const a = modulos.aba();
+        if (a.ordenar || a.ordens) { delete a.ordenar; delete a.desc; delete a.ordens; }
+        moverTarefa(id, alvo.grupo, { ...(alvo.ref ? { [alvo.depois ? 'depois' : 'antes']: alvo.ref } : {}), solta: true });
+      }
     }
-    if (modulos.aba().ordenar || modulos.aba().ordens) { delete modulos.aba().ordenar; delete modulos.aba().desc; delete modulos.aba().ordens; }
-    moverTarefa(id, alvo.grupo, alvo.ref ? (alvo.depois ? { depois: alvo.ref } : { antes: alvo.ref }) : {});
+    const nova = linhaDe(id)?.getBoundingClientRect();
+    arraste.pousar({ left: Math.max(nova?.left ?? vaga.left, painelTabela.getBoundingClientRect().left), top: (nova?.height ? nova : vaga).top, width: 1 });
   });
-  painelTabela.addEventListener('dragend', encerrarArraste);
-
-  // A alça do cabeçalho ordena as etiquetas. Arrastar um cartão continua movendo só a tarefa.
-  modulos.ordenarPorAlca(painelKanban, 'coluna', (itens, id) => {
-    const c = agrupamentoKanban();
-    if (c.id === 'pessoa') return;
-    // Mantém as posições de opções ocultas e não grava a coluna sem valor como etiqueta.
-    const movidas = itens.map(x => x.dataset.dropStatus).filter(Boolean);
-    const visiveis = new Set(movidas);
-    let i = 0;
-    c.ordem = modulos.etiquetas(c).map(([v]) => visiveis.has(v) ? movidas[i++] : v);
-    salvar();
-    render({ foco: `kordem:${id}` });
+  painelTabela.addEventListener('dragend', () => {
+    if (arrastando?.tipo !== 'linha') return;
+    const tr = arrastando.linhas[0];
+    encerrarArraste(); // solta fora dos grupos: volta para onde estava
+    const r = tr.getBoundingClientRect();
+    arraste.pousar({ left: Math.max(r.left, painelTabela.getBoundingClientRect().left), top: r.top, width: 1 });
   });
-  // A alça oferece arraste por toque e setas sem interferir na rolagem do resto do cartão.
-  modulos.ordenarPorAlca(painelKanban, 'cartao', (itens, id) => guardarOrdemCartoes(itens, id, true));
 
   // Arrastar pelo corpo do cartão permite trocar de posição ou de coluna.
   painelKanban.addEventListener('dragstart', e => {
@@ -3036,9 +3174,25 @@
     arrastando = { id: card.dataset.id, tipo: 'card', card, origem: card.closest('[data-drop-status]') };
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', card.dataset.id);
+    const copia = card.cloneNode(true);
+    for (const el of [copia, ...copia.querySelectorAll('[data-id], [data-k], [id]')]) for (const nome of ['data-id', 'data-k', 'id']) el.removeAttribute(nome);
+    arraste.voar(e, copia, raiz, card.getBoundingClientRect());
     requestAnimationFrame(() => { if (arrastando?.card === card) card.classList.add('is-arrastando'); });
   });
 
+  /** Os cartões entre a origem e o destino deslizam, e o tracejado ocupa a vaga. É só visual: a ordem na página não muda. */
+  function abrirVagaCartao(pos) {
+    const { card } = arrastando, lista = card.parentElement;
+    if (!lista) return;
+    const itens = [...lista.children], de = itens.indexOf(card), vao = parseFloat(getComputedStyle(lista).rowGap) || 0;
+    let desvio = 0;
+    itens.forEach((li, i) => {
+      const passou = pos !== null && li !== card && (i > de ? i <= pos : i >= pos);
+      if (passou) desvio += (i > de ? 1 : -1) * (li.offsetHeight + vao);
+      if (li !== card) li.style.translate = passou ? `0 ${(i > de ? -1 : 1) * (card.offsetHeight + vao)}px` : '';
+    });
+    card.style.translate = desvio ? `0 ${desvio}px` : '';
+  }
   function destinoCartao(e) {
     if (arrastando?.tipo !== 'card' || !(e.target instanceof Element)) return null;
     const col = e.target.closest('[data-drop-status]');
@@ -3048,44 +3202,54 @@
     const itens = [...card.parentElement.children], de = itens.indexOf(card);
     // Localiza a divisão mais próxima, inclusive sobre o espaço entre cartões
     // de alturas diferentes. No centro exato, vale a posição do cartão alvo.
+    // As posições são as do repouso (offsetTop), não as de quem está deslizando.
+    const lista = card.parentElement, topo = lista.getBoundingClientRect().top + lista.clientTop + parseFloat(getComputedStyle(lista).paddingTop) - lista.scrollTop - itens[0].offsetTop;
     let inicio = 0, fim = itens.length;
     while (inicio < fim) {
-      const i = (inicio + fim) >> 1, r = itens[i].getBoundingClientRect();
-      if (e.clientY < r.top + r.height / 2 + (i < de ? 2 : -2)) fim = i;
+      const i = (inicio + fim) >> 1;
+      if (e.clientY < topo + itens[i].offsetTop + itens[i].offsetHeight / 2 + (i < de ? 2 : -2)) fim = i;
       else inicio = i + 1;
     }
     const pos = inicio > de ? inicio - 1 : inicio;
-    return { col, pos, marca: itens[pos], classe: pos < de ? 'is-drop-antes' : 'is-drop-depois' };
+    return { col, pos };
   }
   painelKanban.addEventListener('dragover', e => {
     if (arrastando?.tipo !== 'card') return;
     const alvo = destinoCartao(e);
-    if (!alvo) { limparMarcas(); return; }
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    const { col, marca, classe } = alvo;
-    if (marca === arrastando.card) limparMarcas();
-    else if (marca && !marca.classList.contains(classe)) {
-      limparMarcas();
-      marca.classList.add(classe);
-    } else if (!marca && !col.classList.contains('is-drop-alvo')) {
-      limparMarcas();
-      col.classList.add('is-drop-alvo');
+    const chave = alvo ? alvo.pos ?? alvo.col.dataset.dropStatus + '|' : '';
+    if (alvo) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
     }
+    if (arrastando.chave === chave) return;
+    arrastando.chave = chave;
+    limparMarcas();
+    abrirVagaCartao(alvo?.pos ?? null);
+    if (alvo && alvo.pos === undefined) alvo.col.classList.add('is-drop-alvo');
   });
   painelKanban.addEventListener('dragleave', e => {
-    if (!e.relatedTarget || !painelKanban.contains(e.relatedTarget)) limparMarcas();
+    if (arrastando?.tipo !== 'card' || (e.relatedTarget && painelKanban.contains(e.relatedTarget))) return;
+    arrastando.chave = '';
+    limparMarcas();
+    abrirVagaCartao(null);
   });
+  painelKanban.addEventListener('dragenter', (e) => { if (destinoCartao(e)) e.preventDefault(); });
   painelKanban.addEventListener('drop', e => {
     if (arrastando?.tipo !== 'card') return;
     const alvo = destinoCartao(e), { card, id } = arrastando;
     e.preventDefault();
     encerrarArraste();
-    if (!alvo) return;
-    if (alvo.pos !== undefined) deslocarCartao(card, alvo.pos);
-    else moverCartao(id, alvo.col.dataset.dropStatus);
+    if (alvo?.pos !== undefined) deslocarCartao(card, alvo.pos);
+    else if (alvo) moverCartao(id, alvo.col.dataset.dropStatus);
+    pousarCartao(id);
   });
-  painelKanban.addEventListener('dragend', encerrarArraste);
+  const pousarCartao = (id) => arraste.pousar(painelKanban.querySelector(`.qd-card[data-id="${CSS.escape(id)}"]`)?.getBoundingClientRect());
+  painelKanban.addEventListener('dragend', () => {
+    if (arrastando?.tipo !== 'card') return;
+    const { id } = arrastando;
+    encerrarArraste();
+    pousarCartao(id);
+  });
 
   // ---------------------------------------------------------------- sincronização
   // ---------------------------------------------------------------- seleção e ações em lote
@@ -3326,41 +3490,93 @@
   }
 
   // ---------------------------------------------------------------- largura das colunas
-  /* Arrastar a borda direita do título da coluna. A largura vale para todos os grupos
-     e fica salva no quadro (colunas: "largura"; Tarefa: "largura_tarefa" da aba). */
+  /* Arrastar a borda direita do título da coluna; dois cliques nela ajustam ao conteúdo. A largura vale para todos os
+     grupos e fica salva no quadro (colunas: "largura"; Tarefa: "largura_tarefa" da aba). */
+  const limitesLargura = (id) => (id === 'tarefa' || id === 'nome' ? [160, 900] : [60, 800]);
+  /** A largura em que o maior conteúdo da coluna cabe inteiro. As linhas longe da tela estão vazias, por isso as células são montadas à parte. */
+  function larguraIdeal(id) {
+    const eNome = id === 'nome' || id === 'tarefa', c = eNome ? null : modulos.layout().colunas.find((x) => x.id === id);
+    if (!eNome && !c) return 0;
+    const texto = eNome ? (t) => t.nome : (t) => String(modulos.textoCelula(c, t) || '');
+    const nivel = (t) => { let n = 0; for (let p = tarefa(t.pai); p && n < MAX_NIVEIS; p = tarefa(p.pai)) n++; return n; };
+    const filhos = new Map();
+    for (const t of dados.tarefas) if (t.pai) filhos.set(t.pai, (filhos.get(t.pai) || 0) + 1);
+    // o texto mais comprido costuma ser a célula mais larga; medir as maiores basta e não trava um quadro grande
+    const maiores = dados.tarefas.map((t) => [t, texto(t).length + (eNome ? nivel(t) * 4 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 80).map(([t]) => t);
+    const banca = document.createElement('div');
+    banca.className = 'qd-banca';
+    banca.setAttribute('aria-hidden', 'true');
+    banca.innerHTML = `<table class="qd-tabela"><thead><tr>${eNome ? `<th class="qd-c-tarefa">${modulos.tituloTarefa('banca')}</th>` : modulos.cabecalho(c, 'banca')}</tr></thead><tbody>${maiores.map((t) =>
+      `<tr${eNome ? ` style="--nivel:${nivel(t)}"` : ''}>${eNome ? '' : `<td class="qd-c-${c.tipo}">${htmlCelula(c, t)}</td>`}</tr>`).join('')}</tbody></table>`;
+    if (eNome) {
+      const molde = document.createElement('template');
+      const linhas = banca.querySelectorAll('tbody tr');
+      maiores.forEach((t, i) => {
+        molde.innerHTML = htmlLinha(t, [], filhos.get(t.id) || 0, nivel(t), true);
+        linhas[i].className = t.pai ? 'qd-subitem' : '';
+        linhas[i].append(molde.content.querySelector('.qd-c-tarefa'));
+      });
+    }
+    raiz.append(banca);
+    const largura = Math.ceil(banca.querySelector('table').getBoundingClientRect().width);
+    banca.remove();
+    const [min] = limitesLargura(id);
+    return Math.min(eNome ? 640 : 480, Math.max(min, largura + 2));
+  }
+  function gravarLargura(id, largura) {
+    if (id === 'tarefa') modulos.aba().largura_tarefa = largura;
+    else {
+      const c = modulos.layout().colunas.find((x) => x.id === id);
+      if (!c) { render(); return; }
+      c.largura = largura;
+    }
+    salvar();
+    render();
+  }
+  const guiaLargura = document.createElement('div');
+  guiaLargura.className = 'qd-guia-largura';
   raiz.addEventListener('pointerdown', (e) => {
     const alca = e.target instanceof Element && e.target.closest('[data-redim]');
     if (!alca || e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
-    redim = { id: alca.dataset.redim, x: e.clientX, largura: alca.closest('th').getBoundingClientRect().width, atual: 0 };
+    const th = alca.closest('th'), tabela = th.closest('table').getBoundingClientRect();
+    redim = { id: alca.dataset.redim, x: e.clientX, largura: th.getBoundingClientRect().width, atual: 0, th, topo: tabela.top, base: tabela.bottom };
     raiz.classList.add('is-redimensionando');
     try { alca.setPointerCapture(e.pointerId); } catch (_) { /* sem captura, o pointerup na raiz encerra */ }
   });
   raiz.addEventListener('pointermove', (e) => {
-    if (!redim) return;
-    const [min, max] = redim.id === 'tarefa' ? [160, 900] : [60, 800];
+    if (!redim || (!redim.atual && Math.abs(e.clientX - redim.x) < 3)) return; // tremer a mão entre dois cliques não é arrastar
+    const [min, max] = limitesLargura(redim.id);
     redim.atual = Math.round(Math.min(max, Math.max(min, redim.largura + e.clientX - redim.x)));
     $$(`col[data-col="${CSS.escape(redim.id)}"]`).forEach((c) => { c.style.width = `${redim.atual}px`; });
+    const moldura = redim.th.closest('[data-rolagem]').getBoundingClientRect(), topo = Math.max(redim.topo, moldura.top);
+    Object.assign(guiaLargura.style, { left: `${redim.th.getBoundingClientRect().right - 1}px`, top: `${topo}px`, height: `${Math.min(redim.base, window.innerHeight) - topo}px` });
+    guiaLargura.dataset.px = `${redim.atual} px`;
+    if (!guiaLargura.isConnected) raiz.append(guiaLargura);
   });
   function soltarRedim() {
     if (!redim) return;
     const { id, atual } = redim;
     redim = null;
     raiz.classList.remove('is-redimensionando');
+    guiaLargura.remove();
     if (!atual) return;
-    if (id === 'tarefa') modulos.aba().largura_tarefa = atual;
-    else {
-      const c = modulos.layout().colunas.find((x) => x.id === id);
-      if (!c) { render(); return; }
-      c.largura = atual;
-    }
-    salvar();
-    render();
+    gravarLargura(id, atual);
     anunciar(`Largura da coluna ajustada para ${atual} pixels`);
   }
   raiz.addEventListener('pointerup', soltarRedim);
   raiz.addEventListener('pointercancel', soltarRedim);
+  raiz.addEventListener('dblclick', (e) => {
+    const alca = e.target instanceof Element && e.target.closest('[data-redim]');
+    if (!alca) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const largura = larguraIdeal(alca.dataset.redim);
+    if (!largura) return;
+    gravarLargura(alca.dataset.redim, largura);
+    anunciar(`Largura ajustada ao conteúdo: ${largura} pixels`);
+  });
   raiz.addEventListener('dragstart', (e) => {
     if (redim || (e.target instanceof Element && e.target.closest('[data-redim]'))) e.preventDefault();
   }, true);

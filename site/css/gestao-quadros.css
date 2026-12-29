@@ -143,7 +143,7 @@
 .is-leitura :is(.qd-nova-grupo, .qd-linha-add, .qd-subadd, .qd-excluir, .qd-alca, .qi-nova, [data-mod="realce"], [data-mod="colunas"], [data-acao="novo-grupo"], [data-acao="nova-tarefa-status"], [data-acao="menu-grupo"], [data-acao="menu-card"], [data-acao="menu-tarefa"], [data-acao="menu-coluna-k"], [data-mod="vistas"], [data-mod="aba"], .qi-nota, .qi-acoes, .qi-tools) { display: none; }
 .is-leitura .qd-tabela input[type="checkbox"] { visibility: hidden; }
 .is-leitura :is(.qd-titulo-btn, .qm-cab) { pointer-events: none; }
-.is-leitura .qm-cab > :last-child:not(:first-child) { visibility: hidden; }
+.is-leitura .qm-cab > i { display: none; }
 body:has([data-convidado]) [data-mod="registro"] { display: none; }
 .ga-partilhados { display: grid; gap: 4px; margin: 8px 0 0; padding: 0; list-style: none; }
 .ga-partilhados a { display: flex; align-items: center; gap: 8px; min-height: 36px; color: #0060b9; }

@@ -365,8 +365,6 @@
 .quadro .qd-grupo.is-recolhido .qd-grupo__cab { border-image: none; }
 
 /* arrastar */
-.quadro .qd-tabela tr.is-drop-antes > :not(.qd-c-alca) { box-shadow: inset 0 2px 0 var(--c-primary); }
-.quadro .qd-tabela tr.is-drop-depois > :not(.qd-c-alca) { box-shadow: inset 0 -2px 0 var(--c-primary); }
 .quadro .qd-grupo.is-drop-alvo thead :is(th, td) { background: var(--qd-destaque); }
 
 /* novo grupo, no fim da área rolável */
@@ -559,12 +557,23 @@
 /* redimensionar colunas pela borda direita do título */
 .quadro .qd-tabela thead th { position: sticky; }
 .quadro .qd-redim {
-  position: absolute; top: 0; right: -4px; bottom: 0; z-index: 2; width: 8px;
+  position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; width: 9px;
   cursor: col-resize; touch-action: none;
 }
-.quadro .qd-redim::after { content: ""; position: absolute; top: 6px; bottom: 6px; left: 3px; width: 2px; border-radius: 1px; background: transparent; }
-.quadro .qd-redim:hover::after,
-.quadro.is-redimensionando .qd-redim::after { background: var(--c-primary); }
+.quadro .qd-redim::after { content: ""; position: absolute; top: 6px; bottom: 6px; right: 0; width: 2px; border-radius: 1px; background: transparent; }
+.quadro .qd-redim:hover::after { background: var(--c-primary); }
+.quadro.is-redimensionando .qd-redim::after { background: transparent; }
+.is-leitura .qd-redim { display: none; }
+/* a linha que acompanha a borda enquanto se arrasta, com a medida */
+.quadro .qd-guia-largura { position: fixed; z-index: 70; width: 2px; background: var(--c-primary); pointer-events: none; }
+.quadro .qd-guia-largura::after {
+  content: attr(data-px); position: absolute; top: 4px; left: 8px; padding: 2px 7px; border-radius: 4px;
+  background: #323338; color: #fff; font-size: 12px; white-space: nowrap;
+}
+/* onde as células são montadas só para medir (larguraIdeal) */
+.quadro .qd-banca { position: absolute; top: 0; left: 0; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+.quadro .qd-banca .qd-tabela { width: max-content; table-layout: auto; }
+.quadro .qd-banca .qd-tabela tbody td > button { position: static; width: auto; min-width: max-content; padding-inline: 14px; }
 .quadro.is-redimensionando,
 .quadro.is-redimensionando * { cursor: col-resize !important; user-select: none; }
 
@@ -806,12 +815,54 @@
   .quadro .qd-ferramentas .qd-nova-grupo { order: -2; }
 }
 
-/* Opções de coluna. O menu continua visível em telas sem hover. */
+/* Opções de coluna: os três pontos aparecem ao passar o mouse; em telas sem hover ficam sempre à vista. */
 .quadro .qd-tabela thead th.qd-c-tarefa:has(.qm-cab) { padding:0; }
-.quadro .qm-cab[data-mod=coluna] { padding:0 27px 0 9px; }
-.quadro .qm-cab[data-mod=coluna] i { opacity:1; width:22px; height:22px; place-items:center; border-radius:5px; right:5px; color:#70768c; }
+.quadro .qm-cab[data-mod=coluna] { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 27px 0 9px; }
+.quadro .qm-cab[data-mod=coluna] > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.quadro .qm-cab .qm-info { display:grid; flex:none; place-items:center; width:20px; height:20px; border-radius:4px; color:#676879; cursor:pointer; }
+.quadro .qm-cab .qm-info:hover { background:#fff; color:#323338; }
+.quadro .qm-cab .qm-info .qd-ico { width:15px; height:15px; }
+.is-leitura .qm-cab .qm-info { pointer-events:auto; }
+.quadro .qm-cab[data-mod=coluna] i { opacity:0; width:22px; height:22px; place-items:center; border-radius:5px; right:5px; color:#70768c; }
 .quadro .qm-cab[data-mod=coluna] .qd-ico { width:17px; height:17px; }
-.quadro .qm-cab:is(:hover,[aria-expanded=true],:focus-visible) i { color:#005abb; background:#cde6ff; }
+.quadro .qm-cab[data-mod=coluna]:is(:hover,[aria-expanded=true],:focus-visible) i { opacity:1; color:#323338; background:#dcdfec; }
+@media (hover:none) { .quadro .qm-cab[data-mod=coluna] i { opacity:1; } }
+/* submenus: ao lado do menu; no celular, dentro dele */
+.quadro .qd-submenu__seta { width:14px; height:14px; margin-left:auto; transform:rotate(-90deg); }
+.quadro .qd-menu-item[data-sub][aria-expanded=true] { background:var(--qd-hover); }
+.quadro .qd-sub { position:fixed; z-index:2; width:max-content; min-width:220px; max-width:min(320px,calc(100vw - 16px)); max-height:min(80dvh,520px); padding:7px; overflow:auto; border-radius:8px; background:#fff; box-shadow:0 6px 20px rgb(0 0 0 / .2); }
+.quadro .qd-sub[hidden] { display:none; }
+@media (max-width:640px) {
+  .quadro .qd-sub { position:static; width:auto; max-width:none; max-height:none; padding:0 0 4px 22px; overflow:visible; box-shadow:none; }
+  .quadro .qd-menu-item[data-sub][aria-expanded=true] .qd-submenu__seta { transform:none; }
+}
+@media (prefers-reduced-motion:no-preference) { .quadro .qd-sub:not([hidden]) { animation:qd-aparecer .12s ease-out; } @keyframes qd-aparecer { from { opacity:0; } } }
+/* a descrição da coluna, no ⓘ */
+.quadro .qd-pop.qm-descricao { width:min(320px,calc(100vw - 16px)); padding:14px 16px; }
+.qm-descricao strong { display:block; margin-bottom:6px; font-size:15px; font-weight:600; }
+.qm-descricao p { max-height:240px; overflow:auto; line-height:1.5; overflow-wrap:anywhere; white-space:pre-line; }
+.qm-descricao .qd-link { margin-top:10px; }
+/* personalizar coluna */
+.quadro .cfg-largura, .quadro .cfg-cores { margin:0; padding:0; border:0; }
+.cfg-largura legend, .cfg-cores legend { margin-bottom:6px; padding:0; }
+.cfg-largura > div { display:flex; align-items:center; gap:10px; }
+.cfg-largura > div + div { margin-top:8px; gap:8px; }
+.quadro .cfg-largura input[type=range] { flex:1; min-width:0; height:24px; padding:0; border:0; accent-color:var(--c-primary); }
+.cfg-largura output { min-width:56px; color:#676879; text-align:right; font-variant-numeric:tabular-nums; }
+.quadro .cfg-largura button { padding:5px 10px; border:1px solid var(--qd-linha-2); border-radius:4px; background:#fff; font-size:13px; }
+.quadro .cfg-largura button:hover { background:var(--qd-botao-hover); }
+.cfg-cores { display:flex; flex-wrap:wrap; gap:8px 6px; }
+.cfg-cores legend { float:left; width:100%; }
+.quadro .cfg-cores label { position:relative; display:block; width:26px; height:26px; }
+.quadro .cfg-cores input[type=radio] { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.cfg-cores i { display:block; width:26px; height:26px; border-radius:50%; box-shadow:inset 0 0 0 1px rgb(0 0 0 / .12); pointer-events:none; }
+.cfg-cores label:first-of-type i { background:linear-gradient(135deg,transparent 47%,#d83a52 47% 53%,transparent 53%) #fff; }
+.cfg-cores input:checked + i { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--c-primary); }
+.cfg-cores input:focus-visible + i { outline:2px solid var(--c-primary); outline-offset:5px; }
+.quadro .cfg-cores__outra input { width:26px; height:26px; padding:0; border:0; border-radius:50%; background:conic-gradient(#e2445c,#fdab3d,#ffcb00,#00c875,#579bfc,#a25ddc,#e2445c); cursor:pointer; appearance:none; }
+.cfg-cores__outra input::-webkit-color-swatch-wrapper { padding:0; }
+.cfg-cores__outra input::-webkit-color-swatch { border:0; opacity:0; }
+.cfg-cores__outra input::-moz-color-swatch { border:0; opacity:0; }
 .quadro .qd-pop.cfg-menu { width:min(294px,calc(100vw - 16px)); padding:7px; max-height:min(84dvh,610px); }
 .cfg-titulo { display:flex; align-items:center; gap:9px; padding:6px 10px 9px; }
 .cfg-titulo strong { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
@@ -919,13 +970,6 @@
 .quadro .qd-card__grupo { padding-right:48px; }
 .quadro .qd-card .kb-alca { position:absolute; top:6px; right:34px; width:24px; height:28px; color:#67748e; }
 .quadro .qd-card .kb-alca .qd-ico { width:16px; height:16px; }
-.quadro .qd-card.is-drop-antes::before,
-.quadro .qd-card.is-drop-depois::after {
-  content:''; position:absolute; left:-2px; right:-2px; height:3px; border-radius:3px;
-  pointer-events:none; background:#0073ea; box-shadow:0 0 0 1px #fff; z-index:3;
-}
-.quadro .qd-card.is-drop-antes::before { top:-6px; }
-.quadro .qd-card.is-drop-depois::after { bottom:-6px; }
 .quadro .qd-card.cfg-arrastando { box-shadow:0 5px 16px #12285633; }
 @media (pointer:coarse) {
   .quadro .qd-card .kb-alca { width:32px; height:34px; top:3px; }

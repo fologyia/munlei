@@ -156,7 +156,7 @@ window.criarRegrasQuadro = function (ctx, api) {
   const RODAPE = (texto) => `<footer><button type="button" class="qd-link" data-limpar>Limpar regras</button>
     <button type="button" class="qd-btn qd-btn--contorno" data-cancelar>Cancelar</button><button class="qd-btn qd-btn--primario" type="submit">${texto}</button></footer>`;
 
-  function abrirFiltro(b) {
+  function abrirFiltro(b, campo) {
     const f = atual(), salvo = aba().avancado, comecaSalvo = !ui.avancado && !!f;
     const el = abrirPop(b, {
       tipo: 'dialog', rotulo: 'Filtros avançados', classe: 'qm-ajustes qm-av', alinhar: 'inicio',
@@ -179,6 +179,7 @@ window.criarRegrasQuadro = function (ctx, api) {
       form.querySelector('small').textContent = incompleto ? 'Preencha os valores' : `${dados().tarefas.filter((t) => ctx.passaSimples(t) && testa(filtro, t)).length} de ${dados().tarefas.length} tarefas`;
     }
     (f?.regras || []).forEach(linhas.inserir);
+    if (campo && campos().has(campo)) linhas.inserir({ campo });
     form.onchange = (e) => { linhas.mudar(e); contar(); };
     form.oninput = contar;
     form.onclick = (e) => {

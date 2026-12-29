@@ -10,7 +10,7 @@ from .status import etiqueta
 # calculadas, ou alteradas por telas próprias com regras próprias: não há o que restringir aqui
 SEM_RESTRICAO = {"arquivos", "realizado", "depende", "peso", "hh", "folga", "eap", "farol", "previsto", "desvio", "reprogramacao", "formula", "info", "botao",
                  "reflexo", "sequencia", "progresso", "espelho", "criacao", "atualizacao", "votacao"}
-APARENCIA = {"nome", "largura", "oculta", "cor"}
+APARENCIA = {"nome", "descricao", "largura", "oculta", "cor"}
 
 
 def restringivel(coluna):

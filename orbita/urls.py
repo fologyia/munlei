@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, feriados, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
+from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, feriados, formula_ia, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -91,6 +91,7 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/operacoes/", views.api_operacoes, name="api_operacoes"),
     path("api/v1/quadros/<uuid:quadro_id>/planejamento/", planejamento_api.api_planejamento, name="api_planejamento"),
     path("api/v1/quadros/<uuid:quadro_id>/linha-base/", planejamento_api.api_linha_base, name="api_linha_base"),
+    path("api/v1/quadros/<uuid:quadro_id>/formula/", formula_ia.api_formula, name="api_formula"),
     path("api/v1/quadros/<uuid:quadro_id>/feriados/", feriados.api_feriados, name="api_feriados"),
     path("api/v1/quadros/<uuid:quadro_id>/planilha/", importacao.api_importar, name="api_importar"),
     path("api/v1/quadros/<uuid:quadro_id>/horas/<str:tarefa_id>/", horas.api_apontamentos, name="api_apontamentos"),

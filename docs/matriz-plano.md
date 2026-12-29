@@ -60,7 +60,9 @@ no servidor, com permissão e coberto por teste.
 |---|---|---|
 | Painel com vários quadros | Feito | No Gantt, as tarefas dos outros quadros são só para leitura; vínculos, linha de base e caminho crítico valem para o quadro aberto |
 | Conectar tarefas e espelhar colunas | Feito | O espelho é só para leitura |
-| Fórmulas com condições, datas e textos | Feito | O resultado entra na busca do quadro e nos painéis; a busca do topo não o enxerga |
+| Descrição, largura automática e menu das colunas | Feito | Desfazer não volta a largura; não há **Recolher** coluna |
+| Movimento ao arrastar tarefas, cartões e colunas | Feito | |
+| Fórmulas com condições, datas e textos, com pesquisa e IA | Feito | Sem `NOW` e `SECOND`. A IA só foi testada com respostas simuladas. O resultado entra na busca do quadro e nos painéis; a busca do topo não o enxerga |
 | Conversas: responder, editar, reagir e fixar | Feito | Formatação por marcas, sem tabelas nem imagens no texto |
 | Colunas de contato, valor, tempo, votação e botão | Feito | |
 | Tarefas atribuídas a mim | Feito | Visualização com a regra “Eu”; cada pessoa vê as próprias tarefas |

@@ -7,6 +7,7 @@ from .permissao_colunas import restringivel
 from .validacao import COR, IDENTIFICADOR, texto
 
 MAX_FORMULA = 2000
+MAX_DESCRICAO = 1000
 MAX_EDITORES = 200
 MAX_REGRAS, MAX_REALCES, MAX_QUADROS_PAINEL = 20, 20, 20
 AGREGAR = {"soma", "media", "mediana", "min", "max", "contar", "nenhum"}
@@ -30,6 +31,8 @@ def curto(valor, limite, campo):
 def completar_coluna(original, coluna):
     """Acrescenta em `coluna` os ajustes do tipo dela que vieram em `original`."""
     tipo = coluna["tipo"]
+    if descricao := curto(original.get("descricao", ""), MAX_DESCRICAO, "Descrição da coluna"):
+        coluna["descricao"] = descricao
     if "editores" in original and restringivel(coluna):  # lista vazia: só quem planeja altera
         editores = [uuid_ou_nada(p) for p in lista_de(original["editores"], MAX_EDITORES, "Lista de quem edita a coluna inválida.")]
         if "" in editores:

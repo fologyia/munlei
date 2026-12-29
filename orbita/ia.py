@@ -53,11 +53,13 @@ def online_ligado():
     return bool(settings.OPENAI_API_KEY and settings.ORB_OPENAI_MODEL)
 
 
-def pedir_openai(instrucoes, entrada, *, maximo, ferramentas=(), espera=25):
+def pedir_openai(instrucoes, entrada, *, maximo, ferramentas=(), espera=25, formato=None):
     """Um pedido à API Responses. `store: False`: a conversa não fica guardada na conta da OpenAI para consulta depois."""
     corpo = {"model": settings.ORB_OPENAI_MODEL, "instructions": instrucoes, "input": entrada, "max_output_tokens": maximo, "store": False}
     if settings.ORB_OPENAI_ESFORCO:
         corpo["reasoning"] = {"effort": settings.ORB_OPENAI_ESFORCO}
+    if formato:  # a resposta sai em JSON, no esquema pedido
+        corpo["text"] = {"format": formato}
     if ferramentas:
         corpo["tools"] = list(ferramentas)
     return solicitar_json("https://api.openai.com/v1/responses", corpo,

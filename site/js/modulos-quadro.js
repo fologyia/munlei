@@ -255,11 +255,32 @@ window.criarModulosQuadro = function (ctx) {
   }
   function botaoColuna(c, gid) {
     const estilo = cfg.hex(c.cor) ? ` style="box-shadow:inset 0 3px ${c.cor}"` : '';
-    return `<button type="button" class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="Opções da coluna ${esc(c.nome)}" aria-haspopup="menu" aria-label="Opções da coluna ${esc(c.nome)}"${estilo}><span>${esc(c.nome)}</span>${c.editores ? `<span class="qd-cadeado" role="img" aria-label="Edição restrita" title="Só algumas pessoas alteram esta coluna">${ico('cadeado')}</span>` : ''}<i aria-hidden="true">${ico('pontos')}</i></button>`;
+    return `<button type="button" class="qm-cab" data-mod="coluna" data-id="${esc(c.id)}" data-k="col:${gid}:${esc(c.id)}" title="Opções da coluna ${esc(c.nome)}" aria-haspopup="menu" aria-label="Opções da coluna ${esc(c.nome)}"${c.descricao ? ` aria-description="${esc(c.descricao)}"` : ''}${estilo}><span>${esc(c.nome)}</span>${c.editores ? `<span class="qd-cadeado" role="img" aria-label="Edição restrita" title="Só algumas pessoas alteram esta coluna">${ico('cadeado')}</span>` : ''}${c.descricao ? `<span class="qm-info" data-mod="descricao" data-id="${esc(c.id)}" title="${esc(c.descricao)}">${ico('info')}</span>` : ''}<i aria-hidden="true">${ico('pontos')}</i></button>`;
+  }
+  /** O "i" do cabeçalho: mostra a descrição e, a quem edita, o caminho para mudá-la. */
+  function verDescricao(b, c) {
+    const el = abrirPop(b, {
+      tipo: 'dialog', rotulo: `Descrição da coluna ${c.nome}`, classe: 'qm-descricao', focar: 'button',
+      html: `<strong>Descrição da coluna</strong><p tabindex="0">${esc(c.descricao)}</p>${raiz.classList.contains('is-leitura') ? '' : '<button type="button" class="qd-link" data-op="editar">Editar descrição</button>'}`,
+      aoAcao: () => editarDescricao(b, c),
+    });
+    return el;
+  }
+  function editarDescricao(b, c) {
+    formulario(b, c.descricao ? 'Editar descrição da coluna' : 'Adicionar descrição da coluna',
+      `<label>O que esta coluna significa<textarea name="descricao" rows="4" maxlength="1000" placeholder="Ex.: data combinada com o cliente. Não muda quando o cronograma é reprogramado.">${esc(c.descricao || '')}</textarea></label>
+      <p class="qm-nota">Aparece para todos no ⓘ ao lado do nome da coluna.</p>`, (f) => {
+        guardarDescricao(c, f.get('descricao'));
+        concluir(b.dataset.k);
+      });
+  }
+  function guardarDescricao(c, texto) {
+    const limpo = texto.replace(/\r\n?/g, '\n').trim();
+    if (limpo) c.descricao = limpo; else delete c.descricao;
   }
   function cabecalho(c, gid) {
     if (c.plano) return `<th scope="col" class="qd-cab-col qd-cab-plano">${botaoColuna(c, gid)}</th>`;
-    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}">${botaoColuna(c, gid)}<span class="qd-redim" data-redim="${esc(c.id)}" aria-hidden="true"></span></th>`;
+    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}">${botaoColuna(c, gid)}<span class="qd-redim" data-redim="${esc(c.id)}" title="Arraste para mudar a largura. Dois cliques ajustam ao conteúdo." aria-hidden="true"></span></th>`;
   }
   let ultimasAbas;
   function abas() {
@@ -419,8 +440,8 @@ window.criarModulosQuadro = function (ctx) {
   }
   function salvarModeloColuna(c) {
     const modelos = modelosColuna();
-    const { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao, unidade, lado, casas, agregar } = c;
-    const pronto = { nome, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao, unidade, lado, casas, agregar };
+    const { nome, descricao, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao, unidade, lado, casas, agregar } = c;
+    const pronto = { nome, descricao, tipo, opcoes, cores, cor, extras, concluidos, ordem, padrao, unidade, lado, casas, agregar };
     const outras = modelos.filter((item) => item.nome !== nome || item.tipo !== tipo);
     try {
       localStorage.setItem(chaveModelos, JSON.stringify([...outras.slice(-49), pronto]));
@@ -467,6 +488,7 @@ window.criarModulosQuadro = function (ctx) {
       if (modelo?.extras) nova.extras = [...modelo.extras];
       if (modelo?.concluidos) nova.concluidos = [...modelo.concluidos];
       if (cfg.hex(modelo?.cor)) nova.cor = modelo.cor;
+      if (typeof modelo?.descricao === 'string') guardarDescricao(nova, modelo.descricao);
       if (Array.isArray(modelo?.cores) && modelo.cores.every(cfg.hex)) nova.cores = modelo.cores;
       for (const k of ['unidade', 'lado', 'casas', 'agregar']) if (modelo?.[k] !== undefined && X.COM_FORMATO.includes(tipo)) nova[k] = modelo[k];
       if (larguras[tipo]) nova.largura = larguras[tipo];
@@ -539,7 +561,7 @@ window.criarModulosQuadro = function (ctx) {
     textoValor: (...args) => textoValor(...args), estiloOpcao: (...args) => cfg.estiloOpcao(...args), numeroExtra: extras.numero,
   });
   const cfg = window.criarConfiguracaoColunas(ctx, {
-    extras, trocarNaFormula: (...a) => trocarNaFormula(...a), usaNaFormula: (...a) => usaNaFormula(...a),
+    extras, guardarDescricao, larguraIdeal: ctx.larguraIdeal, trocarNaFormula: (...a) => trocarNaFormula(...a), usaNaFormula: (...a) => usaNaFormula(...a),
     layout, aba, tipos, unicas: UNICAS, quadros, categoria, etiquetas, tagsDe, valor, visivel: c => visivel(c), concluir, escolha, entrada,
     escolhasDe: v => escolhasDe(v), regras: () => regras,
   });
@@ -552,26 +574,34 @@ window.criarModulosQuadro = function (ctx) {
   function menuColuna(b, c) {
     const tarefaFixa = c.id === 'nome', livre = !tarefaFixa && !c.plano;
     const separador = '<hr role="separator">';
+    const podeFiltrar = ['tabela', 'kanban'].includes(aba().tipo), naTabela = aba().tipo === 'tabela';
     const itens = [`<div class="cfg-titulo"><strong>${esc(c.nome)}</strong><small>${esc(c.plano ? 'Planejamento' : tarefaFixa ? 'Coluna principal' : tipos[c.tipo][0])}</small></div>`];
-    if (!c.plano) itens.push(op('config', 'Configurações', 'ajustes'));
-    if (['lista','tags','status','prioridade'].includes(c.tipo))
-      itens.push(op('opcoes', 'Editar opções e cores', 'lapis'));
-    if (c.tipo === 'formula') itens.push(op('formula', 'Configurar fórmula', 'lapis'));
+    // o que é próprio do tipo vem primeiro: é o que mais se abre
+    if (['lista','tags','status','prioridade'].includes(c.tipo)) itens.push(op('opcoes', 'Editar opções e cores', 'lapis'));
+    if (c.tipo === 'formula') itens.push(op('formula', 'Editar fórmula', 'soma'));
     if (c.tipo === 'botao') itens.push(op('botao', 'O que o botão faz', 'lapis'));
     if (c.tipo === 'depende' && podeModo()) itens.push(op('dependencias', 'Datas de quem depende', 'elo'));
     if (conexoes.tem(c)) itens.push(op('conexao', c.tipo === 'itens' ? 'Escolher o quadro conectado' : 'Escolher a coluna espelhada', 'elo'));
-    if (livre && c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
-      itens.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
-    if (livre && EU && ctx.podePlanejar && c.id !== 'pessoa' && !SEM_RESTRICAO.includes(c.tipo)) itens.push(op('quem', 'Quem edita esta coluna', 'cadeado'));
-    itens.push(separador, op('asc', 'Ordenar crescente', 'subir'), op('desc', 'Ordenar decrescente', 'descer'));
-    if (aba().ordenar === c.id || aba().ordens?.some(r => r.coluna === c.id)) itens.push(op('limpar', 'Remover ordenação', 'fechar'));
-    if (aba().tipo === 'tabela' && !['arquivos', 'crono', 'depende', 'botao', 'info'].includes(c.tipo)) itens.push(op('realce', 'Cores por condição', 'ajustes'));
+    if (!c.plano) {
+      const config = [op('config', 'Personalizar coluna', 'lapis')];
+      if (livre) config.push(op('descricao', c.descricao ? 'Editar descrição da coluna' : 'Adicionar descrição da coluna', 'info'));
+      if (naTabela && !['arquivos', 'crono', 'depende', 'botao', 'info'].includes(c.tipo)) config.push(op('realce', 'Cores por condição', 'galeria'));
+      if (livre && EU && ctx.podePlanejar && c.id !== 'pessoa' && !SEM_RESTRICAO.includes(c.tipo)) config.push(op('quem', 'Quem edita esta coluna', 'cadeado'));
+      if (livre && c.tipo === 'texto' && ctx.podePlanejar && plano.disponivel)
+        config.push(op('chave', c.chave ? 'Não usar como código na importação' : 'Usar como código na importação', 'check'));
+      if (livre && ![...UNICAS, 'formula', 'botao', 'itens', 'reflexo'].includes(c.tipo)) config.push(op('modelo', 'Salvar como coluna reutilizável', 'copiar'));
+      itens.push(ctx.submenu('Configurações', 'ajustes', config));
+    } else if (naTabela) itens.push(op('realce', 'Cores por condição', 'galeria'));
+    const ordenada = aba().ordenar === c.id || aba().ordens?.some(r => r.coluna === c.id);
+    itens.push(separador);
+    if (podeFiltrar && (coluna(c.id) || tarefaFixa) && c.id !== 'arquivos') itens.push(op('filtrar', 'Filtrar', 'filtro'));
+    itens.push(ctx.submenu('Ordenar', 'ordenar', [op('asc', 'Crescente', 'subir'), op('desc', 'Decrescente', 'descer'), ...(ordenada ? [op('limpar', 'Remover ordenação', 'fechar')] : [])]));
+    if (naTabela && livre) itens.push(op('agrupar', aba().agrupar === c.id ? 'Parar de agrupar' : 'Agrupar por', 'grupo'));
+    if (naTabela && !c.plano) itens.push(op('ajustar', 'Ajustar largura ao conteúdo', 'largura'));
+    if (naTabela && tarefaFixa) itens.push(op('ajustar-todas', 'Ajustar todas as colunas', 'largura'));
     itens.push(separador, op('duplicar', 'Duplicar coluna', 'copiar'));
     if (!c.plano) itens.push(op('nova', 'Adicionar coluna à direita'));
-    if (livre) {
-      itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'), op('mover', 'Mover coluna', 'alca'));
-      if (![...UNICAS, 'formula', 'botao', 'itens', 'reflexo'].includes(c.tipo)) itens.push(op('modelo', 'Salvar como coluna reutilizável', 'check'));
-    }
+    if (livre) itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'), op('mover', 'Mover coluna', 'alca'));
     itens.push(separador);
     if (livre) itens.push(op('nome', 'Renomear', 'lapis'));
     if (!tarefaFixa) itens.push(op('ocultar', 'Ocultar coluna', 'ocultar'));
@@ -580,6 +610,16 @@ window.criarModulosQuadro = function (ctx) {
     menu(b, c.nome, itens, (acao) => {
       if (acao === 'realce') return regras.abrirCores(b, c.id);
       if (acao === 'config') return cfg.configurar(b, c);
+      if (acao === 'descricao') return editarDescricao(b, c);
+      if (acao === 'filtrar') return filtrarColuna(b, c.id);
+      if (acao === 'ajustar' || acao === 'ajustar-todas') return ajustarLarguras(acao === 'ajustar' ? [c.id] : null, b.dataset.k);
+      if (acao === 'agrupar') {
+        const a = aba(), era = a.agrupar;
+        if (era === c.id) for (const k of ['agrupar', 'grupo_desc', 'vazios']) delete a[k];
+        else a.agrupar = c.id;
+        concluir('agrupar');
+        return anunciar(era === c.id ? 'Tarefas de volta aos grupos do quadro.' : `Tarefas agrupadas por ${c.nome}.`);
+      }
       if (acao === 'quem') return quemEdita(b, c);
       if (acao === 'opcoes') return editarOpcoes(b, c);
       if (acao === 'dependencias') return escolherModo(b);
@@ -673,6 +713,17 @@ window.criarModulosQuadro = function (ctx) {
       }
     }, 'cfg-menu');
   }
+  /** Largura pelo conteúdo: das colunas pedidas ou, sem elas, de todas as que aparecem na tabela. */
+  function ajustarLarguras(ids, foco) {
+    const alvos = ids || ['nome', ...layout().colunas.filter(visivel).map((c) => c.id)];
+    const medidas = alvos.map((id) => [id, ctx.larguraIdeal(id)]).filter(([, n]) => n);
+    for (const [id, n] of medidas) {
+      if (id === 'nome') aba().largura_tarefa = n;
+      else coluna(id).largura = n;
+    }
+    concluir(foco);
+    anunciar(medidas.length === 1 ? `Largura ajustada ao conteúdo: ${medidas[0][1]} pixels.` : `${medidas.length} colunas ajustadas ao conteúdo.`);
+  }
   // ---------------------------------------------------------------- fórmulas (o cálculo está em formulas.js)
   const arvores = new Map();
   function arvoreDaFormula(fonte) {
@@ -685,7 +736,7 @@ window.criarModulosQuadro = function (ctx) {
   const SEM_FORMULA = ['botao', 'info'];
   /** O que pode entrar numa fórmula: o nome, o grupo e as colunas do quadro. */
   const colunasDaFormula = (c) => [{ id: 'nome', nome: 'Tarefa' }, { id: 'grupo', nome: 'Grupo' },
-    ...layout().colunas.filter((x) => x !== c && x.id !== c?.id && !SEM_FORMULA.includes(x.tipo)).map(({ id, nome }) => ({ id, nome }))];
+    ...layout().colunas.filter((x) => x !== c && x.id !== c?.id && !SEM_FORMULA.includes(x.tipo)).map(({ id, nome, tipo }) => ({ id, nome, tipo }))];
   function valorNaFormula(id, t, caminho) {
     if (id === 'nome') return t.nome;
     if (id === 'grupo') return dados().grupos.find((g) => g.id === t.grupo)?.nome || null;
@@ -755,58 +806,8 @@ window.criarModulosQuadro = function (ctx) {
   function trocarNaFormula(de, para) {
     for (const c of layout().colunas) if (usaNaFormula(c, de)) c.formula = comoNova(c.formula).replaceAll(`{${de}}`, `{${para}}`);
   }
-  function configurarFormula(b, c) {
-    const colunas = colunasDaFormula(c), nomes = F.rotular(colunas);
-    const amostra = dados().tarefas.filter((t) => t.status !== 'cancelado').slice(0, 200);
-    const pop = abrirPop(b, {
-      tipo: 'dialog', rotulo: `Fórmula de ${c.nome}`, classe: 'qm-editor qx-formula', focar: 'textarea',
-      html: `<form class="qm-form"><strong>Fórmula · ${esc(c.nome)}</strong>
-        <textarea name="formula" rows="3" maxlength="${F.MAX}" spellcheck="false" autocomplete="off" aria-label="Fórmula" aria-describedby="qx-previa" placeholder='=SE({Horas} > 40; "Alto"; "Normal")'>${esc(F.paraTela(comoNova(c.formula), colunas))}</textarea>
-        <div id="qx-previa" class="qx-formula__previa" role="status"></div>
-        <div class="qx-formula__blocos"><section><h4>Colunas</h4><div class="qx-formula__colunas">${colunas.map(({ id }) => `<button type="button" data-inserir="{${esc(nomes.get(id))}}">${esc(nomes.get(id))}</button>`).join('')}</div></section>
-        <section><h4>Funções</h4><div class="qx-formula__funcoes">${F.funcoes.map(([grupo, lista]) => `<h5>${grupo}</h5>${lista.map((f) => `<button type="button" data-inserir="${esc(f.nome)}()" data-dica="${esc(`${f.modelo}: ${f.dica}`)}" title="${esc(f.dica)}">${esc(f.nome)}</button>`).join('')}`).join('')}</div></section></div>
-        <p class="qm-nota" data-ajuda>Escreva as colunas entre chaves, os textos entre aspas e separe os itens com ponto e vírgula.</p>
-        <footer><button type="button" class="qd-btn qd-btn--sutil" data-cancelar>Cancelar</button><button class="qd-btn qd-btn--primario">Salvar</button></footer></form>`,
-    });
-    const form = pop.querySelector('form'), campo = form.elements.formula, previa = pop.querySelector('.qx-formula__previa'), salvarBtn = form.querySelector('footer .qd-btn--primario');
-    const ajuda = pop.querySelector('[data-ajuda]');
-    function ler() {
-      if (!campo.value.trim() || campo.value.trim() === '=') return '';
-      return F.paraArquivo(campo.value, colunas);
-    }
-    function pintar() {
-      let fonte = '', erro = '';
-      try { fonte = ler(); } catch (e) { if (!(e instanceof F.ErroFormula)) throw e; erro = e.message; }
-      salvarBtn.disabled = Boolean(erro);
-      previa.classList.toggle('is-erro', Boolean(erro));
-      if (erro || !fonte) { previa.textContent = erro || 'O resultado aparece aqui enquanto você escreve.'; return; }
-      const linhas = amostra.map((t) => [t, resultado({ ...c, formula: fonte }, t)]);
-      const mostrar = [...linhas.filter(([, r]) => r.erro || r.v != null), ...linhas.filter(([, r]) => !r.erro && r.v == null)].slice(0, 3);
-      previa.innerHTML = mostrar.length ? `<ul>${mostrar.map(([t, r]) => `<li><span>${esc(t.nome)}</span><b${r.erro ? ' class="is-erro"' : ''}>${esc(r.erro || textoResultado(c, r) || 'em branco')}</b></li>`).join('')}</ul>` : 'Fórmula válida. O quadro ainda não tem tarefas.';
-    }
-    pop.addEventListener('click', (e) => {
-      const x = e.target.closest('[data-inserir]');
-      if (!x) return;
-      if (!campo.value.trim()) campo.value = '=';
-      const trecho = x.dataset.inserir, a = Math.max(campo.selectionStart, campo.value.startsWith('=') ? 1 : 0), f = Math.max(a, campo.selectionEnd);
-      campo.setRangeText(trecho, a, f, 'end');
-      if (trecho.endsWith('()')) campo.selectionStart = campo.selectionEnd = a + trecho.length - 1;
-      campo.focus();
-      if (x.dataset.dica) ajuda.textContent = x.dataset.dica;
-      pintar();
-    });
-    campo.oninput = pintar;
-    campo.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!salvarBtn.disabled) form.requestSubmit(); } };
-    form.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      try { c.formula = ler(); } catch (erro) { if (!(erro instanceof F.ErroFormula)) throw erro; return pintar(); }
-      if (!c.formula) delete c.formula;
-      concluir(b.dataset.k);
-    };
-    pintar();
-    campo.setSelectionRange(campo.value.length, campo.value.length);
-  }
+  const criador = window.criarCriadorFormulas(ctx, { F, tipos, coluna, colunasDaFormula, resultado, textoResultado, comoNova, concluir, etiquetas: (c) => etiquetas(c) });
+  const configurarFormula = (b, c) => criador.abrir(b, c);
   function celulaPlano(c, t) {
     const base = `data-mod="valor" data-id="${esc(c.id)}" data-tarefa="${esc(t.id)}" data-k="campo:${esc(c.id)}:${esc(t.id)}"`;
     if (c.tipo === 'previsto' || c.tipo === 'desvio') return andamento.celula(c.tipo, t, base);
@@ -1883,8 +1884,14 @@ window.criarModulosQuadro = function (ctx) {
       return 0;
     });
   }
-  function opcoesTabela(b) {
-    const modo = b.dataset.mod,
+  /** "Filtrar" no menu da coluna: as opções dela para marcar; quando ela não tem opções que se repetem, uma regra já com a coluna escolhida. */
+  function filtrarColuna(b, id) {
+    const c = coluna(id);
+    if (!facetas([[id, c?.nome || 'Tarefa']], aba().filtros || {}).startsWith('<fieldset')) return regras.abrirFiltro(b, id);
+    opcoesTabela(b, 'filtros', id);
+  }
+  function opcoesTabela(b, modo = b.dataset.mod, so = '') {
+    const
       atual = aba(),
       original = structuredClone(atual),
       config = structuredClone(atual),
@@ -1900,7 +1907,7 @@ window.criarModulosQuadro = function (ctx) {
       ordenar: 'Classificar tarefas',
       visibilidade: 'Mostrar ou ocultar colunas',
       agrupar: 'Agrupar tarefas',
-      filtros: 'Filtros rápidos',
+      filtros: so ? `Filtrar por ${coluna(so)?.nome || 'tarefa'}` : 'Filtros rápidos',
       'busca-opcoes': 'Opções de pesquisa',
     };
     const ordens = config.ordens || (config.ordenar ? [{ coluna: config.ordenar, desc: config.desc }] : []);
@@ -1961,6 +1968,8 @@ window.criarModulosQuadro = function (ctx) {
       html: `<form class="qm-form"><h3>${titulos[modo]}${modo === 'filtros' ? '<button type="button" class="qd-link" data-limpar-filtros>Limpar tudo</button>' : ''}</h3>${corpo()}<footer><button class="qd-btn qd-btn--primario" type="submit">Concluir</button>${modo !== 'busca-opcoes' ? '<button class="qd-btn qd-btn--contorno" type="submit" value="nova">Salvar como nova visualização</button>' : ''}</footer></form>`,
     });
     const form = el.querySelector('form');
+    // os outros filtros continuam no formulário, só que escondidos: "Concluir" não os perde
+    if (so) for (const f of form.querySelectorAll('.qm-faceta')) f.hidden = !f.querySelector(`[name="${CSS.escape(so)}"]`);
     const valoresOrdem = () =>
       Array.from(form.querySelectorAll('.qm-regra'), (r) => ({
         coluna: r.querySelector('[name=coluna]').value,
@@ -2030,7 +2039,7 @@ window.criarModulosQuadro = function (ctx) {
         return;
       }
       if (e.target.matches('[data-limpar-filtros]'))
-        form.querySelectorAll('.qm-faceta input').forEach((x) => {
+        form.querySelectorAll('.qm-faceta:not([hidden]) input').forEach((x) => {
           x.checked = false;
         });
       if (e.target.matches('[data-nova-regra],[data-remover-regra]')) {
@@ -2117,15 +2126,21 @@ window.criarModulosQuadro = function (ctx) {
     arraste = { tipo: el.dataset.arrastar, id: el.dataset.chave };
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', arraste.id);
+    const nome = listaMovel(arraste.tipo)?.find((x) => x.id === arraste.id)?.nome;
+    if (nome) window.orbitaArraste.voar(e, window.orbitaArraste.etiqueta(nome), raiz, { left: e.clientX - 24, top: e.clientY - 17, width: Math.min(280, 40 + nome.length * 8), height: 34 });
   });
   function destino(e) {
     const el = e.target.closest('[data-arrastar]');
     return el?.dataset.arrastar === arraste?.tipo ? el : null;
   }
+  raiz.addEventListener('dragenter', (e) => { if (arraste && destino(e)) e.preventDefault(); });
   raiz.addEventListener('dragover', (e) => {
     if (arraste && destino(e)) {
       e.preventDefault();
-      destino(e).classList.add('qm-destino');
+      const el = destino(e), lista = listaMovel(arraste.tipo), lugar = (id) => lista.findIndex((x) => x.id === id);
+      if (el.dataset.chave === arraste.id) return;
+      el.classList.add('qm-destino');
+      el.classList.toggle('is-depois', lugar(arraste.id) < lugar(el.dataset.chave));
     }
   });
   raiz.addEventListener('dragleave', (e) => {
@@ -2133,6 +2148,7 @@ window.criarModulosQuadro = function (ctx) {
   });
   raiz.addEventListener('drop', (e) => {
     if (!arraste) return;
+    window.orbitaArraste.pousar();
     const el = destino(e),
       origem = arraste;
     arraste = null;
@@ -2148,6 +2164,7 @@ window.criarModulosQuadro = function (ctx) {
     }
   });
   raiz.addEventListener('dragend', () => {
+    if (arraste) window.orbitaArraste.pousar();
     arraste = null;
     raiz.querySelectorAll('.qm-destino').forEach((x) => x.classList.remove('qm-destino'));
   });
@@ -2161,6 +2178,9 @@ window.criarModulosQuadro = function (ctx) {
         break;
       case 'novo-demo':
         novoDemo(b);
+        break;
+      case 'descricao':
+        if (c?.descricao) verDescricao(b.closest('.qm-cab'), c);
         break;
       case 'coluna':
         menuColuna(b, b.dataset.id === 'nome' ? principal() : c || ctx.colunasPlano().find(x => x.id === b.dataset.id));

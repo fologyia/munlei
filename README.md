@@ -83,8 +83,9 @@ a partir de qualquer dia dela.
   ativo da mesma área e exclui subitens e cancelamentos. Com a página visível,
   consulta o quadro conectado a cada 30 segundos.
 
-Use **⋯** no cabeçalho de uma coluna para configurar o nome, a largura e a
-cor de destaque. Em **Editar opções e cores**, escolha a cor ao lado de cada
+Use **⋯** no cabeçalho de uma coluna para filtrar, ordenar, agrupar, duplicar ou
+mudar o tipo. Em **Configurações → Personalizar coluna** ficam o nome, a descrição,
+a largura e a cor de destaque. Em **Editar opções e cores**, escolha a cor ao lado de cada
 nome. Listas, tags, status e prioridades aceitam novas opções. As opções
 personalizadas têm identificadores estáveis para que renomear ou trocar uma
 cor preserve tarefas e filtros. Ao remover uma opção em uso, escolha outra
@@ -103,6 +104,11 @@ de conclusão e avanço. Mantenha ao menos um status de conclusão. Não iniciad
 e Cancelado são reservados. Nas demais colunas de status, **Conclui** conta
 para **Progresso por etapas**. Prioridades indicam urgência e não encerram tarefas.
 
+- **Descrição da coluna:** explica o que ela significa. Aparece para todos no **ⓘ** ao
+  lado do nome, com até 1.000 caracteres.
+- **Largura:** arraste a borda direita do cabeçalho, ou dê dois cliques nela para ajustar
+  ao conteúdo. **Ajustar todas as colunas** está no menu da primeira. A largura vale para
+  todos; quem só lê o quadro não a muda.
 - **Mover coluna** permite escolher a posição de destino em todo o quadro.
 - **Duplicar coluna** oferece uma cópia com ou sem valores. Para campos únicos
   do planejamento e indicadores calculados, cria um retrato em texto.
@@ -302,9 +308,11 @@ hora, local, votação, país, fuso, cor e botão.
 - **Botão:** muda o status, a data, o grupo, o responsável ou outra coluna da tarefa com um clique.
 - **Votação:** cada pessoa só muda o próprio voto. O servidor repõe os votos dos outros.
 - **Fórmula:** aceita condições, datas, números e textos, com `{Nome da coluna}` entre chaves e `;`
-  entre os argumentos: `SE({Status} = "Feito"; "ok"; DIAS(HOJE(); {Prazo}))`. A janela lista as funções e
-  mostra o resultado enquanto se escreve. `DIASÚTEIS` e `SOMADIASÚTEIS` seguem os feriados da equipe.
-  Renomear uma coluna não quebra a fórmula. As fórmulas antigas, de duas colunas, continuam valendo.
+  entre os argumentos: `SE({Status} = "Feito"; "ok"; DIAS(HOJE(); {Prazo}))`. A janela tem pesquisa de
+  colunas e funções, pinta a fórmula e mostra o resultado enquanto se escreve. Os nomes em inglês do monday também
+  valem (`IF`, `SWITCH`, `FORMAT_DATE`), assim como `{Cronograma#End}`. `NOW` e `SECOND` não existem aqui. `DIASÚTEIS` e `SOMADIASÚTEIS` seguem os feriados da equipe.
+  Renomear uma coluna não quebra a fórmula. Na aba **Assistente de IA**, descreva o resultado e confira a sugestão antes de
+  usar; vão para a OpenAI o pedido, a fórmula atual e os nomes, tipos e opções das colunas, sem as tarefas (`orbita/formula_ia.py`). As fórmulas antigas, de duas colunas, continuam valendo.
 - **Cores por condição** (balde de tinta na barra ou menu da coluna): pinta a linha, a célula ou o
   cartão quando a tarefa atende à regra. A primeira regra que combina vale. Todos veem as cores.
 - **Avançado:** o filtro pode valer **só para mim**, em todas as visualizações (fica neste navegador), ou
@@ -316,6 +324,9 @@ hora, local, votação, país, fuso, cor e botão.
 
 A fórmula é calculada na página. A pesquisa do quadro acha o que aparece nas células, inclusive o resultado das
 fórmulas, e os painéis somam esse resultado. A busca do topo e a importação não o usam.
+
+Ao arrastar uma linha, um cartão, uma coluna ou um grupo, o que se move acompanha o ponteiro e o lugar de destino aparece
+antes de soltar. Quem pediu menos movimento no sistema vê só as marcas (`site/js/arraste.js`).
 
 **Tarefas atribuídas a mim** é uma visualização com o filtro avançado
 “Responsável é Eu”: é a mesma para todos, e cada pessoa vê nela as próprias tarefas.

@@ -373,7 +373,7 @@ def ler_quadro(a, quadro, busca, grupo, responsavel, status, situacao, a_partir)
     saida = {
         "id": alvo.id, "titulo": alvo.titulo, "area": alvo.quadro.equipe.nome, "pode_alterar": nivel_no_quadro(a.pessoa, alvo.quadro.id) == "editar",
         "status": list(nomes.values()), "pessoas": list(alvo.nomes.values()),
-        "colunas": [{"nome": c["nome"], "tipo": c["tipo"]} | ({"opcoes": list(opcoes_por_chave(c).values()) if c["tipo"] != "lista" else c.get("opcoes", [])}
+        "colunas": [{"nome": c["nome"], "tipo": c["tipo"]} | ({"descricao": c["descricao"][:300]} if c.get("descricao") else {}) | ({"opcoes": list(opcoes_por_chave(c).values()) if c["tipo"] != "lista" else c.get("opcoes", [])}
                     if c["tipo"] in ("lista", "prioridade", "status") else {}) for c in colunas.values()],
         "visualizacoes": [{"nome": v["nome"], "tipo": v["tipo"]} for v in (doc.get("layout") or {}).get("abas", ())],
         "tarefas_no_quadro": len(doc["tarefas"]), "encontradas": len(achadas), "grupos": por_grupo,

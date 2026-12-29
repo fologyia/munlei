@@ -2,7 +2,7 @@
 window.criarConfiguracaoColunas = function (ctx, funcoes) {
   'use strict';
   const { raiz, dados, esc, ico, normalizar, abrirPop, fecharPop, uid, edicao, ui, registrarDesfazer } = ctx;
-  const { extras, trocarNaFormula, usaNaFormula, layout, aba, tipos, unicas, quadros, categoria, etiquetas, tagsDe, valor, visivel, concluir, escolha, entrada, escolhasDe } = funcoes;
+  const { extras, guardarDescricao, larguraIdeal, trocarNaFormula, usaNaFormula, layout, aba, tipos, unicas, quadros, categoria, etiquetas, tagsDe, valor, visivel, concluir, escolha, entrada, escolhasDe } = funcoes;
   const paleta = ['#0073ea', '#00a779', '#fdab3d', '#df2f4a', '#784bd1', '#0086a8', '#ef6a98', '#536178'];
   const padrao = {
     feito: '#00c875', andamento: '#fdab3d', parado: '#df2f4a', nao: '#c4c4c4',
@@ -52,28 +52,54 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     alvo?.focus({ preventScroll: true });
   }
   function configurar(b, c) {
-    const tarefa = c.id === 'nome';
-    const largura = tarefa ? aba().largura_tarefa : c.largura;
-    const fundo = hex(c.cor) ? c.cor : '#0073ea';
-    const form = dialogo(b, 'Configurar coluna', entrada('Nome', 'nome', c.nome, 'text', 'required maxlength="80"') +
-      entrada('Largura em pixels', 'largura', largura || '', 'number', `placeholder="Automática" ${tarefa ? 'min="160" max="900"' : 'min="60" max="800"'}`) +
+    const tarefa = c.id === 'nome', [min, max] = tarefa ? [160, 900] : [60, 800];
+    const guardada = tarefa ? aba().largura_tarefa : c.largura;
+    const naTela = Math.round(b.closest('th')?.getBoundingClientRect().width || 0);
+    const cores = [...new Set([...paleta, ...(hex(c.cor) ? [c.cor.toLowerCase()] : [])])];
+    const form = dialogo(b, 'Personalizar coluna', entrada('Nome', 'nome', c.nome, 'text', 'required maxlength="80"') +
+      (tarefa ? '' : `<label>Descrição<textarea name="descricao" rows="2" maxlength="1000" placeholder="O que esta coluna significa. Aparece no ⓘ do cabeçalho.">${esc(c.descricao || '')}</textarea></label>`) +
+      `<fieldset class="cfg-largura"><legend>Largura</legend>
+        <div><input type="range" name="largura" min="${min}" max="${max}" value="${Math.min(max, Math.max(min, guardada || naTela || 140))}" aria-label="Largura da coluna"><output></output></div>
+        <div><button type="button" data-largura="conteudo">Ajustar ao conteúdo</button><button type="button" data-largura="padrao">Largura padrão</button></div></fieldset>` +
       (tarefa ? '<p class="qm-nota">O nome e a largura da primeira coluna valem para esta visualização.</p>' :
-        `<div class="cfg-cor"><label><input type="checkbox" name="destacar" ${c.cor ? 'checked' : ''}> Destacar cabeçalho</label>
-          <input type="color" name="cor" aria-label="Cor do cabeçalho" value="${fundo}"></div>${extras.camposFormato(c)}`),
+        `<fieldset class="cfg-cores"><legend>Cor do cabeçalho</legend>
+          <label title="Sem cor"><input type="radio" name="cor" value=""${c.cor ? '' : ' checked'} aria-label="Sem cor"><i></i></label>
+          ${cores.map((x, i) => `<label><input type="radio" name="cor" value="${x}"${c.cor?.toLowerCase() === x ? ' checked' : ''} aria-label="Cor ${i + 1}"><i style="background:${x}"></i></label>`).join('')}
+          <label class="cfg-cores__outra" title="Outra cor"><input type="color" aria-label="Escolher outra cor" value="${hex(c.cor) ? c.cor : '#0073ea'}"></label></fieldset>${extras.camposFormato(c)}`),
       'Salvar', f => {
         const nome = f.get('nome').trim();
         if (!nome) return 'Informe um nome.';
-        const obj = tarefa ? aba() : c;
+        const obj = tarefa ? aba() : c, k = tarefa ? 'largura_tarefa' : 'largura';
         obj[tarefa ? 'nome_tarefa' : 'nome'] = nome;
-        const k = tarefa ? 'largura_tarefa' : 'largura';
-        if (f.get('largura')) obj[k] = Number(f.get('largura')); else delete obj[k];
+        if (escolhida) obj[k] = escolhida; else delete obj[k];
         if (!tarefa) {
-          if (f.has('destacar')) c.cor = f.get('cor'); else delete c.cor;
+          guardarDescricao(c, f.get('descricao'));
+          if (hex(f.get('cor'))) c.cor = f.get('cor'); else delete c.cor;
           extras.lerFormato(c, f);
         }
         concluir(b.dataset.k);
       });
-    if (!tarefa) form.elements.cor.oninput = () => { form.elements.destacar.checked = true; };
+    // sem mexer no controle, a coluna continua na largura padrão do tipo dela
+    let escolhida = guardada;
+    const regua = form.elements.largura, medida = form.querySelector('output');
+    const mostrar = () => { medida.textContent = escolhida ? `${escolhida} px` : 'Padrão'; };
+    regua.oninput = () => { escolhida = Number(regua.value); mostrar(); };
+    form.querySelector('.cfg-largura').onclick = e => {
+      const modo = e.target.dataset.largura;
+      if (!modo) return;
+      escolhida = modo === 'conteudo' ? larguraIdeal(c.id) : undefined;
+      if (escolhida) regua.value = escolhida;
+      mostrar();
+    };
+    mostrar();
+    if (!tarefa) form.querySelector('.cfg-cores__outra input').oninput = e => {
+      const outra = e.target.value, bola = form.querySelector('.cfg-cores [data-outra]') || e.target.parentElement.previousElementSibling.cloneNode(true);
+      bola.dataset.outra = '';
+      Object.assign(bola.querySelector('input'), { value: outra, checked: true });
+      bola.querySelector('input').setAttribute('aria-label', 'Outra cor');
+      bola.querySelector('i').style.background = outra;
+      e.target.parentElement.before(bola);
+    };
   }
   /** Arraste por ponteiro e teclado para opções, colunas e cartões. */
   function ordenarPorAlca(raizLista, tipo, confirmar) {
@@ -509,6 +535,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       if (!tipo) return false;
       const nova = { id: vinculada(c) ? uid('c') : c.id, tipo, nome: c.nome };
       if (c.cor) nova.cor = c.cor;
+      if (c.descricao) nova.descricao = c.descricao;
       if (c.largura) nova.largura = c.largura;
       if (tipo === 'lista') nova.opcoes = [];
       const valores = [], falhas = [];

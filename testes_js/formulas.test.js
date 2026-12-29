@@ -131,3 +131,45 @@ test('todos os modelos da ajuda são fórmulas válidas', () => {
     F.analisar('=' + f.modelo);
   }
 });
+
+test('as cores cobrem a fórmula inteira, mesmo pela metade', () => {
+  const colunas = [{ id: 'a', nome: 'Horas' }, { id: 'c', nome: 'Cronograma' }];
+  const tipos = (f) => F.colorir(f, colunas).filter((p) => p.v.trim()).map((p) => `${p.t}:${p.v}`);
+  assert.deepEqual(tipos('=SE({Horas}>=1,5;"a ""b""";NADA(x))'),
+    ['op:=', 'fn:SE', 'par:(', 'ref:{Horas}', 'op:>=', 'num:1,5', 'op:;', 'texto:"a ""b"""', 'op:;', 'sem:NADA', 'par:(', ':x', 'par:)', 'par:)']);
+  assert.deepEqual(tipos('{horas} {Outra} {Cronograma#End} VERDADEIRO {Hor'), ['ref:{horas}', 'sem:{Outra}', 'ref:{Cronograma#End}', 'num:VERDADEIRO', 'ref:{Hor']);
+  for (const f of ['', '=', '=SE({', '="abc', '=1 $ 2 😀\n + "é"', '<b>&{Horas}']) assert.equal(F.colorir(f, colunas).map((p) => p.v).join(''), f);
+});
+
+test('{Período#End} vira TÉRMINO, sem mexer em textos nem em colunas com # no nome', () => {
+  const colunas = [{ id: 'c', nome: 'Cronograma' }, { id: 'n', nome: 'Item #End' }];
+  assert.equal(F.paraArquivo('=DAYS({Cronograma#End},{cronograma # Início})', colunas), '=DAYS(TÉRMINO({c}),INÍCIO({c}))');
+  assert.equal(F.paraArquivo('={Item #End} & "{Cronograma#End}"', colunas), '={n} & "{Cronograma#End}"');
+  assert.throws(() => F.paraArquivo('={Outra#End}', colunas), /Não existe a coluna/);
+});
+
+test('as funções da lista do monday funcionam com o nome em inglês e em português', () => {
+  const v = (f) => F.calcular(F.analisar(f), { valor: () => null, hoje: '2027-02-16' });
+  const casos = [
+    ['=SWITCH("Média","Alta",3,"Média",2, 1)', 2], ['=CASO("x";"Alta";3;"Média";2;1)', 1], ['=CASO("x";"Alta";1/0)', ''], ['=CASO("a";"a";1;"b";1/0)', 1],
+    ['=EXACT("a","A")', false], ['=EXATO("a";"a")', true], ['=XOR(3>0, 2>9)', true], ['=OUEXCLUSIVO(1=1;2=2)', false],
+    ['=COUNT(1, 2,"a")', 2], ['=ROUNDUP(1.1, 0)', 2], ['=ARREDCIMA(1,1;1)', 1.1], ['=ROUNDDOWN(1.19,1)', 1.1], ['=ARREDCIMA(-1,2)', -2],
+    ['=MINUS(5, 3)', 2], ['=MULTIPLY(5, 2)', 10], ['=DIVIDE(10, 5)', 2], ['=LOG(16, 2)', 4], ['=LOG(1000)', 3],
+    ['=REPLACE("Cobra",1, 3,"Zeb")', 'Zebra'], ['=REPT("ab",3)', 'ababab'], ['=TRIM("  Eu   gosto ")', 'Eu gosto'],
+    ['=SEARCH("ação", "Uma ACAO", 1)', 5], ['=PROCURAR("z";"abc")', 0], ['=PROCURAR("a";"aba";2)', 3],
+    ['=TEXT(8500.6,"$#,##0.00")', '$8.500,60'], ['=TEXTO(8500,6;"R$ #.##0,00")', 'R$ 8.500,60'], ['=TEXTO(0,256;"0,0%")', '25,6%'], ['=TEXTO(-0,4;"0")', '0'], ['=TEXTO(1234;"#.##0")', '1.234'], ['=TEXTO(1234,5;2)', '1.234,50'], ['=TEXTO(1,5;"2")', '1,50'], ['=TEXTO(HOJE();"MM/AAAA")', '02/2027'],
+    ['=FORMAT_DATE(TODAY(),"YYYY-MM-DD")', '2027-02-16'], ['=FORMATARDATA(HOJE();"dddd, D de MMMM de AAAA")', 'terça-feira, 16 de fevereiro de 2027'], ['=FORMATARDATA(HOJE();"DDMMMAA")', '16fev27'], ['=FORMAT_DATE(HOJE())', '16/02/2027'],
+    ['=FORMAT_DATE(SUBTRACT_DAYS("2019-01-20", 5))', '15/01/2019'], ['=FORMAT_DATE(ADD_DAYS("2019-01-20", 5))', '25/01/2019'],
+    ['=WEEKNUM("2027-01-02")', 1], ['=WEEKNUM("2027-01-03")', 2], ['=ISOWEEKNUM("2027-01-03")', 53], ['=SEMANAISO("2027-01-04")', 1], ['=SEMANAISO("2024-12-30")', 1],
+    ['=HOURS_DIFF("23:00","20:00")', '03:00'], ['=DIFHORAS("08:15";"09:45")', '-01:30'], ['=DIFHORAS("08:15";"")', null], ['=HOUR("14:30")', 14], ['=MINUTO("14:30")', 30],
+    ['=WORKDAYS("2027-02-19","2027-02-15")', 5], ['=WORKDAYS("2027-02-15","2027-02-19")', 5], ['=DIASÚTEIS("2027-02-19";"2027-02-15")', -5],
+  ];
+  for (const [f, esperado] of casos) assert.deepEqual(v(f), { v: esperado }, f);
+  for (const f of ['=LOG(0)', '=LOG(5;1)', '=TEXTO(5;"abc")', '=REPETIR("abc";9999)', '=DIVIDIR(1;0)', '=HORA("25:00")']) assert.ok(v(f).erro, f);
+});
+
+test('toda função aparece na lista da janela', () => {
+  const nomes = F.funcoes.flatMap(([, l]) => l.map((f) => f.nome));
+  assert.equal(new Set(nomes).size, nomes.length);
+  for (const n of nomes) assert.ok(F.funcoes.some(([, l]) => l.some((f) => f.nome === n && f.modelo.startsWith(`${n}(`))), n);
+});
