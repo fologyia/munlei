@@ -26,7 +26,8 @@ log = logging.getLogger("orbita.correio")
 FALHAS = (SMTPException, OSError)  # OSError cobre conexão recusada, nome que não resolve, TLS e tempo esgotado
 ESPERA_AVISO, VALIDADE_AVISO = timedelta(minutes=2), timedelta(hours=24)
 POR_EMAIL = 20
-IMPORTANTES = (Notificacao.Tipo.MENCAO, Notificacao.Tipo.ATRIBUICAO, Notificacao.Tipo.AUTOMACAO, Notificacao.Tipo.FORMULARIO)
+IMPORTANTES = (Notificacao.Tipo.MENCAO, Notificacao.Tipo.ATRIBUICAO, Notificacao.Tipo.AUTOMACAO, Notificacao.Tipo.FORMULARIO,
+               Notificacao.Tipo.PENDENCIA)
 
 
 def ativo():

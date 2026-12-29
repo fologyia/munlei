@@ -18,6 +18,7 @@ from .documentos import responsaveis_da_tarefa, validar_documento
 from .feriados import calendario_da_equipe
 from .models import Equipe, Projeto, Quadro
 from .ordens_servico import coluna_disciplina
+from .pendencias import abertas_por_quadro, com_a_pessoa, travadas
 from .planilhas import normalizar
 from .projetos import resumo_do_projeto
 from .quadros import RevisaoDesatualizada, salvar_documento
@@ -44,7 +45,20 @@ def coluna_coordenador(doc):
                  and c["id"] != "pessoa" and normalizar(c["nome"]) in ("coordenador", "coordenadora", "coordenacao")), None)
 
 
-def carteiras(equipe, quadros, projetos, planejador):
+def espera_do_projeto(tarefa, pendencias, hoje):
+    """O que trava um projeto em aberto: a pendência mais urgente dele ou das etapas, ou só o status Parado."""
+    total = pendencias.get(tarefa["id"])
+    if encerrada(tarefa) or not ((total and total["travam"]) or tarefa["status"] == "parado"):
+        return None
+    if not total or not total["travam"]:
+        return {"texto": "", "vencida": False}
+    prazo = "/".join(reversed(total["prazo"].split("-")))
+    partes = [f"{total['tipo_nome']}: {total['texto']}", total["quem"] and f"com {total['quem']}", prazo and f"{'venceu em' if total['prazo'] < hoje else 'até'} {prazo}",
+              total["travam"] > 1 and f"mais {total['travam'] - 1}"]
+    return {"texto": " · ".join(p for p in partes if p), "vencida": total["vencidas"] > 0}
+
+
+def carteiras(equipe, quadros, projetos, planejador, pendencias):
     nomes = {str(p): n for p, n in equipe.membros.values_list("pessoa_id", "pessoa__first_name")}
     itens, tem_coordenador = [], False
     hoje = timezone.localdate().isoformat()
@@ -61,7 +75,7 @@ def carteiras(equipe, quadros, projetos, planejador):
             continue
         coluna, coluna_coord = disciplina_os(doc), coluna_coordenador(doc)
         tem_coordenador = tem_coordenador or bool(coluna_coord)
-        status = rotulos(doc)
+        status, esperas = rotulos(doc), pendencias.get(quadro.id, {})
         api = reverse("definir_disciplina", args=[equipe.id, quadro.id]) if planejador else ""
         for t in doc["tarefas"]:
             if t.get("pai"):
@@ -73,7 +87,7 @@ def carteiras(equipe, quadros, projetos, planejador):
                 "pessoa": t.get("pessoa") or "", "disciplina": campos.get(coluna["id"], "") if coluna else "",
                 "situacao": "cancelado" if cancelada(t) else "feito" if encerrada(t) else "aberto",
                 "status": status[etiqueta(t)], "prazo": t.get("fim") or t.get("prazo") or "",
-                "coordenador": coordenador(coluna_coord, campos),
+                "coordenador": coordenador(coluna_coord, campos), "travado": espera_do_projeto(t, esperas, hoje),
                 "url": reverse("quadro", args=[quadro.id], query={"tarefa": t["id"], "aba": "campos"}),
             })
     for p in projetos:
@@ -156,13 +170,13 @@ def data_ou_none(valor):
         return None
 
 
-def atividade_filtrada(tarefa, filtro, hoje):
-    """Verdadeiro se a tarefa aberta passa no filtro; encerradas nunca aparecem."""
+def atividade_filtrada(tarefa, filtro, hoje, travadas=()):
+    """Verdadeiro se a tarefa aberta passa no filtro; encerradas nunca aparecem. `travadas`: ids com pendência que trava."""
     if encerrada(tarefa):
         return False
     prazo = data_ou_none(tarefa.get("prazo") or tarefa.get("fim"))
     if filtro == "bloqueadas":
-        return tarefa["status"] == "parado"
+        return tarefa["status"] == "parado" or tarefa["id"] in travadas
     if filtro == "atrasadas":
         return bool(prazo and prazo < hoje)
     if filtro == "semana":
@@ -196,25 +210,27 @@ def balde(prazo, hoje):
 ORDEM_STATUS = ("parado", "correcao", "andamento", "verificacao", "aprovacao", "nao", "feito", "cancelado")
 
 
-def minhas_atividades(quadros, pessoa_id, filtro, hoje):
+def minhas_atividades(quadros, pessoa_id, filtro, hoje, pendencias=None):
     """quadros: iterável de Quadro (com equipe). Mesmo registro de cada tarefa, sem cópia de cadastro."""
     linhas = []
     for quadro in quadros:
+        presas = travadas((pendencias or {}).get(quadro.id))
         for tarefa in quadro.documento["tarefas"]:
-            if pessoa_id in responsaveis_da_tarefa(tarefa) and atividade_filtrada(tarefa, filtro, hoje):
+            if pessoa_id in responsaveis_da_tarefa(tarefa) and atividade_filtrada(tarefa, filtro, hoje, presas):
                 prazo = data_ou_none(tarefa.get("prazo") or tarefa.get("fim"))
                 linhas.append({
                     "tarefa": tarefa, "quadro": quadro, "prazo": prazo,
                     "status_nome": STATUS[tarefa["status"]], "ordem_status": ORDEM_STATUS.index(tarefa["status"]),
-                    "atrasada": bool(prazo and prazo < hoje), "bloqueada": tarefa["status"] == "parado",
-                    "filtros": " ".join(f for f, _ in FILTROS_ATIVIDADES if atividade_filtrada(tarefa, f, hoje)),
+                    "atrasada": bool(prazo and prazo < hoje), "bloqueada": tarefa["status"] == "parado" or tarefa["id"] in presas,
+                    "travada": tarefa["id"] in presas,
+                    "filtros": " ".join(f for f, _ in FILTROS_ATIVIDADES if atividade_filtrada(tarefa, f, hoje, presas)),
                     "balde": balde(prazo, hoje), "avanco": calculo.avanco_da_tarefa(tarefa),
                 })
     linhas.sort(key=lambda l: (l["prazo"] is None, l["prazo"] or date.max, l["tarefa"]["nome"]))
     return linhas
 
 
-def linha_da_carteira(quadro, linha_base, status, calendario):
+def linha_da_carteira(quadro, linha_base, status, calendario, presas=()):
     tarefas = quadro.documento["tarefas"]
     abertas = [t for t in tarefas if not encerrada(t)]
     resumo = calculo.resumo(tarefas, linha_base.itens if linha_base else None, status, calendario=calendario)
@@ -224,7 +240,7 @@ def linha_da_carteira(quadro, linha_base, status, calendario):
     )
     return {
         "quadro": quadro, "total": sum(not cancelada(t) for t in tarefas), "abertas": len(abertas), "resumo": resumo,
-        "bloqueadas": [t["nome"] for t in tarefas if t["status"] == "parado"],
+        "bloqueadas": [t["nome"] for t in tarefas if t["status"] == "parado" or t["id"] in presas],
         "proxima": entregas[0] if entregas else None,
         "atrasadas": sum(1 for t in abertas if (p := data_ou_none(t.get("prazo"))) and p < status),
         "saude": resumo["saude"][0],
@@ -237,14 +253,14 @@ def linha_da_carteira(quadro, linha_base, status, calendario):
 @require_GET
 def minhas_atividades_view(request):
     filtro = request.GET.get("filtro") if request.GET.get("filtro") in dict(FILTROS_ATIVIDADES) else "abertas"
-    quadros = Quadro.objects.para(request.user).select_related("equipe").order_by("equipe__nome", "id")
-    linhas = minhas_atividades(quadros, str(request.user.id), "abertas", timezone.localdate())
+    quadros, hoje = list(Quadro.objects.para(request.user).select_related("equipe").order_by("equipe__nome", "id")), timezone.localdate()
+    linhas = minhas_atividades(quadros, str(request.user.id), "abertas", hoje, abertas_por_quadro(quadros, hoje))
     for linha in linhas:
         linha["visivel"] = filtro in linha["filtros"].split()
     grupos = [{"chave": c, "nome": n, "cor": cor, "linhas": [l for l in linhas if l["balde"] == c]} for c, n, cor in BALDES]
     return render(request, "orbita/minhas_atividades.html", {
         "linhas": linhas, "grupos": [g for g in grupos if g["linhas"]], "filtro": filtro, "filtros": FILTROS_ATIVIDADES,
-        "visiveis": sum(1 for l in linhas if l["visivel"]),
+        "visiveis": sum(1 for l in linhas if l["visivel"]), "pendencias": com_a_pessoa(request.user, quadros, hoje),
         "equipes": Equipe.objects.filter(membros__pessoa=request.user).order_by("nome"),
     })
 
@@ -264,6 +280,7 @@ def carteira(request, equipe_id):
         return (p.estado == estado if estado else p.estado != Projeto.Estado.ARQUIVADO) and (not prioridade or p.prioridade == prioridade)
 
     quadros = list(equipe.quadros.select_related("projeto").prefetch_related("linhas_base").order_by("id"))
+    pendencias = abertas_por_quadro(quadros, status)
     por_projeto = {p.id: [] for p in projetos}
     for quadro in quadros:
         if quadro.projeto_id in por_projeto:
@@ -281,7 +298,7 @@ def carteira(request, equipe_id):
     filtrando_projeto = bool(prioridade or estado)
     linhas = []
     for quadro in quadros:
-        linha = linha_da_carteira(quadro, next(iter(quadro.linhas_base.all()), None), status, calendario)
+        linha = linha_da_carteira(quadro, next(iter(quadro.linhas_base.all()), None), status, calendario, travadas(pendencias.get(quadro.id)))
         no_filtro = projeto_passa(quadro.projeto) if quadro.projeto_id else not filtrando_projeto
         linha["visivel"] = no_filtro and (not filtro or linha["saude"] == filtro)
         linhas.append(linha)
@@ -292,7 +309,9 @@ def carteira(request, equipe_id):
     contexto = contexto_equipe(request, equipe)
     por_pessoa = request.GET.get("visao") != "quadros" and not (filtro or prioridade or estado)
     return render(request, "orbita/carteira.html", contexto | {
-        "carteiras": carteiras(equipe, quadros, projetos, contexto["planejador"]) if por_pessoa else None,
+        # nas carteiras por pessoa e por coordenador, projeto novo é uma linha em um quadro de OS
+        "onde_criar": [q for q in quadros if q.conta_projetos] if por_pessoa else [],
+        "carteiras": carteiras(equipe, quadros, projetos, contexto["planejador"], pendencias) if por_pessoa else None,
         "por_coordenador": por_pessoa and request.GET.get("visao") == "coordenador",
         "linhas": linhas, "total": total, "saudes": SAUDES, "filtro": filtro, "status": status,
         "url": reverse("carteira", args=[equipe.id]), "linhas_projetos": linhas_projetos,

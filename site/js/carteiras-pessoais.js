@@ -3,7 +3,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
   const { esc, normal, plural, pedir, avisar } = window.orbita;
   const lista = raiz.querySelector('.ct-lista'), resumo = raiz.querySelector('.ct-resumo');
   const campos = Object.fromEntries([...raiz.querySelectorAll('[data-ct]')].map(c => [c.dataset.ct, c]));
-  const situacoes = { todos: 'Projetos', aberto: 'Abertos', feito: 'Concluídos', cancelado: 'Cancelados' };
+  const situacoes = { todos: 'Projetos', aberto: 'Abertos', travado: 'Travados', feito: 'Concluídos', cancelado: 'Cancelados' };
   const cores = ['#0073ea', '#e58b12', '#00a87c', '#9856c9', '#df4677', '#008799', '#6067bd'];
   const cor = d => cores[disciplinas.indexOf(d)] || (d ? '#755ec2' : '#a5abbc');
   const opcoes = (valores, atual) => valores.map(([v, nome]) =>
@@ -11,7 +11,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
   const eixo = raiz.dataset.carteiras === 'coordenador' ? 'coordenador' : 'pessoa', porCoordenador = eixo === 'coordenador';
   const pessoaDe = id => pessoas[id] || 'Sem responsável';
   const nomeDe = id => porCoordenador ? id || 'Sem coordenador' : pessoaDe(id);
-  const textoBusca = i => normal([i.nome, i.codigo, i.origem, pessoaDe(i.pessoa), i.coordenador, i.disciplina].join(' '));
+  const textoBusca = i => normal([i.nome, i.codigo, i.origem, pessoaDe(i.pessoa), i.coordenador, i.disciplina, i.travado?.texto].join(' '));
   const ordem = (a, b) => a.localeCompare(b, 'pt-BR', { numeric: true });
   const chaves = [...new Set(itens.map(i => i[eixo]))].sort((a, b) => ordem(nomeDe(a), nomeDe(b)));
   const responsaveis = [...new Set(itens.map(i => i.pessoa))].sort((a, b) => ordem(pessoaDe(a), pessoaDe(b)));
@@ -25,7 +25,9 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
   if (!Object.hasOwn(situacoes, situacao)) situacao = 'todos';
   const abertas = new Set();
   const projetos = n => plural(n, 'projeto', 'projetos');
-  const contar = (linhas, s) => s === 'todos' ? linhas.length : linhas.filter(i => i.situacao === s).length;
+  const naSituacao = (i, s) => s === 'todos' || (s === 'travado' ? !!i.travado : i.situacao === s);
+  const contar = (linhas, s) => linhas.filter(i => naSituacao(i, s)).length;
+  const cadeado = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>';
   const iniciais = nome => nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
   itens.forEach((i, n) => {
     i.n = n;
@@ -47,7 +49,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
     if (d && !disciplinas.includes(d)) op.push([d, d]);
     return `<div class="ct-linha">
       <span>${controle ? `<input type="checkbox" data-marcar="${i.n}" aria-label="Selecionar ${nome}">` : ''}</span>
-      <div class="ct-projeto">${abrir}<small>${esc([i.codigo, porCoordenador && pessoaDe(i.pessoa), i.origem].filter(Boolean).join(' · '))}</small></div>
+      <div class="ct-projeto">${abrir}<small>${esc([i.codigo, porCoordenador && pessoaDe(i.pessoa), i.origem].filter(Boolean).join(' · '))}</small>${i.travado?.texto ? `<span class="ct-trava">${cadeado}<span><span class="sr-only">Travado: </span>${esc(i.travado.texto)}</span></span>` : ''}</div>
       <span class="ct-campo" style="--tom:${cor(d)}">${controle
         ? `<select data-definir="${i.n}" aria-label="Disciplina predominante de ${nome}">${opcoes(op, d)}</select>`
         : esc(d || 'A definir')}</span>
@@ -67,7 +69,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
       `<button type="button" data-situacao="${s}" aria-pressed="${s === situacao}"><b>${contar(base, s)}</b> ${nome}</button>`).join('');
     const grupos = new Map();
     for (const i of base) {
-      if (situacao !== 'todos' && situacao !== i.situacao) continue;
+      if (!naSituacao(i, situacao)) continue;
       if (!grupos.has(i[eixo])) grupos.set(i[eixo], []);
       grupos.get(i[eixo]).push(i);
     }
@@ -75,12 +77,12 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
     lista.innerHTML = filas.length ? `<div class="ct-titulos"><span>${porCoordenador ? 'Coordenador' : 'Responsável'}</span><span>Projetos</span><span>Disciplinas predominantes</span><span>Em aberto</span></div>` :
       `<p class="cx-vazio">${itens.length ? 'Nenhum projeto corresponde aos filtros.' : 'Cadastre um projeto ou use um quadro do tipo Carteira de OS.'}</p>`;
     for (const [id, linhas] of filas) {
-      const atrasados = linhas.filter(i => i.atrasado).length;
+      const atrasados = linhas.filter(i => i.atrasado).length, travados = contar(linhas, 'travado');
       const nome = nomeDe(id), grupo = document.createElement('details');
       linhas.sort((a, b) => Number(a.situacao !== 'aberto') - Number(b.situacao !== 'aberto') || ordem(a.nome, b.nome));
       grupo.innerHTML = `<summary><span class="ct-pessoa"><i style="--tom:${cores[chaves.indexOf(id) % cores.length]}">${esc(iniciais(nome))}</i>${esc(nome)}</span>
         <span class="ct-volume"><b>${linhas.length}</b><span><i style="width:${100 * linhas.length / filas[0][1].length}%"></i></span></span>
-        <span class="ct-mix">${distribuicao(linhas)}</span><span class="ct-abertos">${contar(linhas, 'aberto')}${atrasados ? `<small>${plural(atrasados, 'atrasado', 'atrasados')}</small>` : ''}</span></summary>
+        <span class="ct-mix">${distribuicao(linhas)}</span><span class="ct-abertos">${contar(linhas, 'aberto')}${atrasados ? `<small>${plural(atrasados, 'atrasado', 'atrasados')}</small>` : ''}${travados ? `<small>${plural(travados, 'travado', 'travados')}</small>` : ''}</span></summary>
         <div class="ct-projetos"></div>`;
       const corpo = grupo.lastElementChild;
       grupo.open = abertas.has(id) || !!(porCoordenador ? c : p) || !!q;

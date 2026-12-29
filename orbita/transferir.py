@@ -51,17 +51,18 @@ def conferir_movimento(quadro, ids):
 
 def ids_ocupados(quadro):
     """Identificadores que o quadro já usou: um quadro duplicado repete os do original."""
-    registros = (quadro.arquivos, quadro.apontamentos, quadro.reprogramacoes)
+    registros = (quadro.arquivos, quadro.apontamentos, quadro.reprogramacoes, quadro.pendencias)
     return {i["tarefa"]["id"] for i in quadro.excluidas}.union(*(r.order_by().values_list("tarefa_id", flat=True).distinct() for r in registros))
 
 
 def levar_registros(origem, destino, ids):
-    """Arquivos, horas, reprogramações e avisos acompanham a tarefa movida."""
+    """Arquivos, horas, reprogramações, pendências e avisos acompanham a tarefa movida."""
     levou = False
     for antigo, novo in ids.items():
         levou = bool(origem.arquivos.filter(tarefa_id=antigo).update(quadro=destino, tarefa_id=novo)) or levou
         origem.apontamentos.filter(tarefa_id=antigo).update(quadro=destino, tarefa_id=novo)
         origem.reprogramacoes.filter(tarefa_id=antigo).update(quadro=destino, tarefa_id=novo)
+        origem.pendencias.filter(tarefa_id=antigo).update(quadro=destino, tarefa_id=novo)
         Notificacao.objects.filter(quadro=origem, tarefa=antigo).update(quadro=destino, tarefa=novo)
     if levou:
         Quadro.objects.filter(pk__in=(origem.pk, destino.pk)).update(arquivos_revisao=F("arquivos_revisao") + 1)
@@ -96,7 +97,7 @@ def desfazer(request, base, chave):
             chegaram = {t["id"]: t for t in feita.dados["chegaram"]}
             agora = {t["id"]: t for t in destino.documento["tarefas"]}
             ficam, ligadas = retirar(destino.documento["tarefas"], set(chegaram))
-            registros = (destino.arquivos, destino.apontamentos)
+            registros = (destino.arquivos, destino.apontamentos, destino.pendencias)
             if (ligadas or any(agora.get(k) != t for k, t in chegaram.items()) or any(t.get("pai") in chegaram for t in ficam)
                     or not moveu and any(r.filter(tarefa_id__in=chegaram).exists() for r in registros)):
                 raise ValidationError(f"As tarefas já foram alteradas em «{destino.documento['titulo']}». Confira lá antes de {'mover de volta' if moveu else 'excluir a cópia'}.")

@@ -267,6 +267,10 @@
 .orb-levar > p { color: var(--orb-muted); font-size: .9rem; }
 .orb-levar input[type=search] { width: 100%; height: 40px; margin: 14px 0 10px; padding: 0 12px; border: 1px solid #c3c6d4; border-radius: 4px; font: inherit; }
 .orb-levar input[type=search]:focus { border-color: #0073ea; outline: none; }
+.orb-levar__novo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; color: var(--orb-muted); font-size: .87rem; }
+.orb-levar__novo[hidden] { display: none; }
+.orb-levar__novo a { padding: 4px 11px; border: 1px solid #c3c6d4; border-radius: 14px; color: #0060b9; text-decoration: none; overflow-wrap: anywhere; }
+.orb-levar__novo a:is(:hover, :focus-visible) { border-color: #0073ea; background: #e5f0ff; }
 .orb-levar__lista { min-height: 180px; max-height: min(400px, 50dvh); overflow: auto; overscroll-behavior: contain; list-style: none; padding: 0; }
 .orb-levar__lista a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 9px 10px; border-radius: 6px; color: inherit; text-decoration: none; }
 .orb-levar__lista a:is(:hover, :focus-visible) { background: #eceef5; }

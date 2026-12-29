@@ -68,6 +68,7 @@ CAMPOS = {
     "conclusao": "Data de conclusão",
     "reprogramacao": "Reprogramação",
     "motivo_reprogramacao": "Motivo da reprogramação",
+    "pendencia": "Pendência",
     "avanco_ligado": "Avanço ligado ao cronograma",
     "horas": "Horas",
     "data_apontamento": "Data do trabalho",

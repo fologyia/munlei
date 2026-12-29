@@ -21,6 +21,7 @@ from .farol import farol
 from .feriados import calendario_da_equipe, feriados_json
 from .horas import resumo_horas
 from .models import LinhaBase, MedicaoAvanco, Quadro
+from .pendencias import resumo_pendencias
 from .reprogramacoes import primeiros_terminos, resumo_reprogramacoes
 from .vinculos_avanco import vinculos_json
 from .vinculos_quadro import vinculos_do_quadro
@@ -109,6 +110,7 @@ def montar(quadro, status, base=None, versao=None):
         # o farol olha sempre para hoje, mesmo com outra data de status
         "farol": {t["id"]: farol(t, hoje) for t in tarefas},
         "reprogramacoes": resumo_reprogramacoes(quadro),
+        "pendencias": resumo_pendencias(quadro, hoje),
         "ligados": vinculos_json(quadro),
     }
 

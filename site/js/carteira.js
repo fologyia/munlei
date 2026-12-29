@@ -67,7 +67,8 @@
     if (th) return ordenar(th);
     const st = e.target.closest('[data-mudar-status]');
     if (st) return menuStatus(st);
-    const painel = e.target.closest('[data-painel]');
+    const menu = document.querySelector('.cx-novo[open]'), painel = e.target.closest('[data-painel]');
+    if (menu && (painel || !menu.contains(e.target))) menu.removeAttribute('open');
     if (painel) abrirPainel(painel.dataset.painel, painel);
   });
   raiz.addEventListener('change', (e) => {

@@ -17,6 +17,18 @@
       {% for chave, nome in filtros %}<button type="button" class="cx-chip" data-chip="filtro" data-valor="{{ chave }}" aria-pressed="{% if chave == filtro %}true{% else %}false{% endif %}">{{ nome }} <span class="cx-chip__n" data-n="{{ chave }}"></span></button>{% endfor %}
     </div>
   </div>
+  {% if pendencias %}
+  <section class="cx-grupo cx-pendencias" style="--grupo:#df3054" aria-labelledby="cx-pendencias-titulo">
+    <h2 class="cx-grupo__titulo" id="cx-pendencias-titulo">Pendências com você <span class="cx-contador">{{ pendencias|length }}</span></h2>
+    <p class="cx-sub">Outras pessoas esperam por isto para continuar. Abra para responder ou marcar como resolvida.</p>
+    <ul>
+    {% for p in pendencias %}<li><a href="{% url 'quadro' p.quadro.id %}?pendencias={{ p.tarefa.id|urlencode }}">
+      <strong>{{ p.pendencia.descricao }}</strong>
+      <small>{{ p.pendencia.get_tipo_display }} · {% if p.projeto %}{{ p.projeto }} › {% endif %}{{ p.tarefa.nome }} · {{ p.quadro.documento.titulo }}</small>
+      <span class="cx-data{% if p.vencida %} is-atraso{% endif %}">{% if p.pendencia.prazo %}{% if p.vencida %}Venceu em{% else %}Até{% endif %} {{ p.pendencia.prazo|date:"d/m/Y" }}{% else %}Sem prazo{% endif %}</span></a></li>{% endfor %}
+    </ul>
+  </section>
+  {% endif %}
   {% for g in grupos %}
   <section class="cx-grupo" style="--grupo:{{ g.cor }}" data-grupo>
     <h2 class="cx-grupo__titulo"><button type="button" data-recolher aria-expanded="true">{{ g.nome }}</button> <span class="cx-contador" data-contador></span></h2>
@@ -26,7 +38,7 @@
       <tbody>
       {% for l in g.linhas %}
         <tr data-linha data-filtros="{{ l.filtros }}" data-texto="{{ l.tarefa.nome }} {{ l.quadro.documento.titulo }}"{% if not l.visivel %} hidden{% endif %}>
-          <th scope="row"><a class="cx-nome" href="{% url 'quadro' l.quadro.id %}?tarefa={{ l.tarefa.id|urlencode }}">{{ l.tarefa.nome }}</a></th>
+          <th scope="row"><a class="cx-nome" href="{% url 'quadro' l.quadro.id %}?tarefa={{ l.tarefa.id|urlencode }}">{{ l.tarefa.nome }}</a>{% if l.travada %} <a class="cx-travada" href="{% url 'quadro' l.quadro.id %}?pendencias={{ l.tarefa.id|urlencode }}">Travada</a>{% endif %}</th>
           <td><a class="cx-tag" href="{% url 'quadro' l.quadro.id %}">{{ l.quadro.documento.titulo }}</a> <small class="cx-mudo">{{ l.quadro.equipe.nome }}</small></td>
           <td class="cx-cor cx-cor--botao" data-status="{{ l.tarefa.status }}" data-v="{{ l.ordem_status }}">
             <button type="button" data-mudar-status data-api="{% url 'api_operacoes' l.quadro.id %}" data-quadro="{{ l.quadro.id }}" data-revisao="{{ l.quadro.revisao }}" data-tarefa="{{ l.tarefa.id }}" data-atual="{{ l.tarefa.status }}" aria-haspopup="menu" aria-label="Status de {{ l.tarefa.nome }}: {{ l.status_nome }}. Alterar">{{ l.status_nome }}</button>

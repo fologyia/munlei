@@ -111,7 +111,7 @@ class PrevistoNoQuadroTest(TestCase):
         self.assertEqual(ids[ids.index("previsto"):][:3], ["previsto", "avanco", "desvio"])
         validado = validar_documento(documento, set())
         minhas = next(a for a in validado["layout"]["abas"] if a["id"] == "minhas")
-        self.assertEqual([i for i in ids if i not in minhas["ocultas"]], ["nti", "pessoa", "status", "crono", "previsto", "avanco", "desvio"])
+        self.assertEqual([i for i in ids if i not in minhas["ocultas"]], ["nti", "pessoa", "status", "pendencias", "crono", "previsto", "avanco", "desvio"])
         self.assertLessEqual({"cargo", "dias"}, set(minhas["ocultas"]))
         documento["layout"]["colunas"].append({"id": "outra", "tipo": "desvio", "nome": "Outro"})
         with self.assertRaises(ValidationError):
@@ -120,7 +120,7 @@ class PrevistoNoQuadroTest(TestCase):
     def test_migracao_so_mexe_nas_carteiras_e_respeita_a_aba_ajustada(self):
         def antiga(**minhas):
             doc = carteira_vazia("Antiga")
-            doc["layout"]["colunas"] = [c for c in doc["layout"]["colunas"] if c["id"] not in ("previsto", "desvio")]
+            doc["layout"]["colunas"] = [c for c in doc["layout"]["colunas"] if c["id"] not in ("previsto", "desvio", "pendencias")]
             aba = next(a for a in doc["layout"]["abas"] if a["id"] == "minhas")
             del aba["ocultas"]
             aba.update(minhas)
@@ -130,7 +130,8 @@ class PrevistoNoQuadroTest(TestCase):
             "colunas": [{"id": "avanco", "tipo": "avanco", "nome": "Avanço"}], "abas": [{"id": "tabela", "tipo": "tabela", "nome": "T"}]}})
         antes = simples.documento
         for _ in range(2):
-            import_module("orbita.migrations.0034_previsto_e_desvio").acrescentar(apps, None)
+            for migracao in ("0034_previsto_e_desvio", "0038_coluna_pendencias"):  # na ordem em que rodam, chegam ao quadro de hoje
+                import_module(f"orbita.migrations.{migracao}").acrescentar(apps, None)
         for quadro in (intacta, ajustada, simples):
             quadro.refresh_from_db()
         self.assertEqual(simples.documento, antes)

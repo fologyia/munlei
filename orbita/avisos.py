@@ -131,8 +131,10 @@ def gravar_avisos_de_prazo(avisos):
 
 
 def enfileirar_prazos(hoje=None):
+    from .pendencias import enfileirar_vencimentos  # evita import circular
+
     hoje = hoje or timezone.localdate()
-    total = 0
+    total = enfileirar_vencimentos(hoje)
     quadros = Quadro.objects.filter(equipe__avisar_prazo=True).values_list(
         "id", "equipe_id", "revisao", "documento", "equipe__antecedencia_prazo",
     )

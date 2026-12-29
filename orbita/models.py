@@ -330,6 +330,7 @@ class Notificacao(models.Model):
         AUTOMACAO = "automacao", "Automação"
         FORMULARIO = "formulario", "Resposta de formulário"
         INSCRICAO = "inscricao", "Tarefa que você acompanha"
+        PENDENCIA = "pendencia", "Pendência"
 
     destinatario = models.ForeignKey(Membro, on_delete=models.CASCADE, related_name="notificacoes")
     quadro = models.ForeignKey(Quadro, on_delete=models.SET_NULL, null=True, blank=True)
@@ -554,6 +555,40 @@ class Reprogramacao(models.Model):
     class Meta:
         indexes = [models.Index(fields=("quadro", "tarefa_id"), name="orb_reprogramacao_tarefa")]
         ordering = ("-criado_em", "-id")
+
+
+class Pendencia(models.Model):
+    """O que um projeto está esperando para andar: de quem, até quando e se ele fica travado enquanto isso."""
+
+    class Tipo(models.TextChoices):
+        INFORMACAO = "informacao", "Falta de informação"
+        CLIENTE = "cliente", "Resposta do cliente"
+        MATERIAL = "material", "Material"
+        DISCIPLINA = "disciplina", "Outra disciplina"
+        LIBERACAO = "liberacao", "Acesso ou liberação"
+        OUTRO = "outro", "Outro"
+
+    quadro = models.ForeignKey(Quadro, on_delete=models.CASCADE, related_name="pendencias")
+    tarefa_id = models.CharField(max_length=40)
+    tipo = models.CharField(max_length=10, choices=Tipo)
+    descricao = models.CharField(max_length=300)
+    trava = models.BooleanField(default=True)
+    responsavel = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="pendencias")
+    responsavel_nome = models.CharField(max_length=60, blank=True)  # sem responsavel: alguém de fora, como o cliente
+    prazo = models.DateField(null=True)
+    aberta_por = models.ForeignKey(Pessoa, null=True, on_delete=models.SET_NULL, related_name="+")
+    aberta_por_nome = models.CharField(max_length=60)
+    criado_em = models.DateTimeField(default=timezone.now, editable=False)
+    resolvida_em = models.DateTimeField(null=True)
+    resolvida_por_nome = models.CharField(max_length=60, blank=True)
+    solucao = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=("quadro", "tarefa_id"), name="orb_pendencia_tarefa"),
+            models.Index(fields=("responsavel", "prazo"), condition=models.Q(resolvida_em__isnull=True), name="orb_pendencia_aberta"),
+        ]
+        ordering = ("criado_em", "id")
 
 
 class VinculoAvanco(models.Model):

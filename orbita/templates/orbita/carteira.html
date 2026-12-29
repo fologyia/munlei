@@ -12,7 +12,12 @@
       {% elif carteiras %}<p class="cx-sub">Abra a carteira de uma pessoa para ver os projetos e a disciplina predominante de cada um.</p>
       {% else %}<p class="cx-sub">Situação dos projetos e quadros em {{ status|date:"d/m/Y" }}. Os indicadores de avanço dependem da linha de base de cada quadro.</p>{% endif %}
     </div>
-    {% if planejador %}<button type="button" class="cx-btn cx-btn--primario" data-painel="{% url 'novo_projeto' equipe.id %}">Novo projeto</button>{% endif %}
+    {% if planejador and onde_criar %}
+    <details class="cx-novo"><summary class="cx-btn cx-btn--primario">Novo projeto</summary>
+      <div><span>Criar em qual quadro?</span>
+        {% for q in onde_criar %}<a href="{% url 'quadro' q.id %}?projeto-novo=1">{{ q.documento.titulo }}</a>{% endfor %}
+        <button type="button" data-painel="{% url 'novo_projeto' equipe.id %}">Projeto que reúne vários quadros…</button></div></details>
+    {% elif planejador %}<button type="button" class="cx-btn cx-btn--primario" data-painel="{% url 'novo_projeto' equipe.id %}">Novo projeto</button>{% endif %}
   </header>
 
   <nav class="orb-abas" aria-label="Visões da carteira">

@@ -391,6 +391,18 @@ class AgenteTestes(TestCase):
         self.assertEqual(tela["perguntou"], ["Arquivar “Memorial”, “Cargas” de «Ponte»?"])
         self.assertFalse({"a", "a1"} & set(self.tarefas()))
 
+    def test_registra_le_e_resolve_pendencias(self):
+        self.fazer("registrar_pendencia", quadro=self.id, tarefa="b", tipo="cliente", descricao="Carga do piso", com_quem="Cliente", prazo="2027-01-10", trava=True)
+        self.fazer("registrar_pendencia", quadro=self.id, tarefa="b", tipo="informacao", descricao="Vão da porta", com_quem="eu", prazo=None, trava=False)
+        saida, _ = self.fazer("ler_pendencias", quadro=self.id, tarefa=None)
+        self.assertEqual([(t["id"], t["abertas"], t["travam"], t["mais_urgente"], t["quem"]) for t in saida["tarefas"]], [("b", 2, 1, "Resposta do cliente: Carga do piso", "Cliente")])
+        itens = self.fazer("ler_pendencias", quadro=self.id, tarefa="b")[0]["pendencias"]
+        self.assertEqual({p["quem"] for p in itens}, {"Cliente", "Lia"})
+        carga = next(p for p in itens if p["descricao"] == "Carga do piso")
+        _, tela = self.fazer("resolver_pendencia", quadro=self.id, tarefa="b", pendencia=carga["id"], como="500 kg/m²")
+        self.assertIn("?pendencias=b", json.dumps(tela))
+        self.assertEqual(self.fazer("ler_pendencias", quadro=self.id, tarefa=None)[0]["tarefas"][0]["travam"], 0)
+
     def test_transfere_para_outro_quadro_e_volta(self):
         outro = Quadro.objects.create(equipe=self.equipe, documento=self.doc() | {"titulo": "Túnel", "tarefas": []})
         _, tela = self.fazer("transferir_tarefas", quadro=self.id, tarefas=["a"], destino=str(outro.id), grupo="Entregues", copiar=False)

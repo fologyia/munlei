@@ -346,13 +346,17 @@ window.criarVistasQuadro = function (ctx) {
     if (aviso) return aviso;
     const cfg = cfgFarol(), rep = P().reprogramacoes, { FAROL } = ctx;
     const itens = ts.filter((t) => !ctx.temSubitens(t)).map((t) => ({ t, f: ctx.farolDe(t) })).filter((x) => x.f);
-    const de = (codigo) => itens.filter((x) => (codigo === 'pendente' ? ctx.reprogramacoesDe(x.t)?.pendentes : x.f[0] === codigo));
-    const cartoes = [['vencida', 'Vencidas', 'A data prevista já passou'], ['vence', 'Vencem em 7 dias', 'Precisam de atenção agora'],
+    // travada: a linha mais alta que está parada; as etapas dela não se repetem
+    const presas = ctx.pendencias ? ts.filter((t) => ctx.pendencias.travada(t)) : [], idsPresos = new Set(presas.map((t) => t.id));
+    const travadas = presas.filter((t) => !idsPresos.has(t.pai)).map((t) => ({ t, f: ctx.farolDe(t) }));
+    const de = (codigo) => (codigo === 'travada' ? travadas : itens.filter((x) => (codigo === 'pendente' ? ctx.reprogramacoesDe(x.t)?.pendentes : x.f[0] === codigo)));
+    const cartoes = [['vencida', 'Vencidas', 'A data prevista já passou'], ...(ctx.pendencias ? [['travada', 'Travadas', 'Esperando alguém ou alguma coisa']] : []), ['vence', 'Vencem em 7 dias', 'Precisam de atenção agora'],
       ['depois_prazo', 'Depois do prazo', 'Previsão além da data original'], ['no_prazo', 'No prazo', 'Mais de 7 dias pela frente'],
       ['sem_data', 'Sem data', 'Abertas e sem previsão'], ...(rep ? [['pendente', 'Falta o motivo', 'A data mudou e ninguém explicou']] : [])];
     const filtro = cfg.filtro || cartoes.find(([k]) => de(k).length)?.[0] || 'vencida';
     const crescente = ['vence', 'no_prazo'].includes(filtro);
-    const lista = de(filtro).sort((x, y) => ((x.f[1] || 0) - (y.f[1] || 0)) * (crescente ? 1 : -1));
+    const lista = [...de(filtro)].sort((x, y) => (filtro === 'travada' ? 0 : ((x.f[1] || 0) - (y.f[1] || 0)) * (crescente ? 1 : -1)));
+    const oQueFalta = (t) => `<button type="button" class="qm-tarefa pd-falta" data-mod="pendencias" data-id="${esc(t.id)}">${esc(ctx.pendencias.travando(t) ? ctx.pendencias.frase(t) : 'Status Parado, sem pendência registrada')}</button>`;
     const nomeDe = (t) => ctx.rotuloCampo(cfg.por, ctx.valorCampo(t, cfg.por));
     const grupos = new Map();
     for (const { t, f } of itens) {
@@ -369,8 +373,8 @@ window.criarVistasQuadro = function (ctx) {
       const total = g.prazo + g.atraso, pct = total ? Math.round((100 * g.prazo) / total) : null;
       return pct === null ? '<span class="qm-dica">N/D</span>' : `<span class="qm-pontual"><progress max="100" value="${pct}"></progress><b>${pct}%</b><small>${g.prazo} de ${total}</small></span>`;
     };
-    return `<div class="qm-kpis">${cartoes.map(([k, nome, dica]) => `<button type="button" class="qm-kpi qm-kpi--botao" data-mod="farol-filtro" data-v="${k}" data-k="farol:${k}" aria-pressed="${filtro === k}" style="--kpi:${k === 'pendente' ? '#b35f00' : k === 'sem_data' ? '#9aa1b2' : FAROL[k][2]}"><h4>${nome}</h4><span class="qm-kpi__valor">${de(k).length}</span><small>${dica}</small></button>`).join('')}</div>
-      <section class="qm-widget qm-farol-lista"><header><h4>${esc(cartoes.find(([k]) => k === filtro)[1])}</h4></header><div class="qm-conteudo-widget">${lista.length ? `<div class="qi-tabela" data-rolagem-m="farol:${esc(filtro)}"><table><thead><tr><th scope="col">Tarefa</th><th scope="col">${esc(nomePor)}</th><th scope="col">Prazo original</th><th scope="col">Previsão</th><th scope="col">Farol</th></tr></thead><tbody>${lista.slice(0, LIMITE_FAROL).map(({ t, f }) => `<tr><td><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button></td><td>${esc(nomeDe(t))}</td><td>${ctx.dataBR(t.prazo)}</td><td>${ctx.dataBR(t.fim)}</td><td><span class="qm-pilula${FAROL[f[0]][3] ? ' is-escuro' : ''}" style="background:${FAROL[f[0]][2]}">${esc(FAROL[f[0]][1](f[1]))}</span></td></tr>`).join('')}</tbody></table></div>${lista.length > LIMITE_FAROL ? `<p class="qm-nota">Mostrando ${LIMITE_FAROL} de ${lista.length}. Para ver todas, filtre a coluna Farol na tabela.</p>` : ''}` : '<p class="qm-vazio">Nenhuma tarefa nesta situação.</p>'}</div></section>
+    return `<div class="qm-kpis">${cartoes.map(([k, nome, dica]) => `<button type="button" class="qm-kpi qm-kpi--botao" data-mod="farol-filtro" data-v="${k}" data-k="farol:${k}" aria-pressed="${filtro === k}" style="--kpi:${k === 'travada' ? '#4a4e69' : k === 'pendente' ? '#b35f00' : k === 'sem_data' ? '#9aa1b2' : FAROL[k][2]}"><h4>${nome}</h4><span class="qm-kpi__valor">${de(k).length}</span><small>${dica}</small></button>`).join('')}</div>
+      <section class="qm-widget qm-farol-lista"><header><h4>${esc(cartoes.find(([k]) => k === filtro)[1])}</h4></header><div class="qm-conteudo-widget">${lista.length ? `<div class="qi-tabela" data-rolagem-m="farol:${esc(filtro)}"><table><thead><tr><th scope="col">Tarefa</th><th scope="col">${esc(nomePor)}</th>${filtro === 'travada' ? '<th scope="col">O que falta</th>' : '<th scope="col">Prazo original</th>'}<th scope="col">Previsão</th><th scope="col">Farol</th></tr></thead><tbody>${lista.slice(0, LIMITE_FAROL).map(({ t, f }) => `<tr><td><button type="button" class="qm-tarefa" data-mod="item" data-id="${esc(t.id)}">${esc(t.nome)}</button></td><td>${esc(nomeDe(t))}</td>${filtro === 'travada' ? `<td class="pd-coluna">${oQueFalta(t)}</td>` : `<td>${ctx.dataBR(t.prazo)}</td>`}<td>${ctx.dataBR(t.fim)}</td><td>${f ? `<span class="qm-pilula${FAROL[f[0]][3] ? ' is-escuro' : ''}" style="background:${FAROL[f[0]][2]}">${esc(FAROL[f[0]][1](f[1]))}</span>` : ''}</td></tr>`).join('')}</tbody></table></div>${lista.length > LIMITE_FAROL ? `<p class="qm-nota">Mostrando ${LIMITE_FAROL} de ${lista.length}. Para ver todas, filtre a coluna Farol na tabela.</p>` : ''}` : '<p class="qm-vazio">Nenhuma tarefa nesta situação.</p>'}</div></section>
       <div class="qm-farol-baixo"><section class="qm-widget"><header><h4>Pontualidade</h4><label class="qm-chip qm-chip--campo">Por <select data-farol-por data-k="farol-por">${colunasDoFarol().map(([id, nome]) => `<option value="${esc(id)}"${id === cfg.por ? ' selected' : ''}>${esc(nome)}</option>`).join('')}</select></label></header>
         <div class="qm-conteudo-widget"><div class="qi-tabela" data-rolagem-m="pontualidade"><table><thead><tr><th scope="col">${esc(nomePor)}</th><th scope="col">Entregues no prazo</th><th scope="col">Atraso médio</th><th scope="col">Abertas</th><th scope="col">Vencidas</th></tr></thead><tbody>${linhas.slice(0, LIMITE_FAROL).map(([nome, g]) => `<tr><td>${esc(nome)}</td><td>${celulaPrazo(g)}</td><td>${g.atraso ? `${fmt(g.dias / g.atraso, 0)} d` : '—'}</td><td>${g.abertas}</td><td>${g.vencidas ? `<b class="is-vencida">${g.vencidas}</b>` : '0'}</td></tr>`).join('')}</tbody></table></div>
         <p class="qm-nota">No prazo = concluída até o prazo original. O atraso médio conta só as entregas atrasadas, em dias corridos.</p></div></section>
@@ -683,6 +687,9 @@ window.criarVistasQuadro = function (ctx) {
     switch (b.dataset.mod) {
       case 'item':
         ctx.abrirItem(b.dataset.id);
+        break;
+      case 'pendencias':
+        ctx.pendencias.abrir(ctx.tarefa(b.dataset.id));
         break;
       case 'vinculos':
         ctx.editarVinculos(b, ctx.tarefa(b.dataset.id));

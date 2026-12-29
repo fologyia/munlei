@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, exportacao, feriados, formula_ia, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pessoas, planejamento, planejamento_api, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
+from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, exportacao, feriados, formula_ia, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pendencias, pessoas, planejamento, planejamento_api, projeto_novo, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -98,8 +98,10 @@ urlpatterns = [
     path("api/v1/quadros/<uuid:quadro_id>/planilha/email/", exportacao.api_enviar_planilha, name="api_enviar_planilha"),
     path("api/v1/quadros/<uuid:quadro_id>/horas/<str:tarefa_id>/", horas.api_apontamentos, name="api_apontamentos"),
     path("api/v1/quadros/<uuid:quadro_id>/reprogramacoes/<str:tarefa_id>/", reprogramacoes.api_reprogramacoes, name="api_reprogramacoes"),
+    path("api/v1/quadros/<uuid:quadro_id>/pendencias/<str:tarefa_id>/", pendencias.api_pendencias, name="api_pendencias"),
     path("api/v1/quadros/<uuid:quadro_id>/avanco-ligado/<str:tarefa_id>/", vinculos_avanco.api_vinculo_avanco, name="api_vinculo_avanco"),
     path("api/v1/quadros/<uuid:quadro_id>/etapas/<str:tarefa_id>/", etapas.api_etapas, name="api_etapas"),
+    path("api/v1/quadros/<uuid:quadro_id>/projetos/", projeto_novo.api_projeto_novo, name="api_projeto_novo"),
     path("api/v1/quadros/<uuid:quadro_id>/vinculos/<str:tarefa_id>/", vinculos_quadro.api_vinculos, name="api_vinculos"),
     path("api/v1/quadros/<uuid:quadro_id>/dependencias/", vinculos_quadro.api_dependencias, name="api_dependencias"),
     path("api/v1/quadros/<uuid:quadro_id>/presenca/", views.api_presenca, name="api_presenca"),

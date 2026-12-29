@@ -103,7 +103,7 @@ def intocada(quadro, tarefa, tarefas):
     ramo = [tarefa, *descendentes(tarefas, tarefa["id"])]
     ids = [t["id"] for t in ramo]
     return (all(t["status"] == "nao" and not any(t.get(c) for c in ("conversa", "referencias", "avanco")) for t in ramo)
-            and not quadro.arquivos.filter(tarefa_id__in=ids).exists() and not quadro.apontamentos.filter(tarefa_id__in=ids).exists())
+            and not any(r.filter(tarefa_id__in=ids).exists() for r in (quadro.arquivos, quadro.apontamentos, quadro.pendencias)))
 
 
 def repetir(quadro, anterior, documento, hoje):

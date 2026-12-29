@@ -43,6 +43,7 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
       peso: 'Defina o peso da tarefa no avanço do projeto.',
       folga: 'Consulte a folga de cada atividade no cronograma.',
       conclusao: 'Confira a data efetiva de entrega.',
+      pendencias: 'Registre o que falta para o projeto andar, com quem está e até quando.',
       reprogramacao: 'Compare as mudanças de datas e seus motivos.',
       eap: 'Numere tarefas e subitens conforme a hierarquia do projeto.',
     }],

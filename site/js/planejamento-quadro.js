@@ -9,12 +9,14 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
   const urlFeriados = painel?.dataset.feriados;
   const urlHoras = painel?.dataset.horas;
   const urlReprogramacoes = painel?.dataset.reprogramacoes;
+  const urlPendencias = painel?.dataset.pendencias;
   const urlLigado = painel?.dataset.avancoLigado;
   const urlVinculos = painel?.dataset.vinculos;
   const urlDependencias = painel?.dataset.dependencias;
   const urlEtapas = painel?.dataset.etapas;
+  const urlProjeto = painel?.dataset.projetoNovo;
   const estado = { dados: null, erro: '', carregando: false, status: '', base: '', versao: '' };
-  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}), dependencias: async () => ({}), etapas: async () => ({}) };
+  if (!url) return { disponivel: false, estado, carregar() {}, definir() {}, salvarLinhaBase: async () => ({}), mudarFeriado: async () => ({}), horas: async () => ({}), reprogramacoes: async () => ({}), pendencias: async () => ({}), avancoLigado: async () => ({}), vinculos: async () => ({}), dependencias: async () => ({}), etapas: async () => ({}), projetoNovo: async () => ({}) };
   const csrf = () => painel.querySelector('[name=csrfmiddlewaretoken]')?.value || '';
   let pedido = 0, timer = 0, filaVinculos = Promise.resolve();
 
@@ -103,6 +105,16 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         return { ok: r.ok, erro: r.erro, itens: r.corpo.itens || [] };
       }
     },
+    /** Pendências de uma tarefa e das etapas dela: sem dados, lista; com dados, registra, corrige, resolve, reabre ou exclui. */
+    async pendencias(tarefa, dados) {
+      const r = await pedir(urlPendencias, tarefa, dados);
+      if (r.ok && estado.dados) {
+        estado.dados.pendencias = r.corpo.pendencias;
+        aoMudar();
+        if (dados) adiar(0); // uma busca em andamento pode trazer o total antigo
+      }
+      return { ok: r.ok, erro: r.erro, itens: r.corpo.itens || [] };
+    },
     /** Avanço vindo do cronograma: com { origem }, lista os quadros e as linhas dele; com dados, liga ou desliga. */
     async avancoLigado(tarefa, dados, origem = '') {
       const r = await pedir(urlLigado, tarefa, dados, origem ? '?quadro=' + encodeURIComponent(origem) : '');
@@ -138,6 +150,16 @@ window.criarPlanoQuadro = function (raiz, aoMudar) {
         adiar(0);
       }
       return { ok: r.ok, erro: r.erro, moldes: r.corpo.moldes || [], cargos: r.corpo.cargos || {}, criadas: r.corpo.criadas || [] };
+    },
+    /** Projeto novo: sem dados, diz os moldes e as colunas que a janela pergunta; com dados, cria a linha e as etapas. */
+    async projetoNovo(dados) {
+      const r = await pedir(urlProjeto, '', dados);
+      if (r.ok && dados) {
+        raiz.dispatchEvent(new CustomEvent('qd-recarregar'));
+        aoMudar();
+        adiar(0);
+      }
+      return { ok: r.ok, erro: r.erro, ...r.corpo };
     },
     /** O que as datas de quem depende fazem quando a predecessora muda: '', 'flexivel' ou 'restrito'. */
     async dependencias(modo) {

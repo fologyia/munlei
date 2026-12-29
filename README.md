@@ -208,7 +208,7 @@ Numa carteira, o avanço de cada linha pode ser informado à mão ou vir das eta
 dela. Há três caminhos: a célula do avanço (**Medir por etapas**), o menu da linha
 (**Adicionar etapas de um molde…**) ou, em **Moldes de projeto**, o botão
 **Adicionar a um projeto**, que procura o projeto e abre o quadro dele com o molde
-pronto. Escolha quem faz cada cargo e, se quiser, a data em que as etapas começam; marque as que já foram feitas ou que não se
+pronto. Para um projeto que ainda não existe, veja **Projeto novo**, abaixo. Escolha quem faz cada cargo e, se quiser, a data em que as etapas começam; marque as que já foram feitas ou que não se
 aplicam. As etapas entram como subitens e o avanço da linha passa a ser a soma das
 concluídas. Etapa em andamento sem % informado conta como 0%.
 
@@ -225,6 +225,21 @@ Com data de início, as etapas ficam em sequência, em dias úteis, ligadas uma 
 outra, e as datas da linha passam a vir delas. Sem data, só o avanço é acompanhado.
 Clicar no avanço de uma linha com etapas abre a lista delas, para marcar cada uma como
 a fazer, fazendo ou pronta. Ao retirar as etapas, volta a valer o avanço informado antes.
+O prazo original não muda quando as etapas entram; só a previsão passa a vir delas.
+
+#### Projeto novo
+
+**Novo projeto com etapas**, na seta de **Criar tarefa**, cria a linha da carteira já
+pronta: número (a coluna que identifica a linha), nome, coordenador, responsável, prazo
+original, início, moldes e quem faz cada cargo. Também se chega por **Novo projeto**, na
+página Carteira, e pelos moldes, em **Adicionar a um projeto**.
+
+- Um molde deixa as etapas direto na linha; com dois ou mais, cada um fica em um
+  subitem com o nome dele e todos começam no mesmo dia. Sem molde, nasce só a linha.
+- Um número que já existe no quadro é recusado, com o nome do projeto que o usa.
+- A coluna Projetista é preenchida com quem foi escolhido como projetista, se ela
+  aceitar esse nome.
+- Tudo entra em uma gravação, e **Desfazer** retira tudo. Só o planejamento cria.
 
 #### Previsto, real e desvio
 
@@ -651,6 +666,8 @@ importação reconhece a linha pelo NTI. Valores e contratos ficam de fora.
 - **Farol** (visualização): cartões por situação que filtram a lista, e a
   pontualidade por projetista, responsável ou outra coluna. "No prazo" compara a
   conclusão com o prazo original.
+- **Pendências** (coluna): o que falta para o projeto andar, com quem está e até
+  quando. Veja abaixo.
 - **Reprogramações**: enquanto o quadro tem essa coluna, cada mudança da previsão
   de uma OS aberta fica registrada com os dias de diferença. O motivo (cliente,
   mudança de escopo, projetista, verba, equipe interna ou outro) é informado na
@@ -661,6 +678,30 @@ importação reconhece a linha pelo NTI. Valores e contratos ficam de fora.
   acompanhar aquela linha. Um quadro que recebe avanço não pode fornecer.
 
 Aplique `python manage.py migrate` (`0018` e `0019`).
+
+#### Pendências
+
+Cada pendência diz o tipo (falta de informação, resposta do cliente, material, outra
+disciplina, acesso ou liberação, outro), o que falta, com quem está, o prazo e se
+**trava o projeto**. Quem resolve pode ser alguém do quadro ou de fora (cliente,
+fornecedor). Registra-se na coluna **Pendências** ou no menu da linha, no projeto ou em
+uma etapa dele; as das etapas aparecem também no projeto.
+
+- **Travado**: enquanto há uma pendência que trava, o projeto aparece assim na coluna,
+  no farol, no Kanban, na Carteira (filtro **Travados**) e em Minhas atividades
+  (**Bloqueadas**). O status Parado continua valendo como travado. A pendência de uma
+  etapa já encerrada não trava o projeto.
+- **Quem pode**: quem edita o quadro registra, resolve e reabre. Corrigir ou excluir é
+  de quem registrou, do responsável por ela ou do planejamento. Quem só lê vê a lista.
+- **Avisos** no sino: ao responsável, quando a pendência chega, perto do prazo e
+  quando vence; aos responsáveis do projeto e ao planejamento, quando ela trava; a quem
+  registrou, quando é resolvida. Seguem os avisos ligados na área.
+- **Minhas atividades** lista em **Pendências com você** o que outros esperam de você.
+
+As resolvidas ficam guardadas com a resposta. O Registro do quadro mostra cada mudança.
+
+Aplique `python manage.py migrate` (`0037` e `0038`; a segunda acrescenta a coluna às
+carteiras que já existem).
 
 ### Status
 

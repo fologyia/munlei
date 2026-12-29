@@ -21,6 +21,7 @@ COLUNAS = (
     ("pessoa", "pessoa", "Responsável"),
     ("status", "status", "Status"),
     ("farol", "farol", "Farol"),
+    ("pendencias", "pendencias", "Pendências"),
     ("prazo", "prazo", "Prazo original (PO)"),
     ("crono", "crono", "Emissão → previsão (CRO)"),
     ("reprogramacao", "reprogramacao", "Reprogramações"),
@@ -56,7 +57,7 @@ OCULTAS = {"gerencia_executiva", "entrada", "prazo_os", "cc_wbs", "fonte", "ano_
            "complexidade", "responsavel_acao", "impactos"}
 
 # em pixels, para o título da coluna e o conteúdo mais comum aparecerem inteiros
-LARGURAS = {"nti": 96, "mm": 90, "projetista": 160, "coordenador": 160, "farol": 150, "prazo": 160, "crono": 210, "reprogramacao": 140,
+LARGURAS = {"nti": 96, "mm": 90, "projetista": 160, "coordenador": 160, "farol": 150, "pendencias": 190, "prazo": 160, "crono": 210, "reprogramacao": 140,
             "previsto": 120, "avanco": 140, "desvio": 100, "conclusao": 120, "fase": 180, "engenharia": 180, "prioridade_os": 120, "solicitante": 150,
             "gerencia_executiva": 160, "gerencia_area": 160, "entrada": 160, "prazo_os": 150, "cc_wbs": 140, "fonte": 150,
             "ano_execucao": 140, "implantacao": 180, "liberado": 210, "acao": 240, "responsavel_acao": 180,
@@ -64,7 +65,7 @@ LARGURAS = {"nti": 96, "mm": 90, "projetista": 160, "coordenador": 160, "farol":
 
 
 # o que a própria pessoa preenche ou acompanha; o resto volta em "Mostrar ou ocultar colunas"
-MINHAS = {"nti", "pessoa", "status", "crono", "previsto", "avanco", "desvio"}
+MINHAS = {"nti", "pessoa", "status", "pendencias", "crono", "previsto", "avanco", "desvio"}
 
 
 def carteira_vazia(titulo):

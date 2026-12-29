@@ -975,7 +975,7 @@
   }
   function padraoCartao(campos) {
     const agrupamento = agrupamentoKanban();
-    return campos.filter(c => c.chave || ['prioridade', 'farol'].includes(c.tipo) ||
+    return campos.filter(c => c.chave || ['prioridade', 'farol', 'pendencias'].includes(c.tipo) ||
       (c.id === 'status' && agrupamento.id !== 'status') ||
       ['@grupo', 'pessoa', 'prazo', 'cargo', 'dias', 'arquivos', '@notas', '@sub'].includes(c.id)).map(c => c.id);
   }
@@ -1270,6 +1270,10 @@
     let texto = edicao.textoCelula(c, t);
     if (texto === '' || texto == null) return '';
     const titulo = esc(c.nome + ' · ' + texto);
+    if (c.tipo === 'pendencias') {
+      const trava = modulos.pendencias.travando(t);
+      return `<span class="kb-dado pd-cartao${trava ? ' is-trava' : ''}" title="${titulo}">${trava ? ico('cadeado') : ''}${esc(modulos.pendencias.de(t).tipo_nome)}</span>`;
+    }
     if (['prioridade', 'status'].includes(c.tipo)) {
       const v = c.id === 'status' ? etiquetaStatus(t) : t.campos?.[c.id];
       const cor = modulos.corDaOpcao(c.id, v) || '#8590aa';
@@ -2282,6 +2286,7 @@
     if (podePlanejar && i > 0) html += itemMenu('rebaixar', `Colocar dentro de “${irmas[i - 1].nome}”`, 'seta', { desativado: nivel + altura(id) > MAX_NIVEIS });
     if (podePlanejar && t.pai) html += itemMenu('promover', 'Subir um nível', 'subir');
     if (podePlanejar && !modulos.temSubitens(t)) html += itemMenu('marco', t.marco ? 'Converter em tarefa' : 'Converter em marco', 'calendario');
+    if (compartilhado && modulos.pendencias) html += itemMenu('pendencias', 'Pendências…', 'cadeado');
     if (acoesTarefa.podeRepetir) html += itemMenu('repetir', t.recorrencia ? 'Mudar a repetição…' : 'Repetir tarefa…', 'calendario');
     if (acoesTarefa.podeTransferir) html += itemMenu('transferir', 'Mover ou copiar para outro quadro…', 'trocar');
     if (podePlanejar) html += SEP + itemMenu('excluir', 'Excluir tarefa', 'lixeira', { perigo: true });
@@ -2294,6 +2299,7 @@
         fecharPop(false);
         if (op === 'subitem') abrirSubitens(id, true);
         else if (op === 'etapas') modulos.etapas.criar(t);
+        else if (op === 'pendencias') modulos.pendencias.abrir(t);
         else if (op === 'renomear') { const b = porChave(`nome:${id}`); if (b) editarNome(b, id); }
         else if (op === 'cima' || op === 'baixo') moverRelativo(id, op === 'cima' ? -1 : 1);
         else if (op.startsWith('grupo:')) moverTarefa(id, op.slice(6), {}, `alca:${id}`);
@@ -2330,9 +2336,12 @@
     filtrando, passaRamo, ordemColunas, todasColunas: colunasDoPainel, corDeGrupo: (g) => g.tom || corGrupo(g).cor,
     corDoStatus: (t) => modulos.estiloOpcao(modulos.coluna('status') || { id: 'status', tipo: 'status' }, etiquetaStatus(t)),
   });
+  const projetoNovo = podePlanejar && plano.disponivel && document.getElementById('qd-compartilhado')?.dataset.projetoNovo
+    ? window.criarProjetoNovo?.({ raiz, esc, dados: () => dados, ui, plano, hoje, avisar, registrarDesfazer, mostrarLinha: (id) => linhaDe(id)?.scrollIntoView({ block: 'center' }) }) : null;
   const fecharOpcoes = (b) => b.closest('.orb-acoes-quadro')?.removeAttribute('open');
   function abrirMenuCriar(gatilho) {
     const html = itemMenu('tarefa', 'Nova tarefa', 'mais')
+      + (projetoNovo ? itemMenu('projeto', 'Novo projeto com etapas', 'pasta') : '')
       + itemMenu('grupo', 'Novo grupo de tarefas', 'grupo')
       + (importador ? itemMenu('importar', 'Importar arquivo (Excel ou CSV)', 'subir') : '');
     abrirPop(gatilho, {
@@ -2343,6 +2352,7 @@
       aoAcao: (op) => {
         fecharPop(false);
         if (op === 'importar') importador.abrir();
+        else if (op === 'projeto') projetoNovo.abrir();
         else if (op === 'grupo') {
           if (modulos.aba().tipo !== 'tabela') trocarVisao('tabela');
           novoGrupo();
@@ -3690,6 +3700,20 @@
     if (!destino) avisar('Esse projeto não está mais neste quadro.');
     else if (!modulos.podeEtapas(destino) || ancestrais(destino).length + 1 >= MAX_NIVEIS) avisar(`“${destino.nome}” não pode receber etapas agora.`);
     else modulos.etapas.criar(destino, { molde: pedido.get('molde'), juntar: true });
+  }
+  // ?projeto-novo=1&molde=chave também vem da tela de moldes
+  if (pedido.get('projeto-novo')) {
+    const url = new URL(location.href);
+    ['projeto-novo', 'molde'].forEach((p) => url.searchParams.delete(p));
+    history.replaceState(null, '', url);
+    if (projetoNovo) projetoNovo.abrir({ molde: pedido.get('molde') }); else avisar('Só o planejamento pode criar projetos com etapas.');
+  }
+  // ?pendencias=tarefa vem do aviso, da carteira e de Minhas atividades
+  if (pedido.get('pendencias')) {
+    const url = new URL(location.href), t = tarefa(pedido.get('pendencias'));
+    url.searchParams.delete('pendencias');
+    history.replaceState(null, '', url);
+    if (t) modulos.pendencias?.abrir(t); else avisar('Essa tarefa não está mais neste quadro.');
   }
   // Abre a visualização pedida mesmo quando o navegador guardou outra aba.
   const visaoDaUrl = new URLSearchParams(location.search).get('visao');

@@ -146,7 +146,7 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .ct select { min-height:34px; max-width:100%; padding:4px 8px; border:1px solid var(--linha); border-radius:5px; font:inherit; color:inherit; background:#fff; }
 .ct :is(button,summary,select,input):focus-visible { outline:2px solid var(--azul); outline-offset:1px; }
 .ct [hidden] { display:none; }
-.ct-resumo { display:grid; grid-template-columns:repeat(4,1fr); margin-bottom:22px; }
+.ct-resumo { display:grid; grid-template-columns:repeat(5,1fr); margin-bottom:22px; }
 .ct [data-situacao] { --tom:#0073ea; }
 .ct [data-situacao=aberto] { --tom:#8654bc; }
 .ct [data-situacao=feito] { --tom:#008955; }
@@ -209,3 +209,26 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
   .ct-estado { grid-column:2; }
   .ct-resumo button { flex-wrap:wrap; }
 }
+
+/* pendências: o que trava um projeto e o que espera por quem está vendo */
+.ct-trava { display:flex; align-items:flex-start; gap:5px; margin-top:4px; color:#b2132e; font-size:13px; line-height:1.35; }
+.ct-trava svg { flex:none; width:14px; height:14px; margin-top:1px; fill:none; stroke:currentColor; stroke-width:1.7; }
+.cx-pendencias ul { display:grid; gap:8px; margin:10px 0 0; padding:0; list-style:none; }
+.cx-pendencias a { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 14px; align-items:center; padding:10px 14px; border:1px solid var(--linha); border-left:5px solid #df3054; border-radius:7px; color:inherit; text-decoration:none; }
+.cx-pendencias a:hover { border-color:#df3054; background:#fff7f8; }
+.cx-pendencias strong { font-weight:500; overflow-wrap:anywhere; }
+.cx-pendencias small { grid-row:2; color:var(--mudo); font-size:13px; overflow-wrap:anywhere; }
+.cx-pendencias .cx-data { grid-row:1/3; grid-column:2; }
+.cx-travada { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:10px; background:#ffe1e5; color:#b2132e; font-size:12px; font-weight:500; text-decoration:none; }
+.cx-travada:hover { background:#ffcdd4; }
+
+/* escolher o quadro do projeto novo */
+.cx-novo { position:relative; }
+.cx-novo > summary { list-style:none; cursor:pointer; }
+.cx-novo > summary::-webkit-details-marker { display:none; }
+.cx-novo > div { position:absolute; z-index:20; top:calc(100% + 6px); right:0; display:grid; width:max-content; min-width:240px; max-width:min(340px,calc(100vw - 32px)); max-height:min(420px,60vh); overflow:auto; padding:8px; border-radius:8px; background:#fff; box-shadow:0 6px 24px rgb(29 34 64 / .22); }
+.cx-novo span { padding:4px 10px 6px; color:var(--mudo); font-size:13px; }
+.cx-novo :is(a,div > button) { padding:8px 10px; border:0; border-radius:4px; background:none; color:inherit; font:inherit; text-align:left; text-decoration:none; cursor:pointer; overflow-wrap:anywhere; }
+.cx-novo :is(a,div > button):is(:hover,:focus-visible) { background:#eceef5; }
+.cx-novo div > button { margin-top:6px; border-top:1px solid var(--linha); border-radius:0 0 4px 4px; color:var(--mudo); }
+@media (max-width:640px) { .cx-novo > div { right:auto; left:0; } }

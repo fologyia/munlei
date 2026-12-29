@@ -48,6 +48,7 @@ window.criarModulosQuadro = function (ctx) {
     eap: ['Código EAP', '№', '#5b6b8c'],
     conclusao: ['Data de conclusão', '✔', '#037f4c'],
     farol: ['Farol de prazo', '◉', '#d83a52'],
+    pendencias: ['Pendências', '⏸', '#d83a52'],
     reprogramacao: ['Reprogramações', '↻', '#b35f00'],
     depende: ['Depende de', '⇥', '#5559df'],
     longo: ['Texto longo', '¶', '#5267db'],
@@ -65,7 +66,7 @@ window.criarModulosQuadro = function (ctx) {
   const F = window.orbitaFormulas, X = window.orbitaColunas;
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
   const CALCULADAS = ['identificador', 'sequencia', 'progresso', 'criacao', 'atualizacao', 'espelho'];
-  const UNICAS = [...CALCULADAS, 'arquivos', 'previsto', 'avanco', 'desvio', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'reprogramacao', 'depende'];
+  const UNICAS = [...CALCULADAS, 'arquivos', 'previsto', 'avanco', 'desvio', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'pendencias', 'reprogramacao', 'depende'];
   /* Farol de prazo, calculado no servidor pela data de hoje: [rótulo no filtro, texto da célula, cor, texto escuro?].
      A ordem é a da urgência e também a da ordenação da coluna. */
   const FAROL = {
@@ -237,7 +238,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   /** Coluna que só algumas pessoas alteram, e esta não é uma delas (orbita/permissao_colunas.py). */
   const travada = (c) => !!c.editores && !ctx.podePlanejar && !c.editores.includes(EU);
-  const SEM_RESTRICAO = ['arquivos', 'realizado', 'depende', 'peso', 'hh', 'folga', 'eap', 'farol', 'previsto', 'desvio', 'reprogramacao', 'formula', 'info', 'botao',
+  const SEM_RESTRICAO = ['arquivos', 'realizado', 'depende', 'peso', 'hh', 'folga', 'eap', 'farol', 'pendencias', 'previsto', 'desvio', 'reprogramacao', 'formula', 'info', 'botao',
     'reflexo', 'sequencia', 'progresso', 'espelho', 'criacao', 'atualizacao', 'votacao'];
   function quemEdita(b, c) {
     const pessoas = dados().pessoas.filter((p) => !p.sem_acesso);
@@ -301,6 +302,7 @@ window.criarModulosQuadro = function (ctx) {
       ultimasAbas = html;
     }
   }
+  const pendencias = window.criarPendenciasQuadro?.(ctx, { plano, dataBR: (d) => dataBR(d) });
   const vis = window.criarVistasQuadro({
     ...ctx,
     aba,
@@ -317,6 +319,7 @@ window.criarModulosQuadro = function (ctx) {
     abrirTipo: (tipo) => abrirTipo(tipo),
     FAROL,
     farolDe,
+    pendencias,
     reprogramacoesDe,
     vinculosDe,
     nomeVinculo,
@@ -826,16 +829,17 @@ window.criarModulosQuadro = function (ctx) {
       if (t.status !== 'feito') return '<span class="qm-folga is-vazia" title="Preenchida quando a tarefa é concluída">—</span>';
       return `<button class="qm-cel qm-peso" ${base} aria-label="Conclusão de ${esc(t.nome)}: ${t.conclusao ? dataBR(t.conclusao) : 'data não informada'}">${t.conclusao ? dataBR(t.conclusao) : '<span class="qm-dica">Informar</span>'}</button>`;
     }
-    if (['farol', 'reprogramacao', 'depende'].includes(c.tipo)) {
+    if (['farol', 'pendencias', 'reprogramacao', 'depende'].includes(c.tipo)) {
       if (!plano.disponivel) return '<span class="qm-folga is-vazia" title="Disponível nos quadros da equipe">—</span>';
       if (!plano.estado.dados) return '<span class="qm-folga is-vazia">…</span>';
     }
     if (c.tipo === 'farol') {
       const f = farolDe(t);
       if (!f) return '<span class="qm-folga is-vazia">…</span>';
-      const [, texto, cor, escuro] = FAROL[f[0]];
-      return `<button class="qm-cel qm-folga qm-farol is-cor${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog" aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}">${esc(texto(f[1]))}</button>`;
+      const [, texto, cor, escuro] = FAROL[f[0]], preso = pendencias?.travando(t) ? pendencias.frase(t) : '';
+      return `<button class="qm-cel qm-folga qm-farol is-cor${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog"${preso ? ` title="Travada. ${esc(preso)}"` : ''} aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}${preso ? ', travada' : ''}">${preso ? ico('cadeado') : ''}${esc(texto(f[1]))}</button>`;
     }
+    if (c.tipo === 'pendencias') return pendencias.celula(base, t);
     if (c.tipo === 'depende') {
       const vs = vinculosDe(t), nomes = vs.map(nomeVinculo), conflito = vs.some((v) => v.conflito);
       const dica = nomes.join(', ') + (conflito ? '. As datas atuais não respeitam o vínculo' : '');
@@ -1134,9 +1138,13 @@ window.criarModulosQuadro = function (ctx) {
     abrirPop(b, {
       tipo: 'dialog', rotulo: `Farol de ${t.nome}`, classe: 'qm-editor', focar: 'button',
       html: `<strong>${esc(FAROL[f[0]][1](f[1]))}</strong><dl class="qm-datas">${linhas.map(([n, d]) => `<div><dt>${n}</dt><dd>${dataBR(d)}</dd></div>`).join('')}</dl>
+        ${pendencias?.travando(t) ? `<p class="pd-farol">${ico('cadeado')}<span><b>Travada.</b> ${esc(pendencias.frase(t))}</span></p>` : ''}
         <p class="qm-nota">O farol compara as datas com o dia de hoje, em dias corridos. O status não muda a cor.</p>
-        <button type="button" class="qd-btn" data-op="aba">Ver o farol do quadro</button>`,
-      aoAcao: () => { fecharPop(false); abrirTipo('farol'); },
+        <button type="button" class="qd-btn" data-op="aba">Ver o farol do quadro</button>${pendencias ? ' <button type="button" class="qd-btn qd-btn--sutil" data-op="pendencias">Pendências</button>' : ''}`,
+      aoAcao: (op) => {
+        fecharPop(false);
+        if (op === 'pendencias') pendencias.abrir(t); else abrirTipo('farol');
+      },
     });
   }
   /** Histórico das mudanças de data e o motivo de cada uma; `nova` = acabou de mudar a data. */
@@ -1534,6 +1542,7 @@ window.criarModulosQuadro = function (ctx) {
       case 'eap': return eap(t);
       case 'conclusao': return t.status === 'feito' && t.conclusao ? dataBR(t.conclusao) : '';
       case 'farol': { const f = farolDe(t); return f ? FAROL[f[0]][1](f[1]) : ''; }
+      case 'pendencias': return pendencias?.frase(t) || '';
       case 'reprogramacao': { const r = reprogramacoesDe(t); return r ? `${r.n}× ${sinal(r.dias)}` : ''; }
       case 'depende': return vinculosDe(t).map(nomeVinculo).join(', ');
       case 'folga': {
@@ -1617,6 +1626,7 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'folga') return abrirTipo('gantt');
     if (c.tipo === 'realizado') return apontarHoras(b, t);
     if (c.tipo === 'farol') return explicarFarol(b, t);
+    if (c.tipo === 'pendencias') return pendencias.abrir(t);
     if (c.tipo === 'reprogramacao') return abrirReprogramacoes(b, t);
     if (c.tipo === 'depende') return editarVinculos(b, t);
     if (c.tipo === 'conclusao') {
@@ -1713,6 +1723,7 @@ window.criarModulosQuadro = function (ctx) {
     if (c?.tipo === 'quadro') return [['', 'Em branco'], ...quadros.map((q) => [q.id, q.documento__titulo])];
     if (c?.tipo === 'check') return [['', 'Desmarcado'], ['sim', 'Marcado']];
     if (id === 'farol') return Object.entries(FAROL).map(([k, [nome]]) => [k, nome]);
+    if (id === 'pendencias') return [['', 'Nenhuma aberta'], ['trava', 'Travando'], ['aberta', 'Aberta, sem travar']];
     if (id === 'reprogramacao') return [['', 'Nunca mudou'], ['pendente', 'Falta o motivo'], ['informado', 'Com motivo informado']];
     if (c?.tipo === 'lista') return [['', 'Em branco'], ...(c.opcoes || []).map((n) => [n, n])];
     return [];
@@ -1725,6 +1736,7 @@ window.criarModulosQuadro = function (ctx) {
     if (id === 'desvio') return String(andamento.desvioDe(t) ?? '');
     if (id === 'eap') return eap(t);
     if (id === 'farol') return farolDe(t)?.[0] || '';
+    if (id === 'pendencias') return !pendencias?.de(t)?.n ? '' : pendencias.travando(t) ? 'trava' : 'aberta';
     if (id === 'reprogramacao') { const r = reprogramacoesDe(t); return !r ? '' : r.pendentes ? 'pendente' : 'informado'; }
     if (id === 'depende') return vinculosDe(t).map(nomeVinculo).join(', ');
     if (id === 'hh') return String(horasPlanejadas(t) ?? '');
@@ -1781,7 +1793,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   /** Um bloco por coluna, com as opções e quantas tarefas têm cada uma. */
   function facetas(campos, filtros) {
-    const escolha = ['pessoa', 'status', 'prioridade', 'lista', 'tags', 'semana', 'farol', 'reprogramacao', 'check', 'quadro'];
+    const escolha = ['pessoa', 'status', 'prioridade', 'lista', 'tags', 'semana', 'farol', 'pendencias', 'reprogramacao', 'check', 'quadro'];
     return campos.filter(([id]) => id !== 'arquivos').map(([id, nome]) => {
       const c = coluna(id), marcadas = new Set(escolhasDe(filtros[id])), contagem = new Map();
       for (const t of dados().tarefas) {
@@ -1865,6 +1877,7 @@ window.criarModulosQuadro = function (ctx) {
         const f = farolDe(t), falta = ['vence', 'no_prazo'].includes(f?.[0]);
         return f ? Object.keys(FAROL).indexOf(f[0]) * 100000 + (falta ? f[1] : -(f[1] || 0)) : null;
       }
+      if (c?.tipo === 'pendencias') return pendencias?.de(t)?.n ? pendencias.de(t).n + (pendencias.travando(t) ? 1000 : 0) : 0;
       if (c?.tipo === 'reprogramacao') return reprogramacoesDe(t)?.n || 0;
       const v = valorCampo(t, id);
       if (['avanco', 'previsto', 'desvio', 'peso', 'folga', 'hh', 'realizado'].includes(c?.tipo)) return v ? Number(v) : null;
@@ -2335,6 +2348,7 @@ window.criarModulosQuadro = function (ctx) {
     travada,
     etapas,
     podeEtapas,
+    pendencias,
     andamento,
     tituloTarefa: gid => botaoColuna(principal(), gid),
     estiloOpcao: cfg.estiloOpcao,

@@ -16,7 +16,7 @@
     const muda = (el) => el?.closest?.('[data-acao], [data-mod]');
     const recusar = (e) => {
       const b = muda(e.target);
-      if (!b || !raiz.contains(b) || e.target.closest('a[href]') || !(ACOES.has(b.dataset.acao) || MODULOS.has(b.dataset.mod))) return;
+      if (!b || !raiz.contains(b) || e.target.closest('a[href]') || 'consulta' in b.dataset || !(ACOES.has(b.dataset.acao) || MODULOS.has(b.dataset.mod))) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (e.type === 'click') avisar(LIDO);

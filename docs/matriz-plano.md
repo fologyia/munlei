@@ -25,7 +25,7 @@ no servidor, com permissão e coberto por teste.
 | 3 | Restrições de data e projeção do realizado | Falta | Datas reais, duração restante e "não antes de" explícito |
 | 4 Recursos | HH, apontamentos e capacidade | Parcial | Aprovação do apontamento, divisão desigual entre responsáveis, capacidade de contratada |
 | 4 | Lista de documentos, revisões e aprovações | Fora do escopo | A empresa já usa um programa interno para isso (decisão de 22/12/2026) |
-| 4 | Pendências, interfaces e engenharia externa | Falta | Módulo novo, vinculado a tarefas |
+| 4 | Pendências, interfaces e engenharia externa | Parcial | Pendências por projeto e etapa, com responsável da equipe ou de fora, prazo, aviso e projeto travado (29/12/2026). Faltam as interfaces entre disciplinas como registro próprio |
 | 4 | Permissões específicas | Feito | Dono, administrador, planejador, membro, leitor e convidado; quadro privado com lista de acesso |
 | 5 Gestão | Painéis, avisos e automações | Parcial | Relatório exportável com data de referência; pesos de carteira |
 | 5 | Desempenho | Parcial | Só as linhas e os cartões à vista são montados por inteiro. Quadro com 1.000 tarefas: 0,4 s para abrir e 0,15 s para redesenhar, contra 4,1 s e 1,1 s antes (medido em 28/12/2026, sem produção); faltam 100 projetos e o Gantt com 1.000 tarefas (0,55 s) |
@@ -107,7 +107,7 @@ no servidor, com permissão e coberto por teste.
 3. ~~Lista de documentos, revisões e aprovações (T09)~~ (fora do escopo: já existe programa interno).
 4. ~~Carteira de OS com farol, reprogramações e importação~~ (feito em 22/12/2026).
 5. ~~Preenchimento rápido e vínculos dentro do quadro~~ (feito em 22/12/2026).
-6. Pendências e interfaces.
+6. ~~Pendências~~ e ~~projeto novo com moldes, já na carteira~~ (feito em 29/12/2026). Falta o registro de interfaces.
 7. Tipos de campo que faltam, modelos a partir de um quadro e carteiras com nome.
 8. Exportação de indicadores e medição de desempenho (inclui a busca do topo).
 

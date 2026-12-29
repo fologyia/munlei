@@ -26,7 +26,7 @@ from .automacoes import Vizinhos, em_palavras, nomes_da_equipe
 from .avanco import avanco_da_tarefa, descendentes
 from .documentos import CARGOS, CORES, minhas_tarefas, responsaveis_da_tarefa
 from .entre_quadros import COLUNAS_PADRAO, colunas_de, opcoes_por_chave
-from .models import Afazer, Equipe, Membro, Quadro
+from .models import Afazer, Equipe, Membro, Pendencia, Quadro
 from .operacoes import CAMPOS, _ler
 from .planilhas import ler_data, ler_numero, normalizar
 from .regras import campos as campos_de_regra
@@ -42,10 +42,10 @@ PREENCHIVEIS = {"texto", "longo", "numero", "prazo", "semana", "prioridade", "st
 CRIAVEIS = {
     "texto": "Texto", "longo": "Texto longo", "numero": "Números", "prazo": "Data", "lista": "Lista", "prioridade": "Prioridade", "status": "Status",
     "check": "Caixa de seleção", "tags": "Etiquetas", "link": "Link", "telefone": "Telefone", "email": "E-mail", "hora": "Hora", "semana": "Semana",
-    "avaliacao": "Avaliação", "local": "Local", "avanco": "% real", "previsto": "% previsto", "desvio": "Desvio", "farol": "Farol", "hh": "Horas planejadas",
+    "avaliacao": "Avaliação", "local": "Local", "avanco": "% real", "previsto": "% previsto", "desvio": "Desvio", "farol": "Farol", "pendencias": "Pendências", "hh": "Horas planejadas",
     "peso": "Peso", "conclusao": "Conclusão", "depende": "Depende de",
 }
-PROPRIAS = {"avanco", "previsto", "desvio", "farol", "hh", "peso", "conclusao", "depende"}  # uma por quadro, com o tipo como id
+PROPRIAS = {"avanco", "previsto", "desvio", "farol", "pendencias", "hh", "peso", "conclusao", "depende"}  # uma por quadro, com o tipo como id
 VISOES = {"tabela": "Tabela", "kanban": "Kanban", "gantt": "Gantt", "calendario": "Calendário", "grafico": "Gráfico", "painel": "Painel", "farol": "Farol"}
 PAGINAS = {
     "meu_to_do": ("Meu To Do", "afazeres"), "minhas_atividades": ("Minhas atividades", "minhas_atividades"), "carteira": ("Carteira", "carteira"),
@@ -96,6 +96,9 @@ class Alvo:
 
     def url_tarefa(self, chave):
         return f"{self.url}?{urlencode({'tarefa': chave, 'aba': 'campos'})}"
+
+    def url_pendencias(self, chave):
+        return f"{self.url}?{urlencode({'pendencias': chave})}"
 
     def tarefa(self, chave):
         if chave in self.por_id:
@@ -469,6 +472,22 @@ def ler_moldes(a, quadro):
             "cargos": dados["cargos"]}
 
 
+@ferramenta(
+    "ler_pendencias", "O que está travando os projetos de um quadro: falta de informação, resposta do cliente, material… com quem está e até quando.", le=True,
+    quadro=QUADRO, tarefa=talvez(TEXTO, "id de um projeto ou etapa; nulo traz a mais urgente de cada um"),
+)
+def ler_pendencias(a, quadro, tarefa):
+    alvo = a.abrir(quadro)
+    if tarefa:
+        t = alvo.tarefa(tarefa)
+        itens = a.chamar("api_pendencias", alvo.quadro.id, t["id"])["itens"]
+        return {"tarefa": t["nome"], "pendencias": [{k: p[k] for k in ("id", "tipo_nome", "descricao", "trava", "quem", "prazo", "vencida", "resolvida_em", "solucao", "etapa") if p.get(k) not in ("", None)} for p in itens]}
+    total = a.chamar("api_planejamento", alvo.quadro.id)["pendencias"]["tarefas"]
+    return {"tarefas": [{"id": t["id"], "nome": t["nome"], "abertas": p["n"], "travam": p["travam"], "vencidas": p["vencidas"],
+                         "mais_urgente": f"{p['tipo_nome']}: {p['texto']}", "quem": p["quem"], "prazo": p["prazo"]}
+                        for t in alvo.doc["tarefas"] if (p := total.get(t["id"])) and p["n"]]}
+
+
 # ---------------------------------------------------------------- tarefas
 def datas(texto, campo):
     try:
@@ -711,6 +730,36 @@ def criar_etapas(a, quadro, tarefa, molde, inicio, pessoas):
 
 
 # ---------------------------------------------------------------- quadros
+@ferramenta(
+    "registrar_pendencia", "Registra o que falta para um projeto ou etapa andar. Enquanto não for resolvida, ele aparece como travado.",
+    quadro=QUADRO, tarefa=diz(TEXTO, "id"), tipo=entre(*Pendencia.Tipo.values), descricao=diz(TEXTO, "o que falta, em uma frase"),
+    com_quem=talvez(TEXTO, "nome de quem precisa resolver: alguém da área ou de fora (cliente, fornecedor)"), prazo=talvez(TEXTO, DATA), trava=diz(LOGICO, "falso só se o projeto pode andar sem isso"),
+)
+def registrar_pendencia(a, quadro, tarefa, tipo, descricao, com_quem, prazo, trava):
+    alvo = a.abrir(quadro, editar=True)
+    t, dados = alvo.tarefa(tarefa), {"tipo": tipo, "descricao": descricao, "prazo": prazo or "", "trava": trava}
+    if com_quem:
+        try:
+            dados["responsavel"] = a.pessoa_id(alvo, com_quem)
+        except Recusa:  # não é da área: fica só o nome
+            dados["quem"] = com_quem
+    a.chamar("api_pendencias", alvo.quadro.id, t["id"], dados=dados)
+    a.feito(f"Registrou uma pendência em “{t['nome']}”: {descricao}", alvo=alvo, url=alvo.url_pendencias(t["id"]))
+    return {"registrada": True}
+
+
+@ferramenta(
+    "resolver_pendencia", "Marca uma pendência como resolvida. Leia ler_pendencias da tarefa antes, para achar o id.",
+    quadro=QUADRO, tarefa=diz(TEXTO, "id"), pendencia=diz(NUMERO, "id em ler_pendencias"), como=talvez(TEXTO, "como foi resolvida"),
+)
+def resolver_pendencia(a, quadro, tarefa, pendencia, como):
+    alvo = a.abrir(quadro, editar=True)
+    t = alvo.tarefa(tarefa)
+    a.chamar("api_pendencias", alvo.quadro.id, t["id"], dados={"resolver": pendencia, "solucao": como or ""})
+    a.feito(f"Resolveu uma pendência de “{t['nome']}”", alvo=alvo, url=alvo.url_pendencias(t["id"]))
+    return {"resolvida": True}
+
+
 COLUNA_NOVA = objeto(nome=TEXTO, tipo=diz(entre(*CRIAVEIS), "; ".join(f"{k}: {v}" for k, v in CRIAVEIS.items())), opcoes=diz(lista(TEXTO), "só para `lista`; [] nas outras"))
 
 

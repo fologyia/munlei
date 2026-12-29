@@ -91,6 +91,14 @@ class EtapasTest(TestCase):
         self.assertEqual(self.criar(quadro, molde="projeto-civil", pacote="x" * 121).status_code, 400)
         self.assertEqual(self.criar(quadro, molde="projeto-civil", pacote=["x"]).status_code, 400)
 
+    def test_o_prazo_original_nao_muda_com_as_etapas(self):
+        combinado = {"inicio": "2027-01-04", "fim": "2027-06-30", "prazo": "2027-06-30"}
+        quadro = self.quadro(tarefa("p", **combinado), tarefa("s", pai="p", **combinado))
+        self.assertEqual(self.criar(quadro, "s", molde="projeto-mecanico", inicio="2027-01-04", pacote="Mecânico").status_code, 200)
+        lidas = self.lidas(quadro)
+        self.assertEqual({lidas[i]["prazo"] for i in "ps"}, {"2027-06-30"})
+        self.assertTrue(all(lidas[i]["fim"] < "2027-06-30" for i in "ps"))
+
     def test_destinos_do_molde(self):
         origem = self.quadro(tarefa("x", nome="Origem"))
         documento = carteira_vazia("Carteira")
@@ -109,6 +117,7 @@ class EtapasTest(TestCase):
         self.assertNotIn("n6", ler("n"))  # no último nível não cabe mais nada
         linha = self.client.get(url, {"q": "reserva"}).json()["tarefas"][0]
         self.assertEqual((linha["dentro_de"], linha["quadro"], linha["url"]), ("Suporte da bomba", "Obras do pátio", reverse("quadro", args=[quadro.id])))
+        self.assertEqual({c["nome"] for c in self.client.get(url, {"q": "nada disso"}).json()["carteiras"]}, {"Carteira", "Obras do pátio"})
         self.assertContains(self.client.get(reverse("moldes", args=[self.equipe.id])), "Adicionar a um projeto")
         self.client.force_login(self.rui)
         self.assertEqual(self.client.get(url).status_code, 403)

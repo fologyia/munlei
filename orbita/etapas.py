@@ -30,9 +30,14 @@ from .status import ao_nascer, coluna_status, encerrada, etiqueta, operacional, 
 from .views import contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
 
 FEITA, FORA = "feita", "fora"
-MAX_NOME, MAX_DESTINOS = 120, 30
+MAX_NOME, MAX_DESTINOS, MAX_CARTEIRAS = 120, 30, 6
 # os mais usados para medir um projeto vêm primeiro na lista
 PRIMEIROS = ("projeto-engenharia", "marcos-medicao")
+
+
+def coluna_do_codigo(documento):
+    """A coluna que identifica a linha (a NTI, numa carteira de OS)."""
+    return next((c for c in (documento.get("layout") or {}).get("colunas", ()) if c.get("chave")), None)
 
 
 def nivel_de(tarefa, por_id):
@@ -98,9 +103,23 @@ def montar_etapas(documento, tarefa, passos, situacoes, pessoas, inicio, calenda
     return novas
 
 
+def soltar_do_prazo(tarefas, tarefa):
+    """Antes de as datas virem das etapas, solta a previsão que é igual ao prazo, na tarefa e em quem a contém.
+
+    Um pacote cujo prazo é igual ao término leva o prazo junto (orbita.avanco.consolidar_datas); aqui ele é o combinado e fica.
+    """
+    por_id, acima = {t["id"]: t for t in tarefas}, set()
+    while tarefa:
+        acima.add(tarefa["id"])
+        tarefa = por_id.get(tarefa.get("pai"))
+    return [t | {"fim": ""} if t["id"] in acima and t["fim"] and t["prazo"] == t["fim"] else t for t in tarefas]
+
+
 def com_etapas(documento, tarefa, novas):
     """O documento com as etapas logo abaixo da tarefa. A duração fica oculta se o quadro ainda não a usava."""
     tarefas = documento["tarefas"]
+    if any(t.get("fim") for t in novas):
+        tarefas = soltar_do_prazo(tarefas, tarefa)
     familia = {tarefa["id"]} | {t["id"] for t in descendentes(tarefas, tarefa["id"])}
     fim = max(i for i, t in enumerate(tarefas) if t["id"] in familia) + 1
     novo = documento | {"tarefas": [*tarefas[:fim], *novas, *tarefas[fim:]]}
@@ -118,18 +137,29 @@ def moldes_json(equipe):
     return [*proprios, *(molde_inicial(c) for c in chaves)]
 
 
+def ler_dia(valor, nome):
+    try:
+        dia = date.fromisoformat(valor) if valor else None
+    except (TypeError, ValueError):
+        raise ValidationError(f"{nome} em uma data inválida.") from None
+    if dia and dia.year < 1900:
+        raise ValidationError(f"{nome} em uma data inválida.")
+    return dia
+
+
+def ler_pessoas(dados, membros):
+    """{cargo: id} de quem faz cada parte."""
+    pessoas = dados.get("pessoas", {})
+    if not isinstance(pessoas, dict) or any(p and (not isinstance(p, str) or p not in membros) for p in pessoas.values()):
+        raise ValidationError("Escolha responsáveis que participam da equipe.")
+    return pessoas
+
+
 def ler_pedido(dados, passos, membros):
-    situacoes, pessoas = dados.get("situacoes", [""] * len(passos)), dados.get("pessoas", {})
+    situacoes = dados.get("situacoes", [""] * len(passos))
     if not isinstance(situacoes, list) or len(situacoes) != len(passos) or any(s not in ("", FEITA, FORA) for s in situacoes):
         raise ValidationError("O molde mudou enquanto esta janela estava aberta. Escolha o molde de novo.")
-    if not isinstance(pessoas, dict) or any(p and p not in membros for p in pessoas.values()):
-        raise ValidationError("Escolha responsáveis que participam da equipe.")
-    try:
-        inicio = date.fromisoformat(dados["inicio"]) if dados.get("inicio") else None
-    except (TypeError, ValueError):
-        raise ValidationError("Data de início inválida.") from None
-    if inicio and inicio.year < 1900:
-        raise ValidationError("Data de início inválida.")
+    pessoas, inicio = ler_pessoas(dados, membros), ler_dia(dados.get("inicio"), "Início")
     pacote = dados.get("pacote", "")
     if not isinstance(pacote, str) or len(pacote.strip()) > MAX_NOME:
         raise ValidationError(f"O nome do subitem pode ter até {MAX_NOME} caracteres.")
@@ -196,11 +226,13 @@ def api_destinos(request, equipe_id):
     palavras = termo.split()
     # quem recebe o avanço de outro quadro não pode ter etapas próprias
     ligadas = set(VinculoAvanco.objects.filter(quadro__equipe=equipe).values_list("quadro_id", "tarefa_id"))
-    achadas = []
+    achadas, onde_criar = [], []
     quadros = Quadro.objects.para(request.user).filter(equipe=equipe).order_by("-modificado_em", "id")
     for ordem, (quadro_id, documento) in enumerate(quadros.values_list("id", "documento").iterator(chunk_size=16)):
         titulo, colunas = simplificar(documento["titulo"]), colunas_procuradas(documento)
-        codigo = next((c["id"] for c in (documento.get("layout") or {}).get("colunas", ()) if c.get("chave")), None)
+        codigo = (coluna_do_codigo(documento) or {}).get("id")
+        if codigo:  # carteiras: é onde um projeto novo costuma nascer
+            onde_criar.append({"nome": documento["titulo"], "url": reverse("quadro", args=[quadro_id])})
         por_id, nomes = {t["id"]: t for t in documento["tarefas"]}, rotulos(documento)
         for posicao, tarefa in enumerate(documento["tarefas"]):
             if encerrada(tarefa) or (quadro_id, tarefa["id"]) in ligadas or nivel_de(tarefa, por_id) >= MAX_NIVEIS:
@@ -222,4 +254,4 @@ def api_destinos(request, equipe_id):
                 "codigo": tarefa.get("campos", {}).get(codigo, "") if codigo else "", "status": nomes[etiqueta(tarefa)],
             }))
     achadas.sort(key=lambda item: item[0])
-    return JsonResponse({"tarefas": [linha for _, linha in achadas[:MAX_DESTINOS]], "total": len(achadas)})
+    return JsonResponse({"tarefas": [linha for _, linha in achadas[:MAX_DESTINOS]], "total": len(achadas), "carteiras": onde_criar[:MAX_CARTEIRAS]})
