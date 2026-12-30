@@ -1,5 +1,8 @@
 <article class="orb-card">
-  <h3><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="molde" only %}</span>{{ molde.nome }}</h3>
+  <div class="orb-molde__cab">
+    <h3><span class="orb-icone-caixa">{% include "orbita/icone.html" with nome="molde" only %}</span>{{ molde.nome }}</h3>
+    {% if administrador %}<a class="orb-link" href="{% url 'editar_molde' equipe.id molde.chave %}" aria-label="{% if editavel %}Editar{% else %}Personalizar{% endif %} {{ molde.nome }}">{% if editavel %}Editar{% else %}Personalizar{% endif %}</a>{% endif %}
+  </div>
   <details class="orb-metodologia">
     <summary>Ver {{ molde.passos|length }} {{ molde.passos|length|pluralize:"tarefa,tarefas" }}</summary>
     <ol class="orb-molde-resumo">
@@ -9,10 +12,5 @@
   {% if planejador %}<div class="orb-projeto__acoes">
     <button type="button" class="orb-botao" data-levar="{{ molde.chave }}" data-nome="{{ molde.nome }}" data-tarefas="{{ molde.passos|length }}" aria-label="Adicionar {{ molde.nome }} a um projeto">Adicionar a um projeto</button>
     <a class="orb-link" href="{% url 'criar_projeto' equipe.id molde.chave %}" aria-label="Criar um quadro com o molde {{ molde.nome }}">Criar quadro</a>
-    {% if administrador %}
-      <a class="orb-link" href="{% url 'editar_molde' equipe.id molde.chave %}">
-        {% if editavel %}Editar{% else %}Personalizar{% endif %}
-      </a>
-    {% endif %}
   </div>{% endif %}
 </article>

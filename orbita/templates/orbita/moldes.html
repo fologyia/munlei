@@ -1,15 +1,15 @@
 {% extends "orbita/base.html" %}
 {% load estaticos %}
 {% block titulo %}Moldes de projeto · {{ equipe.nome }}{% endblock %}
+{% block largura %}container--xl{% endblock %}
 {% block conteudo %}
-<div class="orb-titulo">
+<div class="orb-topo-pagina"><div class="orb-titulo">
   <a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a>
   <h1>Moldes de projeto</h1>
   {% if planejador %}<p>Coloque as etapas de um molde dentro de um projeto que já existe, como subitens, ou crie um quadro novo com elas.</p>{% endif %}
 </div>
-{% if administrador %}
-  <a class="orb-botao orb-moldes__novo" href="{% url 'novo_molde' equipe.id %}">Novo molde da equipe</a>
-{% endif %}
+{% if administrador %}<a class="orb-botao" href="{% url 'novo_molde' equipe.id %}">Novo molde da equipe</a>{% endif %}
+</div>
 {% if personalizados %}
   <section class="orb-moldes" aria-labelledby="moldes-equipe">
     <h2 id="moldes-equipe">Da equipe</h2>

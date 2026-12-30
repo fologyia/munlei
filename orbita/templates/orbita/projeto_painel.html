@@ -36,7 +36,7 @@
 
   {% if planejador and form %}
   <form method="post" action="{% if projeto %}{% url 'projeto' projeto.id %}{% else %}{% url 'novo_projeto' equipe.id %}{% endif %}" class="cx-form" data-painel-form>
-    <h3>{% if projeto %}Dados do projeto{% else %}Dados{% endif %}</h3>
+    {% if projeto %}<h3>Dados do projeto</h3>{% endif %}
     {% csrf_token %}
     {{ form.as_div }}
     <button class="cx-btn cx-btn--primario" type="submit" name="acao" value="dados">{% if projeto %}Salvar alterações{% else %}Criar projeto{% endif %}</button>

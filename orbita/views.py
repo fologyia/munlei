@@ -35,6 +35,7 @@ from .forms import ContaConvidadaForm, EntrarForm, NomeForm, PrimeiraContaForm
 from .models import Convite, Equipe, Membro, Pessoa, PresencaQuadro, Quadro
 from .quadros import RevisaoDesatualizada, resumo_arquivos, salvar_documento
 from .templatetags.estaticos import estatico
+from .templatetags.formatos import cor_pessoa
 
 RECURSO_LOCAL = re.compile(r'\b(href|src)="((?:css|js|img)/[^"?#]+)"')
 PAPEIS_PLANEJAMENTO = {Membro.Papel.PLANEJADOR, Membro.Papel.ADMIN}
@@ -142,7 +143,7 @@ def pessoa_para_quadro(identificador, nome, sem_acesso):
         "id": str(identificador),
         "nome": nome,
         "iniciais": iniciais.upper()[:2],
-        "avatar": "abcdef"[identificador.int % 6],
+        "avatar": cor_pessoa(identificador),
         "sem_acesso": sem_acesso,
     }
 

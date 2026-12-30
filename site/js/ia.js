@@ -250,6 +250,7 @@
       campo.focus();
     }
   });
-  if (guardado(sessionStorage, ABERTA)) { abrir(); campo.blur(); } // veio de um link da própria conversa
+  // veio de um link da própria conversa; no celular ela cobriria a página que a pessoa pediu para ver
+  if (guardado(sessionStorage, ABERTA) && !matchMedia('(max-width: 640px)').matches) { abrir(); campo.blur(); }
   else if (guardado(sessionStorage, RODANDO)) void carregar();
 })();

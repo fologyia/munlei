@@ -256,7 +256,7 @@
         ${itens.length ? `<div class="td-cab" aria-hidden="true"><span></span><span>Item</span><span>Tipo</span><span>Prioridade</span><span>Status</span><span>Dia</span><span>Onde está</span><span></span></div>
         <ul>${visiveis.map(linha).join('')}</ul>` : chave === 'hoje' ? '<p class="td-nada">Nada para hoje ainda. Escreva abaixo o que precisa fazer e tecle Enter.</p>' : ''}
         ${itens.length > visiveis.length ? `<button type="button" class="td-todos" data-td="todos" data-k="todos:${chave}">Mostrar mais ${itens.length - visiveis.length}</button>` : ''}
-        ${cria ? `<label class="td-novo"><span class="sr-only">Adicionar em ${nome}</span><input type="text" data-novo="${chave}" data-k="novo:${chave}" maxlength="200" placeholder="${chave === 'hoje' ? '+ Adicionar (exemplo: Reunião de projeto 14h)' : '+ Adicionar'}" autocomplete="off" enterkeyhint="done"></label>` : ''}</div>
+        ${cria ? `<label class="td-novo"><span class="sr-only">Adicionar em ${nome}</span><input type="text" data-novo="${chave}" data-k="novo:${chave}" maxlength="200" placeholder="${chave === 'hoje' ? '+ Adicionar (ex.: Reunião de projeto 14h)' : '+ Adicionar'}" autocomplete="off" enterkeyhint="done"></label>` : ''}</div>
         ${itens.length > 1 ? `<div class="td-soma"><span></span><span></span><span></span>${contar(itens, 'prioridade', PARTES_PRIORIDADE)}${contar(itens, 'status', PARTES_STATUS)}</div>` : ''}`}
     </section>`;
   }

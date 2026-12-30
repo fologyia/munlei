@@ -22,7 +22,7 @@
 /* ---------- farol, reprogramações e avanço ligado ---------- */
 .qm-farol { justify-content:center; padding:0 6px; }
 .qm-farol:hover { filter:brightness(.95); }
-.quadro .qm-farol.is-escuro,.qm-pilula.is-escuro { color:#323443; }
+.qm-farol { background:var(--cor); }
 .qm-peso.is-pendente { background:#fff0d9; color:#8a4b00; font-weight:600; }
 .qm-dica { color:var(--qd-mudo); }
 .qm-avanco__elo { flex:none; display:grid; color:#0060b9; }
@@ -33,7 +33,7 @@
 .qm-datas dt { color:var(--qd-mudo); }
 .qm-datas dd { margin:0; font-variant-numeric:tabular-nums; }
 .qm-feriados li.is-alvo { box-shadow:inset 3px 0 0 #fdab3d; }
-.quadro .qm-kpi--botao { display:block; width:100%; text-align:start; font:inherit; cursor:pointer; border-top:4px solid var(--kpi); }
+.quadro .qm-kpi--botao { display:flex; flex-direction:column; justify-content:flex-start; width:100%; text-align:start; font:inherit; cursor:pointer; border-top:4px solid var(--kpi); }
 .qm-kpi--botao .qm-kpi__valor { color:var(--qd-texto); }
 .qm-kpi--botao small { display:block; margin-top:4px; font-size:12px; color:var(--qd-mudo); }
 .qm-kpi--botao:hover { background:#f7f9ff; }
@@ -48,6 +48,7 @@
 .qm-pontual { display:grid; grid-template-columns:minmax(50px,110px) 40px 1fr; align-items:center; gap:8px; white-space:nowrap; }
 .qm-pontual progress { width:100%; height:8px; accent-color:var(--s-done); }
 .qi-tabela .qm-pontual small { display:inline; }
+.qm-farol-baixo .qi-tabela + .qm-nota { margin:10px 0 0; }
 .is-vencida { color:#b3203f; }
 .qm-motivos .qm-barras { min-height:0; }
 .qm-motivos .qm-barras>div { grid-template-columns:minmax(80px,130px) 1fr auto; }
@@ -227,8 +228,7 @@ dialog.qm-registro.imp-importar > header > button { justify-self:end; }
 .qm-cel.an-convite:hover { text-decoration:underline; }
 .qm-cel.an-convite.is-feita { color:var(--qd-mudo); }
 .an-desvio { display:grid; place-items:center; width:100%; height:100%; }
-.an-selo { min-width:62px; padding:3px 10px; border-radius:12px; background:var(--faixa); color:#fff; font-size:13px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
-.an-selo.is-escuro { color:#1f2333; }
+.an-selo { min-width:62px; padding:3px 10px; border-radius:12px; background:var(--cor); font-size:13px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
 .an-desvio:hover .an-selo { box-shadow:0 0 0 2px #cce5ff; }
 
 .an-minha { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; width:100%; padding:10px 14px; border:1px solid var(--qd-linha); border-radius:8px; background:#f7f9ff; font-size:14px; }
@@ -343,7 +343,7 @@ dialog.qm-registro.imp-importar > header > button { justify-self:end; }
 .qm-chip:disabled { opacity:.5; cursor:not-allowed; }
 .qm-chip--campo input,.qm-chip--campo select { border:0; background:transparent; font:inherit; color:inherit; }
 .qm-carregando { font-size:12px; color:var(--qd-mudo); }
-.qm-pilula { display:inline-block; padding:2px 10px; border-radius:12px; color:#fff; font-size:12px; font-weight:600; white-space:nowrap; }
+.qm-pilula { display:inline-block; padding:2px 10px; border-radius:12px; background:var(--cor); font-size:12px; font-weight:600; white-space:nowrap; }
 
 .qm-chip i { display:inline-block; width:14px; height:8px; border-radius:4px; }
 .qm-feriados { list-style:none; display:grid; gap:6px; max-height:220px; margin:8px 0; padding:0; overflow:auto; }
@@ -354,10 +354,11 @@ dialog.qm-registro.imp-importar > header > button { justify-self:end; }
 .qm-feriados__erro:empty { display:none; }
 
 /* ---------- KPIs (Saúde e Curva S) ---------- */
-.qm-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; margin-bottom:14px; }
-.qm-kpi { --kpi:var(--qd-texto); padding:14px 16px; border:1px solid var(--qd-linha); border-radius:8px; background:#fff; border-top:4px solid var(--kpi); }
+.qm-kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:12px; margin-bottom:14px; }
+.qm-kpi { --kpi:var(--qd-texto); padding:14px 16px; border:1px solid var(--qd-linha); border-radius:8px; background:#fff; border-top:4px solid #c3c6d4; }
+.qm-kpi[style] { border-top-color:var(--kpi); }
 .qm-kpi h4 { margin:0 0 6px; font-size:13px; font-weight:500; color:var(--qd-mudo); }
-.qm-kpi__valor { display:grid; gap:6px; font-size:26px; font-weight:600; color:var(--kpi); }
+.qm-kpi__valor { display:grid; gap:6px; font-size:26px; font-weight:600; color:color-mix(in srgb,var(--kpi) 70%,#16203c); }
 .qm-kpi__valor progress { width:100%; height:8px; accent-color:var(--s-done); }
 .qm-kpi p { margin:6px 0 0; font-size:12px; color:var(--qd-mudo); }
 .qm-saude-topo { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; padding:14px 16px; border-radius:8px; background:color-mix(in srgb,var(--saude) 12%,#fff); border-left:6px solid var(--saude); }
@@ -365,6 +366,8 @@ dialog.qm-registro.imp-importar > header > button { justify-self:end; }
 .qm-saude-topo p { margin:6px 0 0; font-size:14px; }
 .qm-saude-listas { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
 .qm-saude-listas .qm-widget { grid-column:auto; }
+.qm-saude-listas .qm-barras { align-content:start; min-height:0; }
+.qm-saude-listas .qm-barras>div { grid-template-columns:minmax(80px,180px) 1fr auto; font-size:13px; }
 .qm-lista-tarefas { list-style:none; display:grid; gap:6px; margin:0; padding:0; }
 .qm-lista-tarefas li { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 8px; border-radius:6px; background:#f7f8fb; }
 .qm-lista-tarefas .qm-tarefa { flex:1; min-width:0; }
@@ -535,4 +538,4 @@ dialog.qm-registro.imp-importar > header > button { justify-self:end; }
 .pn-janela [data-quem]:empty { display:none; }
 .pn-janela form > footer { position:sticky; bottom:0; display:flex; align-items:center; justify-content:flex-end; gap:8px; padding:14px 0; background:#fff; }
 .pn-janela form > footer > span { margin-right:auto; color:var(--qd-mudo); font-size:13px; }
-@media (max-width:640px) { .pn-linha,.pn-linha.is-codigo,.pn-moldes,.pn-quem { grid-template-columns:minmax(0,1fr); } .pn-janela form > footer { flex-wrap:wrap; } }
+@media (max-width:640px) { .pn-linha,.pn-linha.is-codigo,.pn-moldes,.pn-quem { grid-template-columns:minmax(0,1fr); } .pn-janela form > footer { flex-wrap:wrap; } .pn-janela form > footer > span:not(:empty) { flex-basis:100%; } }

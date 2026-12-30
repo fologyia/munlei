@@ -48,6 +48,8 @@ MIDDLEWARE = [
     "axes.middleware.AxesMiddleware",
     "orbita.acesso.Porteiro",
 ]
+FORM_RENDERER = "orbita.desenho.Desenho"
+
 TEMPLATES = [{
     "BACKEND": "django.template.backends.django.DjangoTemplates",
     "DIRS": [SITE / "partials"],

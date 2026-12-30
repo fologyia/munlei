@@ -5,7 +5,7 @@
   'use strict';
   const raiz = document.querySelector('[data-equipe]');
   if (!raiz) return;
-  const { esc, normal, plural, pedir, avisar, confirmar, popover, escolher, icone, avatar, tempo, dataHora } = window.orbita;
+  const { esc, normal, plural, pedir, avisar, confirmar, popover, escolher, icone, avatar, corDaPessoa, tempo, dataHora } = window.orbita;
   const { DESENHOS, DISCIPLINAS, STATUS, cor, bateria, bateriaStatus, criarTela, criarFila, ligarBusca, manterAtual } = window.orbitaTela;
   const { equipe: API, criarQuadro, importar, moldes, calendario, capacidade, historico, id: chaveEquipe } = raiz.dataset;
   const palco = raiz.querySelector('[data-palco]'), barra = raiz.querySelector('.orb-barra'), campoNome = raiz.querySelector('[data-nome]');
@@ -78,7 +78,7 @@
     const id = crypto.randomUUID(), palavras = nome.split(' ');
     E.pessoas.push({
       id, nome, iniciais: ([palavras[0], ...palavras.slice(1).slice(-1)].map((x) => x[0]).join('')).toUpperCase(), sem_acesso: true, dono: false,
-      avatar: 'abcdef'[Number(BigInt(`0x${id.replaceAll('-', '')}`) % 6n)], // o mesmo cálculo de pessoa_para_quadro
+      avatar: corDaPessoa(id),
       abertas: {}, atrasadas: 0, papel: 'membro', disciplina: '', horas: 40,
     });
     ordenar();

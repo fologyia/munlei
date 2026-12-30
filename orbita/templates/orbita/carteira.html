@@ -1,5 +1,5 @@
 {% extends "orbita/base_operacao.html" %}
-{% load estaticos %}
+{% load estaticos formatos %}
 {% block titulo %}Carteira · {{ equipe.nome }}{% endblock %}
 {% block head %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'css/carteira.css' %}">{% endblock %}
 {% block conteudo %}
@@ -30,7 +30,7 @@
     {{ carteiras|json_script:"ct-dados" }}
     {% if por_coordenador and not carteiras.tem_coordenador %}<p class="cx-sub">Nenhum quadro de OS tem a coluna Coordenador. No quadro, use <b>+ Coluna</b>, escolha o tipo lista e dê o nome <b>Coordenador</b>.</p>{% endif %}
     <div class="ct-filtros">
-      <label class="cx-busca"><input type="search" placeholder="Pessoa, coordenador, projeto, NTI ou MM" aria-label="Pesquisar pessoa, coordenador, projeto, NTI ou MM" data-ct="busca"></label>
+      <label class="cx-busca"><input type="search" placeholder="Pesquisar pessoa, projeto ou NTI" aria-label="Pesquisar pessoa, coordenador, projeto, NTI ou MM" data-ct="busca"></label>
       {% if por_coordenador %}<select data-ct="coordenador" aria-label="Coordenador"></select>{% endif %}
       <select data-ct="pessoa" aria-label="Responsável"></select>
       <select data-ct="disciplina" aria-label="Disciplina predominante"></select>
@@ -72,7 +72,7 @@
       {% for l in linhas_projetos %}
         <tr data-linha data-tipo="projeto" data-saude="{{ l.saude }}" data-prioridade="{{ l.projeto.prioridade }}" data-estado="{{ l.projeto.estado }}" data-texto="{{ l.projeto.codigo }} {{ l.projeto.titulo }}"{% if not l.visivel %} hidden{% endif %}>
           <th scope="row"><button type="button" class="cx-nome" data-painel="{% url 'projeto' l.projeto.id %}">{% if l.projeto.codigo %}<small>{{ l.projeto.codigo }}</small>{% endif %}{{ l.projeto.titulo }}</button></th>
-          <td>{% if l.projeto.responsavel %}<span class="cx-pessoa" title="{{ l.projeto.responsavel.first_name }}">{{ l.projeto.responsavel.first_name|slice:":1" }}</span> {{ l.projeto.responsavel.first_name }}{% else %}<span class="cx-mudo">—</span>{% endif %}</td>
+          <td>{% if l.projeto.responsavel %}<span class="cx-pessoa avatar avatar--round avatar--{{ l.projeto.responsavel_id|cor_pessoa }}" style="--size:26px" aria-hidden="true">{{ l.projeto.responsavel.first_name|slice:":1" }}</span> {{ l.projeto.responsavel.first_name }}{% else %}<span class="cx-mudo">—</span>{% endif %}</td>
           <td class="cx-cor" data-prioridade="{{ l.projeto.prioridade }}" data-v="{% if l.projeto.prioridade == 'critica' %}4{% elif l.projeto.prioridade == 'alta' %}3{% elif l.projeto.prioridade == 'media' %}2{% else %}1{% endif %}">{{ l.projeto.get_prioridade_display }}</td>
           <td class="cx-cor" data-estado="{{ l.projeto.estado }}">{{ l.projeto.get_estado_display }}</td>
           {% include "orbita/_carteira_indicadores.html" with resumo=l.resumo saude=l.saude %}

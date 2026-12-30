@@ -1423,7 +1423,7 @@
   function preencherPessoas() {
     const atual = selPessoa.value;
     const eu = document.querySelector('[data-quadro][data-pessoa]')?.dataset.pessoa;
-    selPessoa.innerHTML = `<option value="">Pessoa: todas</option>${dados.pessoas.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}${eu === p.id ? " (eu)" : ""}</option>`).join('')}<option value="-">Sem responsável</option>`;
+    selPessoa.innerHTML = `<option value="">Todas as pessoas</option>${dados.pessoas.map((p) => `<option value="${esc(p.id)}">${esc(p.nome)}${eu === p.id ? " (eu)" : ""}</option>`).join('')}<option value="-">Sem responsável</option>`;
     selPessoa.value = atual === '-' || dados.pessoas.some((p) => p.id === atual) ? atual : '';
   }
 
@@ -1502,7 +1502,7 @@
         modulos.estiloOpcao(statusColuna, id));
     }
     if (ui.status && !Object.hasOwn(ST, ui.status)) ui.status = '';
-    selStatus.replaceChildren(new Option('Status: todos', ''), ...STATUS.map(s => new Option(s.rotulo, s.id)));
+    selStatus.replaceChildren(new Option('Todos os status', ''), ...STATUS.map(s => new Option(s.rotulo, s.id)));
     selStatus.value = ui.status;
     sincronizarAbas();
     conferirNovos();
@@ -2341,9 +2341,9 @@
   const fecharOpcoes = (b) => b.closest('.orb-acoes-quadro')?.removeAttribute('open');
   function abrirMenuCriar(gatilho) {
     const html = itemMenu('tarefa', 'Nova tarefa', 'mais')
-      + (projetoNovo ? itemMenu('projeto', 'Novo projeto com etapas', 'pasta') : '')
+      + (projetoNovo ? itemMenu('projeto', 'Novo projeto com etapas', 'documento') : '')
       + itemMenu('grupo', 'Novo grupo de tarefas', 'grupo')
-      + (importador ? itemMenu('importar', 'Importar arquivo (Excel ou CSV)', 'subir') : '');
+      + (importador ? itemMenu('importar', 'Importar Excel ou CSV', 'subir') : '');
     abrirPop(gatilho, {
       html,
       rotulo: 'Criar',

@@ -35,7 +35,7 @@
 .at-mudanca > small > .orb-icone { width: 15px; height: 15px; }
 .at-texto { overflow: hidden; max-width: 30ch; text-overflow: ellipsis; white-space: nowrap; }
 .at-vazio, .at-para { color: var(--td-mudo); font-style: normal; }
-.at-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 4px; background: var(--cor); color: #fff; font-size: 13px; white-space: nowrap; }
+.at-etiqueta { display: inline-block; padding: 2px 10px; border-radius: 4px; background: var(--cor); font-size: 13px; white-space: nowrap; }
 .at-pessoa { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
 .at-item-mais, .at-item-menos { display: inline-flex; gap: 4px; min-width: 0; padding: 1px 8px; border-radius: 10px; background: #e1f4ed; color: #12614e; font-size: 13px; }
 .at-item-menos { background: #fae7ef; color: #912749; }

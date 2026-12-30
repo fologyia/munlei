@@ -36,7 +36,7 @@ body:has(.qi-drawer.is-lado[open]) .ia-barra { right: calc(min(760px, 100vw - 34
 .qi-drawer > nav .qi-aba__menu { width: 26px; height: 26px; margin-left: -6px; padding: 0; border-radius: 4px; color: #676879; }
 .qi-aba:not(.is-atual, :hover, :focus-within) .qi-aba__menu { opacity: 0; }
 .qi-drawer > nav .qi-aba__menu:is(:hover, [aria-expanded=true]) { background: #dcdfec; color: #323338; }
-.qi-drawer > nav .qi-mais-abas { position: sticky; right: 0; align-self: center; width: 32px; height: 32px; padding: 0; border-radius: 6px; background: #fff; color: #676879; font-size: 21px; font-weight: 300; line-height: 1; }
+.qi-drawer > nav .qi-mais-abas { position: sticky; right: 0; align-self: center; width: 32px; height: 32px; padding: 0; border-radius: 6px; background: #fff; box-shadow: 16px 0 #fff, -6px 0 6px #fff; color: #676879; font-size: 21px; font-weight: 300; line-height: 1; }
 .quadro .qi-drawer > .qd-pop.qi-mais { width: min(340px, calc(100vw - 16px)); max-height: min(640px, calc(100dvh - 32px)); overflow: auto; }
 .qi-criada { display: flex; align-items: center; gap: 10px; padding: 8px; font-size: 14px; }
 .qi-criada small { display: block; color: #676879; font-size: 12px; }

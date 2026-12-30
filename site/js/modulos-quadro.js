@@ -67,14 +67,14 @@ window.criarModulosQuadro = function (ctx) {
   /* Colunas ligadas a campos próprios da tarefa (uma por quadro, id = tipo). */
   const CALCULADAS = ['identificador', 'sequencia', 'progresso', 'criacao', 'atualizacao', 'espelho'];
   const UNICAS = [...CALCULADAS, 'arquivos', 'previsto', 'avanco', 'desvio', 'peso', 'folga', 'hh', 'realizado', 'eap', 'conclusao', 'farol', 'pendencias', 'reprogramacao', 'depende'];
-  /* Farol de prazo, calculado no servidor pela data de hoje: [rótulo no filtro, texto da célula, cor, texto escuro?].
+  /* Farol de prazo, calculado no servidor pela data de hoje: [rótulo no filtro, texto da célula, cor].
      A ordem é a da urgência e também a da ordenação da coluna. */
   const FAROL = {
     vencida: ['Vencida', (d) => `Vencida há ${d} d`, 'var(--s-stuck)'],
-    vence: ['Vence em até 7 dias', (d) => (d === 0 ? 'Vence hoje' : d === 1 ? 'Vence amanhã' : `Vence em ${d} d`), '#ffcb00', true],
-    depois_prazo: ['Prevista depois do prazo', (d) => `Prazo +${d} d`, '#fdab3d', true],
+    vence: ['Vence em até 7 dias', (d) => (d === 0 ? 'Vence hoje' : d === 1 ? 'Vence amanhã' : `Vence em ${d} d`), '#ffcb00'],
+    depois_prazo: ['Prevista depois do prazo', (d) => `Prazo +${d} d`, '#fdab3d'],
     no_prazo: ['No prazo', () => 'No prazo', 'var(--s-done)'],
-    sem_data: ['Sem data', () => 'Sem data', '#e6e9ef', true],
+    sem_data: ['Sem data', () => 'Sem data', '#e6e9ef'],
     entregue_atraso: ['Entregue com atraso', (d) => `Entregue +${d} d`, '#8c4a00'],
     entregue_prazo: ['Entregue no prazo', () => 'Entregue no prazo', '#037f4c'],
     entregue: ['Entregue, sem data para avaliar', () => 'Entregue', '#66707f'],
@@ -836,8 +836,8 @@ window.criarModulosQuadro = function (ctx) {
     if (c.tipo === 'farol') {
       const f = farolDe(t);
       if (!f) return '<span class="qm-folga is-vazia">…</span>';
-      const [, texto, cor, escuro] = FAROL[f[0]], preso = pendencias?.travando(t) ? pendencias.frase(t) : '';
-      return `<button class="qm-cel qm-folga qm-farol is-cor${escuro ? ' is-escuro' : ''}" ${base} style="background:${cor}" aria-haspopup="dialog"${preso ? ` title="Travada. ${esc(preso)}"` : ''} aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}${preso ? ', travada' : ''}">${preso ? ico('cadeado') : ''}${esc(texto(f[1]))}</button>`;
+      const [, texto, cor] = FAROL[f[0]], preso = pendencias?.travando(t) ? pendencias.frase(t) : '';
+      return `<button class="qm-cel qm-folga qm-farol is-cor" ${base} style="--cor:${cor}" aria-haspopup="dialog"${preso ? ` title="Travada. ${esc(preso)}"` : ''} aria-label="Farol de ${esc(t.nome)}: ${esc(texto(f[1]))}${preso ? ', travada' : ''}">${preso ? ico('cadeado') : ''}${esc(texto(f[1]))}</button>`;
     }
     if (c.tipo === 'pendencias') return pendencias.celula(base, t);
     if (c.tipo === 'depende') {

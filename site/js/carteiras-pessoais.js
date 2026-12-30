@@ -1,6 +1,6 @@
 /* Cada OS principal conta uma vez: na carteira do primeiro responsável ou na do coordenador (data-carteiras diz qual). */
 window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }) {
-  const { esc, normal, plural, pedir, avisar } = window.orbita;
+  const { esc, normal, plural, pedir, avisar, avatar, corDaPessoa } = window.orbita;
   const lista = raiz.querySelector('.ct-lista'), resumo = raiz.querySelector('.ct-resumo');
   const campos = Object.fromEntries([...raiz.querySelectorAll('[data-ct]')].map(c => [c.dataset.ct, c]));
   const situacoes = { todos: 'Projetos', aberto: 'Abertos', travado: 'Travados', feito: 'Concluídos', cancelado: 'Cancelados' };
@@ -28,7 +28,15 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
   const naSituacao = (i, s) => s === 'todos' || (s === 'travado' ? !!i.travado : i.situacao === s);
   const contar = (linhas, s) => linhas.filter(i => naSituacao(i, s)).length;
   const cadeado = '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4.5" y="9" width="11" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></svg>';
-  const iniciais = nome => nome.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+  const semAcento = nome => normal(nome).trim();
+  const porNome = new Map(Object.entries(pessoas).map(([id, nome]) => [semAcento(nome), id]));
+  /** O círculo da pessoa, com a cor que ela tem nas outras telas. Coordenador é um texto: vale a pessoa de mesmo nome, se houver. */
+  function rosto(id, nome) {
+    if (!id) return '<span class="orb-sem-pessoa" style="width:32px;height:32px" aria-hidden="true"><svg class="orb-icone" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5a7 7 0 0 1 14 0"/></svg></span>';
+    const palavras = nome.trim().split(/\s+/), dono = porCoordenador ? porNome.get(semAcento(nome)) : id;
+    const cor = dono ? corDaPessoa(dono) : 'abcdef'[[...semAcento(nome)].reduce((n, l) => (n * 31 + l.codePointAt(0)) % 9973, 0) % 6];
+    return avatar({ avatar: cor, iniciais: [palavras[0], ...palavras.slice(1).slice(-1)].map(p => p[0]).join('').toUpperCase() }, 32);
+  }
   itens.forEach((i, n) => {
     i.n = n;
     i.busca = textoBusca(i);
@@ -80,7 +88,7 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
       const atrasados = linhas.filter(i => i.atrasado).length, travados = contar(linhas, 'travado');
       const nome = nomeDe(id), grupo = document.createElement('details');
       linhas.sort((a, b) => Number(a.situacao !== 'aberto') - Number(b.situacao !== 'aberto') || ordem(a.nome, b.nome));
-      grupo.innerHTML = `<summary><span class="ct-pessoa"><i style="--tom:${cores[chaves.indexOf(id) % cores.length]}">${esc(iniciais(nome))}</i>${esc(nome)}</span>
+      grupo.innerHTML = `<summary><span class="ct-pessoa">${rosto(id, nome)}${esc(nome)}</span>
         <span class="ct-volume"><b>${linhas.length}</b><span><i style="width:${100 * linhas.length / filas[0][1].length}%"></i></span></span>
         <span class="ct-mix">${distribuicao(linhas)}</span><span class="ct-abertos">${contar(linhas, 'aberto')}${atrasados ? `<small>${plural(atrasados, 'atrasado', 'atrasados')}</small>` : ''}${travados ? `<small>${plural(travados, 'travado', 'travados')}</small>` : ''}</span></summary>
         <div class="ct-projetos"></div>`;

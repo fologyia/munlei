@@ -33,6 +33,9 @@ class ProjetoForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.equipe = equipe
         self.fields["responsavel"].queryset = Pessoa.objects.filter(participacoes__equipe=equipe).order_by("first_name", "id")
+        self.fields["responsavel"].empty_label = "A definir"
+        disciplina = self.fields["disciplina"]
+        disciplina.choices = [(valor, nome if valor else "A definir") for valor, nome in disciplina.choices]
 
     def clean_codigo(self):
         codigo = self.cleaned_data["codigo"].strip()

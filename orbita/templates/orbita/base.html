@@ -1,4 +1,4 @@
-{% load static estaticos %}
+{% load static estaticos formatos %}
 <!doctype html>
 <html lang="pt-BR">
 <head>
@@ -44,7 +44,7 @@
           </button>
           <details class="orb-conta">
             <summary aria-label="Conta de {{ request.user.first_name }}">
-              <span class="orb-conta__avatar" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}</span>
+              <span class="avatar avatar--round avatar--{{ request.user.pk|cor_pessoa }}" style="--size:32px" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}</span>
               <span class="orb-conta__nome">{{ request.user.first_name }}</span>
               {% include "orbita/icone.html" with nome="baixar" only %}
             </summary>
@@ -67,7 +67,7 @@
     </div>
   </header>{% endif %}
   <div class="orb-shell{% if request.user.is_authenticated %} orb-shell--com-menu{% endif %}">
-    {% if request.user.is_authenticated %}<button type="button" class="orb-menu-mobile" aria-expanded="false" aria-controls="orb-menu-lateral">☰ Área de trabalho</button>{% endif %}
+    {% if request.user.is_authenticated %}<button type="button" class="orb-menu-mobile" aria-expanded="false" aria-controls="orb-menu-lateral" aria-label="Menu da área de trabalho" title="Menu"><svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>{% endif %}
     {% if request.user.is_authenticated %}{% include "orbita/navegacao.html" %}{% endif %}
     <main id="conteudo" class="container {% block largura %}container--m{% endblock %} orb-conteudo" tabindex="-1">
       {% block conteudo %}{% endblock %}

@@ -17,7 +17,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       const v = parseInt(x, 16) / 255;
       return v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
     });
-    return r * .2126 + g * .7152 + b * .0722 > .18 ? '#101425' : '#ffffff';
+    return r * .2126 + g * .7152 + b * .0722 > .215 ? '#101425' : '#ffffff';
   }
   function estiloOpcao(c, v) {
     if (!fixa(c) && !c.cores?.length) return { cor: '', texto: '' };

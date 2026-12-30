@@ -35,11 +35,11 @@
 .qc-dia:first-child { border-left:0; }
 .qc-dia.is-fds { background:#f8f9fb; }
 .qc-dia.is-feriado { background:#fff6e6; }
-.qc-dia.is-fora .qc-num { color:#9699a6; }
+.qc-dia.is-fora .qc-num { color:#676a7a; }
 .is-cria .qc-dia:hover { background:#f5f9ff; }
 .qc-dia.is-alvo { background:#cce5ff; }
 .qc-dia__topo { position:relative; display:flex; align-items:center; gap:4px; height:32px; padding:0 4px; }
-.qc-dia__topo small { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:#8a4b00; }
+.qc-dia__topo small { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; color:#8a4b00; }
 .qc .qc-num { min-width:24px; height:24px; padding:0 6px; border:0; border-radius:12px; background:none; font-size:13px; white-space:nowrap; }
 .qc .qc-num:hover { background:#dcdfec; }
 .qc .is-hoje .qc-num { background:var(--qc-azul); color:#fff; font-weight:600; }
@@ -60,7 +60,7 @@
 .qc .qc-ev.is-marco::before { content:""; flex:none; width:10px; height:10px; margin:0 3px 0 1px; border-radius:2px; background:var(--cor); transform:rotate(45deg); }
 .qc .is-arrastando { opacity:.45; }
 .qc-ev__nome { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.qc-ev__nome small { display:none; font-size:11px; font-weight:400; color:var(--qc-mudo); overflow:hidden; text-overflow:ellipsis; }
+.qc-ev__nome small { display:none; font-size:12px; font-weight:400; color:var(--qc-mudo); overflow:hidden; text-overflow:ellipsis; }
 .is-semana .qc-ev__nome small,.qc-solto .qc-ev__nome small,.qc-pop .qc-ev__nome small { display:block; }
 /* na semana há espaço: o nome ocupa até três linhas */
 .is-semana .qc-ev .qc-ev__nome { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:4; white-space:normal; overflow-wrap:anywhere; hyphens:auto; }
@@ -104,7 +104,7 @@
   .is-mes .qc-dia__topo { height:28px; padding:0 1px; justify-content:center; }
   .is-mes .qc-dia__topo small,.is-mes .qc-ev .avatar,.is-mes .qc-sobra span,.is-mes .qc-mais { display:none; }
   .qc .qc-num { padding:0 4px; }
-  .qc.is-mes .qc-ev { height:18px; margin:0 1px; padding:0 3px; border-left-width:3px; font-size:10px; }
+  .qc.is-mes .qc-ev { height:18px; margin:0 1px; padding:0 3px; border-left-width:3px; font-size:11px; }
   .qc.is-mes .qc-sobra { margin:0 1px; padding:0 3px; font-size:11px; }
   .is-semana .qc-grade { overflow-x:auto; }
   .is-semana :is(.qc-nomes,.qc-semana) { min-width:760px; }
@@ -130,7 +130,7 @@
 .qi-dias { display:grid; grid-template-columns:repeat(7,1fr); text-align:center; }
 .qi-dias small { padding:6px 0; color:#636a7d; }
 .qi-dias button { height:34px; padding:0; }
-.qi-dias .fora { color:#969baa; }
+.qi-dias .fora { color:#676a7a; }
 .qi-dias .faixa { background:#d4eaff; }
 .qi-dias .hoje { box-shadow:inset 0 0 0 1px #0073ea; font-weight:600; }
 .qi-dias :is(.sel,.sel:hover) { background:#0073ea; color:#fff; }

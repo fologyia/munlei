@@ -30,7 +30,7 @@
     const atraso = lista.filter(atrasados).length;
     const datas = ativos.flatMap(t => [t.inicio, t.ate]).filter(Boolean).sort();
     const pct = total ? Math.round(100 * feitos / total) : 0;
-    const cor = atraso ? 'vermelho' : feitos === total ? 'verde' : 'azul';
+    const cor = !total ? '' : atraso ? 'vermelho' : feitos === total ? 'verde' : 'azul';
     const rotulo = !total ? (lista.length ? 'Cancelado' : 'Sem itens') : atraso ? `${atraso} em atraso` : feitos === total ? 'Concluído' : 'Em aberto';
     return `<tr><td><a href="${esc(q.url)}">${esc(q.nome)}</a><small>${q.os ? plural(lista.length,'projeto','projetos') : plural(lista.length,'tarefa','tarefas')}</small></td>
       <td><span class="pe-tag ${cor}">${rotulo}</span></td>

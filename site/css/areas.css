@@ -1,11 +1,4 @@
 /* Seletor, menu e gestão de áreas de trabalho. */
-[data-cor-area="azul"] { --ga-cor: #0073da; }
-[data-cor-area="violeta"] { --ga-cor: #9145bf; }
-[data-cor-area="verde"] { --ga-cor: #00845d; }
-[data-cor-area="laranja"] { --ga-cor: #bd5800; }
-[data-cor-area="rosa"] { --ga-cor: #d63266; }
-[data-cor-area="cinza"] { --ga-cor: #596579; }
-.orb-app [data-cor-area]:is(.orb-nav-inicial, .eq-inicial) { background: var(--ga-cor); color: white; flex: none; }
 .ga-titulo, .ga-cabecalho, .ga-identidade, .ga-nova > div, .ga-item footer, .ga-cores {
   display: flex; align-items: center; gap: 10px;
 }
@@ -27,12 +20,7 @@
 .ga-cabecalho { min-width: 0; }
 .ga-cabecalho :is(h1, .eq-nome) { min-width: 0; max-width: calc(100% - 42px); overflow-wrap: anywhere; }
 .ga-pagina .ga-cabecalho { justify-content: space-between; flex-wrap: wrap; }
-.ga-pagina h1 { font-size: clamp(23px, 3vw, 29px); }
-.ga-pagina nav { display: flex; border-bottom: 1px solid var(--orb-divisoria); margin-bottom: 20px; overflow: auto; }
-.ga-pagina nav a { padding: 10px 16px; border-bottom: 2px solid transparent; color: var(--orb-texto); font-size: 14px; }
-.ga-pagina nav a:hover { background: #f3f5fa; }
-.ga-pagina nav [aria-current] { border-color: #0073ea; }
-.ga-pagina .orb-botao { min-height: 36px; padding: 8px 14px; font-size: 14px; font-weight: 500; }
+.ga-pagina .orb-botao { min-height: 36px; padding: 6px 14px; font-size: 14px; font-weight: 500; }
 .ga-aviso, .ga-vazio, .ga-descricao { color: var(--orb-texto-2); font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .ga-aviso { margin-bottom: 18px; }
 .ga-vazio { grid-column: 1 / -1; }
@@ -62,8 +50,7 @@
 .ga-dialogo .gq-check { line-height: 1.5; align-items: flex-start; }
 .ga-dialogo h2 { line-height: 1.3; }
 @media (max-width: 520px) {
-  .ga-pagina nav a { padding: 9px 11px; }
-  .ga-nova input { flex-basis: 100%; }
+    .ga-nova input { flex-basis: 100%; }
   .ga-dialogo footer { padding: 12px; gap: 4px; }
   .ga-dialogo .gq-campos { padding-inline: 16px; }
 }

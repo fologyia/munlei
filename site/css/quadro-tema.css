@@ -139,6 +139,9 @@
 .quadro .qd-busca:focus-within { flex-basis: 240px; }
 .quadro .qd-busca-opcoes { width: 32px; padding: 0; margin-left: -4px; }
 .quadro .qd-filtro .qd-select { max-width: 190px; }
+.quadro .qd-filtro[data-rotulo]:has(> .qd-select:not(.is-ativo)) > .qd-select { width: 110px; color: transparent; }
+.quadro .qd-filtro[data-rotulo] > .qd-select > option { color: var(--qd-texto); }
+.quadro .qd-filtro[data-rotulo]:has(> .qd-select:not(.is-ativo))::after { content: attr(data-rotulo); position: absolute; top: 50%; left: 33px; transform: translateY(-50%); font-size: 14px; pointer-events: none; }
 .quadro .qd-filtro-info { padding-top: 8px; color: var(--qd-mudo); }
 .quadro .qd-link { color: var(--c-primary); }
 
@@ -277,7 +280,7 @@
 .quadro .qd-crono:hover .qd-crono__barra > i,
 .quadro .qd-crono:focus-visible .qd-crono__barra > i { background: var(--g); }
 .quadro .qd-crono.is-vazio .qd-crono__barra { border: 0; background: var(--qd-nao); }
-.quadro .qd-crono.is-vazio .qd-crono__txt { color: #fff; font-size: 0; }
+.quadro .qd-crono.is-vazio .qd-crono__txt { color: var(--qd-texto); font-size: 0; }
 .quadro .qd-crono.is-vazio .qd-crono__txt::before { content: attr(data-vazio); font-size: 13px; }
 .quadro .qd-crono.is-vazio:is(:hover, :focus-visible) .qd-crono__barra { background: #a9adbf; border: 0; filter: none; }
 .quadro .qd-crono.is-vazio:is(:hover, :focus-visible) .qd-crono__txt { font-size: 12px; }
@@ -330,8 +333,8 @@
 .quadro .qm-cel { min-height: 35px; color: var(--qd-texto); }
 .quadro .qm-cel:not(.is-cor):hover { background: var(--qd-hover); }
 /* célula pintada (status, prioridade, farol, caminho crítico): a cor fica, o texto continua legível */
-.quadro .qm-cel.is-cor { color: #fff; }
-.quadro .qm-cel.is-cor.is-escuro { color: var(--qd-texto); }
+.quadro .qm-cel.is-cor:not(.qm-farol) { color: #fff; }
+.quadro .qm-cel.is-cor:is(.is-escuro, .is-feita) { color: var(--qd-texto); }
 .quadro .qm-cel.is-cor:hover { filter: brightness(.94); }
 .quadro .qd-c-prioridade .qm-cel { min-height: 35px; }
 
@@ -354,7 +357,7 @@
 .quadro .qd-tabela tfoot :is(.qd-c-alca, .qd-c-tarefa) { background: #fff; }
 .quadro .qd-bateria { height: 22px; border-radius: 0; background: var(--qd-nao); }
 .quadro .qd-bateria > span { min-width: 2px; }
-.quadro .qd-sum-crono { height: 22px; border-radius: 11px; background: var(--g); font-size: 13px; line-height: 22px; }
+.quadro .qd-sum-crono { height: 22px; border-radius: 11px; background: var(--g-txt, var(--g)); font-size: 13px; line-height: 22px; }
 .quadro .qd-sum-prazo { color: var(--qd-texto); font-size: 13px; }
 .quadro .qd-sum-num { display: grid; justify-items: center; line-height: 1.15; font-size: 13px; }
 .quadro .qd-sum-num strong { font-weight: 500; }
@@ -544,8 +547,8 @@
 .quadro .qd-conversa__n,
 .quadro .qd-conversa__mais {
   position: absolute; right: 1px; bottom: 1px; display: grid; place-items: center;
-  min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;
-  background: var(--c-primary); color: #fff; font-size: 10px; font-weight: 600; line-height: 1;
+  min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  background: var(--c-primary); color: #fff; font-size: 11px; font-weight: 600; line-height: 1;
 }
 .quadro .qd-conversa__mais { background: var(--qd-vazio); opacity: 0; }
 .quadro .qd-tabela tr[data-id]:hover .qd-conversa__mais,
@@ -680,7 +683,11 @@
 .quadro .qi-campo__valor:is(.qd-c-texto, .qd-c-doc) { max-width: none; }
 .quadro .qi-campo .qd-prazo.is-vazio .qd-ico { opacity: 1; }
 .quadro .qi-campo .qd-edit { width: 100%; height: 100%; }
+/* na janela os campos ficam um sob o outro: tudo começa na mesma linha, e só a célula colorida é centralizada */
+.quadro .qi-campos .qi-campo__valor :is(.qm-cel:not(.is-cor), .qd-prazo, .qd-pessoa, .qm-folga.is-vazia) { justify-content: flex-start; justify-items: start; padding-inline: 9px; text-align: left; }
+.quadro .qi-campos .qd-c-prioridade .qm-cel:is(:empty, .is-vazia) { background: none; }
 .quadro .qi-campo :is(.qm-eap, .qm-info-arquivos, .qd-plano) { display: flex; align-items: center; justify-content: center; height: 100%; }
+.quadro .qi-campos :is(.qm-eap, .qm-info-arquivos, .qd-plano) { justify-content: flex-start; padding-inline: 9px; }
 .qi-so-cheios { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--qd-mudo); font-size: 13px; cursor: pointer; }
 @media (max-width: 600px) {
   .qi-campo { grid-template-columns: 116px minmax(0, 1fr); }
@@ -706,7 +713,7 @@
 /* ---------- barra: ajustes ativos aparecem com a quantidade ---------- */
 .quadro .qd-btn--sutil.is-ativo { background: var(--qd-selecionado); }
 .quadro .qd-btn--sutil.is-ativo:hover { background: #b3d6ff; }
-.quadro .qd-btn--sutil[data-n]::after { content: " / " attr(data-n); white-space: pre; }
+.quadro .qd-btn--sutil[data-n]::after { content: attr(data-n); min-width: 18px; padding: 0 5px; border-radius: 9px; background: #fff; font-size: 12px; line-height: 18px; text-align: center; }
 
 /* ---------- Kanban: código da OS e farol no cartão ---------- */
 
@@ -808,7 +815,7 @@
 @media (min-width: 1100px) and (max-width: 1480px) {
   .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) { gap: 2px; }
   .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) .qd-btn--sutil { padding-inline: 4px; gap: 4px; }
-  .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) .qd-busca { flex-basis: 118px; min-width: 114px; }
+  .quadro .qd-ferramentas:has(.cc-abrir:not([hidden])) .qd-busca { flex-basis: 150px; min-width: 150px; }
 }
 @media (max-width: 767px) {
   .quadro .qd-ferramentas .cc-abrir { order: -1; }
@@ -817,7 +824,8 @@
 
 /* Opções de coluna: os três pontos aparecem ao passar o mouse; em telas sem hover ficam sempre à vista. */
 .quadro .qd-tabela thead th.qd-c-tarefa:has(.qm-cab) { padding:0; }
-.quadro .qm-cab[data-mod=coluna] { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 27px 0 9px; }
+.quadro .qm-cab[data-mod=coluna] { display:flex; align-items:center; justify-content:center; gap:4px; padding:0 9px; }
+.quadro .qm-cab[data-mod=coluna]:has(.qm-info) { padding-right:29px; }
 .quadro .qm-cab[data-mod=coluna] > span:first-child { min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .quadro .qm-cab .qm-info { display:grid; flex:none; place-items:center; width:20px; height:20px; border-radius:4px; color:#676879; cursor:pointer; }
 .quadro .qm-cab .qm-info:hover { background:#fff; color:#323338; }
@@ -826,7 +834,7 @@
 .quadro .qm-cab[data-mod=coluna] i { opacity:0; width:22px; height:22px; place-items:center; border-radius:5px; right:5px; color:#70768c; }
 .quadro .qm-cab[data-mod=coluna] .qd-ico { width:17px; height:17px; }
 .quadro .qm-cab[data-mod=coluna]:is(:hover,[aria-expanded=true],:focus-visible) i { opacity:1; color:#323338; background:#dcdfec; }
-@media (hover:none) { .quadro .qm-cab[data-mod=coluna] i { opacity:1; } }
+@media (hover:none) { .quadro .qm-cab[data-mod=coluna] { padding-right:29px; } .quadro .qm-cab[data-mod=coluna] i { opacity:1; } }
 /* submenus: ao lado do menu; no celular, dentro dele */
 .quadro .qd-submenu__seta { width:14px; height:14px; margin-left:auto; transform:rotate(-90deg); }
 .quadro .qd-menu-item[data-sub][aria-expanded=true] { background:var(--qd-hover); }

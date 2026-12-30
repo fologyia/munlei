@@ -388,6 +388,7 @@ dialog.qx-criador[open] { display: flex; flex-direction: column; }
 
 /* painel com vários quadros (painel-quadros.js) */
 .qm-painel > .pq-escolher { margin-left: 8px; }
+@media (max-width: 640px) { .qm-painel > .pq-escolher { margin: 0 0 14px; } }
 .pq-origem.pq-origem { margin: -4px 0 14px; }
 .pq-atrasadas { display: grid; max-height: 260px; margin: 0; padding: 0; overflow: auto; list-style: none; }
 .pq-atrasadas li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 2px; border-bottom: 1px solid var(--qd-linha); font-size: 13px; }

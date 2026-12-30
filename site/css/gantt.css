@@ -41,7 +41,7 @@
 .qm-g-nome .qm-tarefa { flex:1; min-width:0; overflow:hidden; font-size:13px; text-align:left; text-overflow:ellipsis; white-space:nowrap; }
 .qm-g-nome .qm-tarefa:hover { color:#0060b9; text-decoration:underline; }
 .qm-g-nome .avatar { flex:none; }
-.qm-g-critica { flex:none; padding:2px 8px; border-radius:10px; background:var(--g-critica); color:#fff; font-size:11px; font-weight:600; line-height:1.4; }
+.qm-g-critica { flex:none; padding:2px 8px; border-radius:10px; background:var(--g-critica); color:#fff; font-size:12px; font-weight:600; line-height:1.4; }
 .qm-g-atraso { flex:none; color:var(--g-critica); font-weight:600; font-size:11px; }
 .qm-g-trilho { position:relative; }
 
@@ -141,7 +141,7 @@
 .qm-g-resumo>span { position:absolute; bottom:6px; display:block; font-size:12px; line-height:20px; color:#535564; white-space:nowrap; }
 .qm-g-resumo strong { color:var(--g-texto); font-weight:650; }
 .qm-g-fora,.qm-g-marco span { font-size:13px; font-weight:400; color:#444657; }
-.qg-datas { color:var(--g-mudo); font-size:11px; white-space:nowrap; }
+.qg-datas { color:var(--g-mudo); font-size:12px; white-space:nowrap; }
 .qm-g-nome:has(.qm-g-critica,.qm-g-atraso) .qg-datas { display:none; }
 .qm-g.qg-compacto { --g-nome:46px; }
 .qg-compacto .qm-g-cab strong,.qg-compacto .qm-g-nome :is(.qm-tarefa,.qm-g-elo,.qm-g-critica,.qm-g-atraso,.qg-datas,.avatar,.ag-mais),.qg-compacto .is-grupo button :is(b,small) { display:none; }

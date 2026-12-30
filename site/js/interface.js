@@ -241,6 +241,8 @@ window.orbita = (() => {
 
   /** O desenho de um ícone no mesmo traço de orbita/icone.html. */
   const icone = (miolo) => `<svg class="orb-icone" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${miolo}</svg>`;
+  /** A letra da cor da pessoa, a mesma de cor_pessoa em formatos.py. */
+  const corDaPessoa = (id) => 'abcdef'[Number(BigInt(`0x${id.replaceAll('-', '')}`) % 6n)];
   /** Iniciais da pessoa num círculo; `p` vem de pessoas_da_equipe. */
   const avatar = (p, tamanho = 28) => `<span class="avatar avatar--round avatar--${p.avatar}" style="--size:${tamanho}px" aria-hidden="true">${esc(p.iniciais)}</span>`;
 
@@ -266,5 +268,5 @@ window.orbita = (() => {
     if (document.dispatchEvent(pedido)) location.assign(url);
   }
 
-  return { esc, normal, plural, pedir, avisar, confirmar, mostrarConvite, popover, fecharPopover, listar, escolher, icone, avatar, tempo, dataHora, abrirTarefa };
+  return { esc, normal, plural, pedir, avisar, confirmar, mostrarConvite, popover, fecharPopover, listar, escolher, icone, avatar, corDaPessoa, tempo, dataHora, abrirTarefa };
 })();

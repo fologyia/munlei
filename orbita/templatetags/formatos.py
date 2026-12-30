@@ -13,3 +13,9 @@ def data_br(texto):
         return date.fromisoformat(texto).strftime("%d/%m/%Y")
     except (TypeError, ValueError):
         return texto
+
+
+@register.filter
+def cor_pessoa(identificador):
+    """A letra da cor do círculo da pessoa (.avatar--a a .avatar--f), a mesma em todas as telas; em interface.js, corDaPessoa."""
+    return "abcdef"[identificador.int % 6]

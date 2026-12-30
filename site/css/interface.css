@@ -135,6 +135,7 @@
   .orb-busca > kbd { display: none; }
   .orb-busca > input { height: 36px; padding-inline: 34px 0; background: transparent; cursor: pointer; }
   .orb-busca > input::placeholder { color: transparent; }
+  .orb-app:has(.orb-busca:focus-within) .orb-menu-mobile { visibility: hidden; }
   .orb-busca:focus-within { position: absolute; z-index: 5; inset: 6px 8px auto; width: auto; }
   .orb-busca:focus-within > input { height: 40px; background: #fff; cursor: text; font-size: 16px; }
   .orb-busca:focus-within > input::placeholder { color: var(--orb-texto-2); }
@@ -172,14 +173,14 @@
 .orb-sem-pessoa > .orb-icone { width: 60%; height: 60%; }
 
 /* ---------- abas e barra de filtros das páginas da equipe ---------- */
-.orb-abas { display: flex; gap: 2px; margin-bottom: 12px; border-bottom: 1px solid var(--orb-divisoria, #d0d4e4); overflow-x: auto; scrollbar-width: none; }
+.orb-abas { display: flex; gap: 2px; margin-bottom: 14px; box-shadow: inset 0 -1px var(--orb-divisoria, #d0d4e4); overflow-x: auto; scrollbar-width: none; }
 .orb-abas > :is(button, a) {
   position: relative; display: inline-flex; align-items: center; flex: none; gap: 6px; height: 32px; margin-bottom: 6px; padding: 0 10px; border-radius: 4px;
   color: var(--orb-texto, #323338); font-size: 14px; text-decoration: none;
 }
 .orb-abas > :is(button, a):hover { background: var(--orb-hover, #e6e9ef); }
 .orb-abas > :is([aria-selected=true], [aria-current=page]) { font-weight: 500; }
-.orb-abas > :is([aria-selected=true], [aria-current=page])::after { content: ""; position: absolute; right: 0; bottom: -7px; left: 0; height: 2px; border-radius: 2px 2px 0 0; background: #0073ea; }
+.orb-abas > :is([aria-selected=true], [aria-current=page])::after { content: ""; position: absolute; right: 0; bottom: -6px; left: 0; height: 2px; border-radius: 2px 2px 0 0; background: #0073ea; }
 .orb-abas .orb-icone { width: 17px; height: 17px; }
 .orb-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-height: 36px; margin-bottom: 14px; font-size: 14px; }
 .orb-app .orb-barra > .orb-botao { min-height: 32px; margin-right: 6px; padding: 4px 14px; }
@@ -218,3 +219,24 @@
 .orb-convite__link > input { flex: 1; min-width: 0; padding: 6px 10px; border: 1px solid #c3c6d4; border-radius: 4px; background: #f6f7fb; color: #323338; font: inherit; font-size: 14px; text-overflow: ellipsis; }
 .orb-convite__link > .orb-botao { flex: none; }
 @media (max-width: 480px) { .orb-convite__link { flex-wrap: wrap; } .orb-convite__link > input { flex-basis: 100%; } }
+
+/* ---------- texto sobre cor ----------
+   A cor da etiqueta vem em --cor e pode ser qualquer uma: o texto fica escuro nas claras e branco nas fechadas,
+   com o mesmo corte do quadro (contraste() em configurar-colunas.js). */
+.orb-app :is(.td-cor, .cx-cor, .cx-pilula, .cx-menu button, .at-etiqueta, .td-etiquetas > button, .td-chips.is-cor > button[aria-pressed=true], .qm-pilula, .qm-farol, .an-selo) { color: #fff; }
+@supports (color: color(from red xyz-d65 x y z)) {
+  .orb-app :is(.td-cor, .cx-cor, .cx-pilula, .cx-menu button, .at-etiqueta, .td-etiquetas > button, .td-chips.is-cor > button[aria-pressed=true], .qm-pilula, .qm-farol, .an-selo) {
+    color: color(from var(--cor) xyz-d65 clamp(.008, (.215 - y) * 999, .95) clamp(.008, (.215 - y) * 999, 1) clamp(.018, (.215 - y) * 999, 1.089));
+  }
+}
+
+/* ---------- listas de escolha com a mesma seta em todas as telas ----------
+   Cada janela define o próprio fundo e o próprio espaço; aqui só entram a seta e o lugar dela,
+   e por isso estas linhas precisam valer sobre as outras. O filtro da barra do quadro tem a seta dele. */
+.orb-app select:not([multiple], [size], .qd-select) {
+  appearance: none; padding-right: 28px !important; text-overflow: ellipsis;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%23676879' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m2.5 4.5 3.5 3.5 3.5-3.5'/%3E%3C/svg%3E") !important;
+  background-position: right 10px center !important; background-size: 12px !important; background-repeat: no-repeat !important;
+}
+.orb-app :is(.qc-escolha, .qm-chip--campo, .td-chips__campo, .qi-cal, .qi-dias) select { padding-right: 18px !important; background-position: right 2px center !important; }
+:where(.orb-app) small { font-size: 12px; }

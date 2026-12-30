@@ -4,14 +4,14 @@
 {% block head %}{{ block.super }}<link rel="stylesheet" href="{% estatico 'css/painel-equipe.css' %}">{% endblock %}
 {% block conteudo %}
 <div class="pe">
-  <header><div><a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a><h1>Todos os projetos</h1></div>
-    <button id="pe-exportar">Exportar CSV</button></header>
+  <header class="pe-topo"><div class="orb-titulo"><a class="orb-voltar" href="{% url 'equipe' equipe.id %}">{{ equipe.nome }}</a><h1>Todos os projetos</h1></div>
+    <button type="button" id="pe-exportar">Exportar CSV</button></header>
   <div class="pe-filtros">
     <details><summary id="pe-selecao">Quadros</summary><div id="pe-quadros">
       <button id="pe-todos">Selecionar todos</button>
       {% for q in painel.quadros %}<label><input type="checkbox" checked value="{{ forloop.counter0 }}">{{ q.nome }}</label>{% endfor %}
     </div></details>
-    <input id="pe-busca" type="search" placeholder="Buscar projeto, tarefa, NTI ou MM" aria-label="Buscar no painel">
+    <input id="pe-busca" type="search" placeholder="Pesquisar projeto ou NTI" aria-label="Pesquisar projeto, tarefa, NTI ou MM">
     <select id="pe-pessoa" aria-label="Responsável"><option value="">Todas as pessoas</option>
       {% for k,n in painel.pessoas.items %}<option value="{{ k }}">{{ n }}</option>{% endfor %}
       <option value="-">Sem responsável</option></select>

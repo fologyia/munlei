@@ -8,11 +8,11 @@ window.criarAndamentoQuadro = function (ctx, api) {
   const CARGOS = JSON.parse(document.getElementById('qd-cargos')?.textContent || '{}');
   const MARCOS = [[0, 'Não iniciado'], [10, 'Requisitos definidos'], [30, 'Desenvolvimento inicial'], [60, 'Técnico consolidado'],
     [80, 'Detalhamento concluído'], [90, 'Verificado'], [95, 'Emitido para aprovação'], [100, 'Aprovado']];
-  /* Do pior para o melhor, com os limites do painel de saúde (orbita/avanco.py): [até, nome, cor, texto escuro?]. */
+  /* Do pior para o melhor, com os limites do painel de saúde (orbita/avanco.py): [até, nome, cor]. */
   const FAIXAS = {
     atrasado: [-10, 'Atrasado', 'var(--s-stuck)'],
-    atencao: [-5, 'Atenção', '#fdab3d', true],
-    certo: [5, 'Dentro do previsto', 'var(--s-done)', true],
+    atencao: [-5, 'Atenção', '#fdab3d'],
+    certo: [5, 'Dentro do previsto', 'var(--s-done)'],
     adiantado: [Infinity, 'Adiantado', '#0073ea'],
   };
   const { format: numero } = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
@@ -48,8 +48,8 @@ window.criarAndamentoQuadro = function (ctx, api) {
     if (t.status === 'feito') return `<button class="qm-cel an-convite is-feita" ${base} aria-haspopup="dialog" aria-label="${esc(t.nome)}: concluída">Concluída</button>`;
     if (p?.valor == null) return nada('Defina as datas para calcular o desvio');
     if (real === null) return convite('Informar %', 'Em andamento sem % informado');
-    const d = desvioDe(t), [, nome, cor, escuro] = FAIXAS[faixa(d)];
-    return `<button class="qm-cel an-desvio" ${base} aria-haspopup="dialog" aria-label="Desvio de ${esc(t.nome)}: ${sinal(d)}, ${nome.toLowerCase()}" title="${esc(`${nome}: ${numero(real)}% feito, ${numero(p.valor)}% previsto`)}"><span class="an-selo${escuro ? ' is-escuro' : ''}" style="--faixa:${cor}">${sinal(d)}</span></button>`;
+    const d = desvioDe(t), [, nome, cor] = FAIXAS[faixa(d)];
+    return `<button class="qm-cel an-desvio" ${base} aria-haspopup="dialog" aria-label="Desvio de ${esc(t.nome)}: ${sinal(d)}, ${nome.toLowerCase()}" title="${esc(`${nome}: ${numero(real)}% feito, ${numero(p.valor)}% previsto`)}"><span class="an-selo" style="--cor:${cor}">${sinal(d)}</span></button>`;
   }
   const origem = (p) => {
     const periodo = `${dia(p.inicio)} a ${dia(p.fim)}`;

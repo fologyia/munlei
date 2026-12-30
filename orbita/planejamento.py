@@ -56,7 +56,7 @@ class PassoForm(forms.Form):
     nome = forms.CharField(label="Tarefa", max_length=120)
     cargo = forms.ChoiceField(label="Cargo", choices=CARGOS_CHOICES, required=False)
     dias = forms.IntegerField(label="Dias úteis", min_value=1, max_value=MAX_DIAS)
-    peso = forms.IntegerField(label="Peso (opcional)", min_value=1, max_value=1000, required=False)
+    peso = forms.IntegerField(label="Peso", min_value=1, max_value=1000, required=False, widget=forms.NumberInput(attrs={"placeholder": "Opcional"}))
 
 
 class PassoProjetoForm(PassoForm):

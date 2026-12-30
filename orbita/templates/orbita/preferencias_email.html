@@ -1,11 +1,13 @@
 {% extends "orbita/base.html" %}
 {% block titulo %}Avisos por e-mail · Órbita{% endblock %}
 {% block conteudo %}
-<section class="orb-card orb-card--form">
+<div class="orb-titulo">
   <h1>Avisos por e-mail</h1>
-  {% if not ativo %}<p class="orb-erro">O envio de e-mails ainda não foi configurado neste servidor.</p>{% endif %}
-  {% if salvo %}<p class="orb-nota" role="status">Preferência salva.</p>{% endif %}
-  <form method="post" class="orb-form">
+  <p>O que você já leu no sino não vai por e-mail, e os avisos próximos chegam juntos.</p>
+</div>
+{% if not ativo %}<p class="orb-erro">O envio de e-mails ainda não foi configurado neste servidor.</p>{% endif %}
+{% if salvo %}<p class="orb-nota" role="status">Preferência salva.</p>{% endif %}
+  <form method="post" class="orb-card orb-form orb-pagina-conta">
     {% csrf_token %}
     <fieldset class="orb-escolhas">
       <legend>O que você quer receber em {{ request.user.email }}</legend>
@@ -13,8 +15,6 @@
         <label><input type="radio" name="email_avisos" value="{{ valor }}"{% if valor == request.user.email_avisos %} checked{% endif %}> {{ nome }}</label>
       {% endfor %}
     </fieldset>
-    <p class="orb-nota">O que você já leu no sino não vai por e-mail, e os avisos próximos chegam juntos.</p>
     <button class="orb-botao" type="submit">Salvar</button>
   </form>
-</section>
 {% endblock %}

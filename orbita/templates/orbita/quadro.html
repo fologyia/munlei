@@ -24,8 +24,8 @@
     <strong>Opções do quadro</strong>
     <button type="button" data-mod="registro">{% include "orbita/icone.html" with nome="historico" only %}Registro do quadro</button>
     {% if not convidado %}<a href="{% url 'equipe' equipe.id %}">{% include "orbita/icone.html" with nome="equipes" only %}Pessoas e permissões</a>{% endif %}
-    <button type="button" data-acao="exportar-excel">{% include "orbita/icone.html" with nome="baixar" only %}Exportar para Excel</button>
-    {% if planeja_aqui %}<button type="button" data-acao="importar-arquivo">{% include "orbita/icone.html" with nome="arquivo" only %}Importar arquivo</button>{% endif %}
+    <button type="button" data-acao="exportar-excel">{% include "orbita/icone.html" with nome="exportar" only %}Exportar para Excel</button>
+    {% if planeja_aqui %}<button type="button" data-acao="importar-arquivo">{% include "orbita/icone.html" with nome="importar" only %}Importar arquivo</button>{% endif %}
     {% if not convidado %}<details class="gq-atalhos"><summary>{% include "orbita/icone.html" with nome="opcoes" only %}Mais ferramentas</summary>
       <a href="{% url 'equipe' quadro.equipe_id %}" class="orb-voltar orb-quadro__voltar">Quadros de {{ quadro.equipe.nome }}</a>
       {% if planeja_aqui %}

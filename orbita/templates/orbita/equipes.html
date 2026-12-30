@@ -12,7 +12,7 @@
     </div>
     <p>Cada área reúne pessoas, permissões, quadros e relatórios próprios.</p>
   </header>
-  <nav aria-label="Áreas de trabalho">
+  <nav class="orb-abas" aria-label="Áreas de trabalho">
     <a href="{% url 'app' %}"{% if aba == 'ativas' %} aria-current="page"{% endif %}>Ativas</a>
     <a href="?aba=arquivadas"{% if aba == 'arquivadas' %} aria-current="page"{% endif %}>Arquivadas</a>
     <a href="?aba=lixeira"{% if aba == 'lixeira' %} aria-current="page"{% endif %}>Lixeira</a>
@@ -31,7 +31,7 @@
   {% else %}
     <p class="ga-aviso">Aqui aparecem apenas as áreas que você criou. Ao restaurar, os membros recuperam o acesso.</p>
   {% endif %}
-  {% if areas|length > 1 %}<input type="search" class="gq-busca" data-filtrar-areas placeholder="Procurar área por nome" aria-label="Procurar área por nome">{% endif %}
+  {% if areas|length > 1 %}<input type="search" class="gq-busca" data-filtrar-areas placeholder="Pesquisar área" aria-label="Procurar área por nome">{% endif %}
   <ul class="eq-equipes">
     {% for area in areas %}
       <li class="ga-item" data-area-nome="{{ area.nome }}">
