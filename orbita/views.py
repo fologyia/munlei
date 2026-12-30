@@ -488,7 +488,7 @@ def api_operacoes(request, quadro_id):
         arquivar = restaurar = None
         try:
             unica = operacoes[0] if isinstance(operacoes, list) and len(operacoes) == 1 else None
-            if isinstance(unica, dict) and unica.get("tipo") in ("arquivar", "restaurar_arquivo"):
+            if isinstance(unica, dict) and unica.get("tipo") in ("arquivar", "arquivar_grupo", "restaurar_arquivo"):
                 if not contexto_equipe(request, equipe)["planejador"]:
                     return planejamento_restrito()
                 if unica.get("revisao") != quadro.revisao:
@@ -496,7 +496,18 @@ def api_operacoes(request, quadro_id):
                 chave = unica.get("tarefa")
                 if not isinstance(chave, str) or not chave:
                     raise ValidationError("Identificador de tarefa inválido.")
-                if unica["tipo"] == "arquivar":
+                if unica["tipo"] == "arquivar_grupo":
+                    grupos = [g for g in anterior["grupos"] if g["id"] != chave]
+                    tarefas = [t for t in anterior["tarefas"] if t["grupo"] != chave]
+                    if len(grupos) == len(anterior["grupos"]):
+                        raise ConflitoOperacao
+                    if len(tarefas) == len(anterior["tarefas"]):
+                        raise ValidationError("O grupo está vazio. Use Excluir grupo para retirá-lo.")
+                    if not grupos:
+                        grupos = [{"id": uuid.uuid4().hex, "nome": "Novo grupo", "cor": "azul"}]
+                    arquivar = "grupo:" + uuid.uuid4().hex
+                    alterado = anterior | {"grupos": grupos, "tarefas": tarefas}
+                elif unica["tipo"] == "arquivar":
                     if not any(t["id"] == chave for t in anterior["tarefas"]):
                         raise ConflitoOperacao
                     arquivar = chave

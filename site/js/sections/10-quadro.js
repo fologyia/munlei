@@ -504,10 +504,10 @@
     raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, passaSimples, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens, moverTarefa,
-    edicao: () => edicao, padraoSubitens: () => padraoSubitens(), etiquetaStatus, aplicarStatus,
+    edicao: () => edicao, escolherSubcolunas: b => personalizarCampos(b, true), padraoSubitens: () => padraoSubitens(), etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     corDeGrupo: (g) => g?.tom || corGrupo(g).cor,
-    mostrarLinha: (id) => linhaDe(id)?.scrollIntoView({ block: 'center' }), abrirArquivos: id => painelItem.abrir(id, 1), exportar: () => exportador.abrir(), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
+    mostrarLinha: (id) => linhaDe(id)?.scrollIntoView({ block: 'center' }), abrirArquivos: id => painelItem.abrir(id, 1), exportar: () => exportador.abrir(), submenu: (...a) => submenu(...a), larguraIdeal: (id, sub) => larguraIdeal(id, sub), colunasSubitens,
   });
   // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
   $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
@@ -598,16 +598,21 @@
   // Uma linha fora da tela pode estar sem os controles por causa da renderização parcial.
   const abertosNaTabela = new Set();
   function tabelaSubitens(t, cols, largura) {
-    const id = t.id, nome = esc(t.nome);
+    const id = t.id, nome = esc(t.nome), vista = modulos.aba().subvista || {};
+    const larguraSub = chave => vista.larguras?.[chave] ? ` style="width:${vista.larguras[chave]}px"` : '';
+    const filtros = Object.keys(vista.filtros || {}).length;
     return `<tr class="qd-ramo" data-ramo="${id}"><td colspan="${largura}">
-      <table class="qd-tabela qd-subtabela" aria-label="Subitens de ${nome}">
-        <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa">${cols.map(colunaDados).join('')}<col class="qd-col-fim"></colgroup>
+      <table class="qd-tabela qd-subtabela" style="--altura-sub:${vista.altura || 36}px" aria-label="Subitens de ${nome}">
+        <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa" data-col="nome"${larguraSub('nome')}>${cols.map(c => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${larguraSub(c.id)}>`).join('')}<col class="qd-col-fim"></colgroup>
         <thead><tr class="qd-sublegenda">
           <td class="qd-c-alca"><button type="button" class="qd-ibtn" data-acao="subitens" data-id="${id}" title="Recolher subitens" aria-label="Recolher subitens de ${nome}">${ico('seta')}</button></td>
-          <th scope="col" class="qd-c-tarefa">Subitem${podePlanejar ? `<button type="button" class="qd-ibtn" data-acao="subcolunas" data-k="subcolunas:${id}" aria-haspopup="dialog" title="Configurar colunas dos subitens" aria-label="Configurar colunas dos subitens">${ico('pontos')}</button>` : ''}</th>
-          ${cols.map(c => `<th scope="col" class="qd-cab-col" data-subcampo="${esc(c.id)}">${modulos.botaoColuna(c, `sub-${id}`)}</th>`).join('')}
+          <th scope="col" class="qd-c-tarefa">
+            ${modulos.botaoColuna({id:'nome', nome:vista.nome_tarefa || 'Subitem'}, `sub-${id}`)}
+            ${modulos.alcaLargura('nome')}
+          </th>
+          ${cols.map(c => modulos.cabecalho(c, `sub-${id}`, true)).join('')}
           <th class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn" data-mod="colunas" data-subcolunas="${id}" data-k="submais:${id}" aria-label="Adicionar coluna aos subitens" title="Adicionar coluna aos subitens">${ico('mais')}</button>` : ''}</th>
-        </tr></thead>
+        </tr>${filtros ? `<tr><td colspan="${cols.length + 3}"><button type="button" class="qd-link" data-acao="limpar-subfiltros">${plural(filtros,'filtro ativo','filtros ativos')} · Limpar filtros dos subitens</button></td></tr>` : ''}</thead>
         <tbody></tbody>
       </table>
     </td></tr>`;
@@ -623,7 +628,25 @@
     if (!aberta) return linhas;
     abertosNaTabela.add(t.id);
     const cols = nivel ? colunas : colunasSubitens();
-    const filhas = modulos.ordenar([...visiveis]).flatMap(item => linhasDaTarefa(item, subitens, cols, temFiltro, nivel + 1));
+    const vista = modulos.aba().subvista || {};
+    const passaSub = item => ui.novos.has(item.id) || modulos.combinaFiltros(item, vista.filtros)
+      || (subitens.get(item.id) || []).some(passaSub);
+    const lista = modulos.ordenar(visiveis.filter(passaSub), vista);
+    const filhas = [];
+    const adicionar = item => filhas.push(...linhasDaTarefa(item, subitens, cols, temFiltro, nivel + 1));
+    if (vista.agrupar && !nivel) {
+      const grupos = new Map();
+      for (const item of lista) {
+        const v = modulos.valorCampo(item, vista.agrupar);
+        if (!grupos.has(v)) grupos.set(v, []);
+        grupos.get(v).push(item);
+      }
+      for (const [v, rotulo] of modulos.gruposDaVisao(lista, vista)) {
+        const itens = grupos.get(v);
+        filhas.push([`subgrupo:${t.id}:${v}`, `<tr class="qd-subgrupo"><th scope="rowgroup" colspan="${cols.length + 3}">${esc(rotulo)} · ${itens.length}</th></tr>`]);
+        itens.forEach(adicionar);
+      }
+    } else lista.forEach(adicionar);
     if (podePlanejar) {
       filhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd" style="--nivel:${nivel + 1}"><td class="qd-c-alca"></td><td colspan="${cols.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem de ${esc(t.nome)}" placeholder="${nivel ? `Adicionar em ${esc(t.nome)}` : 'Adicionar subitem'}"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button>${modulos.podeEtapas(t) ? `<button type="button" class="qd-subadd__molde" data-acao="usar-molde" data-id="${t.id}" data-k="molde:${t.id}" aria-label="Usar um molde em ${esc(t.nome)}">Usar um molde</button>` : ''}</form></td></tr>`]);
     }
@@ -693,7 +716,7 @@
     if (!cheia) return `${abre}<td class="qd-c-alca"><div class="qd-alca-cel">${caixa}</div></td><th scope="row" class="qd-c-tarefa"${pintada('nome')}><button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}">${nome}</button></th><td class="qd-c-espera" colspan="${colunas.length + 1}"></td></tr>`;
     return `${abre}
       <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button>${caixa}</div></td>
-      <th scope="row" class="qd-c-tarefa"${pintada('nome')}><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${aberta}" title="${aberta ? 'Recolher' : 'Expandir'} subitens" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
+      <th scope="row" class="qd-c-tarefa"${pintada('nome')}><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${aberta}" title="${aberta ? 'Recolher' : 'Expandir'} subitens" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div>${t.pai ? '<span class="qd-subaltura" aria-hidden="true" title="Arraste para ajustar a altura dos subitens"></span>' : ''}</th>
       ${colunas.map((c) => `<td class="qd-c-${c.tipo}"${pintada(c.id)}>${htmlCelula(c, t)}</td>`).join('')}
       <td class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn qd-excluir" data-acao="excluir" data-id="${t.id}" data-k="excluir:${t.id}" aria-label="Excluir ${nome}" title="Excluir tarefa">${ico('lixeira')}</button>` : ''}</td>
     </tr>`;
@@ -733,7 +756,7 @@
   }
 
   const colunaDados = c => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${c.largura ? ` style="width:${c.largura}px"` : ''}>`;
-  function htmlGrupo(g, lista, todas, cols, virtual) {
+  function htmlGrupo(g, lista, todas, cols, virtual, nSub) {
     const nome = esc(g.nome);
     const idT = `qd-gt-${g.id}`;
     const idB = `qd-gb-${g.id}`;
@@ -745,7 +768,7 @@
       <div class="qd-grupo__cab"${virtual ? '' : ` data-arrastar="grupo" data-chave="${g.id}" draggable="true"`}>
               <button type="button" class="qd-ibtn qd-recolher" data-acao="recolher" data-id="${g.id}" data-k="recolher:${g.id}" aria-expanded="${!g.recolhido}" aria-controls="${idB}" aria-label="${g.recolhido ? 'Expandir' : 'Recolher'} grupo ${nome}">${ico('seta')}</button>
               ${virtual ? `<strong id="${idT}">${nome}</strong>` : `<button type="button" class="qd-grupo__nome" data-acao="editar-grupo" data-id="${g.id}" data-k="gnome:${g.id}" aria-label="${nome}, renomear grupo"><span id="${idT}" data-txt>${nome}</span></button>`}
-              <span class="qd-grupo__qtd">${qtd}</span>
+              <span class="qd-grupo__qtd">${qtd}${!modulos.aba().contar_itens && nSub ? ` / ${plural(nSub, 'subitem', 'subitens')}` : ''}</span>
               <button type="button" class="qd-ibtn qd-grupo__menu" data-acao="menu-grupo" data-id="${g.id}" data-k="gmenu:${g.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções do grupo ${nome}">${ico('pontos')}</button>
       </div>
       <table class="qd-tabela" style="--qd-cols:${cols.length}" aria-labelledby="${idT}" ${g.recolhido ? 'hidden' : ''}>
@@ -890,7 +913,9 @@
     }
   }
 
+  const ramosPorGrupo = new Map();
   function atualizarTabela() {
+    ramosPorGrupo.clear();
     modulos.recalcularArvore();
     linhasNaTela.clear();
     abertosNaTabela.clear();
@@ -942,7 +967,15 @@
     let cursor = trilho.firstElementChild;
     const modelo = document.createElement('template');
     for (const {g, lista, todas} of visiveis) {
-      const {estrutura, vazio, adicionar} = htmlGrupo(g, lista, todas, colunas, !!agrupar);
+      const pais = [], incluir = t => {
+        const filhos = subitens.get(t.id);
+        if (!filhos) return 0;
+        pais.push(t.id);
+        return filhos.reduce((n, f) => n + 1 + incluir(f), 0);
+      };
+      const nSub = lista.reduce((n, t) => n + incluir(t), 0);
+      ramosPorGrupo.set(g.id, { lista, pais });
+      const {estrutura, vazio, adicionar} = htmlGrupo(g, lista, todas, colunas, !!agrupar, nSub);
       let item = tabelaAtual.get(g.id);
       if (item?.estrutura !== estrutura) {
         modelo.innerHTML = estrutura;
@@ -1220,14 +1253,28 @@
 
   const arquivadas = () => compartilhado ? compartilhado.arquivadas() : dados.arquivadas || [];
   async function alterarArquivo(tipo, id) {
-    const arquivar = tipo === 'arquivar';
+    const arquivar = tipo === 'arquivar' || tipo === 'arquivar_grupo';
+    const emGrupo = tipo === 'arquivar_grupo' || id.startsWith('grupo:');
     fecharPop(false);
     if (compartilhado) {
       try { await compartilhado.alterarArquivo(tipo, id); }
       catch (erro) { avisar(erro.message || 'Não foi possível atualizar o arquivo.'); return; }
     } else {
       // A demonstração local não usa o serviço de sincronização.
-      if (arquivar) {
+      if (emGrupo && arquivar) {
+        const g = grupo(id), bloco = tarefasDo(id), pos = dados.grupos.indexOf(g);
+        if (!g || !bloco.length) return;
+        (dados.arquivadas ||= []).unshift({ id: 'grupo:' + id, nome: g.nome, total: bloco.length, bloco, pos, grupo: g });
+        dados.tarefas = dados.tarefas.filter(t => t.grupo !== id);
+        dados.grupos.splice(pos, 1);
+        if (!dados.grupos.length) dados.grupos.push({ id: uid('g'), nome: 'Novo grupo', cor: 'azul', recolhido: false });
+      } else if (emGrupo) {
+        const item = arquivadas().find(x => x.id === id);
+        if (!item) return;
+        dados.grupos.splice(item.pos, 0, item.grupo);
+        dados.tarefas.push(...item.bloco);
+        dados.arquivadas = arquivadas().filter(x => x !== item);
+      } else if (arquivar) {
         const t = tarefa(id), bloco = retirarBloco(t);
         (dados.arquivadas ||= []).unshift({ id, nome: t.nome, total: bloco.length, bloco });
       } else {
@@ -1243,19 +1290,33 @@
       if (salvar() === false) return;
       render();
     }
+    if (emGrupo) {
+      avisar(arquivar ? 'Grupo arquivado. Para restaurar, abra Grupos arquivados no menu de um grupo.' : 'Grupo restaurado.');
+      return;
+    }
     if (!arquivar && tarefa(id) && garantirVisivel(tarefa(id))) { salvar(); render(); }
     porChave(arquivar ? 'kb-arquivo' : `mover:${id}`)?.focus();
     avisar(arquivar ? 'Cartão arquivado. Você pode restaurá-lo em Arquivados.' : 'Cartão restaurado.');
   }
-  function abrirArquivo(b) {
-    const lista = arquivadas();
-    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config kb-arquivo', rotulo: 'Cartões arquivados', focar: 'input',
-      html: `<strong>Cartões arquivados · ${lista.length}</strong>
+  function confirmarArquivoGrupo(b, g, total) {
+    abrirPop(b, { tipo: 'dialog', classe: 'qd-pop--dialogo', rotulo: 'Arquivar grupo', focar: '[data-op="cancelar"]',
+      html: `<strong>Arquivar “${esc(g.nome)}”?</strong>
+        <p>O grupo inteiro vai para Grupos arquivados, incluindo subitens e linhas ocultas por filtros (${plural(total, 'linha', 'linhas')}). Você pode restaurar o grupo por esse menu.</p>
+        ${dados.grupos.length === 1 ? '<p>Um novo grupo vazio ficará no quadro.</p>' : ''}
+        <div class="qd-pop__acoes"><button type="button" class="qd-btn" data-op="cancelar">Cancelar</button>
+        <button type="button" class="qd-btn qd-btn--primario" data-op="confirmar">Arquivar grupo</button></div>`,
+      aoAcao: op => op === 'confirmar' ? alterarArquivo('arquivar_grupo', g.id) : fecharPop(true) });
+  }
+  function abrirArquivo(b, grupos = false) {
+    const lista = arquivadas().filter(x => !!x.grupo === grupos);
+    const titulo = grupos ? 'Grupos arquivados' : 'Cartões arquivados';
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config kb-arquivo', rotulo: titulo, focar: 'input',
+      html: `<strong>${titulo} · ${lista.length}</strong>
         <input class="qd-input" type="search" placeholder="Pesquisar no arquivo" aria-label="Pesquisar no arquivo">
         <div class="kb-campos">${lista.map(item => `<div class="kb-arquivado">
-          <span>${esc(item.nome)}${item.total > 1 ? `<small>${plural(item.total - 1, 'subitem', 'subitens')}</small>` : ''}</span>
+          <span>${esc(item.nome)}${grupos ? `<small>${plural(item.total, 'linha', 'linhas')}</small>` : item.total > 1 ? `<small>${plural(item.total - 1, 'subitem', 'subitens')}</small>` : ''}</span>
           <button class="qd-link" type="button" data-voltar="${esc(item.id)}">Restaurar</button></div>`).join('')}
-        <p ${lista.length ? 'hidden' : ''}>Nenhum cartão encontrado.</p></div>
+        <p ${lista.length ? 'hidden' : ''}>Nenhum ${grupos ? 'grupo' : 'cartão'} encontrado.</p></div>
         <footer><button type="button" class="qd-btn qd-btn--contorno" data-cancelar>Fechar</button></footer>` });
     const busca = el.querySelector('input');
     busca.oninput = () => {
@@ -1418,6 +1479,7 @@
   function htmlKanban() {
     cartaoCheio = null;
     const lista = listaKanban().filter(passa), aba = modulos.aba(), c = agrupamentoKanban();
+    const nArquivo = arquivadas().filter(x => !x.grupo).length;
     const campos = camposCartao(), tem = new Set(aba.cartao || padraoCartao(campos));
     const especiais = ['@grupo', 'pessoa', 'prazo', 'arquivos', '@notas', '@sub'];
     const cfg = { tem, detalhes: campos.filter(x => tem.has(x.id) && !especiais.includes(x.id)),
@@ -1432,7 +1494,7 @@
     const exibidas = todas.filter(s => aba.vazios !== false || porColuna.get(s.id).length);
     barraKanban.innerHTML = `<button type="button" class="qd-btn qd-btn--sutil kb-grupo" data-acao="kb-grupo" data-k="kb-grupo" aria-haspopup="menu">${ico('kanban')}<span>Agrupar por</span> <b>${esc(nomeAgrupamento(c))}</b>${ico('seta')}</button>
       <span class="kb-contagem">${plural(lista.length, 'cartão', 'cartões')}${c.id === 'pessoa' ? ' · Por responsável principal' : ''}</span>
-      ${podePlanejar ? `<button type="button" class="qd-btn qd-btn--sutil kb-arquivos" data-acao="kb-arquivo" data-k="kb-arquivo" aria-haspopup="dialog" aria-label="Cartões arquivados" title="Cartões arquivados">${ico('arquivar')}<span>Arquivados${arquivadas().length ? ' · ' + arquivadas().length : ''}</span></button>` : ''}
+      ${podePlanejar ? `<button type="button" class="qd-btn qd-btn--sutil kb-arquivos" data-acao="kb-arquivo" data-k="kb-arquivo" aria-haspopup="dialog" aria-label="Cartões arquivados" title="Cartões arquivados">${ico('arquivar')}<span>Arquivados${nArquivo ? ' · ' + nArquivo : ''}</span></button>` : ''}
       <button type="button" class="qd-btn qd-btn--sutil" data-acao="kb-campos" data-k="kb-campos" aria-haspopup="dialog">${ico('ajustes')}Personalizar cartões</button>`;
     if (filtrando() && !lista.length) return htmlVazio();
     if (!exibidas.length) return '<p class="kb-vazio">Crie uma tarefa ou ative “Mostrar colunas vazias” em Personalizar cartões.</p>';
@@ -2432,22 +2494,78 @@
     if (!g) return;
     const virtual = g.valor !== undefined, unico = dados.grupos.length <= 1;
     const recolher = [...gruposNaTela.values()].some((x) => !x.recolhido);
-    let html = (virtual ? '' : itemMenu('renomear', 'Renomear grupo', 'lapis'))
-      + itemMenu('recolher', g.recolhido ? 'Expandir grupo' : 'Recolher grupo', 'seta')
-      + (gruposNaTela.size > 1 ? itemMenu('recolher-todos', recolher ? 'Recolher todos os grupos' : 'Expandir todos os grupos', 'seta') : '');
-    if (podePlanejar && !virtual) html += itemMenu('adicionar', 'Adicionar tarefa', 'mais');
-    if (!virtual) html += itemMenu('exportar', 'Exportar grupo para Excel', 'exportar');
-    if (!virtual && (podePlanejar || !tarefasDo(gid).length)) {
-      html += SEP + itemMenu('excluir', unico ? 'Excluir grupo (é o único)' : 'Excluir grupo…', 'lixeira', { desativado: unico, perigo: true });
+    const { lista, pais } = ramosPorGrupo.get(gid);
+    const marcadas = lista.length && lista.every(t => ui.selecionados.has(t.id));
+    const pos = dados.grupos.indexOf(g), total = tarefasDo(gid).length;
+    const somente = modulos.aba().contar_itens;
+    let html = itemMenu('recolher', g.recolhido ? 'Expandir grupo' : 'Recolher grupo', 'seta')
+      + (gruposNaTela.size > 1 ? itemMenu('recolher-todos', recolher ? 'Recolher todos os grupos' : 'Expandir todos os grupos', 'seta') : '')
+      + (lista.length ? itemMenu('selecionar', (marcadas ? 'Desmarcar' : 'Selecionar') + ` ${plural(lista.length, 'item', 'itens')}${filtrando() ? ' à vista' : ''}`, 'check') : '')
+      + (pais.length ? itemMenu('abrir-sub', 'Expandir todos os subitens', 'grupo') + itemMenu('fechar-sub', 'Recolher todos os subitens', 'grupo') : '')
+      + itemMenu('contagem', somente ? 'Contar itens e subitens' : 'Contar só itens principais', 'soma');
+    if (podePlanejar && !virtual) {
+      html += SEP + itemMenu('adicionar', 'Adicionar tarefa', 'mais')
+        + itemMenu('novo-grupo', 'Adicionar grupo abaixo', 'grupo')
+        + submenu('Duplicar grupo', 'copiar', [itemMenu('copia', 'Com tarefas e subitens', 'copiar'), itemMenu('estrutura', 'Apenas o grupo', 'grupo')]);
+      if (!unico) html += submenu('Mover grupo', 'trocar', [
+        itemMenu('inicio', 'Para o início', 'subir', { desativado: !pos }),
+        itemMenu('acima', 'Uma posição acima', 'subir', { desativado: !pos }),
+        itemMenu('abaixo', 'Uma posição abaixo', 'descer', { desativado: pos === dados.grupos.length - 1 }),
+        itemMenu('fim', 'Para o fim', 'descer', { desativado: pos === dados.grupos.length - 1 })]);
     }
+    if (!virtual) {
+      html += SEP + itemMenu('renomear', 'Renomear grupo', 'lapis')
+        + submenu('Alterar cor do grupo', 'galeria', Object.entries(CORES).map(([chave, cor]) =>
+          `<button class="qd-menu-item" type="button" role="menuitemradio" aria-checked="${g.cor === chave}" tabindex="-1" data-op="cor:${chave}"><i class="qd-amostra" style="background:${cor.cor}"></i><span>${chave[0].toUpperCase() + chave.slice(1)}</span>${g.cor === chave ? ico('check') : ''}</button>`))
+        + itemMenu('exportar', 'Exportar grupo para Excel', 'exportar');
+    }
+    if (podePlanejar) {
+      html += SEP;
+      if (arquivadas().some(item => item.grupo)) html += itemMenu('arquivo', 'Grupos arquivados', 'arquivar');
+      if (!virtual && total) html += itemMenu('arquivar', 'Arquivar grupo…', 'arquivar');
+    }
+    if (!virtual && (podePlanejar || !total))
+      html += itemMenu('excluir', unico ? 'Excluir grupo (é o único)' : 'Excluir grupo…', 'lixeira', { desativado: unico, perigo: true });
     abrirPop(gatilho, {
       html,
       rotulo: `Opções do grupo ${g.nome}`,
-      classe: 'qd-pop--menu',
+      classe: 'qd-pop--menu qd-menu-grupo',
       alinhar: 'inicio',
       aoAcao: (op) => {
+        if (op === 'arquivo') return abrirArquivo(gatilho, true);
+        if (op === 'arquivar') return confirmarArquivoGrupo(gatilho, g, total);
         if (op === 'excluir') { pedirExcluirGrupo(gatilho, gid); return; }
         fecharPop(false);
+        if (op === 'selecionar') {
+          marcar(lista.map(t => t.id), !marcadas);
+          ultimaMarcada = null;
+          render();
+          return;
+        }
+        if (op === 'abrir-sub' || op === 'fechar-sub') {
+          const abrir = op === 'abrir-sub';
+          if (abrir && g.recolhido) dobrar([g], false);
+          for (const id of pais) {
+            ui.expandidos[abrir ? 'add' : 'delete'](id);
+            ui.recolhidosFiltro[abrir ? 'delete' : 'add'](id);
+          }
+          render({ foco: `gmenu:${gid}` });
+          return;
+        }
+        if (op === 'novo-grupo') return novoGrupo(g);
+        if (op === 'copia' || op === 'estrutura') return duplicarGrupo(g, op === 'copia');
+        const destinos = { inicio: 0, acima: pos - 1, abaixo: pos + 1, fim: dados.grupos.length - 1 };
+        if (Object.hasOwn(destinos, op) || op.startsWith('cor:') || op === 'contagem') {
+          if (op === 'contagem') {
+            if (somente) delete modulos.aba().contar_itens;
+            else modulos.aba().contar_itens = true;
+          } else if (op.startsWith('cor:')) g.cor = op.slice(4);
+          else dados.grupos.splice(destinos[op], 0, dados.grupos.splice(pos, 1)[0]);
+          salvar();
+          render({ foco: `gmenu:${gid}` });
+          porChave(`gmenu:${gid}`)?.scrollIntoView({ block:'nearest', inline:'nearest' });
+          return;
+        }
         if (op === 'renomear') { const b = porChave(`gnome:${gid}`); if (b) editarGrupo(b, gid); }
         else if (op === 'recolher') alternarGrupo(gid, `gmenu:${gid}`);
         else if (op === 'recolher-todos') {
@@ -2701,15 +2819,26 @@
     });
   }
 
+  function ordemManualSubitens() {
+    const v = modulos.aba().subvista;
+    if (!v?.agrupar && !v?.ordenar) return;
+    delete v.ordenar;
+    delete v.desc;
+    delete v.agrupar;
+    avisar('Ordem manual aplicada aos subitens desta aba.');
+  }
+
   /** Alt+Seta / "Mover para cima/baixo": troca com a vizinha VISÍVEL (respeita busca e filtros). */
   function moverRelativo(id, dir) {
     const t = tarefa(id);
     if (!t) return;
-    const visiveis = tarefasDo(t.grupo).filter(item => item.pai === t.pai && passa(item));
+    const visiveis = t.pai ? $$('tr.qd-subitem[data-id]', painelTabela).map(tr => tarefa(tr.dataset.id)).filter(item => item?.pai === t.pai)
+      : tarefasDo(t.grupo).filter(item => !item.pai && passa(item));
     const i = visiveis.indexOf(t);
     if (i === -1) return;
     const outra = visiveis[i + dir];
     if (!outra) { anunciar(dir < 0 ? 'Já é a primeira do grupo' : 'Já é a última do grupo'); return; }
+    if (t.pai) ordemManualSubitens();
     dados.tarefas.splice(dados.tarefas.indexOf(t), 1);
     const j = dados.tarefas.indexOf(outra);
     dados.tarefas.splice(dir < 0 ? j : j + 1, 0, t);
@@ -2765,12 +2894,12 @@
     anunciar(`Grupo ${g.nome} ${fechar ? 'recolhido' : 'expandido'}`);
   }
 
-  function novoGrupo() {
+  function novoGrupo(abaixo) {
     const usadas = new Set(dados.grupos.map((g) => g.cor));
     const nomes = Object.keys(CORES);
     const cor = nomes.find((c) => !usadas.has(c)) || nomes[dados.grupos.length % nomes.length];
     const g = { id: uid('g'), nome: 'Novo grupo', cor, recolhido: false };
-    dados.grupos.push(g);
+    dados.grupos.splice(abaixo ? dados.grupos.indexOf(abaixo) + 1 : dados.grupos.length, 0, g);
     // os grupos de "Agrupar por" não são os do quadro: sem desligá-lo, o novo não teria onde aparecer
     if (modulos.aba().agrupar) { delete modulos.aba().agrupar; avisar('“Agrupar por” foi desligado para mostrar o novo grupo.'); }
     conferirNovos();
@@ -2912,7 +3041,9 @@
     if (e.detail > 1 && SEM_REPETIR.has(acao)) return;
     switch (acao) {
       case 'subitens': abrirSubitens(id); break;
-      case 'subcolunas': personalizarCampos(b, true); break;
+      case 'limpar-subfiltros':
+        delete modulos.aba().subvista.filtros;
+        salvar(); render(); break;
       case 'arquivos': modulos.menuArquivos(b, tarefa(id)); break;
       case 'editar-titulo': editarTitulo(b); break;
       case 'editar-nome':
@@ -3170,8 +3301,8 @@
     if (!(no instanceof Element)) return undefined;
     const bloco = no.closest('.qd-grupo[data-grupo]');
     if (!bloco) return null; // o vão entre dois grupos
-    const grupoId = bloco.dataset.grupo;
-    if (a.virtual !== undefined) { // "Agrupar por": soltar em outro grupo muda o valor; a ordem não é a do quadro
+    const grupoId = a.pai ? tarefa(a.id).grupo : bloco.dataset.grupo;
+    if (a.virtual !== undefined && !a.pai) { // "Agrupar por": soltar em outro grupo muda o valor; a ordem não é a do quadro
       const campo = modulos.aba().agrupar, destino = bloco.dataset.agrupado;
       if (a.pai || !(campo === 'status' ? Object.hasOwn(ST, destino) : campo === 'pessoa' && podePlanejar)) return undefined;
       return { bloco, grupo: grupoId, casa: destino === a.virtual, valor: destino };
@@ -3189,7 +3320,8 @@
     if (!t) return undefined;
     if (t.id === a.id) return null;
     const r = tr.getBoundingClientRect();
-    return { bloco, grupo: grupoId, ref: t.id, depois: subiu || e.clientY > r.top + r.height / 2 };
+    const abaixo = a.linhas[0].compareDocumentPosition(tr) & Node.DOCUMENT_POSITION_FOLLOWING;
+    return { bloco, grupo: grupoId, ref: t.id, depois: subiu || e.clientY > r.top + r.height / 2 + (abaixo ? -2 : 2) };
   }
   /** Leva a vaga até o alvo, com as outras linhas abrindo espaço. */
   function mirar(alvo) {
@@ -3227,15 +3359,16 @@
   painelTabela.addEventListener('drop', (e) => {
     if (arrastando?.tipo !== 'linha') return;
     e.preventDefault();
-    const { id, alvo, virtual } = arrastando, vaga = linhaVaga.getBoundingClientRect();
+    const { id, alvo, virtual, pai } = arrastando, vaga = linhaVaga.getBoundingClientRect();
     encerrarArraste();
     if (alvo && !alvo.casa) {
-      if (virtual !== undefined) {
+      if (virtual !== undefined && !pai) {
         if (modulos.aba().agrupar === 'status') definirStatus(id, alvo.valor);
         else definirPessoas(id, alvo.valor ? [alvo.valor] : []);
       } else {
         const a = modulos.aba();
-        if (a.ordenar || a.ordens) { delete a.ordenar; delete a.desc; delete a.ordens; }
+        if (pai) ordemManualSubitens();
+        else if (a.ordenar || a.ordens) { delete a.ordenar; delete a.desc; delete a.ordens; }
         moverTarefa(id, alvo.grupo, { ...(alvo.ref ? { [alvo.depois ? 'depois' : 'antes']: alvo.ref } : {}), solta: true });
       }
     }
@@ -3492,6 +3625,27 @@
     registrarDesfazer({ msg: `${plural(movidas.length, 'tarefa movida', 'tarefas movidas')} para ${destino.nome}.` });
   }
 
+  function copiarTarefa(t, ids) {
+    const copia = clonar(t);
+    for (const k of ['conversa', 'ref_externa', 'conclusao', 'recorrencia', 'proxima', 'inscritos']) delete copia[k];
+    copia.id = ids.get(t.id);
+    if (t.pai && ids.has(t.pai)) copia.pai = ids.get(t.pai);
+    return copia;
+  }
+
+  function duplicarGrupo(g, completo) {
+    const novo = { ...g, id: uid('g'), nome: `${g.nome.slice(0, 112)} (cópia)`, recolhido: false };
+    const originais = completo ? tarefasDo(g.id) : [];
+    const ids = new Map(originais.map(t => [t.id, uid('t')]));
+    dados.grupos.splice(dados.grupos.indexOf(g) + 1, 0, novo);
+    for (const t of originais) dados.tarefas.push({ ...copiarTarefa(t, ids), grupo: novo.id });
+    ui.novos.add(novo.id);
+    if (salvar() === false) return;
+    render({ foco: `gnome:${novo.id}` });
+    porChave(`gnome:${novo.id}`)?.scrollIntoView({block:'nearest'});
+    avisar(`Grupo duplicado com ${plural(ids.size, 'linha', 'linhas')}.`);
+  }
+
   function duplicarEmLote(lista, cartao = false) {
     const copias = [], raizes = cartao ? lista : raizesDaSelecao(lista);
     let foco;
@@ -3499,17 +3653,9 @@
       const ids = new Map([t, ...descendentes(t.id)].map((x) => [x.id, uid('t')]));
       if (cartao) foco = `mover:${ids.get(t.id)}`;
       const bloco = dados.tarefas.filter((x) => ids.has(x.id));
-      const clones = bloco.map((x) => {
-        const c = clonar(x);
-        delete c.conversa;
-        delete c.ref_externa; // a cópia não é a linha da planilha
-        delete c.conclusao;
-        delete c.recorrencia; // duas cópias se repetindo dobrariam a cada volta
-        delete c.proxima;
-        delete c.inscritos; // quem acompanha escolheu a original
-        c.id = ids.get(x.id);
+      const clones = bloco.map(x => {
+        const c = copiarTarefa(x, ids);
         if (x === t) c.nome = `${t.nome.slice(0, MAX_NOME - 8)} (cópia)`;
-        else c.pai = ids.get(x.pai);
         return c;
       });
       const ultimo = dados.tarefas.indexOf(bloco[bloco.length - 1]);
@@ -3558,15 +3704,15 @@
      grupos e fica salva no quadro (colunas: "largura"; Tarefa: "largura_tarefa" da aba). */
   const limitesLargura = (id) => (id === 'tarefa' || id === 'nome' ? [160, 900] : [60, 800]);
   /** A largura em que o maior conteúdo da coluna cabe inteiro. As linhas longe da tela estão vazias, por isso as células são montadas à parte. */
-  function larguraIdeal(id) {
-    const eNome = id === 'nome' || id === 'tarefa', c = eNome ? null : modulos.layout().colunas.find((x) => x.id === id);
+  function larguraIdeal(id, sub = false) {
+    const eNome = id === 'nome' || id === 'tarefa', c = eNome ? null : colunasDoPainel().find((x) => x.id === id);
     if (!eNome && !c) return 0;
     const texto = eNome ? (t) => t.nome : (t) => String(modulos.textoCelula(c, t) || '');
     const nivel = (t) => { let n = 0; for (let p = tarefa(t.pai); p && n < MAX_NIVEIS; p = tarefa(p.pai)) n++; return n; };
     const filhos = new Map();
     for (const t of dados.tarefas) if (t.pai) filhos.set(t.pai, (filhos.get(t.pai) || 0) + 1);
     // o texto mais comprido costuma ser a célula mais larga; medir as maiores basta e não trava um quadro grande
-    const maiores = dados.tarefas.map((t) => [t, texto(t).length + (eNome ? nivel(t) * 4 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 80).map(([t]) => t);
+    const maiores = dados.tarefas.filter(t => !!t.pai === sub).map((t) => [t, texto(t).length + (eNome ? nivel(t) * 4 : 0)]).sort((a, b) => b[1] - a[1]).slice(0, 80).map(([t]) => t);
     const banca = document.createElement('div');
     banca.className = 'qd-banca';
     banca.setAttribute('aria-hidden', 'true');
@@ -3587,8 +3733,9 @@
     const [min] = limitesLargura(id);
     return Math.min(eNome ? 640 : 480, Math.max(min, largura + 2));
   }
-  function gravarLargura(id, largura) {
-    if (id === 'tarefa') modulos.aba().largura_tarefa = largura;
+  function gravarLargura(id, largura, sub) {
+    if (sub) ((modulos.aba().subvista ||= {}).larguras ||= {})[id] = largura;
+    else if (id === 'tarefa') modulos.aba().largura_tarefa = largura;
     else {
       const c = modulos.layout().colunas.find((x) => x.id === id);
       if (!c) { render(); return; }
@@ -3600,20 +3747,35 @@
   const guiaLargura = document.createElement('div');
   guiaLargura.className = 'qd-guia-largura';
   raiz.addEventListener('pointerdown', (e) => {
-    const alca = e.target instanceof Element && e.target.closest('[data-redim]');
-    if (!alca || e.button !== 0) return;
+    if (e.button !== 0 || !e.isPrimary) return;
+    if (e.target.matches('.qd-subaltura')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const tr = e.target.closest('tr');
+      redim = { linha: true, y: e.clientY, altura: tr.offsetHeight, atual: 0 };
+      e.target.setPointerCapture(e.pointerId);
+      return;
+    }
+    const alca = e.target.closest('[data-redim]');
+    if (!alca) return;
     e.preventDefault();
     e.stopPropagation();
     const th = alca.closest('th'), tabela = th.closest('table').getBoundingClientRect();
-    redim = { id: alca.dataset.redim, x: e.clientX, largura: th.getBoundingClientRect().width, atual: 0, th, topo: tabela.top, base: tabela.bottom };
+    redim = { sub: !!th.closest('.qd-subtabela'), id: alca.dataset.redim, x: e.clientX, largura: th.getBoundingClientRect().width, atual: 0, th, topo: tabela.top, base: tabela.bottom };
     raiz.classList.add('is-redimensionando');
     try { alca.setPointerCapture(e.pointerId); } catch (_) { /* sem captura, o pointerup na raiz encerra */ }
   });
   raiz.addEventListener('pointermove', (e) => {
+    if (redim?.linha) {
+      if (!redim.atual && Math.abs(e.clientY - redim.y) < 3) return;
+      redim.atual = Math.max(36, Math.min(144, Math.round(redim.altura + e.clientY - redim.y)));
+      for (const tabela of $$('.qd-subtabela', painelTabela)) tabela.style.setProperty('--altura-sub', `${redim.atual}px`);
+      return;
+    }
     if (!redim || (!redim.atual && Math.abs(e.clientX - redim.x) < 3)) return; // tremer a mão entre dois cliques não é arrastar
     const [min, max] = limitesLargura(redim.id);
     redim.atual = Math.round(Math.min(max, Math.max(min, redim.largura + e.clientX - redim.x)));
-    $$(`col[data-col="${CSS.escape(redim.id)}"]`).forEach((c) => { c.style.width = `${redim.atual}px`; });
+    $$(`col[data-col="${CSS.escape(redim.id)}"]`).forEach((c) => { if (!!c.closest('.qd-subtabela') === redim.sub) c.style.width = `${redim.atual}px`; });
     const moldura = redim.th.closest('[data-rolagem]').getBoundingClientRect(), topo = Math.max(redim.topo, moldura.top);
     Object.assign(guiaLargura.style, { left: `${redim.th.getBoundingClientRect().right - 1}px`, top: `${topo}px`, height: `${Math.min(redim.base, window.innerHeight) - topo}px` });
     guiaLargura.dataset.px = `${redim.atual} px`;
@@ -3621,12 +3783,19 @@
   });
   function soltarRedim() {
     if (!redim) return;
-    const { id, atual } = redim;
+    const { id, atual, sub, linha } = redim;
     redim = null;
     raiz.classList.remove('is-redimensionando');
     guiaLargura.remove();
     if (!atual) return;
-    gravarLargura(id, atual);
+    if (linha) {
+      (modulos.aba().subvista ||= {}).altura = atual;
+      salvar();
+      render();
+      anunciar(`Altura dos subitens ajustada para ${atual} pixels`);
+      return;
+    }
+    gravarLargura(id, atual, sub);
     anunciar(`Largura da coluna ajustada para ${atual} pixels`);
   }
   raiz.addEventListener('pointerup', soltarRedim);
@@ -3636,9 +3805,10 @@
     if (!alca) return;
     e.preventDefault();
     e.stopPropagation();
-    const largura = larguraIdeal(alca.dataset.redim);
+    const sub = !!alca.closest('.qd-subtabela');
+    const largura = larguraIdeal(alca.dataset.redim, sub);
     if (!largura) return;
-    gravarLargura(alca.dataset.redim, largura);
+    gravarLargura(alca.dataset.redim, largura, sub);
     anunciar(`Largura ajustada ao conteúdo: ${largura} pixels`);
   });
   raiz.addEventListener('dragstart', (e) => {

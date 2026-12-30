@@ -80,7 +80,7 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
     ({ tipo, nome, dica, opcoes, op: 'sugestao:' + i }))]);
   if (modelos.length) grupos.unshift(['Salvas', modelos.map((m, i) =>
     ({ ...m, op: 'modelo:' + i, dica: 'Modelo salvo neste navegador.' }))]);
-  const subitens = !!botao.dataset.subcolunas;
+  const subitens = !!botao.closest('.qd-subtabela');
   const ocultas = colunas.filter((c) => !visivel(c));
   if (ocultas.length) grupos.push([subitens ? 'Do quadro' : 'Ocultas', ocultas.map((c) =>
     ({ ...c, op: 'mostrar:' + c.id, dica: subitens ? 'Exibir esta coluna nos subitens.' : 'Voltar a exibir nesta tabela.' }))]);

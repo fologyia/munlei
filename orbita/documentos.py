@@ -67,6 +67,42 @@ TIPOS_ABA = {"tabela", "kanban", "calendario", "gantt", "grafico", "painel", "ga
 TIPOS_WIDGET = {"total", "andamento", "parado", "feito", "status", "pessoas", "bateria", "gantt", "galeria", "tempo", "numero", "quadros", "atrasadas"}
 
 
+def validar_subvista(config, colunas):
+    """Apresentação própria da subtabela. As referências a campos excluídos expiram."""
+    if not isinstance(config, dict):
+        raise ValidationError("Configuração dos subitens inválida.")
+    campos = {"nome", "cargo", "dias", *(c["id"] for c in colunas)}
+    sub = {}
+    if "nome_tarefa" in config:
+        sub["nome_tarefa"] = texto(config["nome_tarefa"], 80, "Título dos subitens")
+    if "altura" in config:
+        altura = config["altura"]
+        if type(altura) is not int or not 36 <= altura <= 144:
+            raise ValidationError("Altura dos subitens inválida.")
+        sub["altura"] = altura
+    larguras = config.get("larguras", {})
+    filtros = config.get("filtros", {})
+    if not isinstance(larguras, dict) or not isinstance(filtros, dict):
+        raise ValidationError("Larguras ou filtros dos subitens inválidos.")
+    for chave, valor in larguras.items():
+        if chave not in campos:
+            continue
+        minimo, maximo = LARGURA_TAREFA if chave == "nome" else LARGURA_COLUNA
+        if type(valor) is not int or not minimo <= valor <= maximo:
+            raise ValidationError("Largura dos subitens inválida.")
+        sub.setdefault("larguras", {})[chave] = valor
+    for chave, valor in filtros.items():
+        if chave in campos and valor:
+            sub.setdefault("filtros", {})[chave] = texto(valor, 4000, "Filtro de subitens")
+    for opcao in ("ordenar", "agrupar"):
+        chave = config.get(opcao)
+        if isinstance(chave, str) and chave in campos:
+            sub[opcao] = chave
+    if "ordenar" in sub:
+        sub["desc"] = config.get("desc") is True
+    return sub
+
+
 def validar_modulos(layout):
     if not isinstance(layout, dict):
         raise ValidationError("Configuração do quadro inválida.")
@@ -176,6 +212,10 @@ def validar_modulos(layout):
                                "cargo", "dias", *(c["id"] for c in colunas)}
                 aba["cartao"] = [k for k in campos if k in disponiveis]
         if aba["tipo"] == "tabela":
+            if original.get("contar_itens") is True:
+                aba["contar_itens"] = True
+            if "subvista" in original:
+                aba["subvista"] = validar_subvista(original["subvista"], colunas)
             if "subcolunas" in original:
                 campos = original["subcolunas"]
                 if (not isinstance(campos, list) or len(campos) > 82

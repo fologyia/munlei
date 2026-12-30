@@ -771,6 +771,21 @@ as datas da própria tarefa. O prazo continua manual, mas acompanha o término
 quando os dois eram iguais. Quadros antigos são ajustados na próxima gravação;
 linhas de base salvas não mudam.
 
+### Opções do grupo
+
+Nos três pontos junto ao nome do grupo, selecione as linhas principais
+visíveis, expanda ou recolha os subitens delas e escolha se a contagem inclui
+subitens. A preferência de contagem vale para a aba inteira. Nos grupos do
+quadro também é possível criar um grupo abaixo, mudar cor e posição, duplicar
+só a estrutura ou incluir as tarefas e os subitens. A cópia não leva conversas,
+anexos locais, recorrências nem vínculos do cronograma.
+
+**Arquivar grupo** guarda o grupo inteiro com suas tarefas, mesmo sob filtros.
+Para recuperar, use **Grupos arquivados** no menu de outro grupo. Se o quadro
+ficar sem grupos, aparece um novo grupo vazio. Para remover um grupo vazio,
+use **Excluir grupo**. Os grupos temporários criados por **Agrupar por** têm
+apenas os comandos de visualização e seleção.
+
 ### EAP em vários níveis
 
 Use a seta ao lado do nome para abrir ou recolher os subitens. A seta no
@@ -783,7 +798,14 @@ Em **Subitem → ⋯** escolha quais colunas mostrar ou copie as colunas visíve
 do item principal. O **+** permite criar uma coluna ou exibir outra do quadro.
 O menu de cada coluna permite movê-la ou ocultá-la apenas nos subitens.
 A seleção e a ordem valem para todos os subitens daquela aba. Os valores são
-próprios de cada linha. Renomear ou configurar um campo compartilhado vale
+próprios de cada linha.
+
+Arraste os cabeçalhos para mudar a ordem. Arraste a borda direita para mudar a
+largura ou dê dois cliques nela para ajustar ao conteúdo. A borda inferior do
+nome ajusta a altura dos subitens. As medidas, filtros, agrupamento e ordenação
+da subtabela ficam salvos por aba, separados da tabela principal. Mover um
+subitem entre irmãos desativa a ordenação e o agrupamento da subtabela.
+Renomear ou configurar um campo compartilhado vale
 para o quadro inteiro.
 
 Uma tarefa pode ter subitens dentro de subitens, até 6 níveis. No menu da linha

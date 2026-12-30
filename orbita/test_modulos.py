@@ -43,6 +43,25 @@ class ModulosDoQuadroTestes(SimpleTestCase):
         self.assertEqual(outra["subcolunas"], [])
         self.assertEqual(salvo["tarefas"], doc["tarefas"])
 
+    def test_subvista_isola_medidas_filtros_e_ordenacao(self):
+        abas = self.documento["layout"]["abas"]
+        sub = {"larguras": {"nome": 275, "c1": 180}, "altura": 64, "nome_tarefa": "Etapa",
+               "ordenar": "c1", "desc": True, "agrupar": "c1", "filtros": {"c1": "valor:75"}}
+        abas[0].update(largura_tarefa=480, subvista=sub)
+        abas.append({"id": "outra", "tipo": "tabela", "nome": "Outra"})
+        salvo = validar_documento(self.documento, set())["layout"]
+        self.assertEqual(salvo["abas"], abas)
+        self.assertNotIn("largura", salvo["colunas"][0])
+        sub["larguras"]["removida"] = 240
+        self.assertNotIn("removida", validar_documento(self.documento, set())["layout"]["abas"][0]["subvista"]["larguras"])
+
+    def test_subvista_valida_tamanhos(self):
+        for config in ([], {"larguras": []}, {"larguras": {"nome": 159}}, {"larguras": {"c1": 801}},
+                       {"larguras": {"c1": True}}, {"altura": 20}, {"altura": 145}, {"filtros": "texto"}):
+            with self.subTest(config=config), self.assertRaises(ValidationError):
+                self.documento["layout"]["abas"][0]["subvista"] = config
+                validar_documento(self.documento, set())
+
     def test_subcolunas_recusa_formato_invalido_e_repeticoes(self):
         aba = self.documento["layout"]["abas"][0]
         for valor in (None, "c1", [1], [{}], ["c1", "c1"], [str(i) for i in range(83)]):

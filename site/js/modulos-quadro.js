@@ -279,9 +279,10 @@ window.criarModulosQuadro = function (ctx) {
     const limpo = texto.replace(/\r\n?/g, '\n').trim();
     if (limpo) c.descricao = limpo; else delete c.descricao;
   }
-  function cabecalho(c, gid) {
-    if (c.plano) return `<th scope="col" class="qd-cab-col qd-cab-plano">${botaoColuna(c, gid)}</th>`;
-    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="coluna" data-chave="${esc(c.id)}">${botaoColuna(c, gid)}<span class="qd-redim" data-redim="${esc(c.id)}" title="Arraste para mudar a largura. Dois cliques ajustam ao conteúdo." aria-hidden="true"></span></th>`;
+  const alcaLargura = id => `<span class="qd-redim" data-redim="${esc(id)}" title="Arraste para mudar a largura. Dois cliques ajustam ao conteúdo." aria-hidden="true"></span>`;
+  function cabecalho(c, gid, sub = false) {
+    if (c.plano && !sub) return `<th scope="col" class="qd-cab-col qd-cab-plano">${botaoColuna(c, gid)}</th>`;
+    return `<th scope="col" class="qd-cab-col" draggable="true" data-arrastar="${sub ? 'subcoluna' : 'coluna'}" data-chave="${esc(c.id)}"${sub ? ` data-subcampo="${esc(c.id)}"` : ''}>${botaoColuna(c, gid)}${alcaLargura(c.id)}</th>`;
   }
   let ultimasAbas;
   function abas() {
@@ -455,22 +456,27 @@ window.criarModulosQuadro = function (ctx) {
       anunciar('Não foi possível salvar o modelo neste navegador.');
     }
   }
+  function incluirSubcoluna(c, direita, nova = true) {
+    const a = aba(), ids = [...(a.subcolunas ?? ctx.padraoSubitens())].filter(id => id !== c.id);
+    ids.splice(direita ? ids.indexOf(direita) + 1 : ids.length, 0, c.id);
+    a.subcolunas = ids;
+    if (!nova) return;
+    c.oculta = true;
+    for (const vista of layout().abas) if (vista.tipo === 'tabela' && vista.ocultas) vista.ocultas.push(c.id);
+  }
   function adicionarColuna(b, depois) {
     const lista = layout().colunas;
     const larguras = { cronometro: 150, avaliacao: 140, telefone: 180, email: 220, local: 230, botao: 150, fuso: 190, itens: 230, reflexo: 180, longo: 240, tags: 192, semana: 185, progresso: 176, espelho: 190, criacao: 220, atualizacao: 220, identificador: 180 };
-    const grupo = b.closest('.qd-grupo'), ramo = b.dataset.subcolunas;
+    const grupo = b.closest('.qd-grupo'), ramo = b.closest('[data-ramo]')?.dataset.ramo;
     const sub = ramo ? new Set(aba().subcolunas ?? ctx.padraoSubitens()) : null;
     const aparece = sub ? c => sub.has(c.id) : visivel;
+    let direita = depois?.id;
     function incluirNosSubitens(c, nova = false) {
       if (!sub) return;
-      sub.add(c.id);
-      aba().subcolunas = [...sub];
-      if (nova) {
-        // A coluna existe no quadro e pode ser exibida na tabela principal por “Ocultar”.
-        c.oculta = true;
-        for (const a of layout().abas) if (a.tipo === 'tabela' && a.ocultas) a.ocultas.push(c.id);
-      }
+      incluirSubcoluna(c, direita, nova);
+      direita = c.id;
     }
+    if (sub) depois = undefined;
     const mostrar = (id) => {
       const seletor = (ramo ? `[data-ramo="${CSS.escape(ramo)}"] ` : '.qd-grupo > .qd-tabela > thead ') +
         `[data-mod="coluna"][data-id="${CSS.escape(id)}"]`;
@@ -585,7 +591,7 @@ window.criarModulosQuadro = function (ctx) {
   const cfg = window.criarConfiguracaoColunas(ctx, {
     extras, guardarDescricao, larguraIdeal: ctx.larguraIdeal, trocarNaFormula: (...a) => trocarNaFormula(...a), usaNaFormula: (...a) => usaNaFormula(...a),
     layout, aba, tipos, unicas: UNICAS, quadros, categoria, etiquetas, tagsDe, valor, visivel: c => visivel(c), concluir, escolha, entrada,
-    escolhasDe: v => escolhasDe(v), regras: () => regras,
+    escolhasDe: v => escolhasDe(v), regras: () => regras, incluirSubcoluna,
   });
   const regras = window.criarRegrasQuadro(ctx, {
     aba, coluna, layout, concluir, opcoesCampo: (id) => opcoesCampo(id), valoresCampo: (t, id) => valoresCampo(t, id), rotuloCampo: (id, v) => rotuloCampo(id, v),
@@ -593,31 +599,34 @@ window.criarModulosQuadro = function (ctx) {
   });
   const editarEtiquetas = cfg.editarOpcoes, editarOpcoes = cfg.editarOpcoes;
   const principal = () => ({ id: 'nome', nome: aba().nome_tarefa || 'Tarefa', tipo: 'texto' });
-  function menuSubcoluna(b, c) {
-    const ids = aba().subcolunas ?? ctx.padraoSubitens(), i = ids.indexOf(c.id);
-    const itens = [`<div class="cfg-titulo"><strong>${esc(c.nome)}</strong><small>Subitens</small></div>`];
-    if (i > 0) itens.push(op('antes', 'Mover para a esquerda', 'alca'));
-    if (i < ids.length - 1) itens.push(op('depois', 'Mover para a direita', 'alca'));
-    itens.push(op('ocultar', 'Ocultar nos subitens', 'ocultar'));
-    if (!c.plano && ctx.podePlanejar) {
-      itens.push('<hr role="separator"><p class="qm-nota">Alterações abaixo valem para a coluna em todo o quadro.</p>',
-        op('nome', 'Renomear coluna', 'lapis'), op('config', 'Configurar coluna', 'ajustes'));
-    }
-    menu(b, c.nome, itens, acao => {
-      if (acao === 'nome') return renomear(b, c);
-      if (acao === 'config') return cfg.configurar(b, c);
-      const ordem = ids.filter(id => id !== c.id);
-      if (acao !== 'ocultar') ordem.splice(i + (acao === 'antes' ? -1 : 1), 0, c.id);
-      aba().subcolunas = ordem;
-      concluir(acao === 'ocultar' ? null : b.dataset.k);
+  function filtrarSubitens(b, c) {
+    const vista = aba().subvista || {}, filtros = vista.filtros || {};
+    const opcoes = facetas([[c.id, c.nome]], filtros, dados().tarefas.filter(t => t.pai));
+    const el = formulario(b, 'Filtrar subitens', `<div class="qd-subfiltro">${opcoes}</div>
+      <button type="button" class="qd-link" data-limpar>Limpar esta coluna</button>`, f => {
+      const valores = f.getAll(c.id).join('\n');
+      if (valores.length > 4000) return avisar('Selecione menos valores.');
+      const sub = aba().subvista ||= {};
+      if (valores) (sub.filtros ||= {})[c.id] = valores;
+      else if (sub.filtros) {
+        delete sub.filtros[c.id];
+        if (!Object.keys(sub.filtros).length) delete sub.filtros;
+      }
+      ui.novos.clear();
+      concluir(b.dataset.k);
     });
+    el.querySelector('[data-limpar]').onclick = () => el.querySelectorAll('input').forEach(x => { x.checked = false; });
   }
   function menuColuna(b, c) {
-    if (b.closest('.qd-subtabela')) return menuSubcoluna(b, c);
+    const sub = !!b.closest('.qd-subtabela'), vista = sub ? aba().subvista || {} : aba();
+    if (sub && c.id === 'nome') c = { ...c, nome: vista.nome_tarefa || 'Subitem' };
     const tarefaFixa = c.id === 'nome', livre = !tarefaFixa && !c.plano;
     const separador = '<hr role="separator">';
     const podeFiltrar = ['tabela', 'kanban'].includes(aba().tipo), naTabela = aba().tipo === 'tabela';
     const itens = [`<div class="cfg-titulo"><strong>${esc(c.nome)}</strong><small>${esc(c.plano ? 'Planejamento' : tarefaFixa ? 'Coluna principal' : tipos[c.tipo][0])}</small></div>`];
+    if (sub && tarefaFixa) itens.push(op('campos', 'Colunas dos subitens', 'ajustes'));
+    if (sub) itens.push(ctx.submenu('Altura dos subitens', 'largura', [36, 52, 72, 100].map(n =>
+      op('altura:' + n, n + ' px', (vista.altura || 36) === n ? 'check' : 'largura'))));
     // o que é próprio do tipo vem primeiro: é o que mais se abre
     if (['lista','tags','status','prioridade'].includes(c.tipo)) itens.push(op('opcoes', 'Editar opções e cores', 'lapis'));
     if (c.tipo === 'formula') itens.push(op('formula', 'Editar fórmula', 'soma'));
@@ -634,27 +643,47 @@ window.criarModulosQuadro = function (ctx) {
       if (livre && ![...UNICAS, 'formula', 'botao', 'itens', 'reflexo'].includes(c.tipo)) config.push(op('modelo', 'Salvar como coluna reutilizável', 'copiar'));
       itens.push(ctx.submenu('Configurações', 'ajustes', config));
     } else if (naTabela) itens.push(op('realce', 'Cores por condição', 'galeria'));
-    const ordenada = aba().ordenar === c.id || aba().ordens?.some(r => r.coluna === c.id);
+    const ordenada = vista.ordenar === c.id || vista.ordens?.some(r => r.coluna === c.id);
     itens.push(separador);
     if (podeFiltrar && (coluna(c.id) || tarefaFixa) && c.id !== 'arquivos') itens.push(op('filtrar', 'Filtrar', 'filtro'));
     itens.push(ctx.submenu('Ordenar', 'ordenar', [op('asc', 'Crescente', 'subir'), op('desc', 'Decrescente', 'descer'), ...(ordenada ? [op('limpar', 'Remover ordenação', 'fechar')] : [])]));
-    if (naTabela && livre) itens.push(op('agrupar', aba().agrupar === c.id ? 'Parar de agrupar' : 'Agrupar por', 'grupo'));
-    if (naTabela && !c.plano) itens.push(op('ajustar', 'Ajustar largura ao conteúdo', 'largura'));
+    if (naTabela && livre) itens.push(op('agrupar', vista.agrupar === c.id ? 'Parar de agrupar' : 'Agrupar por', 'grupo'));
+    if (naTabela && (sub || !c.plano)) itens.push(op('ajustar', 'Ajustar largura ao conteúdo', 'largura'));
     if (naTabela && tarefaFixa) itens.push(op('ajustar-todas', 'Ajustar todas as colunas', 'largura'));
     itens.push(separador, op('duplicar', 'Duplicar coluna', 'copiar'));
     if (!c.plano) itens.push(op('nova', 'Adicionar coluna à direita'));
     if (livre) itens.push(op('tipo', 'Alterar tipo de coluna', 'trocar'), op('mover', 'Mover coluna', 'alca'));
     itens.push(separador);
+    if (sub && livre) itens.push('<p class="qm-nota">Nome, tipo, opções e exclusão afetam todo o quadro.</p>');
     if (livre) itens.push(op('nome', 'Renomear', 'lapis'));
-    if (!tarefaFixa) itens.push(op('ocultar', 'Ocultar coluna', 'ocultar'));
-    if (livre) itens.push(op('excluir', 'Excluir coluna', 'lixeira'));
+    if (!tarefaFixa) itens.push(op('ocultar', sub ? 'Ocultar nos subitens' : 'Ocultar coluna', 'ocultar'));
+    if (livre) itens.push(op('excluir', sub ? 'Excluir coluna do quadro' : 'Excluir coluna', 'lixeira'));
     if (!livre) itens.push(`<p class="qm-nota">${c.plano ? 'Definida em Planejar etapas.' : 'A primeira coluna identifica cada tarefa e fica fixa.'}</p>`);
     menu(b, c.nome, itens, (acao) => {
+      if (acao === 'campos') return ctx.escolherSubcolunas(b);
+      if (acao.startsWith('altura:')) {
+        (aba().subvista ||= {}).altura = Number(acao.slice(7));
+        return concluir(b.dataset.k);
+      }
+      if (sub && acao === 'ocultar') {
+        aba().subcolunas = (aba().subcolunas ?? ctx.padraoSubitens()).filter(id => id !== c.id);
+        return concluir();
+      }
+      if (sub && acao === 'filtrar') return filtrarSubitens(b, c);
+      if (sub && ['agrupar', 'asc', 'desc', 'limpar'].includes(acao)) {
+        const v = aba().subvista ||= {};
+        if (acao === 'agrupar') {
+          if (v.agrupar === c.id) delete v.agrupar;
+          else v.agrupar = c.id;
+        } else if (acao === 'limpar') { delete v.ordenar; delete v.desc; }
+        else { v.ordenar = c.id; v.desc = acao === 'desc'; }
+        return concluir(b.dataset.k);
+      }
       if (acao === 'realce') return regras.abrirCores(b, c.id);
       if (acao === 'config') return cfg.configurar(b, c);
       if (acao === 'descricao') return editarDescricao(b, c);
       if (acao === 'filtrar') return filtrarColuna(b, c.id);
-      if (acao === 'ajustar' || acao === 'ajustar-todas') return ajustarLarguras(acao === 'ajustar' ? [c.id] : null, b.dataset.k);
+      if (acao === 'ajustar' || acao === 'ajustar-todas') return ajustarLarguras(acao === 'ajustar' ? [c.id] : null, b.dataset.k, sub);
       if (acao === 'agrupar') {
         const a = aba(), era = a.agrupar;
         if (era === c.id) for (const k of ['agrupar', 'grupo_desc', 'vazios']) delete a[k];
@@ -690,7 +719,7 @@ window.criarModulosQuadro = function (ctx) {
         concluir();
         return;
       }
-      if (acao === 'nova') return adicionarColuna(b, tarefaFixa ? null : c);
+      if (acao === 'nova') return adicionarColuna(b, tarefaFixa && !sub ? null : c);
       if (acao === 'formula') return configurarFormula(b, c);
       if (acao === 'botao') return extras.configurarBotao(b, c);
       if (acao === 'conexao') return conexoes.configurar(b, c);
@@ -721,6 +750,7 @@ window.criarModulosQuadro = function (ctx) {
           }
           if (a.ordens) a.ordens = a.ordens.filter((r) => r.coluna !== c.id);
           if (a.filtros) delete a.filtros[c.id];
+          cfg.ajustarSubvista(a, c.id);
           if (a.subcolunas) a.subcolunas = a.subcolunas.filter(id => id !== c.id);
           if (a.ocultas) a.ocultas = a.ocultas.filter((id) => id !== c.id);
         }
@@ -743,7 +773,7 @@ window.criarModulosQuadro = function (ctx) {
             });
             for (const era of abasAntes) {
               const a = layout().abas.find((x) => x.id === era.id);
-              for (const k of ['subcolunas', 'ordem_cartoes', 'limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets', 'avancado', 'realce']) if (a && k in era) a[k] = era[k];
+              for (const k of ['subvista', 'subcolunas', 'ordem_cartoes', 'limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets', 'avancado', 'realce']) if (a && k in era) a[k] = era[k];
             }
             return { msg: 'coluna restaurada' };
           },
@@ -757,11 +787,12 @@ window.criarModulosQuadro = function (ctx) {
     }, 'cfg-menu');
   }
   /** Largura pelo conteúdo: das colunas pedidas ou, sem elas, de todas as que aparecem na tabela. */
-  function ajustarLarguras(ids, foco) {
-    const alvos = ids || ['nome', ...layout().colunas.filter(visivel).map((c) => c.id)];
-    const medidas = alvos.map((id) => [id, ctx.larguraIdeal(id)]).filter(([, n]) => n);
+  function ajustarLarguras(ids, foco, sub = false) {
+    const alvos = ids || ['nome', ...(sub ? ctx.colunasSubitens() : layout().colunas.filter(visivel)).map((c) => c.id)];
+    const medidas = alvos.map((id) => [id, ctx.larguraIdeal(id, sub)]).filter(([, n]) => n);
     for (const [id, n] of medidas) {
-      if (id === 'nome') aba().largura_tarefa = n;
+      if (sub) ((aba().subvista ||= {}).larguras ||= {})[id] = n;
+      else if (id === 'nome') aba().largura_tarefa = n;
       else coluna(id).largura = n;
     }
     concluir(foco);
@@ -1824,7 +1855,10 @@ window.criarModulosQuadro = function (ctx) {
   }
   function filtrada(t) {
     if (!['tabela', 'kanban'].includes(aba().tipo)) return true;
-    return Object.entries(aba().filtros || {}).every(([id, v]) => escolhasDe(v).some((x) => combina(t, id, x)));
+    return combinaFiltros(t, aba().filtros);
+  }
+  function combinaFiltros(t, filtros) {
+    return Object.entries(filtros || {}).every(([id, v]) => escolhasDe(v).some((x) => combina(t, id, x)));
   }
   /** Cor da etiqueta: filtros e grupos usam a mesma da célula. */
   function corDaOpcao(id, v) {
@@ -1832,11 +1866,12 @@ window.criarModulosQuadro = function (ctx) {
     return id === 'farol' ? FAROL[v]?.[2] : c ? cfg.estiloOpcao(c, v).cor : id === 'status' ? ST[v]?.cor : '';
   }
   /** Um bloco por coluna, com as opções e quantas tarefas têm cada uma. */
-  function facetas(campos, filtros) {
+  function facetas(campos, filtros, lista) {
+    const tarefas = lista || dados().tarefas;
     const escolha = ['pessoa', 'status', 'prioridade', 'lista', 'tags', 'semana', 'farol', 'pendencias', 'reprogramacao', 'check', 'quadro'];
     return campos.filter(([id]) => id !== 'arquivos').map(([id, nome]) => {
       const c = coluna(id), marcadas = new Set(escolhasDe(filtros[id])), contagem = new Map();
-      for (const t of dados().tarefas) {
+      for (const t of tarefas) {
         const vs = valoresCampo(t, id);
         for (const v of vs.length ? vs.map((x) => 'valor:' + x) : ['vazio:']) contagem.set(v, (contagem.get(v) || 0) + 1);
       }
@@ -1844,13 +1879,13 @@ window.criarModulosQuadro = function (ctx) {
       let itens;
       if (id === 'prazo') {
         itens = [['prazo:atrasado', 'Atrasado'], ['prazo:hoje', 'Hoje'], ['prazo:semana', 'Próximos 7 dias']]
-          .map(([v, rotulo]) => [v, rotulo, dados().tarefas.filter((t) => combina(t, id, v)).length]);
+          .map(([v, rotulo]) => [v, rotulo, tarefas.filter((t) => combina(t, id, v)).length]);
         if (contagem.has('vazio:')) itens.push(['vazio:', 'Sem prazo', contagem.get('vazio:')]);
         for (const v of marcadas) if (v.startsWith('valor:')) itens.push([v, rotuloCampo(id, v.slice(6)), contagem.get(v) || 0]);
       } else {
         const chaves = new Set([...(eEscolha ? opcoesCampo(id).filter(([v]) => v).map(([v]) => 'valor:' + v) : []), ...contagem.keys(), ...marcadas]);
         // texto e número só viram filtro rápido quando os valores se repetem; para o resto existe a pesquisa
-        if (!eEscolha && !marcadas.size && (chaves.size > 15 || Math.max(0, ...contagem.values()) < 2)) return '';
+        if (!lista && !eEscolha && !marcadas.size && (chaves.size > 15 || Math.max(0, ...contagem.values()) < 2)) return '';
         const cor = (v) => corDaOpcao(id, v);
         itens = [...chaves].map((v) => [v, rotuloCampo(id, v.startsWith('valor:') ? v.slice(6) : ''), contagem.get(v) || 0, cor(v.slice(6))]);
         if (!eEscolha) itens.sort((x, y) => x[1].localeCompare(y[1], 'pt-BR', { numeric: true }));
@@ -1863,9 +1898,8 @@ window.criarModulosQuadro = function (ctx) {
     }).join('') || '<p class="qm-nota">Preencha as colunas para filtrar por elas.</p>';
   }
   const valorAgrupado = (t) => valorCampo(t, aba().agrupar);
-  function gruposDaVisao(tarefas) {
-    const a = aba(),
-      presentes = new Set(tarefas.map(valorAgrupado));
+  function gruposDaVisao(tarefas, a = aba()) {
+    const presentes = new Set(tarefas.map(t => valorCampo(t, a.agrupar)));
     if (a.vazios) for (const [v] of opcoesCampo(a.agrupar)) presentes.add(v);
     // etiquetas seguem a ordem em que foram definidas; datas, a do calendário; o que está em branco fica no fim
     const ordem = new Map(['lista', 'pessoa', 'quadro'].includes(coluna(a.agrupar)?.tipo) ? [] : opcoesCampo(a.agrupar).map(([v], i) => [v, i]));
@@ -1898,9 +1932,8 @@ window.criarModulosQuadro = function (ctx) {
     });
   }
 
-  function ordenar(ts) {
-    const a = aba(),
-      regras = a.ordens || (a.ordenar ? [{ coluna: a.ordenar, desc: a.desc }] : []);
+  function ordenar(ts, a = aba()) {
+    const regras = a.ordens || (a.ordenar ? [{ coluna: a.ordenar, desc: a.desc }] : []);
     const chave = (t, id) => {
       const c = coluna(id);
       if (c?.tipo === 'arquivos')
@@ -2171,6 +2204,7 @@ window.criarModulosQuadro = function (ctx) {
   }
   let arraste = null;
   function listaMovel(tipo) {
+    if (tipo === 'subcoluna') return ctx.colunasSubitens();
     return { coluna: layout().colunas, aba: layout().abas, grupo: dados().grupos, widget: aba().widgets }[
       tipo
     ];
@@ -2215,6 +2249,7 @@ window.criarModulosQuadro = function (ctx) {
       j = lista.findIndex((x) => x.id === el.dataset.chave);
     if (i >= 0 && j >= 0 && i !== j) {
       lista.splice(j, 0, lista.splice(i, 1)[0]);
+      if (origem.tipo === 'subcoluna') aba().subcolunas = lista.map(c => c.id);
       concluir();
     }
   });
@@ -2385,6 +2420,8 @@ window.criarModulosQuadro = function (ctx) {
     corDaOpcao,
     valorCampo,
     cabecalho,
+    alcaLargura,
+    combinaFiltros,
     botaoColuna,
     travada,
     etapas,

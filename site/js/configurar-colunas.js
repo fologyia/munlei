@@ -44,16 +44,17 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     return form;
   }
   function localizar(id, b) {
-    const grupo = b.closest('.qd-grupo')?.dataset.grupo;
+    const grupo = b.closest('.qd-grupo')?.dataset.grupo, ramo = b.closest('[data-ramo]')?.dataset.ramo;
     concluir();
-    const seletor = `[data-mod="coluna"][data-id="${CSS.escape(id)}"]`;
+    const seletor = (ramo ? `[data-ramo="${CSS.escape(ramo)}"] ` : '.qd-grupo > .qd-tabela > thead ') + `[data-mod="coluna"][data-id="${CSS.escape(id)}"]`;
     const alvo = (grupo && raiz.querySelector(`.qd-grupo[data-grupo="${CSS.escape(grupo)}"] ${seletor}`)) || raiz.querySelector(seletor);
     alvo?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     alvo?.focus({ preventScroll: true });
   }
   function configurar(b, c) {
     const tarefa = c.id === 'nome', [min, max] = tarefa ? [160, 900] : [60, 800];
-    const guardada = tarefa ? aba().largura_tarefa : c.largura;
+    const sub = !!b.closest('.qd-subtabela');
+    const guardada = sub ? aba().subvista?.larguras?.[c.id] : tarefa ? aba().largura_tarefa : c.largura;
     const naTela = Math.round(b.closest('th')?.getBoundingClientRect().width || 0);
     const cores = [...new Set([...paleta, ...(hex(c.cor) ? [c.cor.toLowerCase()] : [])])];
     const form = dialogo(b, 'Personalizar coluna', entrada('Nome', 'nome', c.nome, 'text', 'required maxlength="80"') +
@@ -69,9 +70,12 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       'Salvar', f => {
         const nome = f.get('nome').trim();
         if (!nome) return 'Informe um nome.';
-        const obj = tarefa ? aba() : c, k = tarefa ? 'largura_tarefa' : 'largura';
-        obj[tarefa ? 'nome_tarefa' : 'nome'] = nome;
+        const vista = sub ? (aba().subvista ||= {}) : aba();
+        if (tarefa) vista.nome_tarefa = nome; else c.nome = nome;
+        const obj = sub ? (vista.larguras ||= {}) : tarefa ? vista : c;
+        const k = sub ? c.id : tarefa ? 'largura_tarefa' : 'largura';
         if (escolhida) obj[k] = escolhida; else delete obj[k];
+        if (sub && !Object.keys(obj).length) delete vista.larguras;
         if (!tarefa) {
           guardarDescricao(c, f.get('descricao'));
           if (hex(f.get('cor'))) c.cor = f.get('cor'); else delete c.cor;
@@ -87,7 +91,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     form.querySelector('.cfg-largura').onclick = e => {
       const modo = e.target.dataset.largura;
       if (!modo) return;
-      escolhida = modo === 'conteudo' ? larguraIdeal(c.id) : undefined;
+      escolhida = modo === 'conteudo' ? larguraIdeal(c.id, sub) : undefined;
       if (escolhida) regua.value = escolhida;
       mostrar();
     };
@@ -411,19 +415,22 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     atualizar();
   }
   function mover(b, c) {
-    const lista = layout().colunas, opcoes = lista.filter(x => x !== c);
-    const lugares = [['inicio', 'Início do quadro'], ...opcoes.map((x, i) =>
-      [String(i), `Depois de ${x.nome}${visivel(x) ? '' : ' (oculta)'}`]), ['fim', 'Fim do quadro']];
+    const sub = !!b.closest('.qd-subtabela');
+    const lista = sub ? ctx.colunasSubitens() : layout().colunas, opcoes = lista.filter(x => x.id !== c.id);
+    const lugares = [['inicio', sub ? 'Início dos subitens' : 'Início do quadro'], ...opcoes.map((x, i) =>
+      [String(i), `Depois de ${x.nome}${sub || visivel(x) ? '' : ' (oculta)'}`]), ['fim', sub ? 'Fim dos subitens' : 'Fim do quadro']];
     dialogo(b, 'Mover · ' + c.nome, escolha('Posição', 'posicao', lugares, lista.indexOf(c) ? String(lista.indexOf(c) - 1) : 'inicio'),
       'Mover', f => {
         const pos = f.get('posicao');
         if (!pos) return 'Escolha uma posição.';
         lista.splice(lista.indexOf(c), 1);
         lista.splice(pos === 'fim' ? lista.length : pos === 'inicio' ? 0 : Number(pos) + 1, 0, c);
+        if (sub) aba().subcolunas = lista.map(x => x.id);
         localizar(c.id, b);
       });
   }
   function duplicar(b, c) {
+    const sub = !!b.closest('.qd-subtabela');
     const lista = layout().colunas;
     if (lista.length >= 80) return ctx.avisar('O limite é de 80 colunas por quadro.');
     const retrato = unicas.includes(c.tipo) || c.plano || c.id === 'nome';
@@ -441,12 +448,14 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
       delete copia.oculta;
       const valores = [];
       if (retrato || f.has('valores')) for (const t of dados().tarefas) {
+        if (sub && !t.pai) continue;
         const v = retrato ? edicao().textoCelula(c, t) : c.id === 'crono' ? [t.inicio, t.fim].filter(Boolean).join('/')
           : c.id === 'status' ? ctx.etiquetaStatus(t) : vinculada(c) ? t[c.id] : valor(c, t);
         if (v?.length > 4000) return 'Um dos valores excede 4.000 caracteres.';
         if (v) valores.push([t, v]);
       }
-      lista.splice(c.plano ? lista.length : lista.indexOf(c) + 1, 0, copia);
+      if (sub) funcoes.incluirSubcoluna(copia, c.id);
+      lista.splice(sub || c.plano ? lista.length : lista.indexOf(c) + 1, 0, copia);
       for (const [t, v] of valores) (t.campos ||= {})[copia.id] = v;
       localizar(copia.id, b);
       registrarDesfazer({
@@ -454,6 +463,11 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
         desfazer() {
           const atuais = layout().colunas, i = atuais.findIndex(x => x.id === copia.id);
           if (i >= 0) atuais.splice(i, 1);
+          for (const a of layout().abas) {
+            if (a.ocultas) a.ocultas = a.ocultas.filter(id => id !== copia.id);
+            if (a.subcolunas) a.subcolunas = a.subcolunas.filter(id => id !== copia.id);
+            ajustarSubvista(a, copia.id);
+          }
           for (const t of dados().tarefas) if (t.campos) delete t.campos[copia.id];
           return { msg: 'cópia da coluna retirada' };
         },
@@ -473,6 +487,21 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     dialogo(b, 'Excluir “' + c.nome + '”?', `<p>${aviso}</p><p class="cfg-erro">${esc(dependencias(c))}</p>`,
       'Excluir coluna', () => { confirmar(); }, 'cfg-perigo');
   }
+  function ajustarSubvista(a, id, novo) {
+    const v = a.subvista;
+    if (!v) return;
+    for (const k of ['larguras', 'filtros']) if (v[k] && Object.hasOwn(v[k], id)) {
+      const anterior = v[k][id];
+      delete v[k][id];
+      if (novo && k === 'larguras') v[k][novo] = anterior;
+      if (!Object.keys(v[k]).length) delete v[k];
+    }
+    for (const k of ['ordenar', 'agrupar']) if (v[k] === id) {
+      if (novo) v[k] = novo;
+      else delete v[k];
+    }
+    if (!v.ordenar) delete v.desc;
+  }
   function alterarTipo(b, c) {
     const lista = layout().colunas;
     const opcoes = Object.entries(tipos).filter(([id]) => id !== c.tipo && !unicas.includes(id)
@@ -487,8 +516,10 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
         if (manter) {
           nova.id = uid('c');
           nova.nome = c.nome.slice(0, 55) + ' (' + tipos[nova.tipo][0] + ')';
+          if (b.closest('.qd-subtabela')) funcoes.incluirSubcoluna(nova, c.id);
           lista.splice(lista.indexOf(c) + 1, 0, nova);
         } else {
+          if (c.oculta) nova.oculta = true;
           lista.splice(lista.indexOf(c), 1, nova);
           for (const a of layout().abas) {
             if (a.filtros) delete a.filtros[c.id];
@@ -504,6 +535,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
               delete a.limites[c.id];
               if (!Object.keys(a.limites).length) delete a.limites;
             }
+            ajustarSubvista(a, c.id, nova.id);
             if (a.subcolunas) a.subcolunas = a.subcolunas.map(id => id === c.id ? nova.id : id);
             if (a.cartao) a.cartao = a.cartao.map(id => id === c.id ? nova.id : id);
             if (a.ordenar === c.id) a.ordenar = nova.id;
@@ -572,5 +604,5 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
     form.elements.backup.onchange = preparar;
     preparar();
   }
-  return { ordenarPorAlca, estiloOpcao, contraste, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
+  return { ajustarSubvista, ordenarPorAlca, estiloOpcao, contraste, configurar, editarOpcoes, mover, duplicar, excluir, alterarTipo, hex };
 };

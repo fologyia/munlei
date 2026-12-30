@@ -33,9 +33,17 @@ def guardar(quadro, documento, arquivar=None):
             if chave in saem:
                 saem[chave]["sucessoras"][t["id"]] = t.get("tipos_vinculo", {}).get(chave, {})
     if arquivar:
+        grupo = None
+        if arquivar.startswith("grupo:"):
+            gid = next(iter(saem.values()))["tarefa"]["grupo"]
+            pos_grupo, grupo = next((i, g) for i, g in enumerate(quadro.documento["grupos"]) if g["id"] == gid)
         for pos, t in enumerate(quadro.documento["tarefas"]):
             if t["id"] in saem:
-                arquivo.append(saem[t["id"]] | {"arquivo": arquivar, "pos": pos})
+                item = saem[t["id"]] | {"arquivo": arquivar, "pos": pos}
+                if grupo:
+                    item.update(grupo_arquivado=grupo, pos_grupo=pos_grupo)
+                    grupo = None
+                arquivo.append(item)
     else:
         lista.extend(saem.values())
     return arquivo + lista[-MAXIMO:]
@@ -63,8 +71,16 @@ def devolver_vinculos(itens, vinculos, tipos):
 
 def resumo_arquivo(quadro):
     tamanhos = Counter(i["arquivo"] for i in quadro.excluidas if i.get("arquivo"))
-    return [{"id": i["arquivo"], "nome": i["tarefa"]["nome"], "total": tamanhos[i["arquivo"]]}
-            for i in reversed(quadro.excluidas) if i.get("arquivo") == i["tarefa"]["id"]]
+    resumo = []
+    for item in reversed(quadro.excluidas):
+        chave = item.get("arquivo")
+        if not chave:
+            continue
+        if grupo := item.get("grupo_arquivado"):
+            resumo.append({"id": chave, "nome": grupo["nome"], "total": tamanhos[chave], "grupo": True})
+        elif chave == item["tarefa"]["id"]:
+            resumo.append({"id": chave, "nome": item["tarefa"]["nome"], "total": tamanhos[chave]})
+    return resumo
 
 
 def restaurar_arquivo(quadro, chave, membros):
@@ -77,15 +93,23 @@ def restaurar_arquivo(quadro, chave, membros):
     doc = quadro.documento
     tarefas = list(doc["tarefas"])
     grupos = {g["id"] for g in doc["grupos"]}
-    raiz = next(i["tarefa"] for i in itens if i["tarefa"]["id"] == chave)
-    pai = next((t for t in tarefas if t["id"] == raiz.get("pai")), None)
-    grupo = pai["grupo"] if pai else raiz["grupo"] if raiz["grupo"] in grupos else doc["grupos"][0]["id"]
+    if original := itens[0].get("grupo_arquivado"):
+        grupo = original["id"]
+        if grupo in grupos:
+            raise ValidationError("Já existe um grupo com esse identificador no quadro.")
+        lista = list(doc["grupos"])
+        lista.insert(itens[0]["pos_grupo"], original)
+        doc = doc | {"grupos": lista}
+    else:
+        raiz = next(i["tarefa"] for i in itens if i["tarefa"]["id"] == chave)
+        pai = next((t for t in tarefas if t["id"] == raiz.get("pai")), None)
+        grupo = pai["grupo"] if pai else raiz["grupo"] if raiz["grupo"] in grupos else doc["grupos"][0]["id"]
     opcoes = {c["id"]: set(STATUS if c["tipo"] == "status" else ORDEM_PRIORIDADES) | set(c.get("extras", ()))
               for c in (doc.get("layout") or {}).get("colunas", ()) if c["tipo"] in ("status", "prioridade")}
     for item in itens:
         t = deepcopy(item["tarefa"])
         t["grupo"] = grupo
-        if t["id"] == chave and not pai:
+        if not original and t["id"] == chave and not pai:
             t.pop("pai", None)
         pessoas = [p for p in t.get("pessoas", [t["pessoa"]]) if p in membros]
         t["pessoa"] = pessoas[0] if pessoas else ""

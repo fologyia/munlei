@@ -145,6 +145,27 @@ class OperacoesApiTestes(TestCase):
         self.quadro.refresh_from_db()
         self.assertTrue(all(not t["pessoa"] for t in self.quadro.documento["tarefas"]))
 
+    def test_arquivar_grupo_restaura_tarefas_posicao_cor_e_vinculos(self):
+        doc = self.quadro.documento
+        doc["grupos"].append({"id": "g2", "nome": "Entrega", "cor": "verde"})
+        doc["tarefas"] = [tarefa("t1"), tarefa("s", pai="t1"), tarefa("t3", grupo="g2", predecessoras=["s"]), tarefa("t2")]
+        self.quadro.save(update_fields=["documento"])
+        op = {"tipo": "arquivar_grupo", "tarefa": "g1", "revisao": self.quadro.revisao}
+        self.assertEqual(self.enviar(self.outro, [op]).status_code, 403)
+        self.assertEqual(self.enviar(self.client, [op | {"revisao": 0}]).status_code, 409)
+        r = self.enviar(self.client, [op])
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertEqual(r.json()["documento"]["grupos"], doc["grupos"][1:])
+        self.assertEqual(r.json()["documento"]["tarefas"], [tarefa("t3", grupo="g2")])
+        item, = r.json()["arquivadas"]
+        self.assertTrue(item["grupo"])
+        self.assertEqual(item["total"], 3)
+        voltar = {"tipo": "restaurar_arquivo", "tarefa": item["id"], "revisao": r.json()["revisao"]}
+        r = self.enviar(self.client, [voltar])
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertNotIn("arquivadas", r.json())
+        self.assertEqual(r.json()["documento"], doc)
+
     def test_arquivo_duravel_restaura_bloco_e_vinculos_com_limite_e_permissoes(self):
         doc = self.quadro.documento
         doc["tarefas"] = [tarefa("t1"), tarefa("filho", pai="t1"), tarefa("t2", predecessoras=["filho"])]
