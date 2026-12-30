@@ -323,7 +323,7 @@
     return;
   }
   // rascunhos: texto digitado em "+ Adicionar tarefa" (por grupo), que sobrevive às re-renderizações
-  const ui = { visao: dados.visao, busca: '', pessoa: '', status: '', rascunhos: Object.create(null), expandidos: new Set(), recolhidosVisao: new Set(), selecionados: new Set(), novos: new Set(), presenca: [] };
+  const ui = { visao: dados.visao, busca: '', pessoa: '', status: '', rascunhos: Object.create(null), expandidos: new Set(), recolhidosFiltro: new Set(), recolhidosVisao: new Set(), selecionados: new Set(), novos: new Set(), presenca: [] };
   // seleção em lote e redimensionamento de colunas
   let barraLote = null;
   let barraHtml = '';
@@ -357,7 +357,7 @@
   let filtroDosNovos = '';
   function conferirNovos() {
     const a = modulos.aba(), filtro = JSON.stringify([ui.visao, ui.busca, ui.escopoBusca, ui.pessoa, ui.status, a.filtros || {}, a.agrupar || '', modulos.regras.atual()]);
-    if (filtro !== filtroDosNovos) { ui.novos.clear(); filtroDosNovos = filtro; }
+    if (filtro !== filtroDosNovos) { ui.novos.clear(); ui.recolhidosFiltro.clear(); filtroDosNovos = filtro; }
   }
   function passaSimples(t) {
     if (ui.pessoa === '-' && t.pessoa) return false;
@@ -504,7 +504,7 @@
     raiz, dados: () => dados, plano, abrirItem: id => painelItem.abrir(id, painelItem.CAMPOS), ui, uid, esc, ico, ST, pessoa, tarefa, responsaveis, passa, passaSimples, hoje, arquivos, podePlanejar, demoAtual, compartilhado, colunasPlano,
     abrirPop, fecharPop, render, salvar, anunciar, avisar, registrarDesfazer, criarNoGrupo, trocarVisao, btnArquivos,
     agendarRender, htmlAvatar, curta, intervalo, normalizar, mudarDatas, datasDosSubitens, moverTarefa,
-    edicao: () => edicao, etiquetaStatus, aplicarStatus,
+    edicao: () => edicao, padraoSubitens: () => padraoSubitens(), etiquetaStatus, aplicarStatus,
     corDoGrupo: (t) => corGrupo(grupo(t.grupo)).cor,
     corDeGrupo: (g) => g?.tom || corGrupo(g).cor,
     mostrarLinha: (id) => linhaDe(id)?.scrollIntoView({ block: 'center' }), abrirArquivos: id => painelItem.abrir(id, 1), exportar: () => exportador.abrir(), submenu: (...a) => submenu(...a), larguraIdeal: (id) => larguraIdeal(id),
@@ -512,7 +512,15 @@
   // O fim da tabela pode ficar dezenas de colunas à direita em uma carteira de OS.
   $('.qd-ferramentas [data-mod="agrupar"]')?.insertAdjacentHTML('afterend',
     `<button type="button" class="qd-btn qd-btn--sutil cc-abrir" data-mod="colunas" data-k="central-colunas" aria-haspopup="dialog" title="Central de colunas">${ico('mais')}Coluna</button>`);
-  const ordemColunas = () => [...modulos.layout().colunas, ...colunasPlano()].filter(modulos.visivel);
+  const padraoSubitens = () => {
+    const ids = new Set(colunasDoPainel().map(c => c.id));
+    return ['pessoa', 'status', ids.has('prazo') ? 'prazo' : 'crono'].filter(id => ids.has(id));
+  };
+  const ordemColunas = t => t?.pai ? colunasSubitens() : colunasDoPainel().filter(modulos.visivel);
+  function colunasSubitens() {
+    const porId = new Map(colunasDoPainel().map(c => [c.id, c]));
+    return (modulos.aba().subcolunas ?? padraoSubitens()).map(id => porId.get(id)).filter(Boolean);
+  }
   const cabecalhoColuna = modulos.cabecalho;
   const htmlCelula = (c, t) => {
     const html = Object.hasOwn(COLUNAS, c.id) ? COLUNAS[c.id].celula(t) : modulos.celula(c, t);
@@ -587,29 +595,64 @@
   });
   /** Aparece no filtro quem passa ou tem alguém abaixo que passa. */
   const passaRamo = (t, subitens) => passa(t) || (subitens.get(t.id) || []).some((f) => passaRamo(f, subitens));
+  // Uma linha fora da tela pode estar sem os controles por causa da renderização parcial.
+  const abertosNaTabela = new Set();
+  function tabelaSubitens(t, cols, largura) {
+    const id = t.id, nome = esc(t.nome);
+    return `<tr class="qd-ramo" data-ramo="${id}"><td colspan="${largura}">
+      <table class="qd-tabela qd-subtabela" aria-label="Subitens de ${nome}">
+        <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa">${cols.map(colunaDados).join('')}<col class="qd-col-fim"></colgroup>
+        <thead><tr class="qd-sublegenda">
+          <td class="qd-c-alca"><button type="button" class="qd-ibtn" data-acao="subitens" data-id="${id}" title="Recolher subitens" aria-label="Recolher subitens de ${nome}">${ico('seta')}</button></td>
+          <th scope="col" class="qd-c-tarefa">Subitem${podePlanejar ? `<button type="button" class="qd-ibtn" data-acao="subcolunas" data-k="subcolunas:${id}" aria-haspopup="dialog" title="Configurar colunas dos subitens" aria-label="Configurar colunas dos subitens">${ico('pontos')}</button>` : ''}</th>
+          ${cols.map(c => `<th scope="col" class="qd-cab-col" data-subcampo="${esc(c.id)}">${modulos.botaoColuna(c, `sub-${id}`)}</th>`).join('')}
+          <th class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn" data-mod="colunas" data-subcolunas="${id}" data-k="submais:${id}" aria-label="Adicionar coluna aos subitens" title="Adicionar coluna aos subitens">${ico('mais')}</button>` : ''}</th>
+        </tr></thead>
+        <tbody></tbody>
+      </table>
+    </td></tr>`;
+  }
   function linhasDaTarefa(t, subitens, colunas, temFiltro, nivel = 0) {
     const itens = subitens.get(t.id) || [];
-    const linhas = [[`tarefa:${t.id}`, (cheia) => htmlLinha(t, colunas, itens.length, nivel, cheia), t.id]];
-    if (nivel >= MAX_NIVEIS - 1) return linhas;
-    // aberta pela seta, a tarefa mostra todos os subitens; fechada, só os que o filtro procura
-    const aberta = ui.expandidos.has(t.id), visiveis = temFiltro && !aberta ? itens.filter((f) => passaRamo(f, subitens)) : [...itens];
-    if (!aberta && !(temFiltro && visiveis.length)) return linhas;
-    if (!nivel) linhas.push([`legenda:${t.id}`, '<tr class="qd-sublegenda"><td class="qd-c-alca"></td><th scope="col" class="qd-c-tarefa">Subitem</th>' +
-      colunas.map(c => `<td>${esc(c.nome)}</td>`).join('') + '<td></td></tr>']);
-    for (const item of modulos.ordenar(visiveis)) linhas.push(...linhasDaTarefa(item, subitens, colunas, temFiltro, nivel + 1));
+    const manual = ui.expandidos.has(t.id);
+    const visiveis = temFiltro && !manual ? itens.filter(f => passaRamo(f, subitens)) : itens;
+    // A busca revela o ramo até a pessoa recolhê-lo. Uma nova busca volta a revelar resultados.
+    const aberta = nivel < MAX_NIVEIS - 1 && (manual ||
+      (temFiltro && visiveis.length > 0 && !ui.recolhidosFiltro.has(t.id)));
+    const linhas = [[`tarefa:${t.id}`, cheia => htmlLinha(t, colunas, itens.length, nivel, cheia, aberta), t.id]];
+    if (!aberta) return linhas;
+    abertosNaTabela.add(t.id);
+    const cols = nivel ? colunas : colunasSubitens();
+    const filhas = modulos.ordenar([...visiveis]).flatMap(item => linhasDaTarefa(item, subitens, cols, temFiltro, nivel + 1));
     if (podePlanejar) {
-      linhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd" style="--nivel:${nivel + 1}"><td></td><td colspan="${colunas.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem de ${esc(t.nome)}" placeholder="${nivel ? `Adicionar em ${esc(t.nome)}` : 'Adicionar subitem'}"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button>${modulos.podeEtapas(t) ? `<button type="button" class="qd-subadd__molde" data-acao="usar-molde" data-id="${t.id}" data-k="molde:${t.id}" aria-label="Usar um molde em ${esc(t.nome)}">Usar um molde</button>` : ''}</form></td></tr>`]);
+      filhas.push([`adicionar:${t.id}`, `<tr class="qd-subadd" style="--nivel:${nivel + 1}"><td class="qd-c-alca"></td><td colspan="${cols.length + 2}"><form data-subform="${t.id}"><input name="nome" maxlength="${MAX_NOME}" required aria-label="Nome do subitem de ${esc(t.nome)}" placeholder="${nivel ? `Adicionar em ${esc(t.nome)}` : 'Adicionar subitem'}"><button type="submit" aria-label="Criar subitem">${ico('mais')}</button>${modulos.podeEtapas(t) ? `<button type="button" class="qd-subadd__molde" data-acao="usar-molde" data-id="${t.id}" data-k="molde:${t.id}" aria-label="Usar um molde em ${esc(t.nome)}">Usar um molde</button>` : ''}</form></td></tr>`]);
     }
+    // Só o primeiro nível abre uma subtabela. Os demais mantêm o recuo e as mesmas colunas.
+    if (nivel) linhas.push(...filhas);
+    else linhas.push([`ramo:${t.id}`, tabelaSubitens(t, cols, colunas.length + 3), null, filhas]);
     return linhas;
   }
   function abrirSubitens(id, criar = false) {
-    if (criar || !ui.expandidos.has(id)) ui.expandidos.add(id);
-    else ui.expandidos.delete(id);
+    if (criar || !abertosNaTabela.has(id)) {
+      ui.recolhidosFiltro.delete(id);
+      ui.expandidos.add(id);
+    } else {
+      ui.expandidos.delete(id);
+      if (filtrando()) ui.recolhidosFiltro.add(id);
+    }
     arraste.deslizar(linhasAVista(), () => render({foco:`sub:${id}`}));
     const linha = ui.expandidos.has(id) && linhaDe(id);
     if (linha) arraste.surgir(blocoDaLinha(linha).slice(1));
     if (criar) $(`[data-subform="${CSS.escape(id)}"] input`)?.focus();
   }
+  painelTabela.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || pop || e.isComposing) return;
+    const form = e.target.closest('[data-subform]');
+    if (!form) return;
+    e.preventDefault();
+    e.stopPropagation();
+    abrirSubitens(form.dataset.subform);
+  });
   raiz.addEventListener('submit', e => {
     const form = e.target.closest('[data-subform]');
     if (!form) return;
@@ -625,6 +668,7 @@
     if (!pai || !nome || !podeSubitem(pai)) return false;
     const novo = novaTarefaBase(grupo(pai.grupo), {pai:pai.id, nome, pessoa:''});
     dados.tarefas.push(novo);
+    ui.expandidos.add(pai.id);
     ui.novos.add(novo.id);
     salvar();
     render();
@@ -640,7 +684,7 @@
   }
 
   /** Sem `cheia`, a linha sai só com a seleção e o nome: ver desenharVisiveis. */
-  function htmlLinha(t, colunas, totalFilhos, nivel, cheia) {
+  function htmlLinha(t, colunas, totalFilhos, nivel, cheia, aberta = false) {
     const nome = esc(t.nome), cores = modulos.regras.cores(t);
     const estilo = [nivel && `--nivel:${nivel}`, cores?.linha && `--realce:${cores.linha}`].filter(Boolean).join(';');
     const pintada = (id) => (cores?.celulas[id] ? ` data-realce-cel style="--realce-cel:${cores.celulas[id]}"` : '');
@@ -649,7 +693,7 @@
     if (!cheia) return `${abre}<td class="qd-c-alca"><div class="qd-alca-cel">${caixa}</div></td><th scope="row" class="qd-c-tarefa"${pintada('nome')}><button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}">${nome}</button></th><td class="qd-c-espera" colspan="${colunas.length + 1}"></td></tr>`;
     return `${abre}
       <td class="qd-c-alca"><div class="qd-alca-cel"><button type="button" class="qd-ibtn qd-alca" data-acao="menu-tarefa" data-id="${t.id}" data-k="alca:${t.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções de ${nome}" aria-describedby="qd-dica-alca" title="Arraste para mover · clique para opções">${ico('alca')}</button>${caixa}</div></td>
-      <th scope="row" class="qd-c-tarefa"${pintada('nome')}><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${ui.expandidos.has(t.id)}" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
+      <th scope="row" class="qd-c-tarefa"${pintada('nome')}><div class="qd-nome-linha">${nivel < MAX_NIVEIS - 1 && (podePlanejar || totalFilhos) ? `<button class="qd-ibtn qd-sub-toggle" data-acao="subitens" data-id="${t.id}" data-k="sub:${t.id}" aria-expanded="${aberta}" title="${aberta ? 'Recolher' : 'Expandir'} subitens" aria-label="Subitens de ${nome}">${ico('seta')}${totalFilhos || ''}</button>` : ''}<button type="button" class="qd-nome" data-acao="editar-nome" data-id="${t.id}" data-k="nome:${t.id}" aria-label="Abrir tarefa ${nome}"><span class="qd-nome__txt" data-txt>${nome}</span><span class="qd-nome__abrir" aria-hidden="true">${ico('expandir')}Abrir</span></button>${htmlConversa(t)}</div></th>
       ${colunas.map((c) => `<td class="qd-c-${c.tipo}"${pintada(c.id)}>${htmlCelula(c, t)}</td>`).join('')}
       <td class="qd-c-fim">${podePlanejar ? `<button type="button" class="qd-ibtn qd-excluir" data-acao="excluir" data-id="${t.id}" data-k="excluir:${t.id}" aria-label="Excluir ${nome}" title="Excluir tarefa">${ico('lixeira')}</button>` : ''}</td>
     </tr>`;
@@ -688,6 +732,7 @@
     </tr>`;
   }
 
+  const colunaDados = c => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${c.largura ? ` style="width:${c.largura}px"` : ''}>`;
   function htmlGrupo(g, lista, todas, cols, virtual) {
     const nome = esc(g.nome);
     const idT = `qd-gt-${g.id}`;
@@ -704,7 +749,7 @@
               <button type="button" class="qd-ibtn qd-grupo__menu" data-acao="menu-grupo" data-id="${g.id}" data-k="gmenu:${g.id}" aria-haspopup="menu" aria-expanded="false" aria-label="Opções do grupo ${nome}">${ico('pontos')}</button>
       </div>
       <table class="qd-tabela" style="--qd-cols:${cols.length}" aria-labelledby="${idT}" ${g.recolhido ? 'hidden' : ''}>
-        <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa" data-col="tarefa"${modulos.aba().largura_tarefa ? ` style="width:${modulos.aba().largura_tarefa}px"` : ''}>${cols.map((c) => `<col class="qd-col-dado qd-col-${c.tipo}" data-col="${esc(c.id)}"${c.largura ? ` style="width:${c.largura}px"` : ''}>`).join('')}<col class="qd-col-fim"></colgroup>
+        <colgroup><col class="qd-col-alca"><col class="qd-col-tarefa" data-col="tarefa"${modulos.aba().largura_tarefa ? ` style="width:${modulos.aba().largura_tarefa}px"` : ''}>${cols.map(colunaDados).join('')}<col class="qd-col-fim"></colgroup>
         <thead><tr>
             <td class="qd-c-alca"><div class="qd-alca-cel"><input type="checkbox" class="qd-sel" data-sel-grupo="${g.id}" data-k="selg:${g.id}" aria-label="Selecionar as tarefas de ${nome}"></div></td><th scope="col" class="qd-c-tarefa">${modulos.tituloTarefa(g.id)}<span class="qd-redim" data-redim="tarefa" title="Arraste para mudar a largura. Dois cliques ajustam ao conteúdo." aria-hidden="true"></span></th>
             ${cols.map((c) => cabecalhoColuna(c, g.id)).join('')}
@@ -824,7 +869,7 @@
     const contexto = document.createRange();
     contexto.selectNodeContents(tbody);
     let cursor = tbody.firstElementChild;
-    for (const [chave, montar, id] of linhas) {
+    for (const [chave, montar, id, filhas] of linhas) {
       const cheia = !id || dados.tarefas.length <= POUCAS || cheias.has(id), html = id ? montar(cheia) : montar;
       let item = anteriores.get(chave);
       if (item?.html !== html) {
@@ -839,6 +884,7 @@
         linhasNaTela.set(id, item);
         if (cheia) cheias.add(id);
       }
+      if (filhas) atualizarLinhas(item.no.querySelector('tbody'), item.filhas ||= new Map(), filhas);
       if (item.no !== cursor) tbody.insertBefore(item.no, cursor);
       cursor = item.no.nextElementSibling;
     }
@@ -847,6 +893,7 @@
   function atualizarTabela() {
     modulos.recalcularArvore();
     linhasNaTela.clear();
+    abertosNaTabela.clear();
     const agrupar = modulos.aba().agrupar;
     const temFiltro = filtrando();
     const colunas = ordemColunas();
@@ -979,18 +1026,23 @@
       (c.id === 'status' && agrupamento.id !== 'status') ||
       ['@grupo', 'pessoa', 'prazo', 'cargo', 'dias', 'arquivos', '@notas', '@sub'].includes(c.id)).map(c => c.id);
   }
-  function personalizarCartoes(b) {
-    const aba = modulos.aba(), campos = camposCartao(), padrao = padraoCartao(campos);
-    const ativos = new Set(aba.cartao || padrao);
-    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: 'Personalizar cartões', focar: 'input[type=search]',
+  /** Seletor compartilhado entre os cartões e a subtabela. */
+  function personalizarCampos(b, subitens = false) {
+    const aba = modulos.aba(), campos = subitens ? colunasDoPainel() : camposCartao();
+    const padrao = subitens ? padraoSubitens() : padraoCartao(campos);
+    const atuais = subitens ? aba.subcolunas : aba.cartao;
+    const ativos = new Set(atuais ?? padrao);
+    const titulo = subitens ? 'Colunas dos subitens' : 'Personalizar cartões';
+    const el = abrirPop(b, { tipo: 'dialog', classe: 'kb-config', rotulo: titulo, focar: 'input[type=search]',
       html: `<form>
-        <strong>Personalizar cartões</strong>
-        <p>O nome da tarefa sempre aparece. As escolhas valem para todos nesta aba.</p>
+        <strong>${titulo}</strong>
+        <p>${subitens ? 'Escolha o que aparece nos subitens desta aba. Ocultar uma coluna mantém os dados.' : 'O nome da tarefa sempre aparece. As escolhas valem para todos nesta aba.'}</p>
         <input class="qd-input" type="search" aria-label="Pesquisar campos" placeholder="Pesquisar campos">
         <div class="kb-acoes"><button type="button" data-todos>Selecionar todos</button><button type="button" data-padrao>Restaurar padrão</button></div>
         <div class="kb-campos">${campos.map(c => `<label><input type="checkbox" name="campo" value="${esc(c.id)}" ${ativos.has(c.id) ? 'checked' : ''}>${esc(c.nome)}</label>`).join('')}
           <p hidden>Nenhum campo encontrado.</p></div>
-        <label class="kb-vazios"><input type="checkbox" name="vazios" ${aba.vazios !== false ? 'checked' : ''}>Mostrar colunas vazias</label>
+        ${subitens ? '<button type="button" class="qd-link" data-igual>Usar as colunas do item principal</button>' :
+          `<label class="kb-vazios"><input type="checkbox" name="vazios" ${aba.vazios !== false ? 'checked' : ''}>Mostrar colunas vazias</label>`}
         <footer><button type="button" class="qd-btn qd-btn--sutil" data-cancelar>Cancelar</button>
         <button class="qd-btn qd-btn--primario" type="submit">Salvar</button></footer></form>` });
     const form = el.querySelector('form'), busca = form.querySelector('[type=search]');
@@ -1012,16 +1064,29 @@
       lista.forEach(x => { x.checked = marcar; });
       atualizar();
     };
-    form.querySelector('[data-padrao]').onclick = () => {
-      caixas.forEach(x => { x.checked = padrao.includes(x.value); });
-      form.elements.vazios.checked = true;
+    let ordem = [...ativos];
+    function marcar(ids) {
+      ordem = ids;
+      caixas.forEach(x => { x.checked = ids.includes(x.value); });
+      if (!subitens) form.elements.vazios.checked = true;
       busca.value = '';
       busca.oninput();
-    };
+    }
+    form.querySelector('[data-padrao]').onclick = () => marcar(padrao);
+    if (subitens) form.querySelector('[data-igual]').onclick = () => marcar(ordemColunas().map(c => c.id));
     form.querySelector('[data-cancelar]').onclick = () => fecharPop(true);
     form.onsubmit = e => {
       e.preventDefault();
-      aba.cartao = new FormData(form).getAll('campo');
+      const ids = new FormData(form).getAll('campo');
+      if (subitens) {
+        aba.subcolunas = [...new Set([...ordem, ...ids])].filter(id => ids.includes(id));
+        fecharPop(false);
+        salvar();
+        render({ foco: b.dataset.k });
+        anunciar('Colunas dos subitens atualizadas.');
+        return;
+      }
+      aba.cartao = ids;
       if (form.elements.vazios.checked) delete aba.vazios;
       else aba.vazios = false;
       fecharPop(false);
@@ -1149,7 +1214,7 @@
       if (op === 'nova') novaNaColuna(s.id);
       if (op === 'limite') editarLimite(b, c, s);
       if (op === 'opcoes') modulos.editarEtiquetas(b, c);
-      if (op === 'campos') personalizarCartoes(b);
+      if (op === 'campos') personalizarCampos(b);
     } });
   }
 
@@ -1235,7 +1300,7 @@
       if (op === 'abrir') painelItem.abrir(id, painelItem.CAMPOS);
       if (op === 'mover') menuMoverCartao(b, id);
       if (op === 'duplicar') duplicarEmLote([t], true);
-      if (op === 'campos') personalizarCartoes(b);
+      if (op === 'campos') personalizarCampos(b);
       if (op === 'repetir') acoesTarefa.repetir(b, id);
       if (op === 'transferir') acoesTarefa.transferir(b, [id]);
       if (op === 'arquivar' || op === 'excluir') confirmarSaida(b, t, op === 'arquivar');
@@ -2847,6 +2912,7 @@
     if (e.detail > 1 && SEM_REPETIR.has(acao)) return;
     switch (acao) {
       case 'subitens': abrirSubitens(id); break;
+      case 'subcolunas': personalizarCampos(b, true); break;
       case 'arquivos': modulos.menuArquivos(b, tarefa(id)); break;
       case 'editar-titulo': editarTitulo(b); break;
       case 'editar-nome':
@@ -2865,7 +2931,7 @@
       case 'menu-card': menuCartao(b, id); break;
       case 'kb-arquivo': abrirArquivo(b); break;
       case 'kb-grupo': escolherAgrupamento(b); break;
-      case 'kb-campos': personalizarCartoes(b); break;
+      case 'kb-campos': personalizarCampos(b); break;
       case 'pessoa': abrirPessoa(b, id); break;
       case 'crono': abrirCrono(b, id); break;
       case 'prazo': abrirPrazo(b, id); break;
@@ -3050,8 +3116,8 @@
   function blocoDaLinha(tr) {
     const bloco = [tr], id = tr.dataset.id;
     for (let n = tr.nextElementSibling; n; n = n.nextElementSibling) {
-      const dono = n.dataset.id || n.querySelector('[data-subform]')?.dataset.subform;
-      if (n === linhaVaga || n.classList.contains('qd-sublegenda') || (dono && descende(dono, id))) bloco.push(n);
+      const dono = n.dataset.id || n.dataset.ramo || n.querySelector('[data-subform]')?.dataset.subform;
+      if (n === linhaVaga || (dono && descende(dono, id))) bloco.push(n);
       else break;
     }
     if (bloco[bloco.length - 1] === linhaVaga) bloco.pop();
@@ -3089,7 +3155,7 @@
     copia.scrollLeft = esq - r.left;
     requestAnimationFrame(() => {
       if (arrastando !== a) return;
-      linhaVaga.lastElementChild.colSpan = tr.closest('table').querySelectorAll('col').length - 1;
+      linhaVaga.lastElementChild.colSpan = tr.closest('table').querySelectorAll(':scope > colgroup > col').length - 1;
       linhaVaga.style.height = `${r.height}px`;
       arraste.deslizar(linhasAVista().filter((el) => !a.linhas.includes(el)), () => {
         tr.before(linhaVaga);
@@ -3607,7 +3673,13 @@
       const coluna = [...cel.parentElement.children].indexOf(cel);
       const i = linhas.indexOf(cel.parentElement) + (e.key === 'ArrowUp' ? -1 : 1);
       desenharLinha(linhas[i]?.dataset.id);
-      alvo = focavelDa(linhas[i]?.children[coluna]);
+      const destino = linhas[i];
+      let indice = coluna;
+      if (destino && coluna > 1 && destino.closest('table') !== cel.closest('table')) {
+        const campo = ordemColunas(tarefa(cel.parentElement.dataset.id))[coluna - 2];
+        indice = campo ? ordemColunas(tarefa(destino.dataset.id)).findIndex(c => c.id === campo.id) + 2 : destino.children.length - 1;
+      }
+      alvo = focavelDa(destino?.children[indice]);
     }
     if (!alvo) return;
     e.preventDefault();

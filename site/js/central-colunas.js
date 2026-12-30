@@ -80,9 +80,10 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
     ({ tipo, nome, dica, opcoes, op: 'sugestao:' + i }))]);
   if (modelos.length) grupos.unshift(['Salvas', modelos.map((m, i) =>
     ({ ...m, op: 'modelo:' + i, dica: 'Modelo salvo neste navegador.' }))]);
+  const subitens = !!botao.dataset.subcolunas;
   const ocultas = colunas.filter((c) => !visivel(c));
-  if (ocultas.length) grupos.push(['Ocultas', ocultas.map((c) =>
-    ({ ...c, op: 'mostrar:' + c.id, dica: 'Voltar a exibir nesta tabela.' }))]);
+  if (ocultas.length) grupos.push([subitens ? 'Do quadro' : 'Ocultas', ocultas.map((c) =>
+    ({ ...c, op: 'mostrar:' + c.id, dica: subitens ? 'Exibir esta coluna nos subitens.' : 'Voltar a exibir nesta tabela.' }))]);
   const cartao = (item) => {
     const { tipo, nome, dica, op } = item;
     const [rotulo, simbolo, cor] = tipos[tipo];
@@ -98,7 +99,7 @@ window.centralColunas = function (ctx, botao, tipos, unicas, colunas, visivel, m
   };
   const el = abrirPop(botao, {
     tipo: 'dialog', rotulo: 'Adicionar coluna', classe: 'qm-catalogo', focar: 'input',
-    html: `<header><div><h2>Central de colunas</h2><button type="button" class="qd-ibtn" data-op="fechar" aria-label="Fechar">${ico('fechar')}</button></div>
+    html: `<header><div><h2>${subitens ? 'Adicionar coluna aos subitens' : 'Central de colunas'}</h2><button type="button" class="qd-ibtn" data-op="fechar" aria-label="Fechar">${ico('fechar')}</button></div>
       <input class="qm-pesquisa" type="search" aria-label="Pesquisar coluna" placeholder="Buscar coluna por nome ou função" autocomplete="off">
       <nav aria-label="Categorias de colunas">${['Todas', ...grupos.map(([nome]) => nome)].map((nome, i) =>
         `<button type="button" data-op="grupo:${i}" aria-pressed="${i === 0}">${esc(nome)}</button>`).join('')}</nav></header>

@@ -458,20 +458,36 @@ window.criarModulosQuadro = function (ctx) {
   function adicionarColuna(b, depois) {
     const lista = layout().colunas;
     const larguras = { cronometro: 150, avaliacao: 140, telefone: 180, email: 220, local: 230, botao: 150, fuso: 190, itens: 230, reflexo: 180, longo: 240, tags: 192, semana: 185, progresso: 176, espelho: 190, criacao: 220, atualizacao: 220, identificador: 180 };
-    const grupo = b.closest('.qd-grupo');
+    const grupo = b.closest('.qd-grupo'), ramo = b.dataset.subcolunas;
+    const sub = ramo ? new Set(aba().subcolunas ?? ctx.padraoSubitens()) : null;
+    const aparece = sub ? c => sub.has(c.id) : visivel;
+    function incluirNosSubitens(c, nova = false) {
+      if (!sub) return;
+      sub.add(c.id);
+      aba().subcolunas = [...sub];
+      if (nova) {
+        // A coluna existe no quadro e pode ser exibida na tabela principal por “Ocultar”.
+        c.oculta = true;
+        for (const a of layout().abas) if (a.tipo === 'tabela' && a.ocultas) a.ocultas.push(c.id);
+      }
+    }
     const mostrar = (id) => {
-      const seletor = `[data-mod="coluna"][data-id="${CSS.escape(id)}"]`;
+      const seletor = (ramo ? `[data-ramo="${CSS.escape(ramo)}"] ` : '.qd-grupo > .qd-tabela > thead ') +
+        `[data-mod="coluna"][data-id="${CSS.escape(id)}"]`;
       const alvo = (grupo?.isConnected && grupo.querySelector(seletor)) || raiz.querySelector(seletor);
       alvo?.scrollIntoView({ block: 'nearest', inline: 'center' });
       alvo?.focus({ preventScroll: true });
       return alvo;
     };
-    window.centralColunas(ctx, b, tipos, UNICAS, lista, visivel, modelosColuna(), (op, modelo) => {
+    window.centralColunas(ctx, b, tipos, UNICAS, lista, aparece, modelosColuna(), (op, modelo) => {
       if (op.startsWith('mostrar:')) {
         const id = op.slice(8), c = coluna(id);
         if (!c) return 'Esta coluna foi removida.';
-        if (visivel(c)) fecharPop(false);
-        else {
+        if (aparece(c)) fecharPop(false);
+        else if (sub) {
+          incluirNosSubitens(c);
+          concluir();
+        } else {
           if (aba().ocultas) aba().ocultas = aba().ocultas.filter((k) => k !== id);
           else delete c.oculta;
           concluir();
@@ -498,9 +514,11 @@ window.criarModulosQuadro = function (ctx) {
       if (larguras[tipo]) nova.largura = larguras[tipo];
       if (conectar) {
         const conexao = catalogo('quadro', tipos.quadro[0], uid('c'));
+        incluirNosSubitens(conexao, true);
         inserir(lista, conexao, depois);
         depois = conexao;
       }
+      incluirNosSubitens(nova, true);
       inserir(lista, nova, depois);
       concluir();
       const gatilho = mostrar(nova.id);
@@ -575,7 +593,27 @@ window.criarModulosQuadro = function (ctx) {
   });
   const editarEtiquetas = cfg.editarOpcoes, editarOpcoes = cfg.editarOpcoes;
   const principal = () => ({ id: 'nome', nome: aba().nome_tarefa || 'Tarefa', tipo: 'texto' });
+  function menuSubcoluna(b, c) {
+    const ids = aba().subcolunas ?? ctx.padraoSubitens(), i = ids.indexOf(c.id);
+    const itens = [`<div class="cfg-titulo"><strong>${esc(c.nome)}</strong><small>Subitens</small></div>`];
+    if (i > 0) itens.push(op('antes', 'Mover para a esquerda', 'alca'));
+    if (i < ids.length - 1) itens.push(op('depois', 'Mover para a direita', 'alca'));
+    itens.push(op('ocultar', 'Ocultar nos subitens', 'ocultar'));
+    if (!c.plano && ctx.podePlanejar) {
+      itens.push('<hr role="separator"><p class="qm-nota">Alterações abaixo valem para a coluna em todo o quadro.</p>',
+        op('nome', 'Renomear coluna', 'lapis'), op('config', 'Configurar coluna', 'ajustes'));
+    }
+    menu(b, c.nome, itens, acao => {
+      if (acao === 'nome') return renomear(b, c);
+      if (acao === 'config') return cfg.configurar(b, c);
+      const ordem = ids.filter(id => id !== c.id);
+      if (acao !== 'ocultar') ordem.splice(i + (acao === 'antes' ? -1 : 1), 0, c.id);
+      aba().subcolunas = ordem;
+      concluir(acao === 'ocultar' ? null : b.dataset.k);
+    });
+  }
   function menuColuna(b, c) {
+    if (b.closest('.qd-subtabela')) return menuSubcoluna(b, c);
     const tarefaFixa = c.id === 'nome', livre = !tarefaFixa && !c.plano;
     const separador = '<hr role="separator">';
     const podeFiltrar = ['tabela', 'kanban'].includes(aba().tipo), naTabela = aba().tipo === 'tabela';
@@ -683,6 +721,7 @@ window.criarModulosQuadro = function (ctx) {
           }
           if (a.ordens) a.ordens = a.ordens.filter((r) => r.coluna !== c.id);
           if (a.filtros) delete a.filtros[c.id];
+          if (a.subcolunas) a.subcolunas = a.subcolunas.filter(id => id !== c.id);
           if (a.ocultas) a.ocultas = a.ocultas.filter((id) => id !== c.id);
         }
         const valores = dados()
@@ -704,7 +743,7 @@ window.criarModulosQuadro = function (ctx) {
             });
             for (const era of abasAntes) {
               const a = layout().abas.find((x) => x.id === era.id);
-              for (const k of ['ordem_cartoes', 'limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets', 'avancado', 'realce']) if (a && k in era) a[k] = era[k];
+              for (const k of ['subcolunas', 'ordem_cartoes', 'limites', 'cartao', 'agrupar', 'ordenar', 'desc', 'ordens', 'filtros', 'ocultas', 'data', 'widgets', 'avancado', 'realce']) if (a && k in era) a[k] = era[k];
             }
             return { msg: 'coluna restaurada' };
           },
@@ -2346,6 +2385,7 @@ window.criarModulosQuadro = function (ctx) {
     corDaOpcao,
     valorCampo,
     cabecalho,
+    botaoColuna,
     travada,
     etapas,
     podeEtapas,

@@ -504,6 +504,7 @@ window.criarConfiguracaoColunas = function (ctx, funcoes) {
               delete a.limites[c.id];
               if (!Object.keys(a.limites).length) delete a.limites;
             }
+            if (a.subcolunas) a.subcolunas = a.subcolunas.map(id => id === c.id ? nova.id : id);
             if (a.cartao) a.cartao = a.cartao.map(id => id === c.id ? nova.id : id);
             if (a.ordenar === c.id) a.ordenar = nova.id;
             for (const ordem of a.ordens || []) if (ordem.coluna === c.id) ordem.coluna = nova.id;

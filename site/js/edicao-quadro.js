@@ -228,7 +228,7 @@
       if (!cel) return null;
       const t = tarefa(cel.parentElement.dataset.id);
       const i = [...cel.parentElement.children].indexOf(cel) - 1; // a primeira célula tem a alça e a seleção
-      const c = [NOME, ...ordemColunas()][i];
+      const c = [NOME, ...ordemColunas(t)][i];
       return t && c ? { el: cel, t, c, i } : null;
     }
     const linhasVisiveis = () => [...raiz.querySelectorAll('.qd-tabela tbody tr[data-id]')];
@@ -333,8 +333,8 @@
       else {
         const marcadas = new Set(selecionadas().map((t) => t.id));
         if (!marcadas.size || modulos.aba().tipo !== 'tabela' || raiz.querySelector('.qi-drawer[open]')) return null;
-        const colunas = [NOME, ...ordemColunas()];
         const ts = linhasVisiveis().map((tr) => tarefa(tr.dataset.id)).filter((t) => marcadas.has(t.id));
+        const colunas = [NOME, ...ordemColunas(ts.every(t => t.pai) ? ts[0] : null)];
         texto = ts.map((t) => colunas.map((c) => paraPlanilha(textoCelula(c, t))).join('\t')).join('\n');
         avisar(`${plural(ts.length, 'tarefa copiada', 'tarefas copiadas')}. Cole numa planilha ou em “+ Adicionar tarefa”.`);
       }
@@ -369,7 +369,9 @@
       const foco = el.getAttribute('data-k'), tabela = window.lerTabelaColada(texto);
       if (onde.painel || (tabela.length === 1 && tabela[0].length === 1)) { editarUma(onde, tabela[0][0].trim(), foco); return; }
       if (tabela.reduce((a, l) => a + l.length, 0) > MAX_CELULAS) { avisar(`Cole até ${MAX_CELULAS.toLocaleString('pt-BR')} células por vez.`); return; }
-      const linhas = linhasVisiveis().map((tr) => tarefa(tr.dataset.id)), colunas = [NOME, ...ordemColunas()];
+      // Uma colagem vertical nunca atravessa para outra subtabela com colunas diferentes.
+      const linhas = [...onde.el.closest('tbody').querySelectorAll(':scope > tr[data-id]')].map(tr => tarefa(tr.dataset.id));
+      const colunas = [NOME, ...ordemColunas(onde.t)];
       const primeira = linhas.indexOf(onde.t), itens = [];
       let fora = 0;
       tabela.forEach((l, y) => l.forEach((v, x) => {

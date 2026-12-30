@@ -227,7 +227,7 @@
 .quadro .qd-tabela thead .qd-c-fim { right: auto; }
 .quadro .qd-tabela tbody .qd-c-fim { border-right: 0; border-bottom-color: transparent; background: #fff; }
 .quadro .qd-tabela tbody tr[data-id]:hover > :not(.qd-c-status):not(.qd-c-fim) { background: var(--qd-hover); }
-.quadro .qd-tabela tr:focus-within > td:not(.qd-c-status):not(.qd-c-fim),
+.quadro .qd-tabela tr:not(.qd-ramo):focus-within > td:not(.qd-c-status):not(.qd-c-fim),
 .quadro .qd-tabela tr:focus-within > th { background: var(--qd-destaque); }
 .quadro .qd-alca { width: 18px; height: 24px; border-radius: 4px; color: var(--qd-mudo); }
 .quadro .qd-alca .qd-ico { width: 16px; height: 16px; }
@@ -1038,4 +1038,25 @@
 @media (max-width:420px) {
   .quadro .kb-grupo span { display:none; }
   .quadro .kb-grupo .qd-ico:first-child { display:block; }
+}
+
+/* O bloco recuado acompanha a rolagem do quadro e tem sua própria grade. */
+.quadro .qd-tabela tbody tr.qd-ramo > td {
+  padding: 14px 0 16px 38px; border: 0; border-left: 6px solid var(--g);
+  background: #fff; box-shadow: inset 0 -1px var(--qd-linha); vertical-align: top;
+}
+.quadro .qd-tabela.qd-subtabela { --qd-tarefa: 310px; }
+.quadro .qd-subtabela .qd-sublegenda > :is(th, td) {
+  top: calc(var(--qd-cab-grupo) + 36px); background: #fafbff; border-top: 1px solid var(--qd-linha);
+}
+.quadro .qd-subtabela .qd-sublegenda th.qd-c-tarefa { text-align: center; padding: 0 32px; }
+.quadro .qd-sublegenda .qd-c-tarefa .qd-ibtn { position: absolute; top: 4px; right: 5px; }
+.quadro .qd-subtabela .qd-subitem .qd-c-tarefa { padding-inline-start: calc((var(--nivel, 1) - 1) * 22px); }
+.quadro .qd-subtabela .qd-subadd form { padding-inline-start: calc(6px + (var(--nivel, 1) - 1) * 22px); }
+.quadro .qd-subtabela .qd-subadd input { min-width: 0; }
+.quadro .qd-subtabela .qd-sublegenda > .qd-c-fim { border-bottom: 1px solid var(--qd-linha); }
+.quadro .qd-tabela tbody tr:has(+ .qd-ramo:focus-within) > :is(.qd-c-alca, .qd-c-tarefa) { background: var(--qd-destaque); }
+@media (max-width: 767px) {
+  .quadro .qd-tabela tbody tr.qd-ramo > td { padding-inline-start: 8px; }
+  .quadro .qd-tabela.qd-subtabela { --qd-tarefa: 200px; }
 }

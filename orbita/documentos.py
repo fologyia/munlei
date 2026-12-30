@@ -176,6 +176,13 @@ def validar_modulos(layout):
                                "cargo", "dias", *(c["id"] for c in colunas)}
                 aba["cartao"] = [k for k in campos if k in disponiveis]
         if aba["tipo"] == "tabela":
+            if "subcolunas" in original:
+                campos = original["subcolunas"]
+                if (not isinstance(campos, list) or len(campos) > 82
+                        or not all(isinstance(k, str) for k in campos) or len(set(campos)) != len(campos)):
+                    raise ValidationError("Colunas dos subitens inválidas.")
+                disponiveis = {"cargo", "dias", *(c["id"] for c in colunas)}
+                aba["subcolunas"] = [k for k in campos if k in disponiveis]
             if "nome_tarefa" in original:
                 aba["nome_tarefa"] = texto(original["nome_tarefa"], 80, "Título da tarefa")
             largura = original.get("largura_tarefa")

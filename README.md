@@ -773,6 +773,19 @@ linhas de base salvas não mudam.
 
 ### EAP em vários níveis
 
+Use a seta ao lado do nome para abrir ou recolher os subitens. A seta no
+cabeçalho da subtabela e **Esc** no campo de criação também recolhem. Uma
+busca mostra os resultados dentro da hierarquia e respeita o recolhimento
+manual até a próxima mudança de filtro.
+
+Por padrão a subtabela mostra responsável, status e prazo, quando disponíveis.
+Em **Subitem → ⋯** escolha quais colunas mostrar ou copie as colunas visíveis
+do item principal. O **+** permite criar uma coluna ou exibir outra do quadro.
+O menu de cada coluna permite movê-la ou ocultá-la apenas nos subitens.
+A seleção e a ordem valem para todos os subitens daquela aba. Os valores são
+próprios de cada linha. Renomear ou configurar um campo compartilhado vale
+para o quadro inteiro.
+
 Uma tarefa pode ter subitens dentro de subitens, até 6 níveis. No menu da linha
 (alça à esquerda) o planejamento usa **Adicionar subitem**, **Colocar dentro
 de…** (a tarefa logo acima) e **Subir um nível**; tudo o que está abaixo vai

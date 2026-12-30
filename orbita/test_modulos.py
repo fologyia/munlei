@@ -29,6 +29,27 @@ class ModulosDoQuadroTestes(SimpleTestCase):
             "referencias": [{"tipo": "link", "nome": "Proposta", "valor": "https://exemplo.com/p"}],
         })
 
+    def test_subcolunas_independentes_por_tabela_preservam_valores(self):
+        doc = self.documento
+        doc["tarefas"].append(doc["tarefas"][0] | {"id": "t2", "pai": "t1", "campos": {"c1": "75"}})
+        abas = doc["layout"]["abas"]
+        abas[0].update(ocultas=["c1"], subcolunas=["dias", "c1", "removida", "cargo"])
+        abas.append({"id": "outra", "tipo": "tabela", "nome": "Outra", "subcolunas": []})
+        salvo = validar_documento(doc, set())
+        principal, painel, outra = salvo["layout"]["abas"]
+        self.assertEqual(principal["subcolunas"], ["dias", "c1", "cargo"])
+        self.assertEqual(principal["ocultas"], ["c1"])
+        self.assertNotIn("subcolunas", painel)
+        self.assertEqual(outra["subcolunas"], [])
+        self.assertEqual(salvo["tarefas"], doc["tarefas"])
+
+    def test_subcolunas_recusa_formato_invalido_e_repeticoes(self):
+        aba = self.documento["layout"]["abas"][0]
+        for valor in (None, "c1", [1], [{}], ["c1", "c1"], [str(i) for i in range(83)]):
+            with self.subTest(valor=valor), self.assertRaises(ValidationError):
+                aba["subcolunas"] = valor
+                validar_documento(self.documento, set())
+
     def test_kanban_guarda_agrupamento_cartoes_filtros_e_ordem_por_aba(self):
         layout = self.documento["layout"]
         layout["colunas"].append({"id": "p", "tipo": "prioridade", "nome": "Criticidade"})
