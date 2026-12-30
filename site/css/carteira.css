@@ -6,6 +6,8 @@
 .cx-topo { display:flex; flex-wrap:wrap; align-items:flex-start; justify-content:space-between; gap:12px; margin-bottom:16px; }
 .cx-topo h1 { margin:0 0 4px; }
 .orb-app .cx-topo > div > .orb-voltar { margin-bottom:6px; }
+.cx-acoes-topo { display:flex; flex-wrap:wrap; gap:8px; }
+.cx-btn[href] { text-decoration:none; }
 .cx-sub { max-width:760px; margin:0; color:var(--mudo); font-size:14px; }
 .cx-btn { display:inline-flex; align-items:center; gap:6px; padding:7px 14px; border:1px solid var(--linha); border-radius:4px; background:#fff; color:var(--texto); font:inherit; font-size:14px; cursor:pointer; }
 .cx-btn:hover { background:#f0f3fa; }
@@ -225,6 +227,9 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .cx-travada { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:10px; background:#ffe1e5; color:#b2132e; font-size:12px; font-weight:500; text-decoration:none; }
 .cx-travada:hover { background:#ffcdd4; }
 
+/* o relatório de cada coordenador, dentro da carteira dele */
+.ct-relatorio { display:inline-block; margin:8px 16px 10px; font-size:13px; }
+
 /* escolher o quadro do projeto novo */
 .cx-novo { position:relative; }
 .cx-novo > summary { list-style:none; cursor:pointer; }
@@ -235,3 +240,26 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .cx-novo :is(a,div > button):is(:hover,:focus-visible) { background:#eceef5; }
 .cx-novo div > button { margin-top:6px; border-top:1px solid var(--linha); border-radius:0 0 4px 4px; color:var(--mudo); }
 @media (max-width:640px) { .cx-novo > div { right:auto; left:0; } }
+
+/* Minhas atividades no celular: cada tarefa vira um cartão, com status e prazo sempre à vista */
+@media (max-width:700px) {
+  [data-atividades] .cx-chips { flex-wrap:nowrap; width:100%; overflow-x:auto; padding-bottom:4px; scrollbar-width:none; }
+  [data-atividades] .cx-chip { flex:none; min-height:36px; }
+  [data-atividades] .cx-rolagem { overflow:visible; border-radius:0; }
+  [data-atividades] .cx-tabela,[data-atividades] .cx-tabela tbody { display:block; min-width:0; background:none; }
+  [data-atividades] .cx-tabela thead { display:none; }
+  [data-atividades] .cx-tabela tr:not([hidden]) { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px 12px; align-items:center; margin-bottom:10px; padding:12px 14px;
+    border:1px solid var(--linha); border-left:6px solid var(--grupo); border-radius:8px; background:#fff; }
+  [data-atividades] .cx-tabela tbody :is(th,td) { display:block; position:static; min-width:0; max-width:none; height:auto; padding:0; border:0; background:none; text-align:left; white-space:normal; overflow-wrap:anywhere; }
+  [data-atividades] .cx-tabela tbody tr:hover :is(th,td:not(.cx-cor)) { background:none; }
+  [data-atividades] .cx-tabela tbody :is(th,td:nth-child(2),td:nth-child(4)) { grid-column:1/-1; }
+  [data-atividades] .cx-tabela tbody th { font-size:16px; font-weight:500; line-height:1.35; }
+  [data-atividades] .cx-tabela tbody td:nth-child(2) { margin-top:-6px; }
+  [data-atividades] .cx-tabela tbody td:nth-child(4) { order:1; display:flex; align-items:center; gap:8px; }
+  [data-atividades] .cx-tabela tbody td:nth-child(4):has(.cx-nd) { display:none; }
+  [data-atividades] .cx-tabela .cx-progresso { flex:1; height:8px; margin:0; }
+  [data-atividades] .cx-tabela tbody td.cx-cor { overflow:hidden; border-radius:4px; background:var(--cor); text-align:center; }
+  [data-atividades] .cx-cor--botao button { height:44px; }
+  [data-atividades] .cx-data { padding:5px 12px; }
+  .cx-menu button { min-height:44px; }
+}

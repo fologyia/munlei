@@ -12,12 +12,15 @@
       {% elif carteiras %}<p class="cx-sub">Abra a carteira de uma pessoa para ver os projetos e a disciplina predominante de cada um.</p>
       {% else %}<p class="cx-sub">Situação dos projetos e quadros em {{ status|date:"d/m/Y" }}. Os indicadores de avanço dependem da linha de base de cada quadro.</p>{% endif %}
     </div>
+    <div class="cx-acoes-topo">
+    {% if por_coordenador %}<a class="cx-btn" href="{% url 'relatorio_coordenador' equipe.id %}">Relatório</a>{% endif %}
     {% if planejador and onde_criar %}
     <details class="cx-novo"><summary class="cx-btn cx-btn--primario">Novo projeto</summary>
       <div><span>Criar em qual quadro?</span>
         {% for q in onde_criar %}<a href="{% url 'quadro' q.id %}?projeto-novo=1">{{ q.documento.titulo }}</a>{% endfor %}
         <button type="button" data-painel="{% url 'novo_projeto' equipe.id %}">Projeto que reúne vários quadros…</button></div></details>
     {% elif planejador %}<button type="button" class="cx-btn cx-btn--primario" data-painel="{% url 'novo_projeto' equipe.id %}">Novo projeto</button>{% endif %}
+    </div>
   </header>
 
   <nav class="orb-abas" aria-label="Visões da carteira">
@@ -26,7 +29,7 @@
     <a href="{{ url }}?visao=quadros"{% if not carteiras %} aria-current="page"{% endif %}>{% include "orbita/icone.html" with nome="quadro" only %}Projetos e quadros</a>
   </nav>
   {% if carteiras %}
-  <section class="ct" data-carteiras="{% if por_coordenador %}coordenador{% else %}pessoa{% endif %}" aria-label="Carteiras por {% if por_coordenador %}coordenador{% else %}responsável{% endif %}">
+  <section class="ct" data-relatorio="{% url 'relatorio_coordenador' equipe.id %}" data-carteiras="{% if por_coordenador %}coordenador{% else %}pessoa{% endif %}" aria-label="Carteiras por {% if por_coordenador %}coordenador{% else %}responsável{% endif %}">
     {{ carteiras|json_script:"ct-dados" }}
     {% if por_coordenador and not carteiras.tem_coordenador %}<p class="cx-sub">Nenhum quadro de OS tem a coluna Coordenador. No quadro, use <b>+ Coluna</b>, escolha o tipo lista e dê o nome <b>Coordenador</b>.</p>{% endif %}
     <div class="ct-filtros">

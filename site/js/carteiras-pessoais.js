@@ -65,8 +65,9 @@ window.iniciarCarteiras = function (raiz, { itens, pessoas, disciplinas, edita }
       <span class="ct-fim"${i.atrasado ? ' data-atrasado title="Atrasado"' : ''}>${i.prazo ? esc(i.prazo.split('-').reverse().join('/')) : '—'}</span>
     </div>`;
   }
+  const relatorio = nome => porCoordenador ? `<a class="orb-link ct-relatorio" href="${esc(raiz.dataset.relatorio)}?coordenador=${encodeURIComponent(nome || '-')}">Relatório ${nome ? 'deste coordenador' : 'dos sem coordenador'}</a>` : '';
   function detalhes(linhas) {
-    return `<div class="ct-acoes" hidden></div>
+    return `${relatorio(linhas[0].coordenador)}<div class="ct-acoes" hidden></div>
       <div class="ct-linha ct-cab"><span></span><span>Projeto</span><span>Disciplina predominante</span><span>Situação</span><span>Previsão</span></div>
       ${linhas.map(linha).join('')}`;
   }

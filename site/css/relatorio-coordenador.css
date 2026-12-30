@@ -1,0 +1,64 @@
+/* Relatório por coordenador: na tela e no papel (A4 deitado, um coordenador por folha). */
+.rc { font-size:14px; color:var(--texto); }
+.rc-acoes,.rc-filtros { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+.rc-filtros { margin-bottom:22px; }
+.rc-filtros label { display:flex; align-items:center; gap:8px; color:var(--mudo); }
+.rc-filtros select { min-height:36px; max-width:100%; min-width:0; padding:4px 8px; border:1px solid var(--linha); border-radius:4px; background:#fff; color:var(--texto); font:inherit; }
+.rc-aviso { margin-bottom:18px; }
+.rc-bloco { margin-bottom:34px; padding:18px 20px 20px; border:1px solid var(--linha); border-radius:8px; background:#fff; }
+.rc-bloco h2 { margin:0 0 12px; font-size:20px; overflow-wrap:anywhere; }
+.rc-bloco h3 { margin:20px 0 8px; font-size:15px; font-weight:600; }
+.rc-bloco h3 small { margin-left:4px; color:var(--mudo); font-size:13px; font-weight:400; }
+.rc-numeros { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin:0; }
+.rc-numeros div { display:flex; flex-direction:column-reverse; justify-content:flex-end; padding:8px 12px; border:1px solid var(--linha); border-left:5px solid #8654bc; border-radius:7px; }
+.rc-numeros .is-atraso { border-left-color:#df3054; } .rc-numeros .is-trava { border-left-color:#e58b12; } .rc-numeros .is-feito { border-left-color:#008955; }
+.rc-numeros dt { color:var(--mudo); font-size:13px; }
+.rc-numeros dd { margin:0; font-size:24px; font-weight:600; font-variant-numeric:tabular-nums; }
+/* larguras fixas: as colunas ficam no mesmo lugar em todas as tabelas da página */
+.rc-tabela { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; }
+.rc-tabela thead th { width:10%; }
+.rc-tabela thead th:nth-child(2) { width:25%; } .rc-tabela thead th:nth-child(3) { width:11%; } .rc-tabela thead th:nth-child(4) { width:12%; }
+.rc-tabela thead th:nth-child(7) { width:16%; } .rc-tabela thead th:nth-child(8) { width:6%; }
+.rc-tabela :is(th,td) { padding:7px 8px; border-bottom:1px solid #e3e6f0; text-align:left; vertical-align:top; overflow-wrap:anywhere; }
+.rc-tabela thead th { border-bottom:1px solid var(--linha); color:var(--mudo); font-size:12px; font-weight:500; overflow-wrap:normal; }
+.rc-tabela tbody th { font-weight:500; }
+.rc-tabela a { color:inherit; text-decoration:none; }
+.rc-tabela a:hover { color:#0060b9; text-decoration:underline; }
+.rc-tabela td:nth-child(n+5):not(:nth-child(7)) { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.rc-motivo { display:block; margin-top:3px; color:#b2132e; font-weight:400; }
+.rc-farol { display:inline-block; padding:2px 8px; border-radius:10px; background:#eceef3; }
+.rc-farol[data-farol=vencida] { background:#ffe1e5; color:#b2132e; font-weight:600; }
+.rc-farol:is([data-farol=depois_prazo],[data-farol=entregue_atraso]) { background:#fff0d9; color:#7a4100; }
+.rc-farol[data-farol=vence] { background:#fff6cc; color:#5f4b00; }
+.rc-farol:is([data-farol=no_prazo],[data-farol=entregue_prazo]) { background:#ddf7e9; color:#00593a; }
+
+@media screen and (max-width:700px) {
+  .rc-acoes,.rc-filtros label,.rc-filtros { width:100%; }
+  .rc-acoes .cx-btn { flex:1; justify-content:center; min-height:44px; }
+  .rc-filtros label { justify-content:space-between; }
+  .rc-filtros select { width:64%; min-height:44px; }
+  .rc-bloco { padding:14px; }
+  .rc-numeros { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .rc-tabela thead { display:none; }
+  .rc-tabela,.rc-tabela tbody { display:block; }
+  .rc-tabela tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 12px; padding:12px 0; border-bottom:1px solid var(--linha); }
+  .rc-tabela tbody :is(th,td) { display:block; width:auto; padding:0; border:0; }
+  .rc-tabela tbody th { grid-column:1/-1; order:-1; font-size:15px; }
+  .rc-tabela td::before { content:attr(data-th); display:block; color:var(--mudo); font-size:12px; }
+}
+
+@page { size:A4 landscape; margin:12mm; }
+@media print {
+  .orb-topo,.orb-lateral,.orb-menu-mobile,.pular-conteudo,.orb-voltar,.rc-acoes,.rc-filtros,.rc-aviso,dialog { display:none!important; }
+  html,body.orb-app { background:#fff; }
+  .orb-app .orb-shell { display:block; height:auto; min-height:0; }
+  .orb-app .orb-conteudo { max-width:none; min-height:0; padding:0; border:0; border-radius:0; background:none; box-shadow:none; }
+  .rc { font-size:10pt; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .rc .cx-topo { margin-bottom:10px; }
+  .rc .cx-topo h1 { font-size:17pt; }
+  .rc-bloco { margin:0; padding:0; border:0; }
+  .rc-bloco + .rc-bloco { break-before:page; }
+  .rc-bloco :is(h2,h3),.rc-numeros { break-after:avoid; }
+  .rc-tabela { font-size:9pt; }
+  .rc-tabela tr { break-inside:avoid; }
+}

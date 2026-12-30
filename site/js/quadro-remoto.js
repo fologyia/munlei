@@ -187,11 +187,14 @@
   const CONFLITO = Symbol('conflito');
   const registro = (v) => v && typeof v === 'object' && !Array.isArray(v);
 
-  function mesclarColecao(base, local, remoto) {
+  function mesclarColecao(base, local, remoto, campo) {
     const mapas = [base, local, remoto].map((lista) => new Map(lista.map((item) => [item.id, item])));
     const itens = new Map();
     for (const id of new Set(mapas.flatMap((mapa) => [...mapa.keys()]))) {
-      const item = mesclar(...mapas.map((mapa) => mapa.get(id)));
+      const versoes = mapas.map((mapa) => mapa.get(id));
+      // a mesma aba ou coluna criada nos dois lados ao mesmo tempo é uma só: vale a que já está gravada
+      const repetida = ['abas', 'colunas'].includes(campo) && !versoes[0] && versoes[1] && versoes[2];
+      const item = repetida ? versoes[2] : mesclar(...versoes);
       if (item !== undefined) itens.set(id, item);
     }
 
@@ -219,8 +222,8 @@
   function mesclar(base, local, remoto, campo) {
     if (igual(local, base)) return remoto;
     if (igual(remoto, base) || igual(local, remoto)) return local;
-    if (['grupos', 'tarefas', 'visoes', 'ferramentas'].includes(campo) && [base, local, remoto].every(Array.isArray)) {
-      return mesclarColecao(base, local, remoto);
+    if (['grupos', 'tarefas', 'visoes', 'ferramentas', 'abas', 'colunas'].includes(campo) && [base, local, remoto].every(Array.isArray)) {
+      return mesclarColecao(base, local, remoto, campo);
     }
     if (campo === 'inscritos' && [base, local, remoto].every(Array.isArray)) { // cada um põe e tira só a si: soma os dois lados
       return [...remoto.filter((p) => local.includes(p) || !base.includes(p)), ...local.filter((p) => !remoto.includes(p) && !base.includes(p))];
@@ -270,6 +273,7 @@
     }
   }
 
+  window.combinarQuadros = combinar;
   window.criarArmazenamentoQuadro = (raiz) => {
     const painel = document.getElementById('qd-compartilhado');
     const indicador = painel.querySelector('[role="status"]');

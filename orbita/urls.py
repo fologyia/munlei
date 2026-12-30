@@ -3,7 +3,7 @@ from django.templatetags.static import static
 from django.urls import path, re_path
 from django.views.generic import RedirectView
 
-from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, exportacao, feriados, formula_ia, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pendencias, pessoas, planejamento, planejamento_api, projeto_novo, projetos, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
+from . import acesso, afazeres, agenda, agente, areas, arquivos, assistente, automacoes, avanco_views, busca, capacidade, carteira, colunas, conexoes, correio, cpm_views, email_tarefa, etapas, exportacao, feriados, formula_ia, formularios, gestao_quadros, historico, horas, importacao, notificacoes, pendencias, pessoas, planejamento, planejamento_api, projeto_novo, projetos, relatorio_coordenador, relatorios, reprogramacoes, senhas, transferir, views, vinculos_avanco, vinculos_quadro
 from .tempo_real import eventos_quadro
 
 
@@ -36,6 +36,7 @@ urlpatterns = [
     path("app/projetos/<uuid:projeto_id>/", projetos.projeto, name="projeto"),
     path("app/equipes/<uuid:equipe_id>/painel/", carteira.painel_equipe, name="painel_equipe"),
     path("app/equipes/<uuid:equipe_id>/carteira/", carteira.carteira, name="carteira"),
+    path("app/equipes/<uuid:equipe_id>/carteira/relatorio/", relatorio_coordenador.relatorio_coordenador, name="relatorio_coordenador"),
     path("api/v1/equipes/<uuid:equipe_id>/carteira/<uuid:quadro_id>/disciplina/", carteira.definir_disciplina, name="definir_disciplina"),
     path("app/equipes/<uuid:equipe_id>/metricas/", relatorios.metricas, name="metricas"),
     path("app/equipes/<uuid:equipe_id>/metricas/graficos/", relatorios.graficos, name="graficos"),

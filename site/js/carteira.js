@@ -110,9 +110,10 @@
     menu.innerHTML = STATUS.map(([v, n]) => `<button type="button" role="menuitem" data-status="${v}"${v === botao.dataset.atual ? ' aria-current="true"' : ''}>${n}</button>`).join('');
     const r = botao.getBoundingClientRect();
     menu.style.left = `${r.left + scrollX}px`;
-    menu.style.top = `${r.bottom + scrollY + 4}px`;
     menu.style.minWidth = `${r.width}px`;
     document.body.append(menu);
+    // sem espaço embaixo, sobe o bastante para caber inteiro na tela
+    menu.style.top = `${Math.max(8, Math.min(r.bottom + 4, innerHeight - menu.offsetHeight - 8)) + scrollY}px`;
     menu.querySelector('button').focus();
     menu.addEventListener('click', (e) => {
       const b = e.target.closest('[data-status]');

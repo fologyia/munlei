@@ -343,7 +343,8 @@ window.criarModulosQuadro = function (ctx) {
     let a = layout().abas.find((x) => x.tipo === tipo);
     if (!a) {
       if (layout().abas.length >= 80) return avisar('Limite de visualizações atingido.');
-      a = catalogo(tipo, tipo === 'painel' ? 'Painéis e relatórios' : vistas[tipo]);
+      // o id é o próprio tipo: aberta em dois aparelhos ao mesmo tempo, continua sendo uma aba só
+      a = catalogo(tipo, tipo === 'painel' ? 'Painéis e relatórios' : vistas[tipo], layout().abas.some((x) => x.id === tipo) ? undefined : tipo);
       if (tipo === 'painel') a.widgets = vis.padrao();
       layout().abas.push(a);
     }

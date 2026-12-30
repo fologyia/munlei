@@ -906,7 +906,7 @@ semana, próxima semana, mais tarde, sem data), no visual do quadro. Os chips
 (abertas, esta semana, atrasadas, bloqueadas, próximas entregas) e a busca
 filtram sem recarregar, as colunas ordenam ao clicar no título e o **status
 muda na própria linha** (grava no quadro). Não há cadastro separado: é uma
-projeção dos mesmos registros dos quadros.
+projeção dos mesmos registros dos quadros. No celular, cada tarefa é um cartão.
 
 A **Carteira** da equipe abre em **Por pessoa**. Cada linha principal de um
 quadro de OS como *Carteira de OS* conta como um projeto, mesmo sem NTI.
@@ -918,6 +918,11 @@ projetos que ainda precisam de acompanhamento.
 **Por coordenador** mostra os mesmos projetos reunidos pela coluna **Coordenador** do quadro de OS (lista, texto ou
 pessoa), com quantos estão abertos e atrasados. Os quadros novos de *Carteira de OS* já trazem a coluna; nos outros, crie
 uma com esse nome. Sem valor, o projeto aparece em **Sem coordenador**, assim como os de **Novo projeto**.
+
+O botão **Relatório** dessa aba reúne, por coordenador, as NTIs que precisam de atenção (atrasadas ou travadas, com o
+motivo), as demais abertas e as concluídas no período escolhido (`orbita/relatorio_coordenador.py`). Atrasada é a NTI
+aberta com a previsão vencida, a mesma conta da Carteira; canceladas não entram. **Imprimir ou salvar PDF** usa a janela
+de impressão do navegador, com uma folha por coordenador, e **Baixar Excel** traz as abas Resumo, Abertas e Concluídas.
 
 Abra uma pessoa para consultar seus projetos. Cada projeto tem uma
 **disciplina predominante** independente da especialidade do responsável.

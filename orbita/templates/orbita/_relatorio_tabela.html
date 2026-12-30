@@ -1,0 +1,12 @@
+{% load formatos %}<table class="rc-tabela">
+  <thead><tr><th scope="col">NTI</th><th scope="col">Projeto</th><th scope="col">Responsável</th><th scope="col">Status</th><th scope="col">Prazo original</th><th scope="col">{% if feitas %}Conclusão{% else %}Previsão{% endif %}</th><th scope="col">Situação do prazo</th><th scope="col">% real</th></tr></thead>
+  <tbody>{% for l in linhas %}
+    <tr><td data-th="NTI">{{ l.codigo|default:"—" }}</td>
+      <th scope="row"><a href="{{ l.url }}">{{ l.nome }}</a>{% if l.motivo %}<span class="rc-motivo"><b>Travada:</b> {{ l.motivo }}</span>{% endif %}</th>
+      <td data-th="Responsável">{{ l.pessoa|default:"Sem responsável" }}</td><td data-th="Status">{{ l.status }}</td>
+      <td data-th="Prazo original">{% if l.prazo %}{{ l.prazo|data_br }}{% else %}—{% endif %}</td>
+      <td data-th="{% if feitas %}Conclusão{% else %}Previsão{% endif %}">{% if feitas %}{% if l.conclusao %}{{ l.conclusao|data_br }}{% else %}—{% endif %}{% elif l.previsao %}{{ l.previsao|data_br }}{% else %}—{% endif %}</td>
+      <td data-th="Situação do prazo"><span class="rc-farol" data-farol="{{ l.farol }}">{{ l.farol_texto|default:"—" }}</span></td>
+      <td data-th="% real">{% if l.real is None %}N/D{% else %}{{ l.real }}%{% endif %}</td></tr>{% endfor %}
+  </tbody>
+</table>
