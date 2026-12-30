@@ -426,6 +426,34 @@ def disparadas(quando, antes, depois):
     return [chave for chave, t in depois.items() if no_nivel(t, quando) and aconteceu(t)]
 
 
+def valendo(quando, tarefas, hoje):
+    """Ids das tarefas em que o gatilho já vale agora, para "Executar agora": não importa quando ele aconteceu.
+
+    Uma coluna que "mudou de X" sem dizer para quê vale nas que hoje não estão em X; "qualquer valor", nas preenchidas.
+    """
+    tipo, mapa = quando["tipo"], {t["id"]: t for t in tarefas}
+    if tipo == "subitens":
+        prontas = _concluiu_subitens({}, mapa)
+        return [chave for chave in mapa if chave in prontas]
+
+    def vale(t):
+        if tipo == "criada":
+            return True
+        if tipo == "atribuida":
+            return quando["pessoa"] in responsaveis_da_tarefa(t) if "pessoa" in quando else bool(responsaveis_da_tarefa(t))
+        agora = valores(t, quando["campo"])
+        if tipo == "prazo":
+            if not agora or encerrada(t):
+                return False
+            data = date.fromisoformat(agora[0])
+            return data + timedelta(days=quando["dias"]) <= hoje and (quando["dias"] >= 0 or hoje <= data)
+        if "valor" in quando:
+            return quando["valor"] in (agora or [""])
+        return quando["de"] not in (agora or [""]) if "de" in quando else bool(agora)
+
+    return [chave for chave, t in mapa.items() if no_nivel(t, quando) and vale(t)]
+
+
 def no_nivel(tarefa, quando):
     return "nivel" not in quando or (quando["nivel"] == "subitem") == bool(tarefa.get("pai"))
 

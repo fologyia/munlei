@@ -14,7 +14,7 @@ from .automacoes import MAX_POR_QUADRO, rodar_agendadas
 from .cronogramas import SEG_A_SEX
 from .documentos import validar_documento
 from .models import AcessoQuadro, Automacao, Equipe, EventoAuditoria, ExecucaoAutomacao, Membro, Notificacao, Pessoa, Quadro
-from .regras import Motor, campos, chegou_a_data, e_dia_da_agenda, frase, validar
+from .regras import Motor, campos, chegou_a_data, e_dia_da_agenda, frase, valendo, validar
 from .test_novidades import coluna, layout, t
 from .tests import HASHERS, SENHA, operar
 
@@ -409,6 +409,64 @@ class AutomacaoTestes(TestCase):
         self.assertFalse(self.mandar({"acao": "ligar", "id": criada["id"], "ativa": False}).json()["automacoes"][0]["ativa"])
         self.assertEqual(self.mandar({"acao": "excluir", "id": criada["id"]}).json()["automacoes"], [])
         self.assertEqual([e.acao for e in EventoAuditoria.objects.order_by("id")], ["criacao", "alteracao", "alteracao", "exclusao"])
+
+    # ------------------------------------------------------------ executar agora
+    def executar(self, automacao, acao="executar"):
+        r = self.mandar({"acao": acao, "id": str(automacao.id)})
+        self.assertEqual(r.status_code, 200, r.content)
+        self.quadro.refresh_from_db()
+        return r.json()["execucao"]
+
+    def com_tarefas(self, *tarefas):
+        self.quadro.documento["tarefas"] = list(tarefas)
+        self.quadro.save()
+
+    def test_executar_agora_age_nas_que_ja_estao_assim(self):
+        self.com_tarefas(t("a", status="feito"), t("b"), t("c", status="feito", grupo="g2"))
+        a = self.criar(FEITO, faz("mover", grupo="g2"), ativa=False)
+        previa = self.executar(a, "conferir")
+        self.assertEqual((previa["total"], previa["tarefas"], self.quadro.revisao, a.execucoes.count()), (1, ["Tarefa a"], 1, 0))
+        self.assertEqual(self.executar(a)["total"], 1)
+        self.assertEqual({x["id"]: x["grupo"] for x in self.quadro.documento["tarefas"]}, {"a": "g2", "b": "g1", "c": "g2"})
+        self.assertEqual((self.executar(a)["total"], self.quadro.revisao, a.execucoes.count()), (0, 2, 1))  # nada mais a fazer
+        self.assertEqual(self.mandar({"acao": "executar", "id": str(a.id)}, self.membro).status_code, 404)
+
+    def test_executar_agora_dispara_as_outras_mas_nao_ela_mesma(self):
+        a = self.criar(quando("criada"), faz("criar", nome="Nova", grupo="g2"))
+        self.assertEqual(self.executar(a)["total"], 2)
+        self.assertEqual(len(self.quadro.documento["tarefas"]), 4)
+        fecha = self.criar(quando("atribuida"), faz("campo", campo="status", valor="feito"))
+        self.criar(FEITO, faz("campo", campo="obs", valor="fim"))
+        self.executar(fecha)
+        tarefa = self.quadro.documento["tarefas"][0]
+        self.assertEqual((tarefa["status"], tarefa["campos"], tarefa["conclusao"]), ("feito", {"obs": "fim"}, timezone.localdate().isoformat()))
+
+    def test_executar_agora_por_data_nao_repete_no_servico(self):
+        hoje = timezone.localdate()
+        dia = lambda n: (hoje + timedelta(days=n)).isoformat()
+        self.com_tarefas(t("a", prazo=dia(-1)), t("b", prazo=dia(-30)), t("c", prazo=dia(3)), t("d", prazo=dia(-1), status="feito"))
+        a = self.criar(quando("prazo", campo="prazo", dias=1, hora=0), faz("avisar", quem=["planejamento"], texto="{tarefa}"), ativada_em=timezone.now() - timedelta(days=9))
+        self.assertEqual(self.executar(a)["total"], 2)
+        self.assertEqual({n.mensagem for n in Notificacao.objects.all()}, {"Tarefa a", "Tarefa b"})
+        self.assertEqual(rodar_agendadas(), 0)
+        self.assertEqual(self.executar(a)["total"], 2)  # pedir de novo avisa de novo
+
+    def test_executar_agora_por_horario_e_com_problema(self):
+        a = self.criar(quando("agenda", cada="mes", dia=1, hora=8), faz("criar", nome="Relatório", grupo="g2"))
+        self.assertEqual((self.executar(a)["total"], self.quadro.documento["tarefas"][-1]["nome"]), (1, "Relatório"))
+        ruim = self.criar(FEITO, faz("mover", grupo="g9"))
+        r = self.mandar({"acao": "executar", "id": str(ruim.id)})
+        self.assertEqual((r.status_code, "grupo" in r.json()["erro"]), (400, True))
+
+    def test_o_que_vale_agora(self):
+        tarefas = [t("a", status="feito", pessoa="p1"), t("b", pai="a", status="feito"), t("c", campos={"ok": "sim"}), t("d", prazo="2027-01-14")]
+        for q, espera in (
+            (FEITO, ["a", "b"]), (quando("muda", campo="status", valor="feito", nivel="principal"), ["a"]), (quando("muda", campo="status", de="feito"), ["c", "d"]),
+            (quando("muda", campo="ok"), ["c"]), (quando("muda", campo="ok", valor=""), ["a", "b", "d"]), (quando("criada", nivel="subitem"), ["b"]),
+            (quando("atribuida"), ["a"]), (quando("atribuida", pessoa="p2"), []), (quando("subitens"), ["a"]),
+            (quando("prazo", campo="prazo", dias=-1), ["d"]), (quando("prazo", campo="prazo", dias=0), []),
+        ):
+            self.assertEqual(valendo(q, tarefas, HOJE), espera, q)
 
     def test_recusas_da_api(self):
         regra_ = {"quando": FEITO, "se": [], "entao": [faz("mover", grupo="g9")]}

@@ -413,6 +413,9 @@ Como funciona:
 - Uma regra que usa coluna, grupo ou pessoa que não existe mais para de rodar, e a lista mostra o que ajustar.
 - Importar planilha, trazer tarefa de outro quadro e desfazer uma exclusão não disparam automações. Desfazer uma edição não
   desfaz o que a automação fez.
+- **Executar agora**, em cada automação da lista, ou **Criar e executar agora**, ao criar, aplica a regra na hora às tarefas em
+  que o gatilho já vale (as que estão naquele status, com a data já chegada, já atribuídas…) e que atendem às condições. Antes
+  de rodar, a tela mostra em quantas tarefas ela vai agir. Funciona também com a automação desligada.
 - As de data e de horário rodam no serviço `avisos` (`notificar_prazos --intervalo`), a cada cinco minutos.
 
 Entre quadros:

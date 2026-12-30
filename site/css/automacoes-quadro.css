@@ -1,6 +1,6 @@
 /* A janela "Automações" do quadro (automacoes-quadro.js). A caixa vem de .gq-dialogo. */
 .gq-dialogo.ar-janela { width: min(1000px, 100vw - 28px); overflow: hidden; }
-.ar-palco { display: flex; flex-direction: column; height: min(760px, calc(100dvh - 36px)); }
+.ar-palco { display: flex; flex-direction: column; height: min(760px, calc(100dvh - 48px)); }
 .ar-janela[aria-busy] .ar-corpo { opacity: .6; }
 .gq-dialogo .ar-palco > header { padding-bottom: 14px; border-bottom: 1px solid var(--orb-divisoria); }
 .ar-janela h2 { display: flex; align-items: center; gap: 8px; flex: 1 1 0; min-width: 0; }
@@ -43,7 +43,7 @@
 .ar-receitas small { color: var(--orb-texto-2); font-size: 13px; line-height: 1.45; }
 
 .ar-lista { display: grid; gap: 12px; }
-.ar-cartao { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 18px 16px 18px 22px; border: 1px solid var(--orb-divisoria); border-radius: 10px; background: #fff; }
+.ar-cartao { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 12px; padding: 18px 16px 18px 22px; border: 1px solid var(--orb-divisoria); border-radius: 10px; background: #fff; }
 .ar-cartao[hidden], [data-nada][hidden] { display: none; }
 .ar-cartao.is-desligada .ar-frase { opacity: .6; }
 .ar-frase { margin: 0; font-size: 17px; line-height: 1.45; overflow-wrap: anywhere; }
@@ -52,6 +52,9 @@
 .ar-dados { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 7px; color: var(--orb-texto-2); font-size: 13px; }
 .ar-corpo .ar-dados { margin-top: 7px; }
 .ar-dados b { font-weight: 500; color: var(--orb-texto); overflow-wrap: anywhere; }
+.ar-executar { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.ar-executar .orb-icone { width: 16px; height: 16px; color: #00854d; }
+.ar-executar:disabled { cursor: not-allowed; }
 .ar-mais { display: grid; place-items: center; width: 34px; height: 34px; }
 .ar-mais:is(:hover, [aria-expanded=true]) { background: #eceff8; }
 .ar-mais .orb-icone { width: 20px; height: 20px; }
@@ -113,7 +116,10 @@
 .ar-historico .is-falha span { color: #b3213f; }
 
 @media (max-width: 640px) {
-  .ar-palco { height: calc(100dvh - 28px); }
+  .ar-palco { height: calc(100dvh - 48px); }
+  .gq-dialogo .ar-palco > footer { flex-wrap: wrap; padding: 10px 14px; }
+  .ar-palco > footer button { flex: 1 0 auto; }
+  .ar-palco > footer [type=submit] { flex-basis: 100%; }
   .gq-dialogo .ar-palco > header { flex-wrap: wrap; padding: 12px 14px; }
   .gq-dialogo .ar-palco > header > button:last-child { flex: none; width: 32px; text-align: center; }
   .ar-modos { order: 1; flex: 1 0 100%; }
@@ -123,7 +129,9 @@
   .ar-zero .orb-botao { flex: 1 0 100%; margin: 4px 0 0; }
   .ar-topo h3 { font-size: 17px; }
   .ar-filtros input { flex: 1; }
-  .ar-cartao { padding: 14px 8px 14px 14px; gap: 8px; }
+  .ar-cartao { grid-template-columns: 1fr auto auto; padding: 14px 8px 14px 14px; gap: 8px; }
+  .ar-cartao > div { grid-column: 1 / -1; }
+  .ar-executar { justify-self: start; }
   .ar-frase { font-size: 16px; }
   .ar-grande { font-size: 19px; }
   .ar-passo { padding: 12px; }

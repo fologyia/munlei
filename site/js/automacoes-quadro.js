@@ -12,6 +12,7 @@
     nova: '<circle cx="12" cy="12" r="8"/><path d="M12 8.5v7M8.5 12h7"/>', relogio: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
     data: '<rect x="4" y="5.5" width="16" height="14" rx="1.5"/><path d="M4 10h16M8.5 3.5v4m7-4v4"/>', pessoa: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
     sub: '<path d="M6 4v11a2 2 0 0 0 2 2h4"/><rect x="12" y="13.5" width="8" height="7" rx="1.5"/><rect x="3.5" y="3" width="8" height="5" rx="1.5"/>', mover: '<path d="M4 12h15m-6-6 6 6-6 6"/>',
+    tocar: '<path d="M8 5.5v13l10.5-6.5L8 5.5Z"/>',
     sino: '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2H5l1.5-2ZM10 21h4"/>', certo: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', desce: '<path d="M12 4v15m-6-6 6 6 6-6"/>',
   };
   const QUANDO = { muda: 'uma coluna mudar', criada: 'uma tarefa for criada', atribuida: 'alguém receber a tarefa', subitens: 'todos os subitens forem concluídos', prazo: 'uma data chegar', agenda: 'chegar um dia e horário' };
@@ -181,6 +182,7 @@
       <div>${a.frase ? `<p class="ar-frase">${emFrase(a.frase)}</p>` : `<p class="ar-frase"><b>${esc(a.nome)}</b></p>`}
         ${a.problema ? `<p class="ar-alerta" role="status">Não está rodando. ${esc(a.problema)} Edite para ajustar.</p>` : ''}
         <ul class="ar-dados">${[a.frase && nomeProprio(a) && `<b>${esc(a.nome)}</b>`, `Atualizada ${tempo(a.atualizada)}`, a.autor && `Criada por ${esc(a.autor)}`, uso, a.falhas && `<span class="ar-falhas">${plural(a.falhas, 'vez não pôde', 'vezes não pôde')} agir</span>`].filter(Boolean).map((x) => `<li>${x}</li>`).join('')}</ul></div>
+      <button type="button" class="orb-botao orb-botao--secundario ar-executar" data-op="executar" data-valor="${a.id}" data-k="executar:${a.id}" aria-label="Executar agora: ${esc(a.nome)}" title="${a.problema ? 'Ajuste a automação antes de executar' : 'Aplicar já às tarefas que estão no quadro'}"${a.problema ? ' disabled' : ''}>${icone(SINAIS.tocar)}<span>Executar agora</span></button>
       <button type="button" class="orb-chave" role="switch" aria-checked="${a.ativa}" aria-label="Ligada: ${esc(a.nome)}" title="${a.ativa ? 'Ligada' : 'Desligada'}" data-op="ligar" data-valor="${a.id}" data-k="ligar:${a.id}"><i></i></button>
       <button type="button" class="ar-mais" data-op="menu" data-valor="${a.id}" data-k="menu:${a.id}" aria-haspopup="menu" aria-label="Opções de ${esc(a.nome)}">${icone(window.orbitaTela.DESENHOS.pontos)}</button></li>`;
   }
@@ -204,7 +206,7 @@
         <ul class="ar-passos">${R.entao.map((a, i) => editarAcao(a, i, comTarefa)).join('')}${R.entao.length ? '' : `<li class="ar-passo">${titulo('entao', 'Então faça isto').replace('<button ', q ? '<button ' : '<button disabled ')}</li>`}</ul>
         ${R.entao.length && R.entao.length < MAXIMO ? '<button type="button" class="orb-link" data-op="escolher" data-valor="entao" data-k="escolher:entao">+ Fazer mais uma coisa</button>' : ''}
         <label class="ar-nome">Nome<input type="text" ${chave('nome')} maxlength="80" value="${esc(R.nome)}" placeholder="Opcional: sem nome, usamos o que ela faz"></label></form>`,
-      `<button type="button" class="orb-botao orb-botao--secundario" data-op="voltar" data-k="voltar">Cancelar</button><button type="submit" form="ar-form" class="orb-botao" data-k="salvar"${q && R.entao.length ? '' : ' disabled'}>${R.id ? 'Salvar' : 'Criar automação'}</button>`];
+      `<button type="button" class="orb-botao orb-botao--secundario" data-op="voltar" data-k="voltar">Cancelar</button><button type="button" class="orb-botao orb-botao--secundario" data-op="salvar-executar" data-k="salvar-executar" title="Aplicar também às tarefas que já estão no quadro"${q && R.entao.length ? '' : ' disabled'}>${R.id ? 'Salvar e executar' : 'Criar e executar agora'}</button><button type="submit" form="ar-form" class="orb-botao" data-k="salvar"${q && R.entao.length ? '' : ' disabled'}>${R.id ? 'Salvar' : 'Criar automação'}</button>`];
     },
     execucoes: () => [`<div class="ar-topo"><h3>Automações deste quadro</h3></div>${abas()}
       ${H.id ? `<p class="ar-so">Só de <b>${esc(H.nome)}</b> <button type="button" class="orb-link" data-op="historico" data-k="todas">Ver de todas</button></p>` : ''}
@@ -349,10 +351,36 @@
   }
   async function mudar(corpo, texto, foco) {
     const novo = await fazer(corpo);
-    if (!novo || !dlg.isConnected) return;
+    if (!novo || !dlg?.isConnected) return null;
     E = novo;
     avisar(texto);
     mostrar('lista', foco);
+    return novo;
+  }
+  const salvar = () => mudar({ acao: 'salvar', ...(R.id ? { id: R.id } : {}), nome: R.nome.trim(), regra: { quando: R.quando, se: R.se, entao: R.entao } },
+    R.id ? 'Automação salva.' : 'Automação criada e ligada.', R.id ? `menu:${R.id}` : 'nova');
+  const naoPode = (n) => `${plural(n, 'tarefa', 'tarefas')} não ${n === 1 ? 'pôde' : 'puderam'} mudar`;
+  /** Roda a automação já. Antes, o servidor diz em quantas tarefas ela vai agir, e a pessoa confirma. */
+  async function executar(id) {
+    const a = achar(id), previa = (await fazer({ acao: 'conferir', id }))?.execucao;
+    if (!previa || !dlg?.isConnected) return;
+    const { total, falhas, tarefas, erro } = previa, horario = a.regra.quando.tipo === 'agenda';
+    if (!total) {
+      avisar(falhas ? `Nada foi executado. ${erro}` : 'Nenhuma tarefa precisa desta automação agora.', falhas ? { erro: true } : {});
+      return;
+    }
+    const nomes = tarefas.map((n) => `“${n}”`).join(', '), resto = total - tarefas.length;
+    const texto = horario ? `Ela vai ${a.frase.entao}. O horário marcado continua valendo.`
+      : `Ela vai ${a.frase.entao}. Vale para ${nomes}${resto ? ` e mais ${resto}` : ''}.${falhas ? ` ${naoPode(falhas)}: ${erro}` : ''}`;
+    if (!(await confirmar({ titulo: horario ? 'Executar agora?' : `Executar agora em ${plural(total, 'tarefa', 'tarefas')}?`, texto, acao: 'Executar agora' })) || !dlg?.isConnected) return;
+    const novo = await fazer({ acao: 'executar', id });
+    if (!novo) return;
+    document.dispatchEvent(new CustomEvent('orbita:quadro-mudou', { detail: [painel.dataset.quadro] })); // o quadro atrás da janela mostra já
+    const feito = novo.execucao;
+    avisar(`${horario ? 'Automação executada.' : `Automação executada em ${plural(feito.total, 'tarefa', 'tarefas')}.`}${feito.falhas ? ` ${naoPode(feito.falhas)}.` : ''}`);
+    if (!dlg?.isConnected) return;
+    E = novo;
+    mostrar('lista', `executar:${id}`);
   }
   const achar = (id) => E.automacoes.find((a) => a.id === id);
   const OPS = {
@@ -369,6 +397,12 @@
     ], (op, valor) => void OPS[op](valor)),
     editar: (id) => { const a = achar(id); abrirEditor(a.regra, { id, nome: nomeProprio(a) }); },
     ligar: (id) => { const a = achar(id); void mudar({ acao: 'ligar', id, ativa: !a.ativa }, a.ativa ? 'Automação desligada.' : 'Automação ligada.', `ligar:${id}`); },
+    executar: (id) => void executar(id),
+    async 'salvar-executar'() {
+      if (!dlg.querySelector('#ar-form').reportValidity()) return;
+      const novo = await salvar();
+      if (novo) await executar(novo.salva);
+    },
     async excluir(id) {
       const a = achar(id);
       if (await confirmar({ titulo: `Excluir “${a.nome}”?`, texto: 'O histórico dela também sai. O que ela já fez nas tarefas continua.', acao: 'Excluir', perigo: true })) await mudar({ acao: 'excluir', id }, 'Automação excluída.', 'nova');
@@ -402,9 +436,7 @@
     dlg.addEventListener('change', (e) => { if (e.target.dataset.c && e.target.matches('select') && levar(e.target.dataset.c, e.target.value)) desenhar(); });
     dlg.addEventListener('submit', (e) => {
       e.preventDefault();
-      const { quando, se, entao } = R;
-      if (!quando || !entao.length) return;
-      void mudar({ acao: 'salvar', ...(R.id ? { id: R.id } : {}), nome: R.nome.trim(), regra: { quando, se, entao } }, R.id ? 'Automação salva.' : 'Automação criada e ligada.', R.id ? `menu:${R.id}` : 'nova');
+      if (R.quando && R.entao.length) void salvar();
     });
     vista = 'lista';
     Object.assign(filtro, { texto: '', estado: '' });

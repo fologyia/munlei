@@ -22,7 +22,7 @@ from .avisos import aviso
 from .documentos import texto
 from .feriados import calendario_da_equipe
 from .models import Automacao, Equipe, ExecucaoAutomacao, Notificacao, Quadro
-from .regras import DATA, DE_DATA, FORA, Motor, campos, chegou_a_data, e_dia_da_agenda, frase, validar
+from .regras import DATA, DE_DATA, FORA, Motor, campos, chegou_a_data, e_dia_da_agenda, frase, valendo, validar, valores
 from .transferir import conferir_movimento, ids_ocupados, levar_registros
 from .views import PAPEIS_PLANEJAMENTO, api_login, contexto_equipe, equipe_do_usuario, ler_json, pessoas_da_equipe
 
@@ -227,6 +227,41 @@ def _rodar_quadro(quadro_id, equipe_id, agora):
     return len(motor.execucoes)
 
 
+# ---------------------------------------------------------------- executar agora
+def executar_agora(quadro, automacao, so_conferir=False):
+    """Roda uma automação já, nas tarefas em que o gatilho vale hoje. Devolve em quantas agiu, em quantas não pôde e alguns nomes.
+
+    O que ela muda dispara as outras automações do quadro, mas nunca ela mesma. `so_conferir` não grava nada. A de data anota a
+    data de cada tarefa, para o serviço não repetir o que já foi feito aqui; a de horário continua rodando na hora dela.
+    """
+    documento, hoje = quadro.documento, timezone.localdate()
+    outras = [] if so_conferir else quadro.automacoes.filter(ativa=True).exclude(quando__in=DE_DATA).exclude(pk=automacao.pk)
+    motor, regras = criar_motor(quadro, documento, documento, [automacao, *outras], hoje)
+    if automacao not in regras:
+        raise ValidationError("Esta automação precisa de ajuste. Edite antes de executar.")
+    quando = automacao.dados["quando"]
+    if quando["tipo"] == "agenda":
+        motor.aplicar(automacao)
+    else:
+        for chave in valendo(quando, documento["tarefas"], hoje):
+            motor.aplicar(automacao, chave)
+    feitas = [e for e in motor.execucoes if not e["erro"]]
+    resultado = {"total": len(feitas), "falhas": len(motor.execucoes) - len(feitas), "tarefas": [e["tarefa_nome"] for e in feitas[:3] if e["tarefa_nome"]],
+                 "erro": next((e["erro"] for e in motor.execucoes if e["erro"]), "")}
+    if so_conferir or not motor.execucoes:
+        return resultado
+    if quando["tipo"] == "prazo":
+        datas = {t["id"]: valores(t, quando["campo"]) for t in documento["tarefas"]}
+        marcas = {e["tarefa"]: f"{e['tarefa']}:{datas[e['tarefa']][0]}" for e in feitas}
+        usadas = set(automacao.execucoes.filter(chave__in=marcas.values()).values_list("chave", flat=True))
+        for e in feitas:
+            if marcas[e["tarefa"]] not in usadas:
+                e["chave"] = marcas[e["tarefa"]]
+    motor.rodar([r for r in regras if r is not automacao])
+    concluir(motor, quadro, com_regras=False)  # as outras já rodaram aqui, sem esta
+    return resultado
+
+
 # ---------------------------------------------------------------- tela
 def conecta(documento, quadro):
     """O documento tem uma coluna Conectar tarefas que aponta para `quadro`."""
@@ -276,6 +311,7 @@ def em_palavras(partes):
 
 
 def mudar(quadro, autor, dados):
+    """Faz a mudança pedida pela tela. Devolve o que a resposta leva além do retrato, se houver."""
     pessoas = nomes_da_equipe(quadro.equipe)
     existentes, acao, vizinhos = campos(quadro.documento, pessoas), dados.get("acao"), Vizinhos(quadro, pessoas)
 
@@ -308,11 +344,19 @@ def mudar(quadro, autor, dados):
                 setattr(automacao, campo, valor)
             automacao.save()
             anotar(automacao, Acao.ALTERACAO, antes, {"nome": nome, "automacao": em_palavras(partes)})
-            return
+            return {"salva": automacao.id}
         if quadro.automacoes.count() >= MAX_POR_QUADRO:
             raise ValidationError(f"O quadro aceita até {MAX_POR_QUADRO} automações.")
         automacao = quadro.automacoes.create(criada_por=autor, **campos_)
         anotar(automacao, Acao.CRIACAO, {}, {"automacao": em_palavras(partes)})
+        return {"salva": automacao.id}
+    elif acao in ("conferir", "executar"):
+        automacao = achar()
+        validar(automacao.regra, existentes, pessoas, vizinhos.para(automacao.autoriza_id))  # diz o que ajustar
+        resultado = executar_agora(quadro, automacao, so_conferir=acao == "conferir")
+        if acao == "executar" and resultado["total"]:
+            anotar(automacao, Acao.ALTERACAO, {}, {"situacao": "Executada na hora"})
+        return {"execucao": resultado}
     elif acao == "ligar" and type(dados.get("ativa")) is bool:
         automacao, ativa = achar(), dados["ativa"]
         if ativa:
@@ -331,21 +375,25 @@ def mudar(quadro, autor, dados):
         automacao.delete()
     else:
         raise ValidationError("A mudança enviada é inválida.")
+    return {}
 
 
 @never_cache
 @require_http_methods(["GET", "POST"])
 def api_regras(request, quadro_id):
-    """GET: as automações do quadro e o que elas podem usar; com ?historico=<id>, as últimas vezes de uma, e com ?historico=todas, as do quadro. POST: salvar, ligar ou excluir."""
+    """GET: as automações do quadro e o que elas podem usar; com ?historico=<id>, as últimas vezes de uma, e com ?historico=todas, as do quadro.
+
+    POST: salvar, ligar, excluir, conferir (o que "Executar agora" faria, sem gravar) ou executar.
+    """
     if not request.user.is_authenticated:
         return api_login()
     base = get_object_or_404(Quadro.objects.para(request.user).only("equipe_id"), id=quadro_id)
     try:
         with transaction.atomic():
             equipe = equipe_do_usuario(request.user, base.equipe_id, planejador=True, bloquear=request.method == "POST")
-            quadro = get_object_or_404(equipe.quadros, id=quadro_id)
+            quadro, extra = get_object_or_404(equipe.quadros, id=quadro_id), {}
             if request.method == "POST":
-                mudar(quadro, request.user, ler_json(request))
+                extra = mudar(quadro, request.user, ler_json(request))
             elif (chave := request.GET.get("historico")) == "todas":
                 return JsonResponse(historico(ExecucaoAutomacao.objects.filter(automacao__quadro=quadro), NO_HISTORICO_GERAL))
             elif chave:
@@ -353,7 +401,7 @@ def api_regras(request, quadro_id):
                     return JsonResponse(historico(get_object_or_404(quadro.automacoes, id=UUID(chave)).execucoes, NO_HISTORICO))
                 except ValueError:
                     raise Http404 from None
-            return JsonResponse(retrato(quadro, request.user))
+            return JsonResponse(retrato(quadro, request.user) | extra)
     except ValidationError as erro:
         return JsonResponse({"erro": erro.messages[0]}, status=400)
 
