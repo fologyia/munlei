@@ -5,7 +5,7 @@
   'use strict';
   const raiz = document.querySelector('[data-afazeres]');
   if (!raiz) return;
-  const { esc, normal, plural, pedir, avisar, popover, fecharPopover, escolher, icone } = window.orbita;
+  const { esc, normal, plural, pedir, avisar, popover, fecharPopover, escolher, icone, dataHora } = window.orbita;
   const { DESENHOS, STATUS: ORDEM_STATUS, cor: quadradinho, bateria, criarTela, criarFila, ligarBusca, ligarAbas, manterAtual } = window.orbitaTela;
   const { TIPOS, PRIORIDADES, preferencias, guardar: guardarAviso, situacao, ligada, permitir, mostrar } = window.orbitaDia;
   const D = window.orbitaDatas;
@@ -82,7 +82,8 @@
 
   // ------------------------------------------------------------ gravação dos itens pessoais
   let reler = false, nosQuadros = 0;
-  const fila = criarFila({ recusou: () => { reler = true; }, terminou: relerSePreciso });
+  let aoGravar = null; // a ficha aberta relê o registro do item depois de cada gravação
+  const fila = criarFila({ recusou: () => { reler = true; }, terminou: () => { relerSePreciso(); aoGravar?.(); } });
   const salvando = () => !fila.parada() || nosQuadros > 0;
   function enviar(mudancas) {
     for (let k = 0; k < mudancas.length; k += POR_ENVIO) fila.enviar(API, { itens: mudancas.slice(k, k + POR_ENVIO) });
@@ -372,6 +373,22 @@
     else location.assign(i.url);
   }
 
+  // ------------------------------------------------------------ registro: quando foi criado e o que mudou
+  const NOMES_CAMPO = { titulo: 'Nome', tipo: 'Tipo', prioridade: 'Prioridade', status: 'Status', data: 'Dia', hora: 'Horário', notas: 'Notas', repete: 'Repetir' };
+  function valorEscrito(campo, valor) {
+    if (campo === 'repete') return REPETE[valor] || valor;
+    if (!valor) return 'vazio';
+    if (campo === 'data') return valor.split('-').reverse().join('/');
+    return { tipo: TIPOS[valor]?.nome, prioridade: PRIORIDADES[valor]?.nome, status: STATUS[valor] }[campo] || valor;
+  }
+  const mudancaEscrita = (m) => (m.tipo === 'restauracao' ? '<li>Exclusão desfeita</li>'
+    : Object.entries(m.mudancas).map(([campo, [antes, depois]]) => `<li><b>${NOMES_CAMPO[campo] || esc(campo)}:</b> <s>${esc(valorEscrito(campo, antes))}</s> → ${esc(valorEscrito(campo, depois))}</li>`).join(''));
+  function registroEscrito({ criado_em, mudancas }) {
+    const n = mudancas.length;
+    return `<p>Criado em <time datetime="${criado_em}">${dataHora(criado_em)}</time></p>${n ? `<p>Última modificação em <time datetime="${mudancas[0].em}">${dataHora(mudancas[0].em)}</time></p>
+      <details><summary>Ver ${plural(n, 'modificação', 'modificações')}</summary><ol tabindex="0" aria-label="Modificações, da mais nova para a mais antiga">${mudancas.map((m) => `<li><time datetime="${m.em}">${dataHora(m.em)}</time><ul>${mudancaEscrita(m)}</ul></li>`).join('')}</ol></details>` : '<p>Nenhuma modificação registrada</p>'}`;
+  }
+
   // ------------------------------------------------------------ ficha: criar e editar com tudo à vista
   /** Num item que já existe, cada escolha vale na hora; num novo, tudo é gravado ao criar. */
   function abrirFicha(b, item, dia = E.hoje) {
@@ -379,7 +396,7 @@
     const opcao = (campo, id, miolo, cor = '') => `<button type="button" data-campo="${campo}" data-id="${id}" aria-pressed="false"${cor ? ` style="--cor:${cor}"` : ''}>${miolo}</button>`;
     const lista = (rotulo, classe, miolo) => `<div class="td-ficha__campo"><span>${rotulo}</span><div class="td-chips ${classe}" role="group" aria-label="${rotulo}">${miolo}</div></div>`;
     const pop = tela.abrir(b, {
-      classe: 'td-ficha', rotulo: item ? item.titulo : 'Criar item', aoFechar: () => { if (item) gravarTextos(); },
+      classe: 'td-ficha', rotulo: item ? item.titulo : 'Criar item', aoFechar: () => { if (item) { aoGravar = null; gravarTextos(); } },
       html: `<form><header><strong>${item ? 'Item do meu To Do' : 'Criar item'}</strong><button type="button" data-fechar aria-label="Fechar" title="Fechar">×</button></header>
         <textarea name="titulo" rows="1" maxlength="200" placeholder="O que precisa ser feito?" aria-label="Nome do item"${item ? '' : ' autofocus'}>${esc(r().titulo)}</textarea>
         ${lista('Tipo', '', Object.entries(TIPOS).map(([id, t]) => opcao('tipo', id, icone(t.desenho) + t.nome, t.cor)).join(''))}
@@ -389,6 +406,7 @@
           '<input type="date" name="data" min="1900-01-01" max="9999-12-31" aria-label="Outro dia" title="Outro dia"><input type="time" name="hora" aria-label="Horário (opcional)" title="Horário (opcional)">')}
         <label class="td-ficha__campo"><span>Repetir</span><select name="repete">${Object.entries(REPETE).map(([id, nome]) => `<option value="${id}"${id === r().repete ? ' selected' : ''}>${nome}</option>`).join('')}</select></label>
         <label class="td-ficha__campo"><span>Notas</span><textarea name="notas" rows="3" maxlength="2000" placeholder="Pauta, endereço, links, detalhes…">${esc(r().notas)}</textarea></label>
+        ${item ? '<div class="td-ficha__campo"><span>Registro</span><div class="td-registro" data-registro>Carregando…</div></div>' : ''}
         <footer>${item ? '<button type="button" class="orb-link orb-link--perigo" data-excluir>Excluir</button><button class="orb-botao">Pronto</button>' : '<button type="button" class="orb-botao orb-botao--secundario" data-fechar>Cancelar</button><button class="orb-botao">Criar</button>'}</footer></form>`,
     });
     if (!pop) return;
@@ -415,8 +433,18 @@
       const textos = escrito();
       if (indice.has(item.chave)) mudou({ ...textos, titulo: textos.titulo || r().titulo });
     }
+    async function lerRegistro() {
+      const el = form.querySelector('[data-registro]');
+      let html;
+      try { html = registroEscrito(await pedir(`${API}?registro=${encodeURIComponent(item.id)}`)); } catch { html = 'O registro não pôde ser lido agora.'; }
+      if (!el.isConnected) return;
+      const aberto = el.querySelector('details')?.open;
+      el.innerHTML = html;
+      if (aberto && el.querySelector('details')) el.querySelector('details').open = true;
+    }
     pintar();
     crescer();
+    if (item) { aoGravar = lerRegistro; void lerRegistro(); }
     form.addEventListener('input', (e) => {
       if (e.target === titulo) crescer();
       else if (e.target === hora && item) {

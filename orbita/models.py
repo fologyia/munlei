@@ -654,6 +654,24 @@ class Afazer(models.Model):
         ordering = ("criado_em", "id")
 
 
+class MudancaAfazer(models.Model):
+    """O registro de um item do To Do, tão pessoal quanto ele. Sem chave para o item: desfazer uma exclusão traz o registro de volta."""
+
+    class Tipo(models.TextChoices):
+        ALTERACAO = "alteracao", "Alteração"
+        EXCLUSAO = "exclusao", "Exclusão"
+        RESTAURACAO = "restauracao", "Restauração"
+
+    pessoa = models.ForeignKey(Pessoa, on_delete=models.CASCADE, related_name="+")
+    afazer = models.UUIDField(db_index=True)
+    em = models.DateTimeField(default=timezone.now)
+    tipo = models.CharField(max_length=11, choices=Tipo, default=Tipo.ALTERACAO)
+    mudancas = models.JSONField(default=dict)  # {campo: [antes, depois]}; na exclusão, {"criado_em": quando o item nasceu}
+
+    class Meta:
+        ordering = ("-em", "-id")
+
+
 class ConversaIA(models.Model):
     """Uma conversa com a IA (orbita.agente). Só quem conversou a lê, e ela some depois de alguns dias sem uso."""
 

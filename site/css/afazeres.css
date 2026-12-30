@@ -84,6 +84,14 @@ button.td-cel--data:hover { background: #e6e9ef; }
 .td-ficha textarea[name=titulo] { overflow: hidden; font-size: 18px; font-weight: 600; line-height: 1.35; resize: none; }
 .td-ficha__campo { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 6px 10px; }
 .td-ficha__campo > span { padding-top: 5px; color: #676879; font-size: 13px; }
+.td-registro { padding-top: 5px; color: #676879; font-size: 13px; line-height: 1.5; }
+.td-registro summary { width: fit-content; color: #0060b9; cursor: pointer; }
+.td-registro ol { max-height: 190px; margin: 6px 0 0; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; border: 1px solid var(--td-linha, #d0d4e4); border-radius: 4px; }
+.td-registro ol > li { padding: 7px 10px; }
+.td-registro ol > li + li { border-top: 1px solid var(--td-linha, #d0d4e4); }
+.td-registro ul { margin: 0; padding: 0; list-style: none; color: #323338; overflow-wrap: anywhere; white-space: pre-line; }
+.td-registro b { font-weight: 600; }
+.td-registro s { color: #676879; }
 .td-ficha footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .td-ficha footer > .orb-link { margin-right: auto; }
 

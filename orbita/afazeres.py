@@ -4,7 +4,7 @@ Os itens pessoais (Afazer) são só de quem criou: não entram na auditoria, na 
 nenhuma tela da equipe. As tarefas dos quadros são lidas na hora e continuam sendo mudadas pela API de
 operações do próprio quadro. A página e o resumo mostrado uma vez por dia partem do mesmo retrato.
 """
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID, uuid5
 
 from django import forms
@@ -23,13 +23,15 @@ from django.views.decorators.http import require_GET, require_http_methods
 from .avanco import folhas
 from .cronogramas import SEG_A_SEX
 from .documentos import responsaveis_da_tarefa
-from .models import Afazer, Equipe, Pessoa, Projeto, Quadro
+from .models import Afazer, Equipe, MudancaAfazer, Pessoa, Projeto, Quadro
 from .recorrencia import proxima_data
 from .status import cancelada, encerrada, configuracao_status, etiqueta
 from .views import api_login, ler_json
 
 DIAS_CONCLUIDOS = 30  # por quanto tempo o que foi feito continua à mostra
 MAX_ABERTOS, MAX_POR_VEZ, MAX_NO_RESUMO = 1000, 200, 6
+MAX_NO_REGISTRO = 200
+GUARDAR_EXCLUIDOS = timedelta(days=1)  # o registro de um item excluído espera um possível Desfazer
 SEXTA = 4
 # as prioridades do To Do, na ordem, e como os quadros e os projetos as guardam
 PRIORIDADES_DO_QUADRO = {"Urgente": "urgente", "Alta": "alta", "Média": "media", "Baixa": "baixa"}
@@ -101,6 +103,18 @@ def item_json(item):
         "hora": item.hora.strftime("%H:%M") if item.hora else "", "notas": item.notas,
         "repete": item.repete,
     }
+
+
+def registro(pessoa, chave):
+    """Quando o item foi criado e cada mudança dele, da mais nova para a mais antiga."""
+    try:
+        item = pessoa.afazeres.filter(id=UUID(chave)).first()
+    except ValueError:
+        item = None
+    if item is None:
+        raise ItemAusente
+    mudancas = MudancaAfazer.objects.filter(pessoa=pessoa, afazer=item.id).exclude(tipo=MudancaAfazer.Tipo.EXCLUSAO)
+    return {"criado_em": item.criado_em, "mudancas": list(mudancas.values("em", "tipo", "mudancas")[:MAX_NO_REGISTRO])}
 
 
 def itens_pessoais(pessoa):
@@ -248,6 +262,7 @@ def repetir(item, estava_feito):
     if not feito:
         if proximo and proximo.status == Afazer.Status.NAO and (proximo.titulo, proximo.notas) == (item.titulo, item.notas):
             item.repete, item.repete_dia = proximo.repete, proximo.repete_dia
+            MudancaAfazer.objects.filter(afazer=proximo.id).delete()
             proximo.delete()
             item.save()
     elif item.repete and not proximo:
@@ -273,10 +288,19 @@ def gravar(pessoa, mudancas):
     itens = {i.id: i for i in Afazer.objects.select_for_update().filter(id__in=chaves)}
     if any(i.pessoa_id != pessoa.id for i in itens.values()):
         raise ItemAusente
-    gravados, criou = {}, False
+    # um item que volta de uma exclusão continua com a data em que nasceu
+    nascidos = {m.afazer: m.mudancas["criado_em"] for m in MudancaAfazer.objects.filter(
+        pessoa=pessoa, afazer__in=set(chaves) - set(itens), tipo=MudancaAfazer.Tipo.EXCLUSAO).order_by("em", "id")} if len(itens) < len(set(chaves)) else {}
+    gravados, criou, anotacoes, agora = {}, False, [], timezone.now()
+
+    def anotar(chave, mudancas, tipo=MudancaAfazer.Tipo.ALTERACAO):
+        anotacoes.append(MudancaAfazer(pessoa=pessoa, afazer=chave, em=agora, tipo=tipo, mudancas=mudancas))
+
     for chave, mudanca in zip(chaves, mudancas):
         if mudanca.get("excluir") is True:
             if item := itens.pop(chave, None):
+                nascidos[chave] = item.criado_em.isoformat()
+                anotar(chave, {"criado_em": nascidos[chave]}, MudancaAfazer.Tipo.EXCLUSAO)
                 item.delete()
             gravados.pop(chave, None)
             continue
@@ -287,6 +311,10 @@ def gravar(pessoa, mudancas):
                 raise ItemAusente
             item, criou = itens.setdefault(chave, Afazer(id=chave, pessoa=pessoa)), True
             campos.setdefault("titulo", "")
+            if chave in nascidos:
+                item.criado_em = datetime.fromisoformat(nascidos[chave])
+                anotar(chave, {}, MudancaAfazer.Tipo.RESTAURACAO)
+        antes = None if item._state.adding else item_json(item)
         estava_feito = item.status == Afazer.Status.FEITO and not item._state.adding
         aplicar(item, campos)
         if {"data", "repete"} & set(campos):
@@ -294,8 +322,16 @@ def gravar(pessoa, mudancas):
         item.save()
         repetir(item, estava_feito)
         gravados[chave] = item
+        depois = item_json(item)
+        if antes and (mudou := {campo: [antes[campo], depois[campo]] for campo in AfazerForm.Meta.fields if antes[campo] != depois[campo]}):
+            anotar(chave, mudou)
     if criou and pessoa.afazeres.filter(concluido_em=None).count() > MAX_ABERTOS:
         raise ValidationError(f"Você já tem {MAX_ABERTOS} itens abertos. Conclua ou exclua alguns antes de criar outros.")
+    MudancaAfazer.objects.bulk_create(anotacoes)
+    if any(a.tipo == MudancaAfazer.Tipo.EXCLUSAO for a in anotacoes):  # o que foi excluído e não voltou sai do registro também
+        velhos = MudancaAfazer.objects.filter(pessoa=pessoa, tipo=MudancaAfazer.Tipo.EXCLUSAO, em__lt=agora - GUARDAR_EXCLUIDOS).values_list("afazer", flat=True)
+        sumidos = set(velhos) - set(pessoa.afazeres.filter(id__in=velhos).values_list("id", flat=True))
+        MudancaAfazer.objects.filter(pessoa=pessoa, afazer__in=sumidos).exclude(em__gte=agora - GUARDAR_EXCLUIDOS).delete()
     return [item_json(item) for item in gravados.values()]
 
 
@@ -322,11 +358,16 @@ def afazeres(request):
 @never_cache
 @require_http_methods(["GET", "POST"])
 def api_afazeres(request):
-    """GET: a lista inteira, ou o resumo do dia com ?resumo=1. POST: {"itens": […]} ou {"acompanhar": [quadros]}."""
+    """GET: a lista inteira, o resumo do dia com ?resumo=1 ou o registro de um item com ?registro=<id>. POST: {"itens": […]} ou {"acompanhar": [quadros]}."""
     if not request.user.is_authenticated:
         return api_login()
     hoje = timezone.localdate()
     if request.method == "GET":
+        if chave := request.GET.get("registro"):
+            try:
+                return JsonResponse(registro(request.user, chave))
+            except ItemAusente:
+                return JsonResponse({"erro": "Este item não existe mais."}, status=404)
         return JsonResponse((resumo if request.GET.get("resumo") == "1" else retrato)(request.user, hoje))
     try:
         dados = ler_json(request)

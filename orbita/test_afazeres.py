@@ -11,7 +11,7 @@ from django.utils import timezone
 from . import afazeres
 from .afazeres import faixas, grupo_de, resumo
 from .documentos import quadro_vazio
-from .models import Afazer, Equipe, EventoAuditoria, Membro, Notificacao, Pessoa, Projeto, Quadro
+from .models import Afazer, Equipe, EventoAuditoria, Membro, MudancaAfazer, Notificacao, Pessoa, Projeto, Quadro
 from .test_cpm import t
 from .tests import HASHERS, SENHA
 
@@ -99,6 +99,39 @@ class AfazeresTestes(TestCase):
         self.assertEqual((item.concluido_em, item.prioridade), (None, ""))
         self.assertEqual(self.enviar({"id": chave, "excluir": True}).json(), {"itens": []})
         self.assertFalse(self.itens())
+
+    def registro(self, chave, cliente=None):
+        return (cliente or self.client).get(self.url, {"registro": chave})
+
+    def test_registro_mostra_a_criacao_e_cada_mudanca(self):
+        chave = self.novo(data="2026-12-23")
+        criado = Afazer.objects.get(id=chave).criado_em
+        self.assertEqual(self.registro(chave).json(), {"criado_em": criado.isoformat(timespec="milliseconds").replace("+00:00", "Z"), "mudancas": []})
+        self.enviar({"id": chave, "status": "andamento", "hora": "14:30"})
+        self.enviar({"id": chave, "status": "andamento"})  # nada mudou
+        self.enviar({"id": chave, "data": ""})
+        dados = self.registro(chave).json()["mudancas"]
+        self.assertEqual([m["mudancas"] for m in dados], [{"data": ["2026-12-23", ""], "hora": ["14:30", ""]}, {"status": ["nao", "andamento"], "hora": ["", "14:30"]}])
+        self.assertTrue(all(m["em"] for m in dados))
+        for resposta in (self.registro(chave, self.do_rui), self.registro("x"), self.registro(str(uuid.uuid4()))):
+            self.assertEqual(resposta.status_code, 404)
+
+    def test_desfazer_a_exclusao_mantem_a_criacao_e_o_registro(self):
+        chave = self.novo()
+        antigo = timezone.now() - timedelta(days=9)
+        Afazer.objects.filter(id=chave).update(criado_em=antigo)
+        self.enviar({"id": chave, "prioridade": "alta"})
+        self.enviar({"id": chave, "excluir": True})
+        self.assertEqual(self.registro(chave).status_code, 404)
+        self.enviar({"id": chave, "novo": True, "titulo": "Ligar"})
+        self.assertEqual(Afazer.objects.get(id=chave).criado_em, antigo)
+        self.assertEqual([m["tipo"] for m in self.registro(chave).json()["mudancas"]], ["restauracao", "alteracao"])
+        # o registro do que foi excluído de vez sai depois de um dia; o de quem voltou fica
+        self.enviar({"id": (outro := self.novo()), "excluir": True})
+        MudancaAfazer.objects.update(em=timezone.now() - timedelta(days=2))
+        self.enviar({"id": self.novo(), "excluir": True})
+        self.assertFalse(MudancaAfazer.objects.filter(afazer=outro).exists())
+        self.assertEqual(len(self.registro(chave).json()["mudancas"]), 2)
 
     def test_repetir_um_envio_nao_duplica_nem_falha(self):
         pedido = {"id": str(uuid.uuid4()), "novo": True, "titulo": "Conferir medidas"}

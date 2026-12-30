@@ -871,6 +871,11 @@ outro dia e tudo tem **Desfazer**. A aba **Calendário** mostra o mesmo por mês
 semana. Sem conexão, os itens pessoais ficam guardados na página aberta e são
 gravados quando ela volta.
 
+Ao abrir um item seu, o campo **Registro** mostra a data e a hora em que ele foi criado e
+cada modificação: quando, o que mudou, o valor de antes e o de depois. Só você vê. As
+modificações são registradas a partir da versão que trouxe o Registro; a criação aparece
+também nos itens mais antigos. Um dia depois de excluir um item, o registro dele pode sair.
+
 Na **primeira visita de cada dia**, em qualquer página, uma janela mostra o que há de
 atrasado, para hoje, para amanhã e até domingo (de sexta em diante, também a próxima
 semana), do mais ao menos prioritário. Em **Aviso diário**, dá para desligar a janela
@@ -879,7 +884,7 @@ permissão da pessoa e de HTTPS (ou `localhost`), e vale para cada navegador.
 
 Limites: o aviso só sai com o Órbita aberto; não há lembrete minutos antes de uma
 reunião. Um item que se repete cria o próximo quando é concluído.
-Aplique `python manage.py migrate` (`0021_afazeres` e `0025_afazer_repete`, que só acrescentam).
+Aplique `python manage.py migrate` (`0021_afazeres`, `0025_afazer_repete` e `0039_mudancaafazer`, que só acrescentam).
 
 ### Todos os projetos
 
