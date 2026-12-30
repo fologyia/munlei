@@ -15,7 +15,7 @@
     <a class="orb-voltar" href="{% url 'app' %}">Todas as áreas de trabalho</a>
     <div class="ga-cabecalho">
       <h1{% if dono %} class="sr-only"{% endif %} data-nome-equipe>{{ equipe.nome }}</h1>
-      {% if dono %}<input class="eq-nome" value="{{ equipe.nome }}" maxlength="80" size="{{ equipe.nome|length }}" autocomplete="off" spellcheck="false" aria-label="Nome da área de trabalho" title="Clique para renomear" data-nome>{% endif %}
+      {% if dono %}<textarea class="eq-nome" rows="1" maxlength="80" cols="{{ equipe.nome|length }}" autocomplete="off" spellcheck="false" aria-label="Nome da área de trabalho" title="Clique para renomear" data-nome>{{ equipe.nome }}</textarea>{% endif %}
       {% include "orbita/_menu_area.html" with area=equipe %}
     </div>
     {% if equipe.descricao %}<p class="ga-descricao">{{ equipe.descricao }}</p>{% endif %}

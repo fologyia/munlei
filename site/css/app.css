@@ -385,6 +385,7 @@
 .orb-app:not(.orb-app--acesso) .orb-topo { background: var(--orb-moldura); border-bottom: 0; box-shadow: none; }
 .orb-topo__inner { padding-inline: 16px; }
 .orb-topo img { width: 92px; }
+.orb-topo__inner > a { flex: none; }
 .orb-conta summary { padding: 4px; border-radius: 4px; font-weight: 500; color: var(--orb-texto); }
 .orb-conta summary:hover, .orb-conta[open] summary { background: var(--orb-hover); }
 .orb-conta__menu { border: 0; border-radius: 8px; box-shadow: 0 6px 20px rgb(0 0 0 / .2); }
@@ -421,21 +422,29 @@
 /* sincronia do quadro compartilhado, levada para a barra superior */
 .orb-sincronia--topo { flex: none; margin-left: auto; color: var(--orb-texto-2); font-size: .8125rem; }
 .orb-sincronia--topo .orb-sincronia { font-size: .8125rem; }
-.orb-sincronia--topo .orb-link { font-size: .8125rem; }
+.orb-sincronia--topo .orb-link { color: #0060b9; font-size: .8125rem; }
 .orb-sincronia--topo::before { content: none; }
 
+/* o botão do menu: no celular abre o menu por cima da página; no computador recolhe e mostra a coluna */
+.orb-app:not(.orb-app--acesso):has(.orb-topo) .orb-menu-mobile {
+  position: fixed; z-index: 41; top: calc((var(--orb-topo-altura) - 40px) / 2); left: 8px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: 4px; background: none; color: var(--orb-texto);
+}
+.orb-app .orb-menu-mobile:hover { background: var(--orb-hover); }
+.orb-app:not(.orb-app--acesso):has(.orb-menu-mobile) .orb-topo__inner { padding-left: 56px; }
+@media (min-width: 861px) {
+  .orb-sem-menu .orb-app .orb-shell--com-menu { grid-template-columns: minmax(0, 1fr); }
+  .orb-sem-menu .orb-app .orb-lateral { display: none; }
+  .orb-sem-menu .orb-app:not(.orb-app--acesso) .orb-conteudo { border-top-left-radius: 0; }
+}
 @media (max-width: 860px) {
-  .orb-app .orb-menu-mobile {
-    position: fixed; z-index: 41; top: calc((var(--orb-topo-altura) - 40px) / 2); left: 8px; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
-    border-radius: 4px; background: none; color: var(--orb-texto);
-  }
-  .orb-app .orb-menu-mobile:is(:hover, [aria-expanded=true]) { background: var(--orb-hover); }
-  .orb-app:has(.orb-menu-mobile) .orb-topo__inner { padding-left: 56px; }
+  .orb-app .orb-menu-mobile[aria-expanded=true] { background: var(--orb-hover); }
   .orb-app .orb-lateral.orb-lateral--aberta {
     position: fixed; z-index: 39; inset: var(--orb-topo-altura) 0 0; align-self: stretch; height: auto; overflow: auto; padding-bottom: 32px; overscroll-behavior: contain;
   }
 }
 @media (max-width: 720px) {
+  .orb-app .orb-conta__nome { display: none; }
   .orb-sincronia--topo .orb-sincronia { font-size: 0; gap: 0; }
   .orb-sincronia--topo { gap: 4px 8px; }
 }
@@ -530,6 +539,9 @@
 .orb-app .orb-nav-conteudo { display: flex; align-items: center; justify-content: space-between; padding: 12px 4px 4px 8px; color: var(--orb-texto-2); font-size: 13px; }
 .orb-app .orb-nav-conteudo strong { font-weight: 500; }
 .orb-app .orb-lista-quadros { display: grid; gap: 2px; min-width: 0; }
+.orb-app :is(.orb-lateral__nav, .orb-lateral__equipe, .orb-lateral__equipes, .orb-lateral__atalhos, .orb-lista-quadros) { grid-template-columns: minmax(0, 1fr); }
+.orb-app .orb-quadro-nav > .orb-nav-link--quadro { padding-right: 34px; }
+.orb-app .orb-nav-link--quadro > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orb-app .orb-lista-quadros > .orb-nota { padding: 4px 8px; font-size: 13px; }
 .orb-app :is(.orb-seletor-area, .orb-novo-quadro, .orb-quadro-nav__acoes) > summary { list-style: none; cursor: pointer; }
 .orb-app :is(.orb-seletor-area, .orb-novo-quadro, .orb-quadro-nav__acoes) > summary::-webkit-details-marker { display: none; }
@@ -537,7 +549,7 @@
   display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 8px; border: 1px solid var(--orb-borda-ui); border-radius: 8px;
   background: #fff; color: var(--orb-texto); font-size: 14px; font-weight: 500;
 }
-.orb-app .orb-seletor-area > summary > span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.orb-app .orb-seletor-area > summary > span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .orb-app .orb-seletor-area > summary > .orb-icone { width: 14px; height: 14px; color: var(--orb-texto-2); }
 .orb-app :is(.orb-seletor-area > summary, .orb-novo-quadro > summary):hover { background: var(--orb-hover); }
 .orb-app .orb-novo-quadro > summary { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 4px; color: var(--orb-texto); font-size: 18px; line-height: 1; }

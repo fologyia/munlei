@@ -73,7 +73,7 @@
     recortes = [];
     const q = normal(el('busca').value.trim()), p = el('pessoa').value, d = el('disc').value;
     const n = caixas.filter(c => c.checked).length;
-    el('selecao').textContent = plural(n, 'quadro', 'quadros') + ' ▾';
+    el('selecao').textContent = plural(n, 'quadro', 'quadros');
     filtrados = itens.filter(t => caixas[t.i].checked && (!p || p === (t.pessoa || '-'))
       && (!d || d === (t.disciplina || '-')) && t.busca.includes(q));
     const abertas = filtrados.filter(abertos);

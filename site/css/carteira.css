@@ -140,7 +140,7 @@ tr[data-linha][data-prioridade]:not(.x),tr[data-linha][data-estado]:not(.x),tr[d
 .cx-form input:focus,.cx-form select:focus,.cx-form textarea:focus { border-color:var(--azul); outline:2px solid #cce5ff; }
 .cx-form .helptext { color:var(--mudo); font-size:12px; }
 .cx-form .errorlist,.cx-erro { margin:0; padding:8px 10px; list-style:none; border-radius:4px; background:#ffe1e5; color:#b2132e; font-size:13px; }
-@media (max-width:700px) { .cx-busca { flex:1 1 100%; } .cx-busca input { width:100%; } .cx-tabela th:first-child,.cx-tabela td:first-child { min-width:180px; } }
+@media (max-width:700px) { .cx-busca { flex:1 1 100%; } .cx-busca input { width:100%; } .cx-tabela th:first-child,.cx-tabela td:first-child { min-width:180px; } .cx-tabela tbody th:first-child { max-width:200px; padding-block:6px; white-space:normal; overflow-wrap:anywhere; line-height:1.35; } }
 
 /* Carteiras por responsável. A lista de projetos só é montada ao abrir a pessoa. */
 .ct { container-type:inline-size; --cols:minmax(180px,1.1fr) minmax(115px,.7fr) minmax(260px,2fr) 94px; font-size:14px; }

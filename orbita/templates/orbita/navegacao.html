@@ -52,7 +52,7 @@
               <div class="orb-lista-quadros" data-biblioteca="{% url 'biblioteca_quadros' equipe.id %}" data-novo-projeto="{% url 'carteira' equipe.id %}?novo=1" data-ordem-quadros="{{ request.user.id }}-{{ equipe.id }}">
               {% for item in quadros_equipe %}
                 <div data-quadro-id="{{ item.id }}" draggable="true" class="orb-quadro-nav">
-                  <a class="orb-nav-link orb-nav-link--quadro" href="{% url 'quadro' item.id %}"{% if item.id == quadro.id %} aria-current="{% if atual == 'quadro' %}page{% else %}true{% endif %}"{% endif %}>
+                  <a class="orb-nav-link orb-nav-link--quadro" title="{{ item.documento__titulo }}" href="{% url 'quadro' item.id %}"{% if item.id == quadro.id %} aria-current="{% if atual == 'quadro' %}page{% else %}true{% endif %}"{% endif %}>
                     {% include "orbita/icone.html" with nome="quadro" only %}<span{% if item.id == quadro.id %} data-titulo-quadro{% endif %}>{{ item.documento__titulo }}</span>{% if item.privado or item.id == quadro.id %}<i class="aq-cadeado" title="Quadro privado"{% if item.id == quadro.id %} data-cadeado-quadro{% endif %}{% if not item.privado %} hidden{% endif %}>{% include "orbita/icone.html" with nome="cadeado" only %}</i>{% endif %}
                   </a>
                   <details class="orb-quadro-nav__acoes">

@@ -2814,7 +2814,7 @@
   function navegarNoQuadro(e, visao) {
     if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || raiz.inert) return;
     e.preventDefault();
-    document.querySelector('.orb-menu-mobile[aria-expanded="true"]')?.click();
+    if (document.querySelector('.orb-lateral--aberta')) document.querySelector('.orb-menu-mobile')?.click(); // só o do celular cobre a página
     if (visao === 'tabela') trocarVisao('tabela', true);
     else modulos.abrirTipo('painel');
   }

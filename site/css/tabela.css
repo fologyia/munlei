@@ -103,6 +103,7 @@ button.td-cel:not(.is-vazia):is(:hover, :focus-visible) > .td-cor::after { opaci
   .td-nome { order: 2; flex: 1 1 calc(100% - 52px); }
   .td-titulo { flex-wrap: wrap; gap: 0 8px; min-height: 42px; padding: 4px 0; }
   .td-titulo > span { white-space: normal; overflow-wrap: anywhere; }
+  .td-titulo > :is(i, .orb-icone):first-child + span { flex: 1; }
   .td-titulo > small { max-width: 100%; }
   .td-titulo > em { display: none; }
   .td-cel--mais { order: 3; width: 40px; height: 42px; padding: 0; }

@@ -20,6 +20,7 @@
   {% endif %}
   <link rel="stylesheet" href="{% estatico 'css/janelas.css' %}">
   {% block estilos_finais %}{% endblock %}
+  {% if request.user.is_authenticated %}<script src="{% estatico 'js/menu-lateral.js' %}"></script>{% endif %}
 </head>
 <body class="orb-app {% block corpo %}{% endblock %}">
   {% if not incorporado %}<a class="pular-conteudo" href="#conteudo">Pular para o conteúdo</a>
@@ -44,7 +45,7 @@
           </button>
           <details class="orb-conta">
             <summary aria-label="Conta de {{ request.user.first_name }}">
-              <span class="avatar avatar--round avatar--{{ request.user.pk|cor_pessoa }}" style="--size:32px" aria-hidden="true">{{ request.user.first_name|slice:":1"|upper }}</span>
+              <span class="avatar avatar--round avatar--{{ request.user.pk|cor_pessoa }}" style="--size:32px" aria-hidden="true">{{ request.user.first_name|iniciais }}</span>
               <span class="orb-conta__nome">{{ request.user.first_name }}</span>
               {% include "orbita/icone.html" with nome="baixar" only %}
             </summary>

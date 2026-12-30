@@ -1,10 +1,4 @@
 (() => {
-  const menuMobile = document.querySelector('.orb-menu-mobile');
-  menuMobile?.addEventListener('click', () => {
-    const aberto = menuMobile.getAttribute('aria-expanded') !== 'true';
-    menuMobile.setAttribute('aria-expanded', String(aberto));
-    document.querySelector('#orb-menu-lateral')?.classList.toggle('orb-lateral--aberta', aberto);
-  });
   // "Mais" fica como a pessoa deixou, e abre quando a página atual está dentro dele
   const mais = document.querySelector('.orb-mais');
   if (mais) {

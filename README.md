@@ -892,6 +892,12 @@ aparecem em **Sem data**. O total aberto abrange todas as semanas e conta
 cada item uma vez. Clique em uma célula ou indicador para conferir os itens.
 **Exportar CSV** baixa a lista em exibição.
 
+### Menu lateral
+
+No computador, o botão **☰**, à esquerda do logotipo, recolhe o menu e deixa a página
+com a largura toda. Ele fica como a pessoa deixou, em todas as páginas daquele
+navegador. No celular, o mesmo botão abre o menu por cima da página.
+
 ### Carteira e Minhas atividades
 
 **Minhas atividades** (menu lateral) reúne as tarefas abertas atribuídas a você

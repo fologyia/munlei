@@ -11,6 +11,11 @@
 :is(a, button).td-selo.is-alerta { color: #a01a31; }
 :is(a, button).td-selo:hover { box-shadow: inset 0 0 0 1px currentcolor; }
 .cp-selo { align-self: center; flex: none; margin-right: 8px; }
+@media (min-width: 861px) {
+  .cp-lista .td-nome { flex-direction: column; justify-content: center; }
+  .cp-lista .td-nome > .td-titulo { flex: none; width: 100%; }
+  .cp-lista .td-nome > .cp-selo { align-self: flex-start; margin: -2px 0 4px 46px; }
+}
 
 /* ---------- a grade ---------- */
 .cp-lista .td-linha { min-height: 52px; }

@@ -249,6 +249,7 @@
   height: 24px; padding: 0 6px; border-radius: 4px;
   color: var(--qd-mudo); font-size: 13px; opacity: 0; transition: opacity .12s;
 }
+.quadro .qd-tabela tr[data-id]:not(:hover) .qd-nome:not(:focus-visible) .qd-nome__abrir { width: 0; margin-left: -6px; padding: 0; overflow: hidden; }
 .quadro .qd-nome__abrir .qd-ico { width: 14px; height: 14px; }
 .quadro .qd-tabela tr[data-id]:hover .qd-nome__abrir,
 .quadro .qd-nome:focus-visible .qd-nome__abrir { opacity: 1; }
@@ -460,6 +461,8 @@
 }
 @media (max-width: 479px) {
   .quadro { --qd-tarefa: 170px; }
+  .quadro .qd-titulo { font-size: 21px; }
+  .quadro .qd-titulo-btn { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 }
 
 /* ---------- app: o quadro ocupa a altura da janela e rola por dentro ---------- */
@@ -675,7 +678,7 @@
 /* ---------- painel da tarefa: todos os campos, editáveis ---------- */
 .qi-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr)); gap: 2px 36px; }
 .qi-campo { display: grid; grid-template-columns: 164px minmax(0, 1fr); align-items: center; gap: 12px; min-height: 40px; }
-.qi-campo__nome { overflow: hidden; color: var(--qd-mudo); font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.qi-campo__nome { color: var(--qd-mudo); font-size: 14px; line-height: 1.25; overflow-wrap: anywhere; }
 .quadro .qi-campo__valor { position: relative; max-width: 360px; height: 36px; overflow: hidden; border: 1px solid transparent; border-radius: 4px; }
 .quadro .qi-campo__valor:hover,
 .quadro .qi-campo__valor:focus-within { border-color: var(--qd-linha-2); }
